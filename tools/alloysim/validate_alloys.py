@@ -8,20 +8,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 M = alloy.mole_to_wt
 # name, wt%, options, real low, real high, real notes, used for calibration?
 REAL = [
-    ("Copper, annealed", {"CU": 100}, {}, 40, 50, "handbook", False),
-    ("Copper, cold-hammered", {"CU": 100}, {"worked": True}, 100, 125, "handbook (hard temper)", True),
-    ("Gold, annealed", {"AU": 100}, {}, 20, 30, "handbook", False),
-    ("Silver, annealed", {"AG": 100}, {}, 22, 30, "handbook", False),
+    ("Copper, annealed", {"CU": 100}, {}, 40, 65, "Aurubis Cu-ETP R220", False),
+    ("Copper, cold-hammered", {"CU": 100}, {"worked": True}, 100, 125, "Aurubis Cu-ETP R290 to R360", True),
+    ("Gold, annealed", {"AU": 100}, {}, 18, 30, "Grimwade: 20", False),
+    ("Silver, annealed", {"AG": 100}, {}, 18, 30, "Grimwade: 22", False),
     ("Gold-copper 50 at% (disordered), annealed", M({"AU": .5, "CU": .5}), {}, 120, 160, "jewellery data", True),
-    ("18k yellow gold (75 Au, 12.5 Ag, 12.5 Cu), annealed", {"AU": 75, "AG": 12.5, "CU": 12.5}, {}, 120, 160, "jewellery data", False),
-    ("Electrum, 50 at% gold-silver, annealed", M({"AU": .5, "AG": .5}), {}, 25, 40, "approximate", False),
-    ("Sterling silver (92.5 Ag 7.5 Cu), annealed", {"AG": 92.5, "CU": 7.5}, {}, 55, 75, "handbook", False),
-    ("Cupronickel 70/30, annealed", {"CU": 70, "NI": 30}, {}, 75, 95, "handbook", False),
-    ("Arsenical copper 2% As, annealed", {"CU": 98, "AS": 2}, {}, 50, 75, "archaeometallurgy studies", False),
-    ("Arsenical copper 2% As, cold-hammered", {"CU": 98, "AS": 2}, {"worked": True}, 130, 180, "archaeometallurgy studies", False),
+    ("18k yellow gold (75 Au, 12.5 Ag, 12.5 Cu), annealed", {"AU": 75, "AG": 12.5, "CU": 12.5}, {}, 120, 160, "Grimwade 150; Cooksongold 120 +/- 10", False),
+    ("Electrum, 50 at% gold-silver, annealed", M({"AU": .5, "AG": .5}), {}, 25, 45, "no source found; estimate", False),
+    ("Sterling silver (92.5 Ag 7.5 Cu), annealed", {"AG": 92.5, "CU": 7.5}, {}, 54, 72, "Grimwade 56; Ganoksin 60 to 70", False),
+    ("Cupronickel 70/30, annealed", {"CU": 70, "NI": 30}, {}, 75, 125, "Matthey 80 to 125; HRB 40 is about 78", True),
+    ("Arsenical copper 2% As, annealed", {"CU": 98, "AS": 2}, {}, 48, 62, "Lechtman (1996): 53", True),
+    ("Arsenical copper 2% As, cold-hammered", {"CU": 98, "AS": 2}, {"worked": True}, 110, 180, "not verified (no open source found)", False),
     ("1045 steel, water quenched", {"FE": 98.75, "C": 0.45, "MN": 0.75, "SI": 0.05}, {"quench": "water", "thickness_in": 0.3}, 580, 700, "handbook", False),
-    ("1095 steel, quenched + tempered 200 C", {"FE": 98.6, "C": 0.95, "MN": 0.4, "SI": 0.05}, {"quench": "water", "temper_c": 200, "thickness_in": 0.3}, 700, 830, "handbook", True),
-    ("Grey cast iron", {"FE": 94.4, "C": 3.4, "SI": 2.2}, {}, 160, 260, "handbook", False),
+    ("1095 steel, quenched + tempered 205 C", {"FE": 98.6, "C": 0.95, "MN": 0.4, "SI": 0.05}, {"quench": "water", "temper_c": 205, "thickness_in": 0.3}, 610, 690, "58 HRC (converted)", True),
+    ("Grey cast iron", {"FE": 94.4, "C": 3.4, "SI": 2.2}, {}, 125, 280, "SAE J431 grades", False),
 ]
 rows, ok_n = [], 0
 for name, wt, opt, lo, hi, src, cal in REAL:

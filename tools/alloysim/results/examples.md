@@ -6,58 +6,58 @@ Provisional tiers use placeholder thresholds (stone 90 HV, iron 170 HV, diamond 
 - Input (wt%): AU 75.00, AG 25.00
 - Starts melting at 1046 C, fully molten at 1046 C
 - Structure: FCC_A1 100% (AU 62.2, AG 37.8)
-  - solid solution 100% by weight: 26 HV (FCC_A1)
-- Hardness: 26 HV as made, 86 HV cold-hammered; working edge 86 HV -> provisional tier **wood/gold**
+  - solid solution 100% by weight: 31 HV (FCC_A1)
+- Hardness: 31 HV as made, 94 HV cold-hammered; working edge 94 HV -> provisional tier **stone**
 - Toughness index 1.0 (1 = tough like copper, 0 = shatters); density 15.95 g/cm3; colour rgb(234, 203, 121)
 
 ## Wooded badlands gold, melted as dug (about 8% copper)
 - Input (wt%): AU 92.00, CU 8.00
 - Starts melting at 946 C, fully molten at 963 C
 - Structure: FCC_A1 100% (AU 78.8, CU 21.2)
-  - solid solution 100% by weight: 109 HV (FCC_A1)
-- Hardness: 109 HV as made, 203 HV cold-hammered; working edge 203 HV -> provisional tier **iron**
+  - solid solution 100% by weight: 110 HV (FCC_A1)
+- Hardness: 110 HV as made, 204 HV cold-hammered; working edge 204 HV -> provisional tier **iron**
 - Toughness index 1.0 (1 = tough like copper, 0 = shatters); density 17.66 g/cm3; colour rgb(230, 173, 62)
 
 ## Tumbaga: copper with 30% gold
 - Input (wt%): CU 70.00, AU 30.00
 - Starts melting at 1006 C, fully molten at 1019 C
 - Structure: FCC_A1 100% (CU 87.9, AU 12.1)
-  - solid solution 100% by weight: 102 HV (FCC_A1)
-- Hardness: 102 HV as made, 193 HV cold-hammered; working edge 193 HV -> provisional tier **iron**
+  - solid solution 100% by weight: 103 HV (FCC_A1)
+- Hardness: 103 HV as made, 194 HV cold-hammered; working edge 194 HV -> provisional tier **iron**
 - Toughness index 1.0 (1 = tough like copper, 0 = shatters); density 10.65 g/cm3; colour rgb(201, 119, 68)
 
 ## Shakudo: copper with 4% gold
 - Input (wt%): CU 96.00, AU 4.00
 - Starts melting at 1069 C, fully molten at 1076 C
 - Structure: FCC_A1 100% (CU 98.7, AU 1.3)
-  - solid solution 100% by weight: 59 HV (FCC_A1)
-- Hardness: 59 HV as made, 133 HV cold-hammered; working edge 133 HV -> provisional tier **stone**
+  - solid solution 100% by weight: 60 HV (FCC_A1)
+- Hardness: 60 HV as made, 133 HV cold-hammered; working edge 133 HV -> provisional tier **stone**
 - Toughness index 1.0 (1 = tough like copper, 0 = shatters); density 9.13 g/cm3; colour rgb(196, 111, 69)
 
 ## Stony peaks copper, melted as dug (2.5% arsenic)
 - Input (wt%): CU 97.50, AS 2.50
 - Starts melting at 886 C, fully molten at 1052 C
 - Structure: FCC_A1 100% (CU 97.9, AS 2.1)
-  - solid solution 100% by weight: 66 HV (FCC_A1)
-- Hardness: 66 HV as made, 142 HV cold-hammered; working edge 142 HV -> provisional tier **stone**
-- Toughness index 1.0 (1 = tough like copper, 0 = shatters); density 8.89 g/cm3; colour rgb(194, 110, 70)
+  - solid solution 100% by weight: 54 HV (FCC_A1)
+- Hardness: 54 HV as made, 126 HV cold-hammered; working edge 126 HV -> provisional tier **stone**
+- Toughness index 1.0 (1 = tough like copper, 0 = shatters); density 8.93 g/cm3; colour rgb(194, 110, 70)
 
 ## Too much arsenic: copper with 12% arsenic
 - Input (wt%): CU 88.00, AS 12.00
 - Starts melting at 747 C, fully molten at 843 C
 - Structure: FCC_A1 71% (CU 95.5, AS 4.5) + CU3AS 29% (CU 75.0, AS 25.0)
-  - solid solution 71% by weight: 80 HV (FCC_A1)
+  - solid solution 71% by weight: 61 HV (FCC_A1)
   - compound 29% by weight: 300 HV (CU3AS)
-- Hardness: 161 HV as made, 219 HV cold-hammered; working edge 219 HV -> provisional tier **none (too brittle for a tool)**
-- Toughness index 0.29 (1 = tough like copper, 0 = shatters); density 8.74 g/cm3; colour rgb(187, 110, 74)
+- Hardness: 148 HV as made, 201 HV cold-hammered; working edge 201 HV -> provisional tier **none (too brittle for a tool)**
+- Toughness index 0.29 (1 = tough like copper, 0 = shatters); density 8.91 g/cm3; colour rgb(187, 110, 74)
 
 ## Clean windswept-hills iron + charcoal to 0.8% C, brine quench, tempered to straw
 - Input (wt%): FE 98.90, C 0.80, MN 0.30
 - Starts melting at 1387 C, fully molten at 1464 C
 - Structure: BCC_A2 100% (FE 99.7, MN 0.3)
-  - iron 100% by weight: 756 HV (carbon 0.79%, martensite 100%)
-- Hardness: 756 HV as made, 756 HV cold-hammered; working edge 756 HV -> provisional tier **diamond**
-- Toughness index 0.44 (1 = tough like copper, 0 = shatters); density 7.88 g/cm3; colour rgb(140, 140, 146)
+  - iron 100% by weight: 619 HV (carbon 0.79%, martensite 100%)
+- Hardness: 619 HV as made, 619 HV cold-hammered; working edge 619 HV -> provisional tier **diamond**
+- Toughness index 0.58 (1 = tough like copper, 0 = shatters); density 7.88 g/cm3; colour rgb(140, 140, 146)
 - Temper colour: straw
 
 ## Same steel, untempered
@@ -73,18 +73,18 @@ Provisional tiers use placeholder thresholds (stone 90 HV, iron 170 HV, diamond 
 - Input (wt%): FE 98.90, C 0.80, MN 0.30
 - Starts melting at 1387 C, fully molten at 1464 C
 - Structure: BCC_A2 100% (FE 99.7, MN 0.3)
-  - iron 100% by weight: 674 HV (carbon 0.79%, martensite 100%)
-- Hardness: 674 HV as made, 674 HV cold-hammered; working edge 674 HV -> provisional tier **diamond**
-- Toughness index 0.53 (1 = tough like copper, 0 = shatters); density 7.88 g/cm3; colour rgb(140, 140, 146)
+  - iron 100% by weight: 528 HV (carbon 0.79%, martensite 100%)
+- Hardness: 528 HV as made, 528 HV cold-hammered; working edge 528 HV -> provisional tier **iron**
+- Toughness index 0.67 (1 = tough like copper, 0 = shatters); density 7.88 g/cm3; colour rgb(140, 140, 146)
 - Temper colour: dark blue
 
 ## Bog iron (0.4% phosphorus) made into 0.5% C steel, water quench, temper 250 C
 - Input (wt%): FE 99.00, C 0.50, P 0.40, MN 0.10
 - Starts melting at 1417 C, fully molten at 1479 C
 - Structure: BCC_A2 100% (FE 99.9, MN 0.1)
-  - iron 100% by weight: 599 HV (carbon 0.50%, martensite 100%)
-- Hardness: 599 HV as made, 599 HV cold-hammered; working edge 599 HV -> provisional tier **none (too brittle for a tool)**
-- Toughness index 0.1 (1 = tough like copper, 0 = shatters); density 7.88 g/cm3; colour rgb(140, 140, 146)
+  - iron 100% by weight: 635 HV (carbon 0.50%, martensite 100%)
+- Hardness: 635 HV as made, 635 HV cold-hammered; working edge 635 HV -> provisional tier **none (too brittle for a tool)**
+- Toughness index 0.09 (1 = tough like copper, 0 = shatters); density 7.88 g/cm3; colour rgb(140, 140, 146)
 - Temper colour: dark straw
 - Flaws: cold short (phosphorus): brittle in the cold
 
@@ -92,20 +92,20 @@ Provisional tiers use placeholder thresholds (stone 90 HV, iron 170 HV, diamond 
 - Input (wt%): FE 99.12, C 0.60, MN 0.20, S 0.08
 - Starts melting at 1419 C, fully molten at 1480 C
 - Structure: BCC_A2 100% (FE 99.8, MN 0.2)
-  - iron 100% by weight: 681 HV (carbon 0.60%, martensite 100%)
-- Hardness: 681 HV as made, 681 HV cold-hammered; working edge 681 HV -> provisional tier **diamond**
-- Toughness index 0.52 (1 = tough like copper, 0 = shatters); density 7.88 g/cm3; colour rgb(140, 140, 146)
+  - iron 100% by weight: 665 HV (carbon 0.60%, martensite 100%)
+- Hardness: 665 HV as made, 665 HV cold-hammered; working edge 665 HV -> provisional tier **diamond**
+- Toughness index 0.53 (1 = tough like copper, 0 = shatters); density 7.88 g/cm3; colour rgb(140, 140, 146)
 - Temper colour: dark straw
 - Flaws: hot short (sulfur without enough manganese): cracks when forged hot
 
 ## Iron stretched with 2% copper
 - Input (wt%): FE 97.40, CU 2.00, C 0.60
 - Starts melting at 1425 C, fully molten at 1481 C
-- Structure: BCC_A2 99% (FE 99.7, CU 0.3) + FCC_A1 1% (CU 100.0)
-  - iron 98% by weight: 669 HV (carbon 0.61%, martensite 96%)
-  - solid solution 2% by weight: 45 HV (FCC_A1)
-- Hardness: 660 HV as made, 661 HV cold-hammered; working edge 660 HV -> provisional tier **diamond**
-- Toughness index 0.54 (1 = tough like copper, 0 = shatters); density 7.9 g/cm3; colour rgb(140, 139, 144)
+- Structure: BCC_A2 99% (FE 99.7, CU 0.3) + FCC_A1 1% (CU 99.9)
+  - iron 98% by weight: 648 HV (carbon 0.61%, martensite 96%)
+  - solid solution 2% by weight: 46 HV (FCC_A1)
+- Hardness: 639 HV as made, 640 HV cold-hammered; working edge 639 HV -> provisional tier **diamond**
+- Toughness index 0.56 (1 = tough like copper, 0 = shatters); density 7.9 g/cm3; colour rgb(140, 139, 144)
 - Temper colour: dark straw
 - Flaws: hot short (copper): surface cracks when forged hot
 
@@ -122,25 +122,25 @@ Provisional tiers use placeholder thresholds (stone 90 HV, iron 170 HV, diamond 
 - Input (wt%): FE 95.50, C 4.00, SI 0.50
 - Starts melting at 1150 C, fully molten at 1173 C
 - Structure: BCC_A2 100% (FE 99.0, SI 1.0)
-  - iron 100% by weight: 500 HV (carbon 3.85%, martensite 0%)
-- Hardness: 500 HV as made, 595 HV cold-hammered; working edge 595 HV -> provisional tier **none (too brittle for a tool)**
-- Toughness index 0.08 (1 = tough like copper, 0 = shatters); density 7.81 g/cm3; colour rgb(139, 139, 145)
+  - iron 100% by weight: 460 HV (carbon 3.85%, martensite 0%)
+- Hardness: 460 HV as made, 549 HV cold-hammered; working edge 549 HV -> provisional tier **none (too brittle for a tool)**
+- Toughness index 0.1 (1 = tough like copper, 0 = shatters); density 7.81 g/cm3; colour rgb(139, 139, 145)
 - Flaws: cast iron: cannot be forged, only cast
 
 ## Iron, gold and copper in equal weights
 - Input (wt%): CU 33.40, FE 33.30, AU 33.30
-- Starts melting at 966 C, fully molten at 1570 C
+- Starts melting at 969 C, fully molten at 1484 C
 - Structure: FCC_A1 54% (CU 75.6, AU 24.4) + BCC_A2 46% (FE 99.8, CU 0.2)
-  - solid solution 67% by weight: 126 HV (FCC_A1)
-  - iron 33% by weight: 92 HV (carbon 0.00%, martensite 0%)
-- Hardness: 133 HV as made, 211 HV cold-hammered; working edge 211 HV -> provisional tier **iron**
+  - solid solution 67% by weight: 127 HV (FCC_A1)
+  - iron 33% by weight: 103 HV (carbon 0.00%, martensite 0%)
+- Hardness: 136 HV as made, 215 HV cold-hammered; working edge 215 HV -> provisional tier **iron**
 - Toughness index 1.0 (1 = tough like copper, 0 = shatters); density 10.32 g/cm3; colour rgb(175, 134, 103)
 
 ## Nickel-rich badlands iron (5% Ni, like meteoric iron) as 0.6% C steel, oil quench, temper 250 C
 - Input (wt%): FE 94.30, NI 5.00, C 0.60, MN 0.10
 - Starts melting at 1426 C, fully molten at 1468 C
 - Structure: BCC_A2 100% (FE 95.1, NI 4.8, MN 0.1)
-  - iron 100% by weight: 715 HV (carbon 0.60%, martensite 100%)
-- Hardness: 715 HV as made, 715 HV cold-hammered; working edge 715 HV -> provisional tier **diamond**
-- Toughness index 0.48 (1 = tough like copper, 0 = shatters); density 7.92 g/cm3; colour rgb(141, 141, 146)
+  - iron 100% by weight: 698 HV (carbon 0.60%, martensite 100%)
+- Hardness: 698 HV as made, 698 HV cold-hammered; working edge 698 HV -> provisional tier **diamond**
+- Toughness index 0.5 (1 = tough like copper, 0 = shatters); density 7.92 g/cm3; colour rgb(141, 141, 146)
 - Temper colour: dark straw

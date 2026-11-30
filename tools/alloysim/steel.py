@@ -85,7 +85,7 @@ def martensite_fraction(wt, quench, thickness_in):
 
 def ferrite_hv(wt):
     # solid-solution strengthening of ferrite (Pickering-type coefficients converted to HV)
-    return (90 + 25 * _g(wt, "SI") + 10 * _g(wt, "MN") + 200 * _g(wt, "P") + 10 * _g(wt, "NI") +
+    return (100 + 25 * _g(wt, "SI") + 10 * _g(wt, "MN") + 200 * _g(wt, "P") + 10 * _g(wt, "NI") +
             5 * _g(wt, "CR") + 12 * _g(wt, "CU") + 15 * _g(wt, "V"))
 
 def martensite_hv(wt, cooling_c_per_h=1e5):
@@ -96,7 +96,7 @@ def martensite_hv(wt, cooling_c_per_h=1e5):
 
 def normalized_hv(wt, pearlite_hv=260):
     if _g(wt, "C") > critical_temps(wt)["Cmax"]:
-        return 200 if graphitic(wt) else 500  # grey vs white cast iron
+        return 200 if graphitic(wt) else 460  # grey vs white cast iron
     ph = equilibrium(wt, 20)
     return ph.get("ferrite", 0) * ferrite_hv(wt) + ph.get("pearlite", 0) * pearlite_hv + ph.get("cementite", 0) * 800
 
@@ -104,8 +104,11 @@ def tempered_hv(wt, hv_quenched, temper_c, hours=1.0):
     """Hollomon-Jaffe tempering parameter; Cr and V resist softening."""
     P = (temper_c + 273.15) * (20 + math.log10(max(hours, 1e-3))) / 1000
     resist = max(0.3, 1 - 0.15 * _g(wt, "CR") - 0.4 * _g(wt, "V"))
-    k = min(max((P - 8.0) / 10.0, 0.0), 1.0) * resist
-    return hv_quenched - 0.6 * hv_quenched * k
+    k = min(max((P - 9.0) / 9.0, 0.0), 1.0) * resist
+    # high-carbon martensite loses hardness fast at low temperatures (carbon leaves the lattice as
+    # fine carbides); fitted to 1095 at 205 and 260 C and 1080 at 315 C (handbook HRC, converted)
+    early = 0.22 * min(max((_g(wt, "C") - 0.5) / 0.3, 0.0), 1.0) * min(max((P - 7.5) / 2.0, 0.0), 1.0)
+    return hv_quenched * (1 - 0.6 * k - early)
 
 TEMPER_COLOURS = [(200, "faint straw"), (220, "straw"), (240, "dark straw"), (255, "brown"), (270, "purple"),
                   (290, "dark blue"), (310, "light blue"), (340, "grey")]

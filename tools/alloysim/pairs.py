@@ -22,30 +22,36 @@ ASSESSED_PICK = {
 
 # Hand-entered published assessments: {pair: {phase: [(A0,B0), (A1,B1), ...]}}
 LITERATURE = {
-    # Hayes, Lukas, Effenberg, Petzow (1986) Ag-Cu
-    "AG-CU": {"LIQUID": [(17384.37, -4.46438), (1660.74, -2.31516)],
-              "FCC_A1": [(34532.12, -9.11258), (-5996.40, 1.72545)]},
+    # Values checked against open TDB files (SSOL2 agcu.TDB, OpenCalphad COST507R, steel TDBs from the
+    # pycalphad/OpenCalphad example sets). Magnetic terms are not modelled.
+    # Ag-Cu: SGTE SSOL2 (agcu.TDB)
+    "AG-CU": {"LIQUID": [(17534.6, -4.45479), (2251.3, -2.6733), (492.7, 0.0)],
+              "FCC_A1": [(33819.1, -8.1236), (-5601.9, 1.32997)],
+              "BCC_A2": [(35000.0, -8.0)], "HCP_A3": [(35000.0, -8.0)]},
     # Hassam et al. Ag-Au (near-ideal, weakly negative)
     "AG-AU": {"LIQUID": [(-16402.0, 1.14)], "FCC_A1": [(-15599.0, 0.0)]},
-    # Chen & Jin (1995) Cu-Fe, rounded
-    "CU-FE": {"LIQUID": [(36088.0, -2.32968), (324.53, -0.0327), (10355.4, -3.60297)],
-              "FCC_A1": [(48232.5, -8.65575), (8954.6, 0.0)],
-              "BCC_A2": [(41033.0, -6.022)]},
-    # Fe-Ni (Dinsdale/Chart type assessment), liquid and fcc
-    "FE-NI": {"LIQUID": [(-18378.86, 6.03912), (9228.1, -3.54642)],
-              "FCC_A1": [(-12054.355, 3.27413), (11082.1315, -4.4507), (-725.805174, 0.0)]},
-    # Huang (1989) Fe-Mn
+    # Cu-Fe: Ansara & Jansson, COST507R
+    "CU-FE": {"LIQUID": [(36087.987, -2.3296885), (324.52964, -0.032700618), (10355.386, -3.6029763)],
+              "FCC_A1": [(48232.565, -8.6095425), (8861.8816, -5.2897513)],
+              "BCC_A2": [(39257.976, -4.1498304)]},
+    # Fe-Ni: liquid Lee (1993); fcc and bcc from the open steel TDB (chemical part only)
+    "FE-NI": {"LIQUID": [(-16911.0, 5.1622), (10180.0, -4.146656)],
+              "FCC_A1": [(-12054.355, 3.27413), (11082.1315, -4.45077), (-725.805174, 0.0)],
+              "BCC_A2": [(-956.63, -1.28726), (1789.03, -1.92912)]},
+    # Fe-Mn: Huang (1989)
     "FE-MN": {"LIQUID": [(-3950.0, 0.489), (1145.0, 0.0)],
               "FCC_A1": [(-7762.0, 3.865), (-259.0, 0.0)],
-              "BCC_A2": [(-2759.0, 1.237)]},
-    # Fe-Si: fcc from Lacaze & Sundman (1991); bcc and liquid FITTED here so the gamma loop closes
-    # near 4 to 5 at% Si at 1150 C and Fe-15at%Si stays solid to about 1380 C. Ordering (B2/D03) not modelled.
-    "FE-SI": {"LIQUID": [(-115000.0, 41.116)], "FCC_A1": [(-125247.7, 41.116)], "BCC_A2": [(-121600.0, 41.116)]},
-    # Cu-As: FITTED (with the Cu3As compound in elements.py) to As solubility in Cu of about 7 at% at
-    # 685 C and Cu3As melting near 830 C. The eutectic is not reproduced.
+              "BCC_A2": [(-2759.0, 1.237)],
+              "HCP_A3": [(-5582.0, 3.865), (273.0, 0.0)]},
+    # Fe-Si: Lacaze & Sundman (1991); bcc is the disordered part only (B2/D03 ordering not modelled)
+    "FE-SI": {"LIQUID": [(-164434.6, 41.9773), (0.0, -21.523), (-18821.542, 22.07), (9695.8, 0.0)],
+              "FCC_A1": [(-125248.0, 41.116), (-142707.6, 0.0), (89907.3, 0.0)],
+              "BCC_A2": [(-153141.0, 46.48), (-92352.0, 0.0), (62240.0, 0.0)]},
+    # Cu-As: FITTED (with the Cu3As compound in elements.py) to As solubility in Cu of 6.8 at% at
+    # 685 C and Cu3As melting congruently at 827 C. No open assessment found. The eutectic is not reproduced.
     "AS-CU": {"LIQUID": [(-25000.0, 0.0), (50000.0, 0.0)], "FCC_A1": [(-54000.0, 0.0)]},
-    # Mey (1992) Cu-Ni liquid (solids come from COST507)
-    "CU-NI": {"LIQUID": [(12048.61, 1.29963), (-1861.61, 0.94201)]},
+    # Cu-Ni liquid: Mey (1992), as in COST507R (solids come from COST507)
+    "CU-NI": {"LIQUID": [(12048.61, 1.29893), (-1861.61, 0.94201)]},
 }
 
 

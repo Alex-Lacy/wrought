@@ -24,11 +24,13 @@ COMPOUND_HV = {"CU3AS": 300}
 COLOUR = {"FE": (140, 140, 146), "CU": (196, 110, 70), "AU": (240, 190, 60), "AG": (226, 226, 222),
           "NI": (170, 165, 150), "MN": (160, 160, 160), "CR": (190, 195, 200), "V": (175, 175, 180),
           "TI": (150, 145, 140), "SI": (120, 120, 130), "AS": (110, 110, 110)}
-# Labusch-type solid-solution strengthening constant, calibrated on ONE alloy (Au-Cu 50 at%,
-# disordered, about 140 HV annealed). Every other non-ferrous alloy is a prediction.
-K_SS = 1040.0
-# effective atomic volume of As when dissolved in a metal (its free-element volume is for a covalent solid)
-SOLUTE_VOLUME = {"AS": 10.0, "SI": 9.0}
+# Labusch-type solid-solution strengthening. K_SS is calibrated on Au-Cu 50 at% (disordered, about
+# 140 HV annealed) and BETA_MOD (weight of modulus misfit) on cupronickel 70/30 (about 85 HV).
+K_SS = 850.0
+BETA_MOD = 0.5
+# effective atomic volume of As and Si when dissolved in a metal (their free-element volumes are for
+# covalent solids). As is fitted to Lechtman's 53 HV for copper with 2% arsenic.
+SOLUTE_VOLUME = {"AS": 8.6, "SI": 9.0}
 
 _systems = {}
 
@@ -51,14 +53,24 @@ def mole_to_wt(x):
 def _vol(e):
     return SOLUTE_VOLUME.get(e, ELASTIC[e][0])
 
+def _misfit(a, b):
+    """Combined size and shear-modulus misfit (Fleischer/Labusch form). Covalent dross elements
+    (As, Si) get size misfit only, since their free-element modulus means nothing in a metal."""
+    d = 2 * abs(_vol(a) - _vol(b)) / (_vol(a) + _vol(b))
+    if a in SOLUTE_VOLUME or b in SOLUTE_VOLUME:
+        return d
+    ga, gb = ELASTIC[a][2], ELASTIC[b][2]
+    eta = 2 * abs(ga - gb) / (ga + gb)
+    eta = eta / (1 + 0.5 * eta)
+    return math.sqrt(d * d + (BETA_MOD * eta) ** 2)
+
 def ss_hardness(y):
     """Annealed hardness of a solid solution with mole fractions y."""
     hv = sum(y[e] * ANNEALED_HV[e] for e in y)
     els = [e for e in y if y[e] > 1e-4]
     for i, a in enumerate(els):
         for b in els[i + 1:]:
-            d = 2 * abs(_vol(a) - _vol(b)) / (_vol(a) + _vol(b))
-            hv += K_SS * d ** (4 / 3) * (y[a] * y[b]) ** (2 / 3)
+            hv += K_SS * _misfit(a, b) ** (4 / 3) * (y[a] * y[b]) ** (2 / 3)
     return hv
 
 def work_hardened(hv):

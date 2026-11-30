@@ -53,19 +53,21 @@ Phase agreement with full CALPHAD Fe-C: 42 of 42 points
 | Eutectic temperature | 1148 C | 1148 C |
 | A3 of 0.4% C steel | 789 C | about 790 to 800 C |
 
-Hardness vs handbook: 12 of 12 in range
+Hardness vs handbook: 14 of 14 in range
 
 | Steel | Model HV | Handbook HV | |
 |---|---|---|---|
-| Wrought/low-carbon iron 0.05% C, normalized | 97 | 90 to 110 | pass |
-| 1020 steel, normalized | 136 | 130 to 150 | pass |
-| 1045 steel, normalized | 197 | 170 to 220 | pass |
+| Wrought/low-carbon iron 0.05% C, normalized | 106 | 100 to 150 | pass |
+| 1020 steel, normalized | 143 | 130 to 150 | pass |
+| 1045 steel, normalized | 201 | 170 to 220 | pass |
 | 1045 steel, water quenched | 667 | 580 to 700 | pass |
-| 1045 steel, quenched + tempered 400 C | 448 | 400 to 480 | pass |
-| 1045 steel, quenched + tempered 600 C | 288 | 250 to 320 | pass |
+| 1045 steel, quenched + tempered 400 C | 468 | 390 to 485 | pass |
+| 1045 steel, quenched + tempered 600 C | 291 | 265 to 345 | pass |
 | 1095 steel, normalized | 279 | 270 to 320 | pass |
-| 1095 steel, water quenched | 887 | 800 to 940 | pass |
-| 1095 steel, quenched + tempered 200 C | 809 | 700 to 830 | pass |
+| 1095 steel, water quenched | 887 | 820 to 940 | pass |
+| 1095 steel, quenched + tempered 205 C | 659 | 610 to 690 | pass |
+| 1095 steel, quenched + tempered 260 C | 594 | 590 to 670 | pass |
+| 1080 steel, quenched + tempered 315 C | 511 | 480 to 550 | pass |
 | 1045 steel, oil quench, thick 2 in section | 303 | 250 to 400 | pass |
-| Grey cast iron 3.4% C 2.2% Si | 200 | 160 to 260 | pass |
-| White cast iron 3.0% C 0.6% Si | 500 | 400 to 600 | pass |
+| Grey cast iron 3.4% C 2.2% Si | 200 | 125 to 280 | pass |
+| White cast iron 3.0% C 0.6% Si | 460 | 440 to 480 | pass |

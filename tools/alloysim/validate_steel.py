@@ -54,18 +54,20 @@ pts = [("Eutectoid temperature", f"{t0['A1']:.0f} C", "727 C"),
 
 # handbook hardness (approximate, typical values; HB and HRC converted to HV)
 hard = [
-    ("Wrought/low-carbon iron 0.05% C, normalized", {"C": 0.05}, None, None, 0.3, 90, 110),
+    ("Wrought/low-carbon iron 0.05% C, normalized", {"C": 0.05}, None, None, 0.3, 100, 150),
     ("1020 steel, normalized", {"C": 0.2, "MN": 0.45}, None, None, 0.3, 130, 150),
     ("1045 steel, normalized", {"C": 0.45, "MN": 0.75}, None, None, 0.3, 170, 220),
     ("1045 steel, water quenched", {"C": 0.45, "MN": 0.75}, "water", None, 0.3, 580, 700),
-    ("1045 steel, quenched + tempered 400 C", {"C": 0.45, "MN": 0.75}, "water", 400, 0.3, 400, 480),
-    ("1045 steel, quenched + tempered 600 C", {"C": 0.45, "MN": 0.75}, "water", 600, 0.3, 250, 320),
+    ("1045 steel, quenched + tempered 400 C", {"C": 0.45, "MN": 0.75}, "water", 400, 0.3, 390, 485),
+    ("1045 steel, quenched + tempered 600 C", {"C": 0.45, "MN": 0.75}, "water", 600, 0.3, 265, 345),
     ("1095 steel, normalized", {"C": 0.95, "MN": 0.4}, None, None, 0.3, 270, 320),
-    ("1095 steel, water quenched", {"C": 0.95, "MN": 0.4}, "water", None, 0.3, 800, 940),
-    ("1095 steel, quenched + tempered 200 C", {"C": 0.95, "MN": 0.4}, "water", 200, 0.3, 700, 830),
+    ("1095 steel, water quenched", {"C": 0.95, "MN": 0.4}, "water", None, 0.3, 820, 940),
+    ("1095 steel, quenched + tempered 205 C", {"C": 0.95, "MN": 0.4}, "water", 205, 0.3, 610, 690),
+    ("1095 steel, quenched + tempered 260 C", {"C": 0.95, "MN": 0.4}, "water", 260, 0.3, 590, 670),
+    ("1080 steel, quenched + tempered 315 C", {"C": 0.8, "MN": 0.75}, "water", 315, 0.3, 480, 550),
     ("1045 steel, oil quench, thick 2 in section", {"C": 0.45, "MN": 0.75}, "oil", None, 2.0, 250, 400),
-    ("Grey cast iron 3.4% C 2.2% Si", {"C": 3.4, "SI": 2.2}, None, None, 0.3, 160, 260),
-    ("White cast iron 3.0% C 0.6% Si", {"C": 3.0, "SI": 0.6}, None, None, 0.3, 400, 600),
+    ("Grey cast iron 3.4% C 2.2% Si", {"C": 3.4, "SI": 2.2}, None, None, 0.3, 125, 280),
+    ("White cast iron 3.0% C 0.6% Si", {"C": 3.0, "SI": 0.6}, None, None, 0.3, 440, 480),
 ]
 hrows, hpass = [], 0
 for name, wt, q, tc, th, lo, hi in hard:

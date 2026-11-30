@@ -26,9 +26,10 @@ Values are weight percents. Quench media: `brine`, `water`, `oil`, `air`, and pl
 2. **Pair data** (`pairs.py`). Each element pair uses, in order of trust:
    - **assessed:** open CALPHAD databases bundled with pycalphad (gold-copper, iron-chromium,
      iron-titanium, chromium-nickel, copper-nickel solids, and others);
-   - **literature:** published assessments typed in by hand (silver-copper, silver-gold,
-     copper-iron, iron-nickel, iron-manganese);
-   - **fitted:** two pairs fitted to known diagram points (iron-silicon, copper-arsenic);
+   - **literature:** published assessments checked against open TDB files (silver-copper from SSOL2,
+     copper-iron from COST507R, iron-nickel, iron-manganese, iron-silicon from Lacaze and Sundman,
+     silver-gold);
+   - **fitted:** copper-arsenic only, fitted to known diagram points (no open assessment exists);
    - **estimate:** the Miedema model plus an elastic size-mismatch term, for everything else.
 
    Pure-element energies are the SGTE unary data from those databases. Silver and arsenic use small
@@ -45,7 +46,8 @@ Values are weight percents. Quench media: `brine`, `water`, `oil`, `air`, and pl
    - hot shortness (sulfur, copper), cold shortness (phosphorus) and high-silicon brittleness.
 4. **Properties** (`alloy.py`). Non-iron solid solutions use Labusch-type solid-solution strengthening.
    Size misfit is why gold-copper is hard and gold-silver (electrum) is soft. That rule has one
-   constant, calibrated on gold-copper 50 at%. Phases combine by weight fraction, and a large brittle
+   Size and shear-modulus misfit both count; the two constants are calibrated on gold-copper 50 at% and
+   cupronickel 70/30. Phases combine by weight fraction, and a large brittle
    share makes the whole piece brittle.
 
 Speed: one six-element equilibrium takes about 0.2 to 0.5 s in plain Python with several restarts.
@@ -56,10 +58,10 @@ result, so it should take milliseconds.
 
 | Check | Result | File |
 |---|---|---|
-| Phase diagram facts (melting points, iron allotropes, eutectics, solubilities, immiscibility, austenite and ferrite stabilisers) | 32 of 32 pass; 2 of them were used for fitting | `results/phase_checks.md` |
+| Phase diagram facts (melting points, iron allotropes, eutectics, solubilities, immiscibility, austenite and ferrite stabilisers) | 32 of 32 pass; 1 was used for fitting | `results/phase_checks.md` |
 | Iron-carbon phases vs full CALPHAD calculation with the open Fe-C database | 42 of 42 points agree | `results/steel_checks.md` |
-| Steel hardness vs handbook (normalized, quenched, tempered, cast irons) | 12 of 12 in range; 3 constants were tuned on this set | `results/steel_checks.md` |
-| Whole pipeline vs real alloys (copper, gold, silver, 18k gold, electrum, sterling, cupronickel, arsenical copper, steels, cast iron) | 13 of 14 in range; cupronickel predicts 65 HV vs 75 to 95 real | `results/alloy_checks.md` |
+| Steel hardness vs handbook (normalized, quenched, tempered, cast irons) | 14 of 14 in range; 4 constants were tuned on this set | `results/steel_checks.md` |
+| Whole pipeline vs real alloys (copper, gold, silver, 18k gold, electrum, sterling, cupronickel, arsenical copper, steels, cast iron) | 14 of 14 in range; 5 rows were used for calibration | `results/alloy_checks.md` |
 | Wrought examples (regional ores, mistakes, stretched iron) | see file | `results/examples.md` |
 
 ## Known limits
@@ -69,14 +71,14 @@ result, so it should take milliseconds.
   are not modelled. Only Cu3As is. This matters for titanium and high-alloy mixes.
 - **Estimated pairs are rough.** Miedema estimates are known to be good to tens of kJ, so pairs like
   gold-iron or silver-titanium should be treated as placeholders until checked.
-- **Some numbers come from memory.** Hand-entered literature parameters and handbook ranges were typed
-  from memory. Each one is exercised by a check, but the checks use the same memory for the real values.
-- **Cupronickel is too soft.** Solid-solution strengthening uses size misfit only, with no modulus
-  misfit, so it under-predicts this alloy.
-- **Some fits are approximate.** The Cu-As eutectic is not reproduced. Fe dissolved in Cu comes out
-  low (1.9 at% vs 3 to 4).
-- **Steel model limits.** Bainite, retained austenite and grain size are only approximated, and the
-  300 C temper on high-carbon steel reads about 15% hard.
+- **Sources.** Pair parameters and hardness targets are now checked against open sources, listed in
+  `docs/wiki/Sources.md`. Cu in austenite (7 to 9 at% near 1092 C) is still from memory.
+- **Magnetism is missing.** Magnetic terms for iron are not modelled, so the iron-silicon gamma loop
+  closes near 3 at% Si instead of about 4.
+- **Some fits are approximate.** The Cu-As eutectic is not reproduced. No hardness data was found for
+  electrum, shakudo, tumbaga or cold-worked arsenical copper.
+- **Steel model limits.** Bainite, retained austenite and grain size are only approximated. The fast
+  early drop when tempering high-carbon steel is a fitted term.
 - **Tiers are placeholders.** The tier thresholds (stone 90 HV, iron 170 HV, diamond 550 HV) are
   placeholders for design step 11.
 
