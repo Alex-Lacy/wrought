@@ -35,24 +35,15 @@ ALLOYS = [
     ("White cast iron", "Cast iron", {"FE": 96.4, "C": 3.0, "SI": 0.6}, None, "Too much carbon, little sand.", "Very hard but shatters."),
 ]
 
-VANILLA = """
-## Vanilla tool materials, real hardness
-
-Rough real-world values, for comparing against the list above. They show why the game tiers can't
-simply be real hardness: diamond is ten times harder than any steel.
-
-| Vanilla material | Real material | Real HV (approx.) | Vanilla mining level | Vanilla durability |
-|---|---|---|---|---|
-| Wood | Hardwood | 3 to 7 (Brinell) | wood | 59 |
-| Gold | Pure gold, hammered | 25 to 85 | wood | 32 |
-| Stone | Flint or chert edge (mostly quartz) | about 1,000 to 1,200 | stone | 131 |
-| Iron | Wrought iron to hardened steel | 100 to 800 | iron | 250 |
-| Diamond | Diamond | about 7,000 to 10,000 | diamond | 1561 |
-| Netherite | Fictional | none | diamond | 2031 |
-
-Stone is the odd one: real flint is far harder than steel, but it is brittle and can't be resharpened
-or hammered, which is why metal replaced it. Its toughness, not its hardness, is the limit.
-"""
+# Vanilla tool materials as comparison rows: (name, real material, HV shown, HV for sorting, mining level, durability)
+VANILLA = [
+    ("Wood", "hardwood", "about 5", 5, "wood", 59),
+    ("Gold", "pure gold", "25 to 85", 85, "wood", 32),
+    ("Iron", "wrought iron to hardened steel", "100 to 800", 300, "iron", 250),
+    ("Stone", "flint or chert (mostly quartz)", "1,000 to 1,200", 1100, "stone", 131),
+    ("Diamond", "diamond", "7,000 to 10,000", 8500, "diamond", 1561),
+    ("Netherite", "fictional", "none", 99999, "diamond", 2031),
+]
 
 def row(name, fam, wt, best, how, note):
     base = alloy.analyse(wt)
@@ -77,6 +68,8 @@ def row(name, fam, wt, best, how, note):
                 how=how, note=(note + (" Flaw: " + flaws if flaws else "")).strip(), melt=base["melting"])
 
 rows = [row(*a) for a in ALLOYS]
+table = [(r["top"], 0, r) for r in rows] + [(v[3], 1, v) for v in VANILLA]
+table.sort(key=lambda t: (t[0], t[1]))
 rows.sort(key=lambda r: r["top"])
 with open(OUT, "w") as fh:
     fh.write("# Alloys by hardness\n\n")
@@ -86,15 +79,22 @@ with open(OUT, "w") as fh:
              "(stone 90, iron 170, diamond 550 HV) until the balance pass. Names are guidebook names only; in game a metal "
              "is just its mix.\n\n")
     fh.write("Sorted by best hardness, softest first.\n\n")
-    fh.write("| Alloy | Mix (wt%) | As made | Best | Best treatment | Toughness | Tier (placeholder) | Melts (C) |\n|---|---|---|---|---|---|---|---|\n")
-    for r in rows:
+    fh.write("Rows in italics are vanilla tool materials, with the real hardness of what they stand for and "
+             "their vanilla mining level and durability. They show why tiers can't simply copy real hardness: "
+             "diamond is ten times harder than any steel, and flint is harder than steel too, but brittle and "
+             "impossible to resharpen or hammer, which is why metal replaced it.\n\n")
+    fh.write("| Alloy | Mix (wt%) | As made (HV) | Best (HV) | Best treatment | Toughness | Tier (placeholder) | Melts (C) |\n|---|---|---|---|---|---|---|---|\n")
+    for _, vanilla, r in table:
+        if vanilla:
+            n, real, hv, _, lvl, dur = r
+            fh.write(f"| *Vanilla {n.lower()}* | *{real}* | | *{hv}* | *vanilla durability {dur}* | | *{lvl}* | |\n")
+            continue
         m = f"{r['melt'][0]} to {r['melt'][1]}" if r["melt"][0] else "?"
         fh.write(f"| {r['name']} | {r['comp']} | {r['as_made']} | {r['top']} | {r['treat']} | {r['tough']:.2f} | {r['tier']} | {m} |\n")
     fh.write("\n## How to make each, and notes\n\n")
     for r in rows:
         fh.write(f"- **{r['name']}** ({r['fam']}): {r['how']} {r['note']}\n")
     fh.write("\nToughness: 1.0 is tough like copper, under 0.3 is too brittle for a tool.\n")
-    fh.write(VANILLA)
 print(OUT)
 for r in rows:
     print(f"{r['top']:5} {r['as_made']:5} {r['tier']:12} {r['name']}")
