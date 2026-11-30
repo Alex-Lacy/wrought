@@ -59,3 +59,20 @@ Sorted by best hardness, softest first.
 - **Crucible (wootz-type) steel** (Steel): High-carbon steel from a sealed crucible. Very hard edge; brittle unless worked carefully.
 
 Toughness: 1.0 is tough like copper, under 0.3 is too brittle for a tool.
+
+## Vanilla tool materials, real hardness
+
+Rough real-world values, for comparing against the list above. They show why the game tiers can't
+simply be real hardness: diamond is ten times harder than any steel.
+
+| Vanilla material | Real material | Real HV (approx.) | Vanilla mining level | Vanilla durability |
+|---|---|---|---|---|
+| Wood | Hardwood | 3 to 7 (Brinell) | wood | 59 |
+| Gold | Pure gold, hammered | 25 to 85 | wood | 32 |
+| Stone | Flint or chert edge (mostly quartz) | about 1,000 to 1,200 | stone | 131 |
+| Iron | Wrought iron to hardened steel | 100 to 800 | iron | 250 |
+| Diamond | Diamond | about 7,000 to 10,000 | diamond | 1561 |
+| Netherite | Fictional | none | diamond | 2031 |
+
+Stone is the odd one: real flint is far harder than steel, but it is brittle and can't be resharpened
+or hammered, which is why metal replaced it. Its toughness, not its hardness, is the limit.
