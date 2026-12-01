@@ -13,48 +13,66 @@ import net.minecraft.world.item.Items;
  * number of slots by its size (2 for a 3 or 6 ingot head, 3 for 9, 4 for 18); they are kept on the head ({@code wrought:inlays})
  * and go with it onto the tool. Effects apply while the tool is in the main hand.
  *
- * <p>An inlay is set at the vanilla anvil's menu (finished tool on the left, inlay on the right) and chipped out,
- * and lost, at the vanilla grindstone's menu.
+ * <p>Inlays are set at the setting bench ({@link SettingMenu}), each in the slot the player picks, and come out only
+ * under a punch there, one at a time, destroyed. A nether star (Subaru) takes a head slot and opens two floating ones.
  */
 public final class Inlays {
     private Inlays() {}
 
+    /** The sheet's "Sphere/strip" column: a strip along the edge or blade, or a set jewel. */
+    public enum Style { STRIP, SPHERE }
+
+    /** Head slots a tool can have at most, floating slots each star opens, and every position there is. */
+    public static final int HEAD_SLOTS = 4, PER_STAR = 2, POSITIONS = HEAD_SLOTS + HEAD_SLOTS * PER_STAR;
+
     public enum Inlay {
         /** Swift sneak: sneaking is nearly as fast as walking. */
-        ECHO_SHARD("echo shard", "swift sneak", Items.ECHO_SHARD),
+        ECHO_SHARD("echo shard", "swift sneak", Style.STRIP, 0x0E3B43, 0x29DFEB, Items.ECHO_SHARD),
         /** A slight damage bonus (+1). */
-        NETHER_QUARTZ("nether quartz", "+1 damage", Items.QUARTZ),
+        NETHER_QUARTZ("nether quartz", "+1 damage", Style.STRIP, 0xEDE6DC, 0xC9B8A6, Items.QUARTZ),
         /** No mining slowdown underwater, and impaling: 2.5 more damage to creatures of the sea. */
-        PRISMARINE_CRYSTALS("prismarine crystals", "digs underwater as fast as on land; impaling", Items.PRISMARINE_CRYSTALS),
+        PRISMARINE_CRYSTALS("prismarine crystals", "digs underwater as fast as on land; impaling", Style.STRIP, 0x8FD3C3, 0xD9F7EE, Items.PRISMARINE_CRYSTALS),
         /** One mining level higher, and a flat 250 uses that doesn't depend on the metal. */
-        DIAMOND("diamond", "mines a level higher, +250 uses", Items.DIAMOND),
+        DIAMOND("diamond", "mines a level higher, +250 uses", Style.SPHERE, 0x4AEDD9, 0xFFFFFF, Items.DIAMOND),
         /** A chance of wither on a hit. */
-        WITHER_ROSE("wither rose", "hits may wither", Items.WITHER_ROSE),
+        WITHER_ROSE("wither rose", "hits may wither", Style.SPHERE, 0x1A1A1A, 0x6B0F1A, Items.WITHER_ROSE),
         /** Fire aspect. */
-        BLAZE_ROD("blaze rod", "fire aspect", Items.BLAZE_ROD),
+        BLAZE_ROD("blaze rod", "fire aspect", Style.STRIP, 0xFFB627, 0xFF6B1A, Items.BLAZE_ROD),
         /** Poison on a hit. */
-        SPIDER_EYE("spider eye", "hits poison", Items.SPIDER_EYE, Items.FERMENTED_SPIDER_EYE),
+        SPIDER_EYE("spider eye", "hits poison", Style.SPHERE, 0xB2242E, 0xF05A64, Items.SPIDER_EYE, Items.FERMENTED_SPIDER_EYE),
         /** A moderate damage bonus (+2) at the cost of a fifth of the tool's life. */
-        FLINT("flint", "+2 damage, wears a fifth faster", Items.FLINT),
+        FLINT("flint", "+2 damage, wears a fifth faster", Style.STRIP, 0x3B3B3F, 0x6E6E73, Items.FLINT),
         /** Flat armour pierce, as Breach. */
-        POINTED_DRIPSTONE("pointed dripstone", "pierces armour", Items.POINTED_DRIPSTONE),
+        POINTED_DRIPSTONE("pointed dripstone", "pierces armour", Style.STRIP, 0x8B6B4A, 0xB89670, Items.POINTED_DRIPSTONE),
         /** The tool can't be destroyed by fire, lava or explosions. */
-        OBSIDIAN("obsidian", "the tool survives fire, lava and explosions", Items.OBSIDIAN),
+        OBSIDIAN("obsidian", "the tool survives fire, lava and explosions", Style.STRIP, 0x14101F, 0x4A3A6B, Items.OBSIDIAN),
         /** Monsters killed with it sometimes drop an emerald. */
-        EMERALD("emerald", "monsters may drop an emerald", Items.EMERALD),
+        EMERALD("emerald", "monsters may drop an emerald", Style.SPHERE, 0x17DD62, 0x0B8A3A, Items.EMERALD),
         /** A little of each blow comes back as health, and a burst on a kill. */
-        SCULK_CATALYST("sculk catalyst", "lifesteal, more on a kill", Items.SCULK_CATALYST),
+        SCULK_CATALYST("sculk catalyst", "lifesteal, more on a kill", Style.SPHERE, 0xE8E4D0, 0x18C9D8, Items.SCULK_CATALYST),
         /** Chimes when ore or crystal is within three blocks. */
-        AMETHYST_SHARD("amethyst shard", "chimes near ore and crystal", Items.AMETHYST_SHARD),
+        AMETHYST_SHARD("amethyst shard", "chimes near ore and crystal", Style.SPHERE, 0x9A5CC6, 0xD7B3F5, Items.AMETHYST_SHARD),
         /** Whatever it hits blinks away. */
-        ENDER_PEARL("ender pearl", "what it hits blinks away", Items.ENDER_PEARL);
+        ENDER_PEARL("ender pearl", "what it hits blinks away", Style.SPHERE, 0x0D3D35, 0x2FD1A9, Items.ENDER_PEARL),
+        /** Subaru: takes a head slot and opens two floating slots, which orbit the head like stars. Several may be set, one per head slot. */
+        NETHER_STAR("nether star", "Subaru: two floating slots", Style.SPHERE, 0xFFFFFF, 0xE8F0FF, Items.NETHER_STAR);
 
         public final String label, effect;
+        /**
+         * How it shows on the tool, from the ideas sheet's Sphere/strip and Color columns: its shape in a head slot, its
+         * main colour and its accent. In a floating slot every inlay is a glowing orb of its main colour. Nothing draws
+         * these yet; they are here for the visual pass.
+         */
+        public final Style style;
+        public final int colour, accent;
         private final Item[] items;
 
-        Inlay(String label, String effect, Item... items) {
+        Inlay(String label, String effect, Style style, int colour, int accent, Item... items) {
             this.label = label;
             this.effect = effect;
+            this.style = style;
+            this.colour = colour;
+            this.accent = accent;
             this.items = items;
         }
 
@@ -83,11 +101,31 @@ public final class Inlays {
         return type.ingots >= 18 ? 4 : type.ingots >= 9 ? 3 : 2;
     }
 
+    /** What is in each position: head slots 0 to 3, then the two floating slots of the star in head slot 0, of slot 1, and so on. Null where empty. */
+    public static Inlay[] positions(ItemStack piece) {
+        Inlay[] out = new Inlay[POSITIONS];
+        List<String> ids = piece.getOrDefault(Forge.INLAYS.get(), List.<String>of());
+        for (int p = 0; p < Math.min(ids.size(), POSITIONS); p++)
+            for (Inlay i : Inlay.values()) if (i.id().equals(ids.get(p))) out[p] = i;
+        return out;
+    }
+
+    private static void store(ItemStack piece, Inlay[] positions) {
+        int last = POSITIONS;
+        while (last > 0 && positions[last - 1] == null) last--;
+        if (last == 0) {
+            piece.remove(Forge.INLAYS.get());
+            return;
+        }
+        List<String> ids = new ArrayList<>();
+        for (int p = 0; p < last; p++) ids.add(positions[p] == null ? "" : positions[p].id());
+        piece.set(Forge.INLAYS.get(), List.copyOf(ids));
+    }
+
     /** The inlays set in a head or tool. */
     public static List<Inlay> of(ItemStack piece) {
         List<Inlay> out = new ArrayList<>();
-        for (String id : piece.getOrDefault(Forge.INLAYS.get(), List.<String>of()))
-            for (Inlay i : Inlay.values()) if (i.id().equals(id)) out.add(i);
+        for (Inlay i : positions(piece)) if (i != null) out.add(i);
         return out;
     }
 
@@ -101,45 +139,77 @@ public final class Inlays {
         return piece.getItem() instanceof PartItem part ? part.type() : null;
     }
 
-    /** Sets an inlay into a head or a finished tool's head, if it has a free slot. */
-    public static boolean fit(ItemStack piece, Inlay inlay) {
+    /** The head slot whose star opens floating position {@code position}. */
+    public static int starOf(int position) {
+        return (position - HEAD_SLOTS) / PER_STAR;
+    }
+
+    /** Whether the piece has this position at all: a head slot its size gives, or a floating slot under a star. */
+    public static boolean usable(ItemStack piece, int position) {
         ToolType type = typeOf(piece);
-        if (type == null) return false;
-        List<String> now = new ArrayList<>(piece.getOrDefault(Forge.INLAYS.get(), List.<String>of()));
-        if (now.size() >= slots(type) || now.contains(inlay.id())) return false; // one of each: most are one-off abilities
-        now.add(inlay.id());
-        piece.set(Forge.INLAYS.get(), List.copyOf(now));
+        if (type == null || position < 0 || position >= POSITIONS) return false;
+        if (position < HEAD_SLOTS) return position < slots(type);
+        return starOf(position) < slots(type) && positions(piece)[starOf(position)] == Inlay.NETHER_STAR;
+    }
+
+    /** Free positions: head slots, and floating slots under the stars already set. */
+    public static int free(ItemStack piece) {
+        Inlay[] now = positions(piece);
+        int free = 0;
+        for (int p = 0; p < POSITIONS; p++) if (now[p] == null && usable(piece, p)) free++;
+        return free;
+    }
+
+    /**
+     * Whether {@code inlay} may go in {@code position}: the position exists and is empty; a star takes a head slot
+     * (floating slots hold no stars); anything else goes in a tool only once, since most are one-off abilities.
+     */
+    public static boolean canSet(ItemStack piece, int position, Inlay inlay) {
+        if (!usable(piece, position) || positions(piece)[position] != null) return false;
+        return inlay == Inlay.NETHER_STAR ? position < HEAD_SLOTS : count(piece, inlay) == 0;
+    }
+
+    /** Sets an inlay in a chosen position of a head or a finished tool's head. */
+    public static boolean set(ItemStack piece, int position, Inlay inlay) {
+        if (!canSet(piece, position, inlay)) return false;
+        Inlay[] now = positions(piece);
+        now[position] = inlay;
+        store(piece, now);
         refresh(piece);
         return true;
     }
 
+    /** Punches one inlay out; it is destroyed. A star takes whatever floats under it along. Returns what was removed. */
+    public static List<Inlay> remove(ItemStack piece, int position) {
+        Inlay[] now = positions(piece);
+        List<Inlay> gone = new ArrayList<>();
+        if (position < 0 || position >= POSITIONS || now[position] == null) return gone;
+        gone.add(now[position]);
+        if (now[position] == Inlay.NETHER_STAR)
+            for (int f = HEAD_SLOTS + position * PER_STAR; f < HEAD_SLOTS + (position + 1) * PER_STAR; f++) {
+                if (now[f] != null) gone.add(now[f]);
+                now[f] = null;
+            }
+        now[position] = null;
+        store(piece, now);
+        refresh(piece);
+        return gone;
+    }
+
+    /** Sets an inlay in the first position that takes it. */
+    public static boolean fit(ItemStack piece, Inlay inlay) {
+        for (int p = 0; p < POSITIONS; p++) if (canSet(piece, p, inlay)) return set(piece, p, inlay);
+        return false;
+    }
+
     /** Works a finished tool's stats out again after its inlays change. */
-    private static void refresh(ItemStack piece) {
+    static void refresh(ItemStack piece) {
         Metal m = piece.get(Forge.METAL.get());
         if (piece.getItem() instanceof ForgedToolItem tool && m != null) {
             Heat heat = piece.get(Forge.HEAT.get());
             Forge.finishTool(piece, tool.type(), m, piece.getOrDefault(Forge.HANDLE.get(), "oak"), null);
             if (heat != null) piece.set(Forge.HEAT.get(), heat);
         }
-    }
-
-    /**
-     * The anvil's menu sets an inlay: the finished tool on the left, the inlay on the right. It takes one of the inlay,
-     * fills the next free slot in the head, costs one level (the least the anvil allows) and doesn't add to the tool's
-     * prior-work penalty.
-     */
-    public static void onAnvilUpdate(net.neoforged.neoforge.event.AnvilUpdateEvent event) {
-        ItemStack left = event.getLeft();
-        Inlay inlay = from(event.getRight());
-        if (inlay == null || !(left.getItem() instanceof ForgedToolItem)) return;
-        ItemStack out = left.copy();
-        if (!fit(out, inlay)) {
-            event.setCanceled(true); // no free slot: nothing comes out
-            return;
-        }
-        event.setOutput(out);
-        event.setXpCost(1);
-        event.setMaterialCost(1);
     }
 
     /** Damage an impaling tool adds against creatures of the sea, as one level of the enchantment. */
@@ -241,18 +311,5 @@ public final class Inlays {
         if (count(player.getMainHandItem(), Inlay.AMETHYST_SHARD) == 0 || !hearsOre(player.level(), player.blockPosition().above())) return;
         player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(net.minecraft.core.Holder.direct(net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME),
                 net.minecraft.sounds.SoundSource.PLAYERS, player.getX(), player.getY(), player.getZ(), 0.6f, 0.8f + player.getRandom().nextFloat() * 0.6f, player.getRandom().nextLong()));
-    }
-
-    /** The grindstone's menu chips the inlays out of a tool or head; they are lost. */
-    public static void onGrindstone(net.neoforged.neoforge.event.GrindstoneEvent.OnPlaceItem event) {
-        ItemStack top = event.getTopItem(), bottom = event.getBottomItem();
-        if (!top.isEmpty() && !bottom.isEmpty()) return;
-        ItemStack piece = top.isEmpty() ? bottom : top;
-        if (typeOf(piece) == null || of(piece).isEmpty()) return;
-        ItemStack out = piece.copy();
-        out.remove(Forge.INLAYS.get());
-        refresh(out);
-        event.setOutput(out);
-        event.setXp(0);
     }
 }

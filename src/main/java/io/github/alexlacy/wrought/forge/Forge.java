@@ -46,6 +46,7 @@ public final class Forge {
     public static final DeferredRegister<DataComponentType<?>> COMPONENTS = Spikes.COMPONENTS;
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Wrought.MODID);
     public static final DeferredRegister<RecipeSerializer<?>> SERIALIZERS = DeferredRegister.create(Registries.RECIPE_SERIALIZER, Wrought.MODID);
+    public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, Wrought.MODID);
     public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Wrought.MODID);
 
     // ----- components -----
@@ -140,6 +141,12 @@ public final class Forge {
             p -> p.strength(2f, 6f).sound(SoundType.STONE).mapColor(MapColor.SAND).requiresCorrectToolForDrops()
                     .lightLevel(s -> s.getValue(SmelterBlock.LIT) ? Math.max(9, s.getValue(SmelterBlock.HEAT) * 2) : s.getValue(SmelterBlock.HEAT)));
     public static final DeferredItem<BlockItem> SMELTER_ITEM = ITEMS.registerSimpleBlockItem(SMELTER);
+    /** Where inlays are set and punched out. */
+    public static final DeferredBlock<SettingBenchBlock> SETTING_BENCH = BLOCKS.registerBlock("setting_bench", SettingBenchBlock::new,
+            p -> p.strength(2.5f).sound(SoundType.WOOD).mapColor(MapColor.WOOD).ignitedByLava());
+    public static final DeferredItem<BlockItem> SETTING_BENCH_ITEM = ITEMS.registerSimpleBlockItem(SETTING_BENCH);
+    public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<SettingMenu>> SETTING_MENU = MENUS.register("setting_bench",
+            () -> new net.minecraft.world.inventory.MenuType<>(SettingMenu::new, net.minecraft.world.flag.FeatureFlags.VANILLA_SET));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SmelterBlockEntity>> SMELTER_BE = BLOCK_ENTITIES.register("smelter",
             () -> new BlockEntityType<>(SmelterBlockEntity::new, SMELTER.get()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HearthBlockEntity>> HEARTH_BE = BLOCK_ENTITIES.register("hearth",
@@ -163,6 +170,8 @@ public final class Forge {
     public static final DeferredItem<Item> UNFIRED_FIRE_BRICK = ITEMS.registerItem("unfired_fire_brick", Item::new);
     public static final DeferredItem<Item> FIRE_BRICK = ITEMS.registerItem("fire_brick", Item::new);
     public static final DeferredItem<Item> HANDLE_ITEM = ITEMS.registerItem("handle", Item::new);
+    /** Knocks one inlay out at the setting bench, destroying it. */
+    public static final DeferredItem<Item> PUNCH = ITEMS.registerItem("inlay_punch", Item::new, p -> p.durability(64));
     public static final DeferredItem<Item> HAMMER = ITEMS.registerItem("smithing_hammer", Item::new, p -> p.durability(250));
     public static final Map<ToolType, DeferredItem<PartItem>> HEADS = new EnumMap<>(ToolType.class);
     public static final Map<ToolType, DeferredItem<ForgedToolItem>> TOOLS = new EnumMap<>(ToolType.class);
@@ -196,10 +205,10 @@ public final class Forge {
         BLOCK_ENTITIES.register(modBus);
         SERIALIZERS.register(modBus);
         TABS.register(modBus);
+        MENUS.register(modBus);
         gameBus.addListener(MetalSources::onBlockDrops);
         gameBus.addListener(AnvilWork::onRightClickBlock);
         gameBus.addListener(SparkTest::onRightClickBlock);
-        gameBus.addListener(Inlays::onAnvilUpdate);
         gameBus.addListener(Inlays::onDamage);
         gameBus.addListener(Inlays::onHit);
         gameBus.addListener(Inlays::onDeath);
@@ -210,7 +219,6 @@ public final class Forge {
         gameBus.addListener(Abilities::onUseEntity);
         gameBus.addListener(Abilities::onShieldBlock);
         gameBus.addListener(net.neoforged.bus.api.EventPriority.LOW, AreaTools::onBreak);
-        gameBus.addListener(Inlays::onGrindstone);
         gameBus.addListener(Forge::tooltip);
         gameBus.addListener(Quenching::onEntityTick);
         modBus.addListener(Forge::defaultComponents);
@@ -324,7 +332,7 @@ public final class Forge {
                 ToolType inlaid = s.getItem() instanceof PartItem pt ? pt.type() : ((ForgedToolItem) s.getItem()).type();
                 List<Inlays.Inlay> inlays = Inlays.of(s);
                 for (Inlays.Inlay i : inlays) add.add(Component.literal("Inlaid " + i.label + ": " + i.effect).withStyle(ChatFormatting.AQUA));
-                int free = Inlays.slots(inlaid) - inlays.size();
+                int free = Inlays.free(s);
                 if (free > 0) add.add(Component.literal(free + " inlay slot" + (free == 1 ? "" : "s") + " free").withStyle(ChatFormatting.DARK_GRAY));
                 add.add(Component.literal("Placeholder numbers until the balance pass").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
             }
@@ -345,6 +353,8 @@ public final class Forge {
             if (mb.side() != MouldBlock.Side.WHOLE) add.add(Component.literal("Half a mould: set the " + (mb.side() == MouldBlock.Side.LEFT ? "right" : "left")
                     + " half beside it. It holds two crucibles' worth: pour both at once, or run it hot from a smelter's tap").withStyle(ChatFormatting.GRAY));
         }
+        if (s.is(SETTING_BENCH_ITEM.get())) add.add(Component.literal("Sets inlays into a head or a finished tool, each in the slot you choose").withStyle(ChatFormatting.GRAY));
+        if (s.is(PUNCH.get())) add.add(Component.literal("At a setting bench, click a set inlay with this to knock it out. The inlay is destroyed").withStyle(ChatFormatting.GRAY));
         if (s.is(HEARTH_ITEM.get())) add.add(Component.literal("Burns charcoal or coal; light it with flint and steel. A crucible sits on top").withStyle(ChatFormatting.GRAY));
         if (s.is(BELLOWS_ITEM.get())) add.add(Component.literal("Against a hearth: pump for steel heat. Against a crucible: blows carbon out of molten iron").withStyle(ChatFormatting.GRAY));
         if (s.is(SHELF_ITEM.get())) add.add(Component.literal("Set it against a hearth: one place in the fire, one on the warm ledge for tempering").withStyle(ChatFormatting.GRAY));

@@ -112,12 +112,12 @@ Vanilla controls, nothing to fit. Numbers are placeholders.
   hungry, riding, gliding or in water). A head as heavy as three ingots of copper gives Lunge I; lighter heads go
   further (up to 1.8 times), heavier ones less (gold about half).
 - **Axes cleave** (axe, the combination axes, battleaxe). A heavier head keeps a shield down longer (5 s for a
-  copper axe as in vanilla, 3 to 10 s) and ignores part of the target's armour (15% for a copper axe, 5 to 40%).
+  copper axe as in vanilla, 3 to 10 s) and adds a little damage (+1 for a copper axe, +0.5 to +2.5).
 
 ## Inlays
 
 Inlays sit in the head and go with it onto the tool; effects follow the Wrought ideas sheet and work while the tool
-is in the main hand. Fourteen work so far:
+is in the main hand. Fifteen work so far:
 
 | Inlay | Effect |
 | --- | --- |
@@ -134,18 +134,41 @@ is in the main hand. Fourteen work so far:
 | Ender pearl | Whatever it hits blinks up to 8 blocks away (not bosses) |
 | Emerald | A monster killed by a player with it has a 5% chance to drop an emerald |
 | Obsidian | The tool, as an item, survives fire, lava and explosions |
+| Nether star (Subaru) | Opens two floating slots (see below) |
 | Amethyst shard | Chimes softly, for the holder only, while ore or crystal is within 3 blocks (not coal or redstone). The glow is left for the visual pass |
 
 On-hit effects need a direct blow with the tool; arrows and other indirect damage carry none of them.
 
-Set one at a vanilla anvil: the finished tool on the left, the inlay on the right. It fills the next free slot, uses
-one item and costs one level. Each inlay goes in a tool only once. A vanilla grindstone chips all of a tool's inlays
-out, and they are lost. Tooltips show the inlays and the free slots.
+### The setting bench
+
+Inlays are set at the **setting bench** (two copper ingots over four planks). Put a head or a finished tool in the
+middle. Around it are its four possible head slots, and beyond each the two floating slots a star there would open;
+positions the piece doesn't have are crossed out. Drop an inlay into the slot you want: it is set at once, one item
+from the stack, no levels. The slot you pick is remembered on the tool (for the look, later). Each inlay goes in a
+tool only once.
+
+Nothing set comes back out by hand. To remove one, click it with an **inlay punch** (iron ingot over a stick, 64
+uses) on the cursor: that one inlay is knocked out and destroyed. The anvil and grindstone no longer touch inlays.
+
+**Nether star (Subaru)** takes a head slot and opens two floating slots beside it, which take any inlay but a star.
+Several stars may be set, one per head slot (a tier 4 head can reach eight floating slots). Punching a star out
+destroys whatever floats under it too.
+
+Every inlay carries its look from the sheet (strip or sphere, colour and accent) and floating inlays are meant to
+show as orbs of their colour; none of that is drawn yet. The bench block and its screen use stand-in art.
+
+### Two-handed weapons
+
+The **ultra greatsword** and **oodachi** take both hands: with one in the main hand, nothing in the off hand can be
+used. The ultra greatsword's right-click raises it as a guard that blocks like a shield (it wears the sword).
+Sneak and hold right-click to wind up a heavy blow: after a second and a half you flash, and letting go strikes
+what is in reach ahead for double damage with extra knockback, then the sword rests a second and a half. Let go
+early and nothing happens. The oodachi and greatshield abilities are not decided yet.
 
 ## Where things are
 
 `forge/Thermal.java` (soaking and quenching rules, Minecraft-free), `HearthBlock*`, `BellowsBlock`, `ShelfBlock*`,
 `Quenching.java` (pieces tossed in water), the chemistry step in `CrucibleBlockEntity`, and the steel tests in
-`ForgeGameTests`. Two-half moulds are in `MouldBlock*`, the innate abilities in `Abilities.java`
+`ForgeGameTests`. Two-half moulds are in `MouldBlock*`, the setting bench in `SettingMenu`, `SettingBenchBlock` and `client/SettingScreen`, the innate abilities and two-handed rules in `Abilities.java`
 (the spear's lunge is hooked with the mod's one mixin, `mixin/LivingEntityMixin`, because vanilla has no event after
 a jab).

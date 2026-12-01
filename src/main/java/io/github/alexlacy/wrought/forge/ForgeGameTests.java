@@ -393,19 +393,72 @@ public final class ForgeGameTests {
         check(helper, Math.abs(attribute(inlaid, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)
                 - attribute(pick, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) - 1) < 1e-4, "nether quartz adds a point of damage");
 
-        // set at the anvil (tool left, inlay right), chipped out at the grindstone
+        // set at the setting bench, each in the slot the player picks; punched out one at a time
         Player smith = helper.makeMockPlayer(GameType.SURVIVAL);
-        var set = new net.neoforged.neoforge.event.AnvilUpdateEvent(pick.copy(), new ItemStack(Items.DIAMOND, 3), null, ItemStack.EMPTY, 0, 0, smith);
-        Inlays.onAnvilUpdate(set);
-        check(helper, Inlays.count(set.getOutput(), Inlays.Inlay.DIAMOND) == 1 && set.getMaterialCost() == 1 && set.getXpCost() == 1
-                && set.getOutput().getMaxDamage() == pick.getMaxDamage() + 250, "the anvil sets one diamond into a plain pickaxe for one level");
-        var full = new net.neoforged.neoforge.event.AnvilUpdateEvent(inlaid.copy(), new ItemStack(Items.ECHO_SHARD), null, ItemStack.EMPTY, 0, 0, smith);
-        Inlays.onAnvilUpdate(full);
-        check(helper, full.isCanceled(), "a head with no free slot takes no more");
-        var strip = new net.neoforged.neoforge.event.GrindstoneEvent.OnPlaceItem(inlaid.copy(), ItemStack.EMPTY, -1);
-        Inlays.onGrindstone(strip);
-        check(helper, !strip.getOutput().isEmpty() && Inlays.of(strip.getOutput()).isEmpty() && strip.getOutput().getMaxDamage() == pick.getMaxDamage(),
-                "the grindstone chips the inlays out and the tool is plain again");
+        BlockPos benchAt = helper.absolutePos(new BlockPos(0, 1, 0));
+        level.setBlock(benchAt, Forge.SETTING_BENCH.get().defaultBlockState(), 3);
+        smith.setPos(benchAt.getX() + 0.5, benchAt.getY() + 1, benchAt.getZ() + 0.5);
+        var bench = new SettingMenu(1, smith.getInventory(), net.minecraft.world.inventory.ContainerLevelAccess.create(level, benchAt));
+        var click = net.minecraft.world.inventory.ContainerInput.PICKUP;
+        ItemStack great = new ItemStack(Forge.TOOLS.get(ToolType.GREATSWORD).get());
+        Forge.finishTool(great, ToolType.GREATSWORD, bronze, "oak", registries);
+        int plainLife = great.getMaxDamage();
+        bench.setCarried(new ItemStack(Items.DIAMOND, 3));
+        bench.clicked(SettingMenu.FIRST_INLAY, 0, click, smith);
+        check(helper, bench.getCarried().getCount() == 3, "with no piece on the bench an inlay goes nowhere");
+        bench.setCarried(great);
+        bench.clicked(SettingMenu.TOOL, 0, click, smith);
+        check(helper, bench.getCarried().isEmpty() && bench.piece().is(Forge.TOOLS.get(ToolType.GREATSWORD).get()), "the piece lies in the middle");
+        great = bench.piece();
+        bench.setCarried(new ItemStack(Items.DIAMOND, 3));
+        bench.clicked(SettingMenu.FIRST_INLAY + 3, 0, click, smith);
+        check(helper, bench.getCarried().getCount() == 3 && Inlays.of(great).isEmpty(), "a nine-ingot head has no fourth slot");
+        bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
+        check(helper, bench.getCarried().getCount() == 2 && Inlays.positions(great)[2] == Inlays.Inlay.DIAMOND && great.getMaxDamage() == plainLife + 250,
+                "a diamond goes in the slot chosen, one from the stack, and works at once");
+        bench.clicked(SettingMenu.FIRST_INLAY, 0, click, smith);
+        check(helper, bench.getCarried().getCount() == 2 && Inlays.count(great, Inlays.Inlay.DIAMOND) == 1, "the same inlay doesn't go in twice");
+        bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
+        check(helper, bench.getCarried().getCount() == 2 && bench.getCarried().is(Items.DIAMOND) && Inlays.count(great, Inlays.Inlay.DIAMOND) == 1,
+                "a set inlay doesn't come back out by hand, or swap");
+        bench.setCarried(ItemStack.EMPTY);
+        bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
+        bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, net.minecraft.world.inventory.ContainerInput.QUICK_MOVE, smith);
+        bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, net.minecraft.world.inventory.ContainerInput.THROW, smith);
+        bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, net.minecraft.world.inventory.ContainerInput.SWAP, smith);
+        check(helper, bench.getCarried().isEmpty() && !smith.getInventory().contains(new ItemStack(Items.DIAMOND)) && Inlays.count(great, Inlays.Inlay.DIAMOND) == 1,
+                "not with an empty hand, a shift-click, a throw or a hotbar key");
+
+        // Subaru: a star opens two floating slots under it; floating slots take no stars
+        bench.setCarried(new ItemStack(Items.QUARTZ));
+        bench.clicked(SettingMenu.FIRST_INLAY + Inlays.HEAD_SLOTS, 0, click, smith);
+        check(helper, bench.getCarried().getCount() == 1, "no star, no floating slot");
+        bench.setCarried(new ItemStack(Items.NETHER_STAR, 3));
+        bench.clicked(SettingMenu.FIRST_INLAY, 0, click, smith);
+        bench.clicked(SettingMenu.FIRST_INLAY + 1, 0, click, smith);
+        check(helper, bench.getCarried().getCount() == 1 && Inlays.count(great, Inlays.Inlay.NETHER_STAR) == 2 && Inlays.free(great) == 4, "two stars in two head slots open four floating slots");
+        bench.clicked(SettingMenu.FIRST_INLAY + Inlays.HEAD_SLOTS, 0, click, smith);
+        check(helper, bench.getCarried().getCount() == 1, "a floating slot takes no star");
+        bench.setCarried(new ItemStack(Items.QUARTZ));
+        bench.clicked(SettingMenu.FIRST_INLAY + Inlays.HEAD_SLOTS + 1, 0, click, smith);
+        check(helper, bench.getCarried().isEmpty() && Inlays.positions(great)[Inlays.HEAD_SLOTS + 1] == Inlays.Inlay.NETHER_QUARTZ, "quartz floats under the first star");
+
+        // the punch
+        ItemStack punch = new ItemStack(Forge.PUNCH.get());
+        bench.setCarried(punch);
+        bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
+        check(helper, Inlays.count(great, Inlays.Inlay.DIAMOND) == 0 && great.getMaxDamage() == plainLife && punch.getDamageValue() == 1 && !bench.getSlot(SettingMenu.FIRST_INLAY + 2).hasItem(),
+                "a punch knocks the diamond out, and it is gone");
+        bench.clicked(SettingMenu.FIRST_INLAY, 0, click, smith);
+        check(helper, Inlays.count(great, Inlays.Inlay.NETHER_STAR) == 1 && Inlays.count(great, Inlays.Inlay.NETHER_QUARTZ) == 0, "punching a star out takes what floated under it");
+        bench.setCarried(ItemStack.EMPTY);
+        bench.removed(smith);
+        // (the piece goes back to a real player's inventory; the test's stand-in player can't be handed items)
+        check(helper, bench.piece().isEmpty() && !bench.getSlot(SettingMenu.FIRST_INLAY + 1).hasItem()
+                && level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(benchAt).inflate(3)).stream()
+                        .noneMatch(e -> e.getItem().is(Items.NETHER_STAR) || e.getItem().is(Items.DIAMOND) || e.getItem().is(Items.QUARTZ)),
+                "closing the bench empties it, and the inlays shown around the piece drop nothing");
+        level.setBlock(benchAt, Blocks.AIR.defaultBlockState(), 3);
 
         // the sledgehammer's square: stone around stone, but not obsidian, not a furnace, not dirt
         ItemStack sledge = new ItemStack(Forge.TOOLS.get(ToolType.SLEDGEHAMMER).get());
@@ -765,8 +818,7 @@ public final class ForgeGameTests {
 
         // the heavy blow: sneak and hold, let go when charged
         knight.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ultra);
-        knight.setPos(attacker.getX(), attacker.getY(), attacker.getZ() + 0.0);
-        attacker.setPos(attacker.getX(), attacker.getY(), attacker.getZ() - 0.0);
+        attacker.setPos(attacker.getX() - 1, attacker.getY(), attacker.getZ()); // out of the way
         knight.setPos(dummy.getX(), dummy.getY(), dummy.getZ() + 2);
         knight.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, dummy.getEyePosition());
         knight.setShiftKeyDown(false);

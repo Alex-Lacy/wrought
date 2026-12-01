@@ -329,6 +329,22 @@ def smelter(lang):
         lang["item.wrought." + name] = label
 
 
+def setting_bench(lang):
+    """The setting bench (a plain bench of vanilla textures until the visual pass) and the punch."""
+    write(os.path.join(ASSETS, "models/block/setting_bench.json"), {
+        "parent": "minecraft:block/cube", "textures": {
+            "particle": "minecraft:block/spruce_planks", "up": "minecraft:block/smooth_stone", "down": "minecraft:block/spruce_planks",
+            "north": "minecraft:block/fletching_table_front", "south": "minecraft:block/fletching_table_front",
+            "east": "minecraft:block/fletching_table_side", "west": "minecraft:block/fletching_table_side"}})
+    write(os.path.join(ASSETS, "blockstates/setting_bench.json"), {"variants": {"": {"model": "wrought:block/setting_bench"}}})
+    block_item("setting_bench")
+    lang["block.wrought.setting_bench"] = "Setting bench"
+    lang["container.wrought.setting_bench"] = "Setting bench"
+    item_model("inlay_punch", "minecraft:item/handheld", "wrought:item/inlay_punch")
+    write(os.path.join(ASSETS, "items", "inlay_punch.json"), {"model": {"type": "minecraft:model", "model": "wrought:item/inlay_punch"}})
+    lang["item.wrought.inlay_punch"] = "Inlay punch"
+
+
 def recipes():
     r = os.path.join(DATA, "recipe")
     write(os.path.join(r, "crucible.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
@@ -369,6 +385,12 @@ def recipes():
     write(os.path.join(r, "smelter.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
                                             "key": {"#": "wrought:fire_brick", "C": "minecraft:clay_ball"}, "pattern": ["# #", "#C#", "###"],
                                             "result": {"id": "wrought:smelter"}})
+    write(os.path.join(r, "setting_bench.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
+                                                  "key": {"C": "minecraft:copper_ingot", "P": "#minecraft:planks"}, "pattern": ["CC", "PP", "PP"],
+                                                  "result": {"id": "wrought:setting_bench"}})
+    write(os.path.join(r, "inlay_punch.json"), {"type": "minecraft:crafting_shaped", "category": "equipment",
+                                                "key": {"I": "minecraft:iron_ingot", "S": "minecraft:stick"}, "pattern": ["I", "S"],
+                                                "result": {"id": "wrought:inlay_punch"}})
     for fuel in ("charcoal", "coal"):
         write(os.path.join(r, "%s_piece.json" % fuel), {"type": "minecraft:crafting_shapeless", "category": "misc",
                                                         "ingredients": ["minecraft:" + fuel], "result": {"id": "wrought:%s_piece" % fuel, "count": 9}})
@@ -383,7 +405,7 @@ def recipes():
 def loot():
     moulds = [m + "_mould" for m in MOULDS]
     stone = ["crucible", "hearth", "forge_shelf", "fire_bricks", "smelter"] + moulds
-    for b in stone + ["bellows", "small_crucible"]:
+    for b in stone + ["bellows", "small_crucible", "setting_bench"]:
         entry = {"type": "minecraft:item", "name": "wrought:" + b}
         if b == "small_crucible":  # it is carried with whatever is in it
             entry["modifier"] = {"type": "minecraft:copy_components", "source": "block_entity", "include": ["wrought:contents"]}
@@ -394,7 +416,7 @@ def loot():
             "pools": [{"rolls": 1, "condition": {"type": "minecraft:survives_explosion"}, "entries": [entry]}]})
     tags = os.path.join(ROOT, "src/main/resources/data/minecraft/tags/block/mineable")
     write(os.path.join(tags, "pickaxe.json"), {"values": ["wrought:hihiiro_ore"] + ["wrought:" + b for b in stone]})
-    write(os.path.join(tags, "axe.json"), {"values": ["wrought:bellows"]})
+    write(os.path.join(tags, "axe.json"), {"values": ["wrought:bellows", "wrought:setting_bench"]})
 
 
 def main():
@@ -409,6 +431,7 @@ def main():
     moulds(lang)
     forge(lang)
     smelter(lang)
+    setting_bench(lang)
     recipes()
     loot()
     write(path, dict(sorted(lang.items())))

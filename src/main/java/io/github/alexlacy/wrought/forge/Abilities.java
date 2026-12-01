@@ -53,6 +53,8 @@ public final class Abilities {
 
     /** Ticks of charge a heavy blow needs. */
     public static final int CHARGE = 30;
+    /** Ticks before the sword can be used again after a heavy blow, landed or not. */
+    public static final int RECOVERY = 30;
     /** A heavy blow's damage against a normal one's. */
     public static final double HEAVY = 2;
     private static final net.minecraft.resources.Identifier HEAVY_ID = net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "heavy_blow");
@@ -113,7 +115,6 @@ public final class Abilities {
     public static void release(ItemStack stack, LivingEntity user, int used) {
         boolean charged = CHARGING.remove(user) && used >= CHARGE;
         if (!charged || !(user instanceof Player player) || !(user.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
-        player.getCooldowns().addCooldown(stack, 30);
         player.swing(net.minecraft.world.InteractionHand.MAIN_HAND, stack.getAttackAnimation(), true);
         double reach = player.entityInteractionRange();
         Vec3 from = player.getEyePosition(), to = from.add(player.getLookAngle().scale(reach));
@@ -121,7 +122,10 @@ public final class Abilities {
                 e -> e.isPickable() && !e.isSpectator() && e != player, reach * reach);
         var block = level.clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, player));
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, player.getSoundSource(), 1f, 0.6f);
-        if (hit == null || block.getLocation().distanceToSqr(from) < hit.getLocation().distanceToSqr(from)) return; // nothing there, or a wall first
+        if (hit == null || block.getLocation().distanceToSqr(from) < hit.getLocation().distanceToSqr(from)) { // nothing there, or a wall first
+            player.getCooldowns().addCooldown(stack, RECOVERY);
+            return;
+        }
         var damage = player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
         var knockback = player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_KNOCKBACK);
         var op = net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL;
@@ -134,6 +138,7 @@ public final class Abilities {
             if (damage != null) damage.removeModifier(HEAVY_ID);
             if (knockback != null) knockback.removeModifier(HEAVY_ID);
         }
+        player.getCooldowns().addCooldown(stack, RECOVERY); // after the blow: a weapon on cooldown can't attack
     }
 
     /**

@@ -42,6 +42,8 @@ public final class Showcase {
         out.add(new ItemStack(Forge.CHARCOAL_PIECE.get()));
         out.add(new ItemStack(Forge.COAL_PIECE.get()));
         out.add(new ItemStack(Forge.HAMMER.get()));
+        out.add(new ItemStack(Forge.SETTING_BENCH_ITEM.get()));
+        out.add(new ItemStack(Forge.PUNCH.get()));
         for (String wood : ToolStats.WOODS.keySet()) out.add(Forge.handle(wood));
         for (var e : EXAMPLES.entrySet()) {
             Metal cast = Metal.cast(e.getValue(), 0), hammered = cast.withWork(1);
@@ -82,7 +84,7 @@ public final class Showcase {
                 out.add(tool);
             }
         }
-        // inlaid examples (how an inlay is set in play isn't decided yet)
+        // inlaid examples
         Metal steel = Metal.cast(Map.of("fe", 0.992, "c", 0.008), 0);
         Object[][] inlaid = {{ToolType.PICKAXE, Inlays.Inlay.DIAMOND, Inlays.Inlay.PRISMARINE_CRYSTALS}, {ToolType.SWORD, Inlays.Inlay.NETHER_QUARTZ, Inlays.Inlay.ECHO_SHARD},
                 {ToolType.GREATSWORD, Inlays.Inlay.NETHER_QUARTZ, Inlays.Inlay.ECHO_SHARD, Inlays.Inlay.DIAMOND}};

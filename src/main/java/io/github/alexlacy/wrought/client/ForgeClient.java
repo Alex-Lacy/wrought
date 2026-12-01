@@ -49,6 +49,11 @@ public final class ForgeClient {
     }
 
     @SubscribeEvent
+    public static void screens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {
+        event.register(Forge.SETTING_MENU.get(), SettingScreen::new);
+    }
+
+    @SubscribeEvent
     public static void blockTints(RegisterColorHandlersEvent.BlockTintSources event) {
         event.register(List.of(new PoolTint()), Forge.CRUCIBLE.get(), Forge.SMALL_CRUCIBLE.get());
         event.register(List.of(new PoolTint()), Forge.mouldBlocks().toArray(net.minecraft.world.level.block.Block[]::new));

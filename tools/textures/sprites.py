@@ -872,11 +872,77 @@ def write_all():
     fire_bricks_png(os.path.join(block, "fire_bricks.png"))
     png_rgb(os.path.join(item, "fire_brick.png"), BRICK_ITEM, FIRE_BRICK)
     png_rgb(os.path.join(item, "unfired_fire_brick.png"), BRICK_ITEM, UNFIRED_BRICK)
+    png_rgb(os.path.join(item, "inlay_punch.png"), PUNCH, STEEL)
+    setting_gui(os.path.join(TEX, "gui", "setting_bench.png"))
     png(os.path.join(block, "molten.png"), MOLTEN, METAL)
     png(os.path.join(block, "solid_metal.png"), SOLID, METAL)
     for name, rows in MOULDS.items():
         cavity_png(os.path.join(block, "mould", name + "_cavity.png"), rows)
         png(os.path.join(block, "mould", name + "_fill.png"), rows, METAL)
+
+
+PUNCH = grid("""
+0 |................|
+1 |................|
+2 |...........KK...|
+3 |..........K43K..|
+4 |.........K432K..|
+5 |........K432K...|
+6 |.......K432K....|
+7 |......K321K.....|
+8 |.....K321K......|
+9 |....K321K.......|
+10|...K221K........|
+11|..K211K.........|
+12|..K11K..........|
+13|...KK...........|
+14|................|
+15|................|
+""")
+STEEL = {"K": 0x2B2B30, "1": 0x5A5C63, "2": 0x82858D, "3": 0xA9ACB3, "4": 0xD4D6DB}
+
+
+def setting_gui(path):
+    """The setting bench's screen: a vanilla-style panel 176 by 212 with the player's inventory and the piece's slot,
+    and below it three 18 by 18 slot frames the screen draws per position: head slot, floating slot, crossed out."""
+    W = H = 256
+    px = [[(0, 0, 0, 0)] * W for _ in range(H)]
+
+    def rect(x0, y0, x1, y1, c):
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                px[y][x] = c + (255,)
+
+    def frame(x, y, inner=(139, 139, 139), dark=(55, 55, 55), light=(255, 255, 255)):
+        rect(x, y, x + 18, y + 18, inner)
+        rect(x, y, x + 17, y + 1, dark)
+        rect(x, y, x + 1, y + 17, dark)
+        rect(x + 1, y + 17, x + 18, y + 18, light)
+        rect(x + 17, y + 1, x + 18, y + 18, light)
+
+    pw, ph = 176, 212
+    rect(0, 0, pw, ph, (0, 0, 0))
+    rect(1, 1, pw - 1, ph - 1, (198, 198, 198))
+    rect(1, 1, pw - 3, 3, (255, 255, 255))
+    rect(1, 1, 3, ph - 3, (255, 255, 255))
+    rect(3, ph - 3, pw - 1, ph - 1, (85, 85, 85))
+    rect(pw - 3, 3, pw - 1, ph - 1, (85, 85, 85))
+    for row in range(3):
+        for col in range(9):
+            frame(7 + col * 18, 129 + row * 18)
+    for col in range(9):
+        frame(7 + col * 18, 187)
+    frame(79, 55, inner=(120, 120, 128))                      # the piece
+    v = 216
+    frame(0, v)                                               # an open head slot
+    frame(18, v, inner=(112, 118, 150), dark=(40, 44, 80), light=(214, 220, 255))   # an open floating slot: night blue
+    frame(36, v, inner=(170, 170, 170), dark=(120, 120, 120), light=(225, 225, 225))  # a position this piece doesn't have
+    for i in range(3, 15):
+        for dx in (0, 1):
+            px[v + i][36 + min(17, i + dx)] = (120, 60, 60, 255)
+            px[v + i][36 + max(0, 17 - i - dx)] = (120, 60, 60, 255)
+    raw = b"".join(b"\x00" + b"".join(struct.pack(">BBBB", *p) for p in row) for row in px)
+    write_png(path, W, H, raw)
 
 
 # ----- preview -----
