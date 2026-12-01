@@ -33,7 +33,7 @@ public final class Inlays {
         /** No mining slowdown underwater, and impaling: 2.5 more damage to creatures of the sea. */
         PRISMARINE_CRYSTALS("prismarine crystals", "digs underwater as fast as on land; impaling", Style.STRIP, 0x8FD3C3, 0xD9F7EE, Items.PRISMARINE_CRYSTALS),
         /** One mining level higher, and a flat 250 uses that doesn't depend on the metal. */
-        DIAMOND("diamond", "mines a level higher, +250 uses", Style.SPHERE, 0x4AEDD9, 0xFFFFFF, Items.DIAMOND),
+        DIAMOND("diamond", "mines a level higher, +250 uses", Style.STRIP, 0x4AEDD9, 0xFFFFFF, Items.DIAMOND),
         /** A chance of wither on a hit. */
         WITHER_ROSE("wither rose", "hits may wither", Style.SPHERE, 0x1A1A1A, 0x6B0F1A, Items.WITHER_ROSE),
         /** Fire aspect. */
