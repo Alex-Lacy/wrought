@@ -200,6 +200,33 @@ full blast.
 special recipe that recipe viewers don't list: dense, denser, densest, impossibly dense, and nine of those make a
 dragon egg (59,049 eggs). Only the dense egg is in the creative tab. Every tier throws like an egg.
 
+## Quench liquids, finishes and woods
+
+A hot piece is quenched by what it is dropped into. Severity decides how far plain steel hardens and how likely it
+is to crack or warp:
+
+| liquid | where | severity |
+|---|---|---|
+| tallow | a cauldron of tallow (use 3 tallow on an empty cauldron; an empty hand scoops it back) | 0.3 |
+| honey | in or on a honey block | 0.5 |
+| water | water, or a water cauldron | 1 |
+| brine | water in an ocean or beach biome | 2 |
+| dark water, brightwater | Dark Torch's fluids, when it is installed | 3 |
+
+Tallow is crafted from raw porkchop, beef or mutton. A tool hardened in dark water does up to 3 more damage the
+darker it is where its holder stands (nothing from light 7 up); one hardened in brightwater up to 3 more the brighter
+it is (nothing from light 8 down), and it glows faintly in the hand (light 7). Reheating past critical loses the
+quench and the trait with it. Not built: dark water absorbing light, clay coating (differential hardening) and the
+lodestone test, which the design doc still lists as proposals.
+
+**Finish**: craft a forged tool with tallow or honeycomb. The tool comes back unchanged with 300 uses of finish
+(`Handles.java`). While it lasts, each point of wear has a 20% chance not to reach the tool. Renew it the same way.
+
+**Woods** (shown on the handle and the tool): oak plain; dark oak durability x1.15, a little slower; bamboo
+durability x0.9, a little faster; birch finish spares 35%; cherry finish lasts 600 uses; jungle finish doesn't wear
+in rain or water; spruce stops freezing while held; mangrove +0.3 submerged mining speed; acacia +0.5 damage and
++0.5 knockback; pale oak makes its holder silent to sculk and the warden; crimson and warped don't burn.
+
 ## Inlays
 
 Inlays sit in the head and go with it onto the tool; effects follow the Wrought ideas sheet and work while the tool

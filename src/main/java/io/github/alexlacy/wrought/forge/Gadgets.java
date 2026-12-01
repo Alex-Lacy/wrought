@@ -135,7 +135,8 @@ public final class Gadgets {
     private static int glow(Player player) {
         if (!player.isAlive() || player.isSpectator() || !(player.getMainHandItem().getItem() instanceof ForgedToolItem)) return 0;
         for (Inlays.Inlay i : Inlays.of(player.getMainHandItem())) if (i.glows()) return GLOW;
-        return Additives.glow(player.getMainHandItem().get(Forge.METAL.get()));
+        Metal metal = player.getMainHandItem().get(Forge.METAL.get());
+        return Math.max(Additives.glow(metal), metal != null && metal.quench().equals("brightwater") ? Quenching.BRIGHTWATER_GLOW : 0);
     }
 
     /**

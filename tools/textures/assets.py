@@ -357,7 +357,7 @@ def setting_bench(lang):
     write(os.path.join(ASSETS, "items", "inlay_punch.json"), {"model": {"type": "minecraft:model", "model": "wrought:item/inlay_punch"}})
     lang["item.wrought.inlay_punch"] = "Inlay punch"
     for name, label in (("cementation_pot", "Cementation pot"), ("packed_cementation_pot", "Packed cementation pot"), ("spent_cement", "Spent cement"),
-                        ("touchstone", "Touchstone"), ("dense_egg", "Dense egg"), ("denser_egg", "Denser egg"), ("densest_egg", "Densest egg"), ("impossible_egg", "Impossibly dense egg"), ("phosphophyllite", "Phosphophyllite"), ("antarcticite", "Antarcticite"), ("muted_shrieker", "Muted shrieker"), ("feather_charm", "Feather charm"), ("fertilizer_charm", "Fertilizer charm"),
+                        ("touchstone", "Touchstone"), ("tallow", "Tallow"), ("dense_egg", "Dense egg"), ("denser_egg", "Denser egg"), ("densest_egg", "Densest egg"), ("impossible_egg", "Impossibly dense egg"), ("phosphophyllite", "Phosphophyllite"), ("antarcticite", "Antarcticite"), ("muted_shrieker", "Muted shrieker"), ("feather_charm", "Feather charm"), ("fertilizer_charm", "Fertilizer charm"),
                         ("gunpowder_injector", "Gunpowder injector")):
         item_model(name, "minecraft:item/generated", "wrought:item/" + name)
         write(os.path.join(ASSETS, "items", name + ".json"), {"model": {"type": "minecraft:model", "model": "wrought:item/" + name}})
@@ -367,6 +367,7 @@ def setting_bench(lang):
         write(os.path.join(ASSETS, "items", star + "_star.json"), {"model": {
             "type": "minecraft:model", "model": "wrought:item/star", "tints": [{"type": "minecraft:constant", "value": rgb - (1 << 24)}]}})
         lang["item.wrought.%s_star" % star] = cap(star)
+    lang["block.wrought.tallow_cauldron"] = "Cauldron of tallow"
     lang["key.wrought.tool_ability"] = "Tool ability"
     lang["key.category.wrought.wrought"] = "Wrought"
     item_model("glow_gem", "minecraft:item/generated", "wrought:item/glow_gem")
@@ -437,6 +438,16 @@ def recipes():
     write(os.path.join(r, "cementation_pot.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
                                                     "key": {"T": "minecraft:terracotta"}, "pattern": ["T T", "TTT"],
                                                     "result": {"id": "wrought:cementation_pot"}})
+    write(os.path.join(r, "tallow.json"), {"type": "minecraft:crafting_shapeless", "category": "misc",
+                                           "ingredients": [["minecraft:porkchop", "minecraft:beef", "minecraft:mutton"]], "result": {"id": "wrought:tallow"}})
+    write(os.path.join(r, "finish.json"), {"type": "wrought:finish"})
+    write(os.path.join(ASSETS, "models/block/tallow_cauldron.json"), {"parent": "minecraft:block/template_cauldron_full", "textures": {
+        "content": "wrought:block/tallow", "inside": "minecraft:block/cauldron_inner", "particle": "minecraft:block/cauldron_side",
+        "top": "minecraft:block/cauldron_top", "bottom": "minecraft:block/cauldron_bottom", "side": "minecraft:block/cauldron_side"}})
+    write(os.path.join(ASSETS, "blockstates/tallow_cauldron.json"), {"variants": {"": {"model": "wrought:block/tallow_cauldron"}}})
+    write(os.path.join(DATA, "loot_table/blocks/tallow_cauldron.json"), {"type": "minecraft:block", "pools": [
+        {"rolls": 1, "condition": {"type": "minecraft:survives_explosion"}, "entries": [{"type": "minecraft:item", "name": "minecraft:cauldron"}]},
+        {"rolls": 1, "entries": [{"type": "minecraft:item", "name": "wrought:tallow", "functions": [{"function": "minecraft:set_count", "count": 3}]}]}]})
     write(os.path.join(r, "dense_egg.json"), {"type": "minecraft:crafting_shaped", "category": "misc", "key": {"E": "#minecraft:eggs"},
                                               "pattern": ["EEE", "EEE", "EEE"], "result": {"id": "wrought:dense_egg"}})
     write(os.path.join(r, "egg_chain.json"), {"type": "wrought:egg_chain"})
@@ -475,7 +486,7 @@ def loot():
             "type": "minecraft:block", "random_sequence": "wrought:blocks/" + b,
             "pools": [{"rolls": 1, "condition": {"type": "minecraft:survives_explosion"}, "entries": [entry]}]})
     tags = os.path.join(ROOT, "src/main/resources/data/minecraft/tags/block/mineable")
-    write(os.path.join(tags, "pickaxe.json"), {"values": ["wrought:hihiiro_ore"] + ["wrought:" + b for b in stone]})
+    write(os.path.join(tags, "pickaxe.json"), {"values": ["wrought:hihiiro_ore", "wrought:tallow_cauldron"] + ["wrought:" + b for b in stone]})
     write(os.path.join(tags, "axe.json"), {"values": ["wrought:bellows", "wrought:setting_bench"]})
 
 

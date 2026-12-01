@@ -44,6 +44,7 @@ public final class ForgeGameTests {
         add(event, env, "inlays_act_on_a_hit", ForgeGameTests::inlayEffects);
         add(event, env, "additives_dissolve_and_act", ForgeGameTests::additives);
         add(event, env, "a_dragon_egg_makes_mithril", ForgeGameTests::fantasy);
+        add(event, env, "quench_liquids_finishes_and_woods", ForgeGameTests::liquidsAndHandles);
     }
 
     /** Three copper ingots in a crucible, melted, poured into a pickaxe mould, lifted out hot, cooled and hafted. */
@@ -1428,5 +1429,90 @@ public final class ForgeGameTests {
         eight.add(ItemStack.EMPTY);
         check(helper, !recipe.matches(net.minecraft.world.item.crafting.CraftingInput.of(3, 3, eight), level), "eight won't do");
         helper.succeed();
+    }
+
+    /** The other quench liquids, the handle finish and the wood perks. */
+    static void liquidsAndHandles(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var registries = level.registryAccess();
+        Metal steel = Metal.cast(java.util.Map.of("fe", 0.992, "c", 0.008), 0);
+        float section = ToolType.SWORD.section;
+        double tallow = Thermal.crackRisk(steel, "tallow", section), honey = Thermal.crackRisk(steel, "honey", section), water = Thermal.crackRisk(steel, "water", section),
+                brine = Thermal.crackRisk(steel, "brine", section), dark = Thermal.crackRisk(steel, "dark_water", section);
+        check(helper, tallow < honey && honey < water && water < brine && brine < dark && dark == Thermal.crackRisk(steel, "brightwater", section),
+                "harsher liquids crack more: " + tallow + " " + honey + " " + water + " " + brine + " " + dark);
+        double soft = Thermal.quench(steel, 850, "tallow", section, 0, 1, 1).metal().edgeHv(), hard = Thermal.quench(steel, 850, "water", section, 0, 1, 1).metal().edgeHv();
+        check(helper, soft < hard, "plain steel hardens less in tallow: " + soft + " against " + hard);
+        Metal shadowed = steel.quenched("dark_water", section), lit = steel.quenched("brightwater", section);
+        check(helper, Quenching.lightBonus(shadowed, 0) == Quenching.LIGHT_BONUS && Quenching.lightBonus(shadowed, 7) == 0 && Quenching.lightBonus(shadowed, 15) == 0
+                && Quenching.lightBonus(lit, 15) == Quenching.LIGHT_BONUS && Quenching.lightBonus(lit, 8) == 0 && Quenching.lightBonus(steel.quenched("water", section), 0) == 0, "dark water and brightwater");
+
+        // where a dropped piece lies decides the liquid
+        BlockPos pot = helper.absolutePos(new BlockPos(1, 1, 1)), comb = helper.absolutePos(new BlockPos(3, 1, 1));
+        level.setBlock(pot, Forge.TALLOW_CAULDRON.get().defaultBlockState(), 3);
+        level.setBlock(comb, Blocks.HONEY_BLOCK.defaultBlockState(), 3);
+        java.util.function.Function<BlockPos, net.minecraft.world.entity.item.ItemEntity> drop = at -> {
+            ItemStack head = new ItemStack(Forge.HEADS.get(ToolType.DAGGER).get());
+            head.set(Forge.METAL.get(), Metal.cast(java.util.Map.of("fe", 0.996, "c", 0.004), 0));
+            head.set(Forge.HEAT.get(), new Heat(900, level.getGameTime()));
+            var item = new net.minecraft.world.entity.item.ItemEntity(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, head);
+            item.setDeltaMovement(0, 0, 0);
+            level.addFreshEntity(item);
+            return item;
+        };
+        var inTallow = drop.apply(pot.above().below()); // inside the cauldron
+        inTallow.setPos(pot.getX() + 0.5, pot.getY() + 0.6, pot.getZ() + 0.5);
+        var onHoney = drop.apply(comb.above());
+
+        // the finish
+        ItemStack sword = new ItemStack(Forge.TOOLS.get(ToolType.SWORD).get());
+        Forge.finishTool(sword, ToolType.SWORD, steel, "oak", registries);
+        sword.setDamageValue(7);
+        var recipe = new FinishRecipe();
+        var grid = net.minecraft.world.item.crafting.CraftingInput.of(2, 1, java.util.List.of(sword, new ItemStack(Items.HONEYCOMB)));
+        check(helper, recipe.matches(grid, level) && !recipe.matches(net.minecraft.world.item.crafting.CraftingInput.of(2, 1, java.util.List.of(sword, new ItemStack(Items.STICK))), level)
+                && !recipe.matches(net.minecraft.world.item.crafting.CraftingInput.of(2, 1, java.util.List.of(new ItemStack(Items.IRON_SWORD), new ItemStack(Forge.TALLOW.get()))), level),
+                "a forged tool and wax or tallow, nothing else");
+        ItemStack waxed = recipe.assemble(grid);
+        check(helper, waxed.getOrDefault(Forge.FINISH.get(), 0) == Handles.FINISH_USES && waxed.getDamageValue() == 7 && waxed.get(Forge.METAL.get()).equals(sword.get(Forge.METAL.get())),
+                "the tool comes back finished, with its wear and metal");
+        int through = 0;
+        for (int i = 0; i < 200; i++) through += Handles.wear(waxed, 1, null);
+        check(helper, through < 190 && through > 120 && waxed.getOrDefault(Forge.FINISH.get(), 0) == Handles.FINISH_USES - 200, "a finish spares about a fifth of the wear: " + through + " of 200");
+        for (int i = 0; i < 100; i++) Handles.wear(waxed, 1, null);
+        check(helper, !waxed.has(Forge.FINISH.get()) && Handles.wear(waxed, 5, null) == 5, "and wears off");
+        ItemStack cherry = sword.copy();
+        cherry.set(Forge.HANDLE.get(), "cherry");
+        check(helper, Handles.finished(cherry).get(Forge.FINISH.get()) == 2 * Handles.FINISH_USES, "cherry holds twice the finish");
+        ItemStack birch = sword.copy();
+        birch.set(Forge.HANDLE.get(), "birch");
+        birch = Handles.finished(birch);
+        int birchThrough = 0;
+        for (int i = 0; i < 200; i++) birchThrough += Handles.wear(birch, 1, null);
+        check(helper, birchThrough < through + 5 && birchThrough < 160, "birch spares more: " + birchThrough);
+
+        // woods
+        var attack = net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE;
+        ItemStack acacia = new ItemStack(Forge.TOOLS.get(ToolType.SWORD).get()), mangrove = acacia.copy();
+        Forge.finishTool(acacia, ToolType.SWORD, steel, "acacia", registries);
+        Forge.finishTool(mangrove, ToolType.SWORD, steel, "mangrove", registries);
+        check(helper, Math.abs(attribute(acacia, attack) - attribute(sword, attack) - Handles.ACACIA_DAMAGE) < 1e-6
+                && attribute(acacia, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_KNOCKBACK) == Handles.ACACIA_KNOCKBACK, "acacia hits harder and knocks back");
+        check(helper, attribute(mangrove, net.minecraft.world.entity.ai.attributes.Attributes.SUBMERGED_MINING_SPEED) == Handles.MANGROVE_SUBMERGED, "mangrove digs better under water");
+        var holder = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        ItemStack spruce = sword.copy();
+        spruce.set(Forge.HANDLE.get(), "spruce");
+        check(helper, Handles.PERKS.keySet().containsAll(java.util.List.of("spruce", "pale_oak", "jungle")), "every wood says what it is for");
+        holder.discard();
+
+        helper.runAfterDelay(20, () -> {
+            Metal a = inTallow.getItem().get(Forge.METAL.get()), b = onHoney.getItem().get(Forge.METAL.get());
+            check(helper, a != null && a.quench().equals("tallow") && !inTallow.getItem().has(Forge.HEAT.get()), "a cauldron of tallow quenches: " + (a == null ? null : a.quench()));
+            check(helper, b != null && b.quench().equals("honey"), "so does a honey block: " + (b == null ? null : b.quench()));
+            check(helper, level.getBlockState(pot).is(Forge.TALLOW_CAULDRON.get()), "and the tallow isn't used up");
+            inTallow.discard();
+            onHoney.discard();
+            helper.succeed();
+        });
     }
 }

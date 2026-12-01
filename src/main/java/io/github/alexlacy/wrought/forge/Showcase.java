@@ -51,6 +51,7 @@ public final class Showcase {
         out.add(new ItemStack(Forge.DENSE_EGGS.getFirst().get())); // the later tiers are a secret
         out.add(new ItemStack(io.github.alexlacy.wrought.spike.Spikes.HIHIIRO_ORE_ITEM.get()));
         out.add(new ItemStack(io.github.alexlacy.wrought.spike.Spikes.RAW_HIHIIROKANE.get()));
+        out.add(new ItemStack(Forge.TALLOW.get()));
         out.add(new ItemStack(Forge.PHOSPHOPHYLLITE.get()));
         out.add(new ItemStack(Forge.ANTARCTICITE.get()));
         out.add(new ItemStack(Forge.MUTED_SHRIEKER.get()));

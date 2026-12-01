@@ -72,4 +72,9 @@ public class ForgedToolItem extends Item {
     public ToolType type() {
         return type;
     }
+
+    @Override
+    public <T extends net.minecraft.world.entity.LivingEntity> int damageItem(net.minecraft.world.item.ItemStack stack, int amount, T entity, java.util.function.Consumer<net.minecraft.world.item.ItemStack> onBroken) {
+        return Handles.wear(stack, amount, entity);
+    }
 }

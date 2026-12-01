@@ -64,6 +64,9 @@ public final class Forge {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> AMOUNT = COMPONENTS.register("amount",
             () -> new DataComponentType.Builder<Integer>().persistent(Codec.intRange(1, 1000)).networkSynchronized(ByteBufCodecs.VAR_INT).build());
     /** How charred a tool's handle is, from fitting a hot head (0 to 1). */
+    /** Uses left on the handle's finish (see {@link Handles}). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> FINISH = COMPONENTS.register("finish",
+            () -> new DataComponentType.Builder<Integer>().persistent(com.mojang.serialization.Codec.intRange(0, 100000)).networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> SCORCH = COMPONENTS.register("scorch",
             () -> new DataComponentType.Builder<Float>().persistent(Codec.floatRange(0, 1)).networkSynchronized(ByteBufCodecs.FLOAT).build());
     /** Pours a mould has taken, kept on the item so breaking and replacing it doesn't make it new. */
@@ -193,6 +196,10 @@ public final class Forge {
     public static final List<String> DENSE_EGG_NAMES = List.of("dense_egg", "denser_egg", "densest_egg", "impossible_egg");
     public static final List<DeferredItem<net.minecraft.world.item.EggItem>> DENSE_EGGS = DENSE_EGG_NAMES.stream()
             .map(n -> ITEMS.registerItem(n, net.minecraft.world.item.EggItem::new, p -> p.stacksTo(16))).toList();
+    /** Rendered fat: a handle finish, and three of it fill a cauldron for the oil-type quench. */
+    public static final DeferredItem<Item> TALLOW = ITEMS.registerItem("tallow", Item::new);
+    public static final DeferredBlock<TallowCauldronBlock> TALLOW_CAULDRON = BLOCKS.registerBlock("tallow_cauldron", TallowCauldronBlock::new,
+            p -> p.strength(2f).requiresCorrectToolForDrops().noOcclusion().mapColor(MapColor.STONE));
     public static final DeferredItem<Item> MUTED_SHRIEKER = ITEMS.registerItem("muted_shrieker", Item::new);
     public static final DeferredItem<Item> FEATHER_CHARM = ITEMS.registerItem("feather_charm", Item::new);
     public static final DeferredItem<Item> FERTILIZER_CHARM = ITEMS.registerItem("fertilizer_charm", Item::new);
@@ -227,6 +234,8 @@ public final class Forge {
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<AssemblyRecipe>> ASSEMBLY = SERIALIZERS.register("assembly", () -> AssemblyRecipe.SERIALIZER);
 
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<EggChainRecipe>> EGG_CHAIN = SERIALIZERS.register("egg_chain", () -> EggChainRecipe.SERIALIZER);
+
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<FinishRecipe>> FINISHING = SERIALIZERS.register("finish", () -> FinishRecipe.SERIALIZER);
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("wrought", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.wrought"))
@@ -282,6 +291,10 @@ public final class Forge {
         gameBus.addListener(Additives::onPlayerTick);
         gameBus.addListener(Additives::onMeetMerchant);
         gameBus.addListener(Cementation::onUse);
+        gameBus.addListener(Handles::onPlayerTick);
+        gameBus.addListener(Handles::onGameEvent);
+        gameBus.addListener(TallowCauldronBlock::onUseCauldron);
+        gameBus.addListener(Quenching::onDamage);
         gameBus.addListener(Cementation::onTouchstone);
         gameBus.addListener(Gadgets::onServerTick);
         gameBus.addListener(Gadgets::onLogout);
@@ -397,7 +410,14 @@ public final class Forge {
                 if (s.getItem() instanceof ForgedToolItem) {
                     float scorch = s.getOrDefault(SCORCH.get(), 0f);
                     add.add(Component.literal("Handle: " + wood.replace('_', ' ') + (scorch > 0
-                            ? String.format(Locale.ROOT, ", scorched %.0f%% (fitted hot)", scorch * 100) : "")).withStyle(ChatFormatting.GRAY));
+                            ? String.format(Locale.ROOT, ", scorched %.0f%% (fitted hot)", scorch * 100) : "")
+                            + (Handles.PERKS.containsKey(wood) ? ". " + Handles.PERKS.get(wood) : "")).withStyle(ChatFormatting.GRAY));
+                    int finish = s.getOrDefault(FINISH.get(), 0);
+                    add.add(Component.literal(finish > 0 ? "Finished: the handle spares the tool some wear (" + finish + " uses left)"
+                            : "Bare handle: craft with tallow or honeycomb to finish it").withStyle(ChatFormatting.GRAY));
+                    double light = Quenching.lightBonus(m, 0) > 0 ? 1 : Quenching.lightBonus(m, 15) > 0 ? 2 : 0;
+                    if (light == 1) add.add(Component.literal("Dark water: hits harder the darker it is").withStyle(ChatFormatting.DARK_AQUA));
+                    if (light == 2) add.add(Component.literal("Brightwater: hits harder the brighter it is, and glows faintly").withStyle(ChatFormatting.YELLOW));
                 }
                 ToolType inlaid = s.getItem() instanceof PartItem pt ? pt.type() : ((ForgedToolItem) s.getItem()).type();
                 List<Inlays.Inlay> inlays = Inlays.of(s);
@@ -414,7 +434,11 @@ public final class Forge {
         if (!ours && additive == null) MetalSources.of(s).filter(c -> c.nuggets() > 0).ifPresent(c -> add.add(Component.literal(String.format(Locale.ROOT, "Melts down to %s ingot%s of %s%s",
                 CrucibleBlockEntity.ingots(c.nuggets()), c.nuggets() == 9 ? "" : "s", c.metal().describe(),
                 MetalSources.isRawOre(s) ? " in a crucible, where most of the ore is lost as dross. A smelter gets it all" : c.dross() > 0 ? ", with some dross" : "")).withStyle(ChatFormatting.GRAY)));
-        if (s.is(HANDLE_ITEM.get())) add.add(Component.literal(s.getOrDefault(HANDLE.get(), "oak").replace('_', ' ') + " wood").withStyle(ChatFormatting.GRAY));
+        if (s.is(HANDLE_ITEM.get())) {
+            String wood = s.getOrDefault(HANDLE.get(), "oak");
+            add.add(Component.literal(wood.replace('_', ' ') + " wood" + (Handles.PERKS.containsKey(wood) ? ". " + Handles.PERKS.get(wood) : "")).withStyle(ChatFormatting.GRAY));
+        }
+        if (s.is(TALLOW.get())) add.add(Component.literal("Craft with a forged tool to finish its handle. Three fill a cauldron: a gentle quench").withStyle(ChatFormatting.GRAY));
         Heat h = s.get(HEAT.get());
         if (h != null && event.getContext().level() != null) {
             double c = h.at(event.getContext().level().getGameTime());
