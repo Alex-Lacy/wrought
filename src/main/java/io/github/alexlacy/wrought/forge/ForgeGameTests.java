@@ -851,9 +851,10 @@ public final class ForgeGameTests {
         double reachBefore = reach.getValue();
         float healthy = knight.getHealth();
         Abilities.parry(knight, oodachi);
-        check(helper, Abilities.parrying(knight) && knight.getCooldowns().isOnCooldown(oodachi), "a parry is up for a moment, and costs a wait if it misses");
+        check(helper, Abilities.parrying(knight) && Abilities.parryLocked(knight) && !knight.getCooldowns().isOnCooldown(oodachi),
+                "a parry is up for a moment, and only the parry waits if it misses");
         knight.hurtServer(level, level.damageSources().mobAttack(attacker), 6);
-        check(helper, knight.getHealth() == healthy && !Abilities.parrying(knight) && Abilities.riposting(knight) && !knight.getCooldowns().isOnCooldown(oodachi),
+        check(helper, knight.getHealth() == healthy && !Abilities.parrying(knight) && Abilities.riposting(knight) && !Abilities.parryLocked(knight),
                 "a blow that meets it is turned aside, and there is no wait: " + knight.getHealth());
         check(helper, Math.abs(reach.getValue() - reachBefore - Abilities.RIPOSTE_REACH) < 1e-6, "the riposte reaches further");
         var crit = new net.neoforged.neoforge.event.entity.player.CriticalHitEvent(knight, dummy, 1f, false);
@@ -868,15 +869,17 @@ public final class ForgeGameTests {
         arrow.setPos(knight.getEyePosition().add(knight.getLookAngle().scale(2)));
         arrow.setDeltaMovement(knight.getLookAngle().scale(-1.5));
         level.addFreshEntity(arrow);
-        knight.getCooldowns().removeCooldown(knight.getCooldowns().getCooldownGroup(oodachi));
         Abilities.parry(knight, oodachi);
         Abilities.onPlayerTick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(knight));
         check(helper, arrow.isRemoved() && Abilities.riposting(knight), "a parry cuts an arrow out of the air");
         crit = new net.neoforged.neoforge.event.entity.player.CriticalHitEvent(knight, dummy, 1f, false);
         Abilities.onCritical(crit);
 
-        // the draw cut: settle, let go, and everything in the line is cut
-        knight.getCooldowns().removeCooldown(knight.getCooldowns().getCooldownGroup(oodachi));
+        // the draw cut: settle, let go, and everything in the line is cut. A missed parry doesn't hold it back
+        Abilities.parry(knight, oodachi);
+        Abilities.onPlayerTick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(knight));
+        check(helper, Abilities.parryLocked(knight) && !Abilities.riposting(knight) && !knight.getCooldowns().isOnCooldown(oodachi),
+                "a parry that meets nothing locks out the parry alone");
         dummy.setHealth(dummy.getMaxHealth());
         knight.setShiftKeyDown(true);
         Abilities.startUse(knight);

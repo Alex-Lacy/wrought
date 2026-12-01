@@ -156,6 +156,8 @@ public final class Abilities {
     public static final double DRAW_LENGTH = 4, DRAW_DAMAGE = 1.5;
     private static final net.minecraft.resources.Identifier RIPOSTE_ID = net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "riposte");
     private static final java.util.Map<LivingEntity, Long> PARRYING = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    /** When a missed parry may be tried again. Its own clock, not the item cooldown, so the draw cut and plain swings stay free. */
+    private static final java.util.Map<LivingEntity, Long> PARRY_LOCKED = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
     private static final java.util.Map<LivingEntity, Long> RIPOSTING = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     private static boolean holdsOodachi(LivingEntity entity) {
@@ -165,11 +167,16 @@ public final class Abilities {
     /** Right-click: the blade comes up for a moment. Missing costs a short wait before the next try. */
     public static void parry(Player player, ItemStack stack) {
         CHARGING.remove(player);
-        if (!(player.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        if (!(player.level() instanceof net.minecraft.server.level.ServerLevel level) || parryLocked(player)) return;
         PARRYING.put(player, level.getGameTime() + PARRY);
-        player.getCooldowns().addCooldown(stack, PARRY_MISS);
+        PARRY_LOCKED.put(player, level.getGameTime() + PARRY_MISS);
         player.swing(net.minecraft.world.InteractionHand.MAIN_HAND, stack.getAttackAnimation(), true);
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_WEAK, player.getSoundSource(), 0.8f, 1.6f);
+    }
+
+    public static boolean parryLocked(LivingEntity entity) {
+        Long until = PARRY_LOCKED.get(entity);
+        return until != null && entity.level().getGameTime() < until;
     }
 
     public static boolean parrying(LivingEntity entity) {
@@ -187,7 +194,7 @@ public final class Abilities {
         if (!(entity.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
         PARRYING.remove(entity);
         RIPOSTING.put(entity, level.getGameTime() + RIPOSTE);
-        if (entity instanceof Player player) player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(player.getMainHandItem()));
+        PARRY_LOCKED.remove(entity);
         var reach = entity.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE);
         if (reach != null) reach.addOrUpdateTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(RIPOSTE_ID, RIPOSTE_REACH,
                 net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));

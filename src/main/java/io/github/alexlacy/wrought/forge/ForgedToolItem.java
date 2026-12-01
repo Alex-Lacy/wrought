@@ -40,7 +40,7 @@ public class ForgedToolItem extends Item {
                 return net.minecraft.world.InteractionResult.CONSUME;
             }
             Abilities.parry(player, player.getItemInHand(hand));
-            return net.minecraft.world.InteractionResult.SUCCESS;
+            return net.minecraft.world.InteractionResult.CONSUME; // the server swings the arm, and only if the parry isn't locked out
         }
         if ((type == ToolType.ULTRA_GREATSWORD && main) || type == ToolType.GREATSHIELD) Abilities.startUse(player);
         return super.use(level, player, hand);
