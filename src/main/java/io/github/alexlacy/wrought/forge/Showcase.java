@@ -81,7 +81,7 @@ public final class Showcase {
         // inlaid examples (how an inlay is set in play isn't decided yet)
         Metal steel = Metal.cast(Map.of("fe", 0.992, "c", 0.008), 0);
         Object[][] inlaid = {{ToolType.PICKAXE, Inlays.Inlay.DIAMOND, Inlays.Inlay.PRISMARINE_CRYSTALS}, {ToolType.SWORD, Inlays.Inlay.NETHER_QUARTZ, Inlays.Inlay.ECHO_SHARD},
-                {ToolType.GREATSWORD, Inlays.Inlay.NETHER_QUARTZ, Inlays.Inlay.NETHER_QUARTZ, Inlays.Inlay.NETHER_QUARTZ}};
+                {ToolType.GREATSWORD, Inlays.Inlay.NETHER_QUARTZ, Inlays.Inlay.ECHO_SHARD, Inlays.Inlay.DIAMOND}};
         for (Object[] row : inlaid) {
             ToolType t = (ToolType) row[0];
             Metal m = steel.quenched("water", t.section).withTemper(230);

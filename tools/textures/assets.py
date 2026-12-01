@@ -15,9 +15,11 @@ DATA = os.path.join(ROOT, "src/main/resources/data/wrought")
 TOOLS = {"pickaxe": "pickaxe_head", "axe": "axe_head", "shovel": "shovel_head", "hoe": "hoe_head", "spear": "spear_head",
          "sword": "sword_blade", "katana": "katana_blade", "dagger": "dagger_blade",
          "shovel_pickaxe": "shovel_pickaxe_head", "pickaxe_axe": "pickaxe_axe_head", "shovel_axe": "shovel_axe_head",
-         "shovel_hoe": "shovel_hoe_head", "battleaxe": "battleaxe_head",
+         "shovel_hoe": "shovel_hoe_head", "battleaxe": "battleaxe_head", "scythe": "scythe_blade",
          "sledgehammer": "sledgehammer_head", "greatsword": "greatsword_blade", "naginata": "naginata_blade"}
 TANGED = {"sword", "katana", "dagger", "greatsword"}
+# how much bigger than a vanilla tool the great weapons are held
+BIG = {"battleaxe": 1.25, "scythe": 1.3, "sledgehammer": 1.35, "greatsword": 1.6, "naginata": 1.6}
 MOULDS = ["ingot"] + list(TOOLS)
 WOODS = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "bamboo", "crimson",
          "warped", "poplar"]
@@ -55,6 +57,16 @@ def items(lang):
         item_model(head, "minecraft:item/generated", "wrought:item/part/" + tool)
         item_def(head, "wrought:item/" + head, [tint("metal", GREY_METAL)])
         item_model("forged_" + tool, "minecraft:item/handheld", "wrought:item/tool/%s_handle" % tool, "wrought:item/tool/%s_head" % tool)
+        if tool in BIG:  # the same pose as a vanilla tool, scaled up and pushed out so the grip stays in the hand
+            k = BIG[tool]
+            path = os.path.join(ASSETS, "models/item", "forged_%s.json" % tool)
+            model = json.load(open(path))
+            model["display"] = {
+                "thirdperson_righthand": {"rotation": [0, -90, 55], "translation": [0, round(4.0 * k + 2 * (k - 1), 2), round(0.5 * k, 2)], "scale": [round(0.85 * k, 3)] * 3},
+                "thirdperson_lefthand": {"rotation": [0, 90, -55], "translation": [0, round(4.0 * k + 2 * (k - 1), 2), round(0.5 * k, 2)], "scale": [round(0.85 * k, 3)] * 3},
+                "firstperson_righthand": {"rotation": [0, -90, 25], "translation": [1.13, round(3.2 + 2.5 * (k - 1), 2), 1.13], "scale": [round(0.68 * k, 3)] * 3},
+                "firstperson_lefthand": {"rotation": [0, 90, -25], "translation": [1.13, round(3.2 + 2.5 * (k - 1), 2), 1.13], "scale": [round(0.68 * k, 3)] * 3}}
+            write(path, model)
         item_def("forged_" + tool, "wrought:item/forged_" + tool, [tint("handle", OAK), tint("metal", GREY_METAL)])
         lang["item.wrought." + head] = cap(head.replace("_", " "))
         lang["item.wrought.forged_" + tool] = "Forged " + tool

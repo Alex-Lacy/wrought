@@ -67,25 +67,35 @@ burst, cast iron gives short dull red sparks, and other metals give none. It cos
 | Tier | Ingots | Types | Inlay slots |
 | --- | --- | --- | --- |
 | 1 | 3 | pickaxe, axe, shovel, hoe, spear, sword, katana, dagger | 2 |
-| 2 | 6 | shovel-pickaxe, pickaxe-axe, shovel-axe, shovel-hoe, battleaxe | 2 |
+| 2 | 6 | shovel-pickaxe, pickaxe-axe, shovel-axe, shovel-hoe, battleaxe, scythe | 2 |
 | 3 | 9 | sledgehammer, greatsword, naginata | 3 |
 
-Each has its own sandstone mould on the stonecutter; a tier 3 mould takes a whole block crucible. A combination tool
-digs both of its kinds of block (its right-click is the first tool's: path, strip or till). The type only sets the
-shape; the metal sets how good it is. Weight does the rest: a head of twice the metal digs about 16% slower, swings
-slower, and adds about 40% to the metal's damage bonus. The sledgehammer is a heavy pickaxe-class tool (no area
-mining), the greatsword reaches half a block further and the naginata a whole block. Sweep, cleave and lunge
-abilities are not in yet, and neither is tier 4 (18 ingots, two-block moulds).
+Each has its own sandstone mould on the stonecutter; a tier 3 mould takes a whole block crucible. The type only sets
+the shape; the metal sets how good it is. Weight does the rest: a head of twice the metal digs about 16% slower,
+swings slower, and adds about 40% to the metal's damage bonus.
+
+- **Combination tools** dig both of their kinds of block. Their right-click is the first tool's (path, strip or till).
+- **Sledgehammer** breaks three blocks square, across the way you are looking. It takes along only pickaxe blocks it
+  could mine anyway, nothing much harder than the block you aimed at, and no containers. Each block costs a use and
+  goes through the usual break checks, so claims hold. Sneak for a single block.
+- **Scythe** (tier 2 by default, open to change) reaps the ripe crops three blocks square around the one you cut,
+  drops the harvest less one seed each, and leaves them replanted. Unripe crops are left alone. Sneak to dig a
+  single plant out as a hoe would.
+- **Greatsword** reaches a block further, the **naginata** a block and a half, the scythe half a block. The great
+  weapons are held larger than vanilla tools (1.25x to 1.6x), which I haven't been able to check in the client.
+
+Sweep, cleave and lunge abilities are not in yet, and neither is tier 4 (18 ingots, two-block moulds).
 
 ## Inlays
 
-Inlays sit in the head and go with it onto the tool. Four work so far: **echo shard** (swift sneak), **nether
-quartz** (+1 damage), **prismarine crystals** (digs underwater as fast as on land) and **diamond** (one mining level
-higher and a flat 250 uses).
+Inlays sit in the head and go with it onto the tool; effects follow the Wrought ideas sheet. Four work so far:
+**echo shard** (swift sneak), **nether quartz** (slight damage bonus, +1), **prismarine crystals** (no mining
+slowdown underwater, and impaling: +2.5 damage to sea creatures) and **diamond** (one mining level higher and a flat
+250 uses that doesn't scale with the metal).
 
 Set one at a vanilla anvil: the finished tool on the left, the inlay on the right. It fills the next free slot, uses
-one item and costs one level. A vanilla grindstone chips all of a tool's inlays out, and they are lost. Tooltips show
-the inlays and the free slots. The same inlay can go in more than one slot for now.
+one item and costs one level. Each inlay goes in a tool only once. A vanilla grindstone chips all of a tool's inlays
+out, and they are lost. Tooltips show the inlays and the free slots.
 
 ## Where things are
 

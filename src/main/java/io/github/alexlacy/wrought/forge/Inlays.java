@@ -23,8 +23,8 @@ public final class Inlays {
         ECHO_SHARD("echo shard", "swift sneak"),
         /** A slight damage bonus (+1). */
         NETHER_QUARTZ("nether quartz", "+1 damage"),
-        /** No mining slowdown underwater. */
-        PRISMARINE_CRYSTALS("prismarine crystals", "digs underwater as fast as on land"),
+        /** No mining slowdown underwater, and impaling: 2.5 more damage to creatures of the sea. */
+        PRISMARINE_CRYSTALS("prismarine crystals", "digs underwater as fast as on land; impaling"),
         /** One mining level higher, and a flat 250 uses that doesn't depend on the metal. */
         DIAMOND("diamond", "mines a level higher, +250 uses");
 
@@ -83,7 +83,7 @@ public final class Inlays {
         ToolType type = typeOf(piece);
         if (type == null) return false;
         List<String> now = new ArrayList<>(piece.getOrDefault(Forge.INLAYS.get(), List.<String>of()));
-        if (now.size() >= slots(type)) return false;
+        if (now.size() >= slots(type) || now.contains(inlay.id())) return false; // one of each: most are one-off abilities
         now.add(inlay.id());
         piece.set(Forge.INLAYS.get(), List.copyOf(now));
         refresh(piece);
@@ -117,6 +117,16 @@ public final class Inlays {
         event.setOutput(out);
         event.setXpCost(1);
         event.setMaterialCost(1);
+    }
+
+    /** Damage an impaling tool adds against creatures of the sea, as one level of the enchantment. */
+    public static final float IMPALING = 2.5f;
+
+    /** Prismarine crystals: impaling, on a direct hit with the tool in the main hand. */
+    public static void onDamage(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
+        if (!(event.getSource().getDirectEntity() instanceof net.minecraft.world.entity.LivingEntity attacker)) return;
+        if (!event.getEntity().getType().is(net.minecraft.tags.EntityTypeTags.SENSITIVE_TO_IMPALING)) return;
+        if (count(attacker.getMainHandItem(), Inlay.PRISMARINE_CRYSTALS) > 0) event.setAmount(event.getAmount() + IMPALING);
     }
 
     /** The grindstone's menu chips the inlays out of a tool or head; they are lost. */

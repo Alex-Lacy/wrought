@@ -21,6 +21,7 @@ public enum MouldShape {
     SHOVEL_AXE(ToolType.SHOVEL_AXE, 54),
     SHOVEL_HOE(ToolType.SHOVEL_HOE, 54),
     BATTLEAXE(ToolType.BATTLEAXE, 54),
+    SCYTHE(ToolType.SCYTHE, 54),
     SLEDGEHAMMER(ToolType.SLEDGEHAMMER, 81),
     GREATSWORD(ToolType.GREATSWORD, 81),
     NAGINATA(ToolType.NAGINATA, 81);

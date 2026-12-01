@@ -6,7 +6,7 @@ import net.minecraft.world.level.block.Block;
 
 /**
  * The tool and weapon types. Tier 1 heads take 3 ingots, tier 2 take 6 (the combination tools and the battleaxe) and
- * tier 3 take 9 (sledgehammer, greatsword, naginata). Hafted tools take one handle; tanged blades (swords, katanas,
+ * the scythe; tier 3 take 9 (sledgehammer, greatsword, naginata). Hafted tools take one handle; tanged blades (swords, katanas,
  * daggers, greatswords) take two, the scales. Guard and pommel come out of the mould with the blade.
  *
  * <p>A type gives only a shape: what it digs, its base swing, its reach. How well it does any of it comes from the
@@ -27,10 +27,12 @@ public enum ToolType {
     SHOVEL_AXE("shovel_axe", "shovel_axe_head", false, BlockTags.MINEABLE_WITH_AXE, BlockTags.MINEABLE_WITH_SHOVEL, 6, 5f, -3.1f, 0, 0.20f, 0.3),
     SHOVEL_HOE("shovel_hoe", "shovel_hoe_head", false, BlockTags.MINEABLE_WITH_HOE, BlockTags.MINEABLE_WITH_SHOVEL, 6, 1.5f, -3f, 0, 0.10f, 0.4),
     BATTLEAXE("battleaxe", "battleaxe_head", false, null, null, 6, 6f, -3.1f, 0, 0.20f, 0.3),
-    // tier 3
+    /** Reaps ripe crops three blocks square and leaves them replanted (see {@link AreaTools}). */
+    SCYTHE("scythe", "scythe_blade", false, BlockTags.MINEABLE_WITH_HOE, null, 6, 3f, -2.6f, 0.5, 0.10f, 0.8),
+    // tier 3: the sledgehammer breaks three blocks square (see {@link AreaTools})
     SLEDGEHAMMER("sledgehammer", "sledgehammer_head", false, BlockTags.MINEABLE_WITH_PICKAXE, null, 9, 6f, -3.2f, 0, 0.50f, 0.05),
-    GREATSWORD("greatsword", "greatsword_blade", true, null, null, 9, 5f, -2.7f, 0.5, 0.18f, 1.4),
-    NAGINATA("naginata", "naginata_blade", false, null, null, 9, 3.5f, -2.6f, 1.0, 0.14f, 1.3);
+    GREATSWORD("greatsword", "greatsword_blade", true, null, null, 9, 5f, -2.7f, 1.0, 0.18f, 1.4),
+    NAGINATA("naginata", "naginata_blade", false, null, null, 9, 3.5f, -2.6f, 1.5, 0.14f, 1.3);
 
     public final String name, part;
     /** Two handles (scales) instead of one haft. */

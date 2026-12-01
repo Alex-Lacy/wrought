@@ -371,13 +371,15 @@ public final class ForgeGameTests {
                 "a battleaxe hits harder and swings slower than an axe of the same metal");
         ItemStack naginata = new ItemStack(Forge.TOOLS.get(ToolType.NAGINATA).get());
         Forge.finishTool(naginata, ToolType.NAGINATA, bronze, "oak", registries);
-        check(helper, attribute(naginata, net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE) == 1.0, "a naginata reaches a block further");
+        check(helper, attribute(naginata, net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE) == 1.5, "a naginata reaches a block and a half further");
 
         // inlays sit in the head, as many as it has slots, and go with it onto the tool
         ItemStack head = new ItemStack(Forge.HEADS.get(ToolType.PICKAXE).get());
         head.set(Forge.METAL.get(), bronze);
         check(helper, Inlays.fit(head, Inlays.Inlay.DIAMOND) && Inlays.fit(head, Inlays.Inlay.NETHER_QUARTZ) && !Inlays.fit(head, Inlays.Inlay.ECHO_SHARD),
                 "a three-ingot head has two inlay slots");
+        ItemStack twice = new ItemStack(Forge.HEADS.get(ToolType.SWORD).get());
+        check(helper, Inlays.fit(twice, Inlays.Inlay.NETHER_QUARTZ) && !Inlays.fit(twice, Inlays.Inlay.NETHER_QUARTZ), "the same inlay doesn't go in twice");
         check(helper, Inlays.slots(ToolType.GREATSWORD) == 3 && Inlays.from(new ItemStack(Items.QUARTZ)) == Inlays.Inlay.NETHER_QUARTZ, "a nine-ingot head has three");
         ItemStack inlaid = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get());
         inlaid.set(Forge.INLAYS.get(), head.get(Forge.INLAYS.get()));
@@ -401,6 +403,31 @@ public final class ForgeGameTests {
         Inlays.onGrindstone(strip);
         check(helper, !strip.getOutput().isEmpty() && Inlays.of(strip.getOutput()).isEmpty() && strip.getOutput().getMaxDamage() == pick.getMaxDamage(),
                 "the grindstone chips the inlays out and the tool is plain again");
+
+        // the sledgehammer's square: stone around stone, but not obsidian, not a furnace, not dirt
+        ItemStack sledge = new ItemStack(Forge.TOOLS.get(ToolType.SLEDGEHAMMER).get());
+        Forge.finishTool(sledge, ToolType.SLEDGEHAMMER, Metal.cast(java.util.Map.of("fe", 0.994, "c", 0.006), 0), "oak", registries);
+        float stone = Blocks.STONE.defaultDestroyTime();
+        check(helper, AreaTools.square(at, Direction.Axis.Y).size() == 8 && AreaTools.square(at, Direction.Axis.Y).stream().allMatch(p -> p.getY() == at.getY()), "eight blocks around, in the plane");
+        check(helper, AreaTools.smashes(Blocks.STONE.defaultBlockState(), sledge, stone, false) && AreaTools.smashes(Blocks.IRON_ORE.defaultBlockState(), sledge, stone, false)
+                && !AreaTools.smashes(Blocks.OBSIDIAN.defaultBlockState(), sledge, stone, false) && !AreaTools.smashes(Blocks.FURNACE.defaultBlockState(), sledge, stone, true)
+                && !AreaTools.smashes(Blocks.DIRT.defaultBlockState(), sledge, stone, false), "a sledgehammer takes stone and ore with it, not obsidian, containers or dirt");
+
+        // the scythe reaps ripe wheat and leaves it replanted
+        level.setBlock(at, Blocks.FARMLAND.defaultBlockState(), 3);
+        level.setBlock(at.east(), Blocks.FARMLAND.defaultBlockState(), 3);
+        BlockState ripe = Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 7);
+        level.setBlock(at.above(), ripe, 3);
+        level.setBlock(at.above().east(), Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 3), 3);
+        ItemStack scythe = new ItemStack(Forge.TOOLS.get(ToolType.SCYTHE).get());
+        Forge.finishTool(scythe, ToolType.SCYTHE, bronze, "oak", registries);
+        var reaper = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+        int reaped = AreaTools.reap(level, at.above(), reaper, scythe);
+        check(helper, reaped == 1 && level.getBlockState(at.above()).getValue(net.minecraft.world.level.block.CropBlock.AGE) == 0
+                && level.getBlockState(at.above().east()).getValue(net.minecraft.world.level.block.CropBlock.AGE) == 3 && scythe.getDamageValue() == 1,
+                "the scythe reaps the ripe wheat, replants it, and leaves the unripe alone: " + reaped);
+        check(helper, level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at.above()).inflate(1)).stream()
+                .anyMatch(e -> e.getItem().is(Items.WHEAT)), "and the wheat is on the ground");
         helper.succeed();
     }
 

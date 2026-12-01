@@ -308,6 +308,25 @@ BATTLEAXE = grid("""
 15|................|
 """)
 
+SCYTHE = grid("""
+0 |................|
+1 |..KKKKKKKK......|
+2 |.K4443333322KK..|
+3 |.K3KKKK333221K..|
+4 |..K....KK3221K..|
+5 |.........K21K...|
+6 |........K.KK....|
+7 |................|
+8 |................|
+9 |................|
+10|................|
+11|................|
+12|................|
+13|................|
+14|................|
+15|................|
+""")
+
 SLEDGEHAMMER = grid("""
 0 |................|
 1 |.....KKK........|
@@ -369,7 +388,7 @@ TOOLS = {
     "pickaxe": (PICKAXE, 9), "axe": (AXE, 9), "shovel": (SHOVEL, 9), "hoe": (HOE, 9), "spear": (SPEAR, 9),
     "sword": (SWORD, 3), "katana": (KATANA, 4), "dagger": (DAGGER, 2),
     "shovel_pickaxe": (SHOVEL_PICKAXE, 9), "pickaxe_axe": (PICKAXE_AXE, 9), "shovel_axe": (SHOVEL_AXE, 9), "shovel_hoe": (SHOVEL_HOE, 9),
-    "battleaxe": (BATTLEAXE, 9), "sledgehammer": (SLEDGEHAMMER, 9), "greatsword": (GREATSWORD, 2), "naginata": (NAGINATA, 10),
+    "battleaxe": (BATTLEAXE, 9), "scythe": (SCYTHE, 9), "sledgehammer": (SLEDGEHAMMER, 9), "greatsword": (GREATSWORD, 2), "naginata": (NAGINATA, 10),
 }
 TANGED_GRIP_START = {"sword": (2, 13), "katana": (2, 14), "dagger": (3, 13), "greatsword": (1, 13)}
 

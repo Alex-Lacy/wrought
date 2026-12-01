@@ -153,7 +153,7 @@ public final class Forge {
                 case PICKAXE, SLEDGEHAMMER -> p.pickaxe(ToolMaterial.IRON, t.attack, t.speed);
                 case AXE, PICKAXE_AXE, SHOVEL_AXE -> p.axe(ToolMaterial.IRON, t.attack, t.speed);
                 case SHOVEL, SHOVEL_PICKAXE -> p.shovel(ToolMaterial.IRON, t.attack, t.speed);
-                case HOE, SHOVEL_HOE -> p.hoe(ToolMaterial.IRON, t.attack, t.speed);
+                case HOE, SHOVEL_HOE, SCYTHE -> p.hoe(ToolMaterial.IRON, t.attack, t.speed);
                 case SPEAR -> p.spear(ToolMaterial.IRON, 0.95F, 0.95F, 0.6F, 2.5F, 11.0F, 6.75F, 5.1F, 11.25F, 4.6F);
                 case SWORD, KATANA, DAGGER, BATTLEAXE, GREATSWORD, NAGINATA -> p.sword(ToolMaterial.IRON, t.attack, t.speed);
             }));
@@ -178,6 +178,8 @@ public final class Forge {
         gameBus.addListener(AnvilWork::onRightClickBlock);
         gameBus.addListener(SparkTest::onRightClickBlock);
         gameBus.addListener(Inlays::onAnvilUpdate);
+        gameBus.addListener(Inlays::onDamage);
+        gameBus.addListener(net.neoforged.bus.api.EventPriority.LOW, AreaTools::onBreak);
         gameBus.addListener(Inlays::onGrindstone);
         gameBus.addListener(Forge::tooltip);
         gameBus.addListener(Quenching::onEntityTick);
