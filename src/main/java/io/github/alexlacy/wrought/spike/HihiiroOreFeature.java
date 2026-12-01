@@ -1,15 +1,14 @@
 package io.github.alexlacy.wrought.spike;
 
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.feature.Feature;
-import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
-import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 
 /**
  * Spike 2: hihiiro ore in clumps of three flush against the bedrock floor, one clump per quarter chunk at a
@@ -17,17 +16,21 @@ import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConf
  * dimension type goes 16 blocks deeper than its terrain), the clumps hang from the underside of the bedrock
  * floor, in the open space below it that nothing else generates into. In a normal-depth world they fall back
  * to the deepslate pockets just above the bottom bedrock layer.
+ *
+ * <p>26.3 note: features are now records implementing the Feature interface, registered by codec under
+ * Registries.FEATURE_TYPE, with their JSON in worldgen/feature (configured features are gone).
  */
-public class HihiiroOreFeature extends Feature<NoneFeatureConfiguration> {
-    public HihiiroOreFeature(Codec<NoneFeatureConfiguration> codec) {
-        super(codec);
+public record HihiiroOreFeature() implements Feature {
+    public static final MapCodec<HihiiroOreFeature> CODEC = MapCodec.unit(HihiiroOreFeature::new);
+
+    @Override
+    public MapCodec<HihiiroOreFeature> codec() {
+        return CODEC;
     }
 
     @Override
-    public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
-        WorldGenLevel level = ctx.level();
-        RandomSource random = ctx.random();
-        int baseX = ctx.origin().getX() & ~15, baseZ = ctx.origin().getZ() & ~15;
+    public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin) {
+        int baseX = origin.getX() & ~15, baseZ = origin.getZ() & ~15;
         int placed = 0;
         for (int qx = 0; qx < 16; qx += 8) {
             for (int qz = 0; qz < 16; qz += 8) {

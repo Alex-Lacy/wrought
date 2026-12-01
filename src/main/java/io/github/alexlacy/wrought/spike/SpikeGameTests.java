@@ -41,7 +41,7 @@ public final class SpikeGameTests {
         Holder<TestEnvironmentDefinition<?>> env = event.registerEnvironment(Wrought.id("default"));
         add(event, env, "metal_sample_carries_its_look", SpikeGameTests::sampleLook);
         add(event, env, "antarcticite_melts_and_refreezes", SpikeGameTests::antarcticite);
-        add(event, env, "world_reports_its_floor", SpikeGameTests::floor);
+        add(event, env, "overworld_floor_is_lowered", SpikeGameTests::floor);
     }
 
     private static void add(RegisterGameTestsEvent event, Holder<TestEnvironmentDefinition<?>> env, String name, Consumer<GameTestHelper> body) {
@@ -78,7 +78,9 @@ public final class SpikeGameTests {
     }
 
     static void floor(GameTestHelper helper) {
-        Wrought.LOGGER.info("[wrought] game test level min y {}", helper.getLevel().getMinY());
+        int minY = helper.getLevel().getMinY();
+        Wrought.LOGGER.info("[wrought] game test level min y {}", minY);
+        check(helper, minY == -80, "the overworld should reach down to y -80, got " + minY);
         helper.succeed();
     }
 

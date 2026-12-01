@@ -40,8 +40,10 @@ the 16 blocks under the bedrock stay empty. Dominion's world preset uses the sam
 underside of the bedrock, one per quarter chunk at a jittered spot. In a normal-depth world it falls back to the
 deepslate pockets inside the bedrock band.
 
-Status: the feature, ore, tags and loot are in; the dimension-type override waits on the vanilla 26.3 file from
-the inspect workflow (`tools/api-queries.txt`) so it is copied exactly rather than guessed.
+The override (`data/minecraft/dimension_type/overworld.json`) is vanilla 26.3's file, copied from the inspect
+workflow's output, with min y -80 and height 400: the build limit stays at y 319. 26.3 reworked worldgen features
+(a feature is now a record implementing `Feature`, registered by codec under `FEATURE_TYPE`, its JSON in
+`worldgen/feature`; configured features are gone), and the spike follows that.
 
 Known risks: existing worlds can't simply change depth (new worlds only); any other mod that overrides the
 overworld dimension type conflicts; and how players get through unbreakable bedrock is still a design question.

@@ -1,6 +1,7 @@
 package io.github.alexlacy.wrought.spike;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import io.github.alexlacy.wrought.Wrought;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -10,7 +11,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.levelgen.feature.Feature;
-import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -25,7 +25,7 @@ public final class Spikes {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Wrought.MODID);
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Wrought.MODID);
     public static final DeferredRegister<DataComponentType<?>> COMPONENTS = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, Wrought.MODID);
-    public static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(Registries.FEATURE, Wrought.MODID);
+    public static final DeferredRegister<MapCodec<? extends Feature>> FEATURE_TYPES = DeferredRegister.create(Registries.FEATURE_TYPE, Wrought.MODID);
 
     // ----- spike 1: generated metal looks -----
 
@@ -40,8 +40,8 @@ public final class Spikes {
             p -> p.strength(30f, 1200f).requiresCorrectToolForDrops().sound(SoundType.ANCIENT_DEBRIS).lightLevel(s -> 4).mapColor(MapColor.COLOR_RED));
     public static final DeferredItem<BlockItem> HIHIIRO_ORE_ITEM = ITEMS.registerSimpleBlockItem(HIHIIRO_ORE);
     public static final DeferredItem<Item> RAW_HIHIIROKANE = ITEMS.registerSimpleItem("raw_hihiirokane");
-    public static final DeferredHolder<Feature<?>, HihiiroOreFeature> HIHIIRO_FEATURE = FEATURES.register("hihiiro_ore",
-            () -> new HihiiroOreFeature(NoneFeatureConfiguration.CODEC));
+    public static final DeferredHolder<MapCodec<? extends Feature>, MapCodec<HihiiroOreFeature>> HIHIIRO_FEATURE = FEATURE_TYPES.register("hihiiro_ore",
+            () -> HihiiroOreFeature.CODEC);
 
     // ----- spike 3: antarcticite melts outside the cold -----
 
@@ -57,7 +57,7 @@ public final class Spikes {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         COMPONENTS.register(modBus);
-        FEATURES.register(modBus);
+        FEATURE_TYPES.register(modBus);
         SpikeGameTests.register(modBus);
         gameBus.addListener(SpikeCommands::register);
         Antarcticite.register(gameBus);
