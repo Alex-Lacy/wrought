@@ -406,6 +406,24 @@ public final class ForgeGameTests {
             if (e.getItem().is(Forge.METAL_CAKE.get())) spilt += e.getItem().getOrDefault(Forge.AMOUNT.get(), 0) * e.getItem().getCount();
         check(helper, be.metalNuggets() == 0 && spilt == 18, "with the tap left open and nothing in front, the copper runs out on the ground: " + spilt);
 
+        // running far hotter than the charge needs burns metal into the slag
+        be.setTap(false);
+        for (int i = 0; i < 2; i++) be.accept(MetalSources.smelted(new ItemStack(Items.COPPER_INGOT)).orElseThrow());
+        for (int i = 0; i < 20 * 20; i++) SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
+        check(helper, be.metalNuggets() == 18 && be.overheated() == 0, "copper at its own heat keeps: " + be.metalNuggets() + " at " + be.temperature());
+        int drossBefore = be.dross;
+        for (int i = 0; i < 20 * 60; i++) {
+            be.temperature = 1550;
+            SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
+        }
+        check(helper, be.poolNuggets() < 18 && be.poolNuggets() + (be.dross - drossBefore) == 18, "held at 1,550 C some of it burns into the slag: " + be.poolNuggets());
+        be.setTap(true);
+        for (int i = 0; i < 20 * 3; i++) SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
+        be.setSlagTap(true);
+        for (int i = 0; i < 20 * 3; i++) SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
+        be.setTap(false);
+        level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(crucibleAt).inflate(1)).forEach(net.minecraft.world.entity.Entity::discard);
+
         // a hopper over the top feeds it
         be.setTap(false);
         level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(crucibleAt).inflate(1)).forEach(net.minecraft.world.entity.Entity::discard);

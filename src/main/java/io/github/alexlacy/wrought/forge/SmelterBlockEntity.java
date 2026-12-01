@@ -72,6 +72,8 @@ public class SmelterBlockEntity extends MeltBlockEntity {
     private boolean roomKnown;
     /** Air blocks a room can have and still hold the fumes in; anything bigger counts as the open air. */
     static final int ROOM_CAP = 600;
+    /** Metal burnt into the slag by overheating, not yet a whole nugget. */
+    private double burnt;
     private int spilled;
     private Metal spilledMetal;
 
@@ -203,6 +205,7 @@ public class SmelterBlockEntity extends MeltBlockEntity {
         if (be.lit) be.effects(sl);
         if (be.tick % 20 == 0) {
             be.wearLining(sl, state);
+            be.overheat();
             if (be.lit || be.fumes > 0) be.fume(sl);
         }
         if (be.tick % 10 == 0 && be.height > 0) be.drawFromHoppers(sl);
@@ -456,6 +459,34 @@ public class SmelterBlockEntity extends MeltBlockEntity {
         }
     }
 
+    /** How far past a comfortable pouring heat (150 C over the pool's melting point) the furnace is running, in C; 0 if not. */
+    double overheated() {
+        if (poolState() != PoolState.MOLTEN) return 0;
+        return Math.max(0, temperature - (poolRange()[1] + 150));
+    }
+
+    /**
+     * Once a second: what running hotter than the charge needs costs. Metal burns into the slag (about 5% a minute at
+     * 300 C over), and iron above 1,400 C takes up silicon from the lining and the rock (up to 3%), which makes it
+     * brittle. Fuel and lining go faster too, by their own rules.
+     */
+    private void overheat() {
+        double over = overheated();
+        if (over <= 0) return;
+        burnt += poolNuggets() * 0.0003 * over / 100;
+        if (burnt >= 1 && poolNuggets() > 1) {
+            int n = (int) burnt;
+            burnt -= n;
+            takePool(Math.min(n, poolNuggets() - 1));
+            dross += n;
+        }
+        if (temperature > 1400 && poolMetal().share("fe") > 0.5) {
+            double si = poolMetal().share("si");
+            if (si < 0.03) addToPool("si", (si + 0.00005 * (temperature - 1400) / 100));
+        }
+        changed();
+    }
+
     /** Patches the lining with clay; false if it needs none. */
     boolean patch() {
         if (wear < 0.02) return false;
@@ -488,6 +519,7 @@ public class SmelterBlockEntity extends MeltBlockEntity {
         }
         if (!pieces.isEmpty()) sb.append(String.format(Locale.ROOT, ". %d piece%s not melted yet", pieces.size(), pieces.size() == 1 ? "" : "s"));
         if (dross > 0) sb.append(String.format(Locale.ROOT, ". Slag: %d (tap it off before the metal)", dross));
+        if (overheated() > 50) sb.append(". Running hotter than this charge needs: metal is burning into the slag");
         if (wear >= 1) sb.append(". Lining breached: molten metal leaks out (patch it with clay)");
         else if (wear > 0.7) sb.append(String.format(Locale.ROOT, ". Lining cracked, %.0f%% gone (patch it with clay)", wear * 100));
         else if (wear > 0.3) sb.append(String.format(Locale.ROOT, ". Lining worn, %.0f%% gone", wear * 100));

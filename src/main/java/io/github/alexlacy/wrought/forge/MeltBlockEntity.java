@@ -255,6 +255,12 @@ public abstract class MeltBlockEntity extends BlockEntity {
         range = null;
     }
 
+    /** Sets a trace element's share of the pool (see {@link #setPoolShare}). */
+    void addToPool(String el, double share) {
+        setPoolShare(el, share);
+        changed();
+    }
+
     /**
      * Once a second: what the charge does chemically.
      * <ul>

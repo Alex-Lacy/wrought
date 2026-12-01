@@ -71,6 +71,12 @@ The lining burns away while the furnace is above 1,000 C: about two hours of run
 hour at full iron heat. Reading the base tells you when it is worn or cracked, and a cracked lining smokes at the
 base. Use a clay ball on the base to patch a tenth of it. A breached lining leaks molten metal onto the ground.
 
+## Running too hot
+
+Pump only as hard as the charge needs. More than about 150 C over the metal's melting point, metal burns into the
+slag (about 5% a minute at 300 C over), and iron above 1,400 C picks up silicon, which makes it brittle. Fuel and
+lining go faster as well. Reading the base says when it is running hotter than it needs to.
+
 ## Not in yet
 
-Overheating effects (silicon in iron, extra slag loss) and the dragon egg.
+The dragon egg.
