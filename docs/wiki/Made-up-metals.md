@@ -19,7 +19,7 @@ back by about 400 C, where it is still around 770 HV (diamond level).
 
 Smelted from raw hihiirokane, which comes from hihiiro ore under the bedrock floor (it needs a netherite-level
 tool). It needs 1500 C to pour: the tallest smelter, or a hearth at full blast. Heavy and hard. Quenched from above
-1000 C and tempered around 550 C it holds about 985 HV, the only metal that reaches netherite level on its own. A
+1000 C and tempered around 550 C it holds about 970 HV, the only metal that reaches netherite level on its own. A
 tool that is at least half hihiirokane survives fire and lava.
 
 Both harden like steel but never crack in the quench, and seldom warp.
