@@ -262,8 +262,8 @@ public abstract class MeltBlockEntity extends BlockEntity {
      *       soaks into solid iron above about 900 C, lowering its melting point: this is how iron is melted at all
      *       below 1,538 C. In a melt with no iron it doesn't dissolve and slowly burns away.</li>
      *   <li>A solid piece dissolves into the molten pool when the mix of the two would be liquid.</li>
-     *   <li>Carbon burns out of molten iron: slowly on its own, quickly when a bellows blows across it. Sulfur and other
-     *       traces stay: a crucible has no fume draft or slag tap to carry them off.</li>
+     *   <li>Carbon burns out of molten iron: slowly on its own, quickly when a bellows blows across it. The same blast
+     *       carries sulfur and arsenic off from any molten pool; left alone they stay, since a crucible has no draft.</li>
      * </ul>
      */
     void chemistry(Level level, BlockPos pos) {
@@ -324,6 +324,15 @@ public abstract class MeltBlockEntity extends BlockEntity {
                 meltIn(p);
                 changed();
                 level.playSound(null, pos, SoundEvents.LAVA_POP, SoundSource.BLOCKS, 0.6f, 0.7f + level.getRandom().nextFloat() * 0.2f);
+            }
+        }
+        // air blown across any molten pool carries its sulfur and arsenic off as fumes (wt% per second)
+        if (state == PoolState.MOLTEN && blast > 0.05) {
+            for (String el : new String[]{"s", "as"}) {
+                double now = 100 * poolShare(el);
+                if (now <= 0) continue;
+                setPoolShare(el, Math.max(0, now - 0.02 * blast) / 100);
+                changed();
             }
         }
         if (ironPool && state == PoolState.MOLTEN) {

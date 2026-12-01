@@ -203,6 +203,12 @@ public final class ForgeGameTests {
         coal.accept(MetalSources.of(new ItemStack(Items.COAL)).orElseThrow());
         hold(helper, coal, 1300, 60);
         check(helper, coal.poolMetal().share("s") > 0.0005, "coal leaves sulfur in the iron: " + coal.status().getString());
+        double sulfur = coal.poolMetal().share("s");
+        for (int i = 0; i < 15; i++) {
+            coal.blow();
+            hold(helper, coal, 1500, 1);
+        }
+        check(helper, coal.poolMetal().share("s") < sulfur / 2, "blowing air across it carries the sulfur off: " + sulfur + " to " + coal.poolMetal().share("s"));
         // copper doesn't take up carbon: it burns away
         CrucibleBlockEntity copper = crucibleAt(helper, new BlockPos(0, 1, 2));
         copper.accept(MetalSources.of(new ItemStack(Items.COPPER_INGOT)).orElseThrow());

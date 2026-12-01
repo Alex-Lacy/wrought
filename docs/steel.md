@@ -19,6 +19,8 @@ The forge, carbon, quenching and tempering. The smelter has its own page, [smelt
 3. **Fining.** Molten iron slowly loses carbon to the air once no fuel floats on it (about 0.25% a minute). A bellows
    aimed at the crucible itself burns it out fast (about 3% a minute) and the burning carbon heats the melt. So one
    route is to make easy-melting cast iron and blow it down to steel, reading the crucible as you go.
+   The same blast carries sulfur and arsenic off from any molten metal (about 1% a minute), so coal-fouled iron can
+   be cleaned, and arsenical copper can be blown down to plain copper if you would rather not keep it as bronze.
 4. **Hardening.** A steel piece's tooltip gives the temperature it hardens from (about 750 to 850 C) and its crack risk.
    Heat it in the fire past that, then toss it into water (a pool or a filled cauldron). It hisses and hardens;
    quenched from too cold it only cools. More carbon means harder steel but more risk: a warped piece is heated past
