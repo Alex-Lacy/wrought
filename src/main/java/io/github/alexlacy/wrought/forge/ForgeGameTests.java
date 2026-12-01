@@ -1066,6 +1066,73 @@ public final class ForgeGameTests {
         check(helper, Inlays.count(reborn.getInventory().getItem(0), Inlays.Inlay.CRYING_OBSIDIAN) == 1 && mourner.getInventory().getItem(0).isEmpty(),
                 "and comes back with its owner");
 
+        // redstone: now and then the hit delay is gone
+        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, sword.apply(new Inlays.Inlay[]{Inlays.Inlay.REDSTONE}));
+        boolean opened = false, kept = false;
+        for (int i = 0; i < 80 && !(opened && kept); i++) {
+            var struck = victim.get();
+            struck.hurtServer(level, level.damageSources().mobAttack(attacker), 1);
+            boolean again = struck.hurtServer(level, level.damageSources().generic(), 1); // a second blow at once only lands if the delay is gone
+            opened |= again;
+            kept |= !again;
+            struck.discard();
+        }
+        check(helper, opened && kept, "redstone sometimes leaves the target open at once, and sometimes not");
+
+        // the feather charm is silk touch
+        ItemStack feather = sword.apply(new Inlays.Inlay[]{Inlays.Inlay.FEATHER_CHARM});
+        var silk = enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH);
+        check(helper, feather.getEnchantmentLevel(silk) == 1 && plain.getEnchantmentLevel(silk) == 0 && Inlays.from(new ItemStack(Forge.FEATHER_CHARM.get())) == Inlays.Inlay.FEATHER_CHARM,
+                "a feather charm gives silk touch");
+
+        // the gunpowder injector: a hit spends up to five gunpowder and the target bursts for each
+        check(helper, Gadgets.rollInjector(0) == Gadgets.INJECTOR_MIN && Gadgets.rollInjector(1) == Gadgets.INJECTOR_MAX && Gadgets.rollInjector(0.25) > 25,
+                "an injector lasts 5 to 50 hits, leaning high");
+        Player sapper = helper.makeMockPlayer(GameType.SURVIVAL);
+        ItemStack injector = sword.apply(new Inlays.Inlay[]{Inlays.Inlay.GUNPOWDER_INJECTOR});
+        check(helper, injector.has(Forge.INJECTOR_USES.get()), "its life is rolled when it is set");
+        injector.set(Forge.INJECTOR_USES.get(), 2);
+        sapper.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, injector);
+        sapper.getInventory().setItem(5, new ItemStack(Items.GUNPOWDER, 7));
+        int pending = Gadgets.charges();
+        var doomed = victim.get();
+        Gadgets.inject(sapper, doomed);
+        check(helper, Gadgets.charges() == pending + Gadgets.DOSE && sapper.getInventory().getItem(5).getCount() == 2 && injector.get(Forge.INJECTOR_USES.get()) == 1,
+                "a hit injects five gunpowder and costs a use");
+        Gadgets.inject(sapper, doomed);
+        check(helper, Gadgets.charges() == pending + Gadgets.DOSE + 2 && Inlays.of(injector).isEmpty() && !injector.has(Forge.INJECTOR_USES.get()),
+                "the last use breaks the injector and frees its slot");
+        Gadgets.inject(sapper, doomed);
+        check(helper, Gadgets.charges() == pending + Gadgets.DOSE + 2, "no gunpowder, no charge");
+
+        // the fertilizer charm replants from the crop's own drops
+        BlockPos field = helper.absolutePos(new BlockPos(2, 1, 2));
+        level.setBlock(field.below(), Blocks.FARMLAND.defaultBlockState(), 3);
+        level.setBlock(field, Blocks.AIR.defaultBlockState(), 3);
+        var ripe = Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 7);
+        var harvest = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>();
+        harvest.add(new net.minecraft.world.entity.item.ItemEntity(level, 0, 0, 0, new ItemStack(Items.WHEAT)));
+        harvest.add(new net.minecraft.world.entity.item.ItemEntity(level, 0, 0, 0, new ItemStack(Items.WHEAT_SEEDS, 2)));
+        Gadgets.onBlockDrops(new net.neoforged.neoforge.event.level.BlockDropsEvent(level, field, ripe, null, harvest, sapper, sword.apply(new Inlays.Inlay[]{Inlays.Inlay.FERTILIZER_CHARM})));
+        check(helper, level.getBlockState(field).is(Blocks.WHEAT) && level.getBlockState(field).getValue(net.minecraft.world.level.block.CropBlock.AGE) == 0
+                && harvest.get(1).getItem().getCount() == 1, "a fertilizer charm replants with one of the seeds");
+        level.setBlock(field, Blocks.AIR.defaultBlockState(), 3);
+        Gadgets.onBlockDrops(new net.neoforged.neoforge.event.level.BlockDropsEvent(level, field, ripe, null, harvest, sapper, plain));
+        check(helper, level.getBlockState(field).isAir(), "a plain tool replants nothing");
+        level.setBlock(field.below(), Blocks.AIR.defaultBlockState(), 3);
+
+        // the ominous bottle frightens illagers
+        var pillager = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.PILLAGER, new BlockPos(1, 1, 0));
+        Gadgets.frighten(pillager, sapper);
+        var targeting = new net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent(pillager, sapper,
+                net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent.LivingTargetType.MOB_TARGET);
+        Gadgets.onTarget(targeting);
+        check(helper, Gadgets.afraid(pillager) && targeting.isCanceled(), "a frightened illager picks no target");
+        pillager.discard();
+        doomed.discard();
+        check(helper, Inlays.Inlay.RED_GLOW_GEM.glows() && !Inlays.Inlay.REDSTONE.glows() && Inlays.from(new ItemStack(Forge.GLOW_GEMS.get(net.minecraft.world.item.DyeColor.RED).get())) == Inlays.Inlay.RED_GLOW_GEM,
+                "a glow gem of each colour is its own inlay");
+
         // amethyst hears ore, but not coal or stone
         BlockPos centre = helper.absolutePos(new BlockPos(1, 2, 1));
         check(helper, !Inlays.chimesAt(Blocks.COAL_ORE.defaultBlockState()) && !Inlays.chimesAt(Blocks.REDSTONE_ORE.defaultBlockState()) && !Inlays.chimesAt(Blocks.STONE.defaultBlockState())

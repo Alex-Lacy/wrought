@@ -44,6 +44,11 @@ public final class Showcase {
         out.add(new ItemStack(Forge.HAMMER.get()));
         out.add(new ItemStack(Forge.SETTING_BENCH_ITEM.get()));
         out.add(new ItemStack(Forge.PUNCH.get()));
+        out.add(new ItemStack(Forge.MUTED_SHRIEKER.get()));
+        out.add(new ItemStack(Forge.FEATHER_CHARM.get()));
+        out.add(new ItemStack(Forge.FERTILIZER_CHARM.get()));
+        out.add(new ItemStack(Forge.GUNPOWDER_INJECTOR.get()));
+        for (var gem : Forge.GLOW_GEMS.values()) out.add(new ItemStack(gem.get()));
         for (String wood : ToolStats.WOODS.keySet()) out.add(Forge.handle(wood));
         for (var e : EXAMPLES.entrySet()) {
             Metal cast = Metal.cast(e.getValue(), 0), hammered = cast.withWork(1);

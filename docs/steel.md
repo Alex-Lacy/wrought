@@ -117,7 +117,7 @@ Vanilla controls, nothing to fit. Numbers are placeholders.
 ## Inlays
 
 Inlays sit in the head and go with it onto the tool; effects follow the Wrought ideas sheet and work while the tool
-is in the main hand. Twenty-two work so far:
+is in the main hand. These work so far (numbers are placeholders for the balance pass):
 
 | Inlay | Effect |
 | --- | --- |
@@ -141,6 +141,14 @@ is in the main hand. Twenty-two work so far:
 | Lapis lazuli | Fortune and looting +2, on top of anything else |
 | Gilded blackstone | Piglin brutes don't attack the holder unless struck |
 | Crying obsidian | The tool stays with you through death |
+| Redstone | 8% of blocks broken set off 4 s of haste II; 25% of hits leave the target with no hit delay |
+| Ominous bottle | Illagers within 10 blocks lose their nerve (25% a second each) and run for 4 s |
+| Sculk shrieker or sensor | Shrieks, for the holder alone, while a monster is within 8 blocks |
+| Muted shrieker (shrieker + clay ball) | The same warning as a silent pulse |
+| Feather charm (phantom membrane, 4 feathers, 2 string) | Silk touch |
+| Fertilizer charm (4 planks around bone meal) | Crops it cuts are replanted with one of their own seeds |
+| Gunpowder injector (flint over 2 iron ingots) | A hit spends up to 5 gunpowder from your pack; two seconds on the target bursts once for each (radius 3, TNT is 4; breaks blocks as TNT does, with you as the source). Lasts 5 to 50 hits, rolled when set, then breaks |
+| Glow gem (glowstone dust + stained glass, 16 colours) | The tool lights your way (light 12). The colour shows in the visual pass |
 | Nether star (Subaru) | Opens two floating slots (see below) |
 | Amethyst shard | Chimes softly, for the holder only, while ore or crystal is within 3 blocks (not coal or redstone). The glow is left for the visual pass |
 

@@ -77,6 +77,9 @@ public final class Forge {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<String>>> INLAYS = COMPONENTS.register("inlays",
             () -> new DataComponentType.Builder<List<String>>().persistent(Codec.STRING.listOf())
                     .networkSynchronized(ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list())).build());
+    /** Hits an inlaid gunpowder injector has left. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> INJECTOR_USES = COMPONENTS.register("injector_uses",
+            () -> new DataComponentType.Builder<Integer>().persistent(Codec.intRange(0, 1000)).networkSynchronized(ByteBufCodecs.VAR_INT).build());
     /** The biome raw ore was mined in, when it carries that biome's signature. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> ORIGIN = COMPONENTS.register("origin",
             () -> new DataComponentType.Builder<String>().persistent(Codec.STRING).networkSynchronized(ByteBufCodecs.STRING_UTF8).build());
@@ -172,11 +175,18 @@ public final class Forge {
     public static final DeferredItem<Item> HANDLE_ITEM = ITEMS.registerItem("handle", Item::new);
     /** Knocks one inlay out at the setting bench, destroying it. */
     public static final DeferredItem<Item> PUNCH = ITEMS.registerItem("inlay_punch", Item::new, p -> p.durability(64));
+    /** Inlay pieces that are made, not found (see {@link Inlays}). */
+    public static final DeferredItem<Item> MUTED_SHRIEKER = ITEMS.registerItem("muted_shrieker", Item::new);
+    public static final DeferredItem<Item> FEATHER_CHARM = ITEMS.registerItem("feather_charm", Item::new);
+    public static final DeferredItem<Item> FERTILIZER_CHARM = ITEMS.registerItem("fertilizer_charm", Item::new);
+    public static final DeferredItem<Item> GUNPOWDER_INJECTOR = ITEMS.registerItem("gunpowder_injector", Item::new);
+    public static final Map<net.minecraft.world.item.DyeColor, DeferredItem<Item>> GLOW_GEMS = new EnumMap<>(net.minecraft.world.item.DyeColor.class);
     public static final DeferredItem<Item> HAMMER = ITEMS.registerItem("smithing_hammer", Item::new, p -> p.durability(250));
     public static final Map<ToolType, DeferredItem<PartItem>> HEADS = new EnumMap<>(ToolType.class);
     public static final Map<ToolType, DeferredItem<ForgedToolItem>> TOOLS = new EnumMap<>(ToolType.class);
 
     static {
+        for (net.minecraft.world.item.DyeColor c : net.minecraft.world.item.DyeColor.values()) GLOW_GEMS.put(c, ITEMS.registerItem(c.getName() + "_glow_gem", Item::new));
         for (ToolType t : ToolType.values()) {
             HEADS.put(t, ITEMS.registerItem(t.part, p -> new PartItem(t, p), p -> p.stacksTo(16)));
             TOOLS.put(t, ITEMS.registerItem("forged_" + t.name, p -> new ForgedToolItem(t, p), p -> switch (t) {
@@ -227,6 +237,13 @@ public final class Forge {
         gameBus.addListener(Inlays::onTarget);
         gameBus.addListener(net.neoforged.bus.api.EventPriority.HIGH, Inlays::onPlayerDrops);
         gameBus.addListener(Inlays::onRespawn);
+        gameBus.addListener(Inlays::onSilkTouch);
+        gameBus.addListener(Inlays::onBreak);
+        gameBus.addListener(Gadgets::onServerTick);
+        gameBus.addListener(Gadgets::onLogout);
+        gameBus.addListener(Gadgets::onServerStopping);
+        gameBus.addListener(Gadgets::onTarget);
+        gameBus.addListener(Gadgets::onBlockDrops);
         gameBus.addListener(net.neoforged.bus.api.EventPriority.LOW, AreaTools::onBreak);
         gameBus.addListener(Forge::tooltip);
         gameBus.addListener(Quenching::onEntityTick);
@@ -340,7 +357,8 @@ public final class Forge {
                 }
                 ToolType inlaid = s.getItem() instanceof PartItem pt ? pt.type() : ((ForgedToolItem) s.getItem()).type();
                 List<Inlays.Inlay> inlays = Inlays.of(s);
-                for (Inlays.Inlay i : inlays) add.add(Component.literal("Inlaid " + i.label + ": " + i.effect).withStyle(ChatFormatting.AQUA));
+                for (Inlays.Inlay i : inlays) add.add(Component.literal("Inlaid " + i.label + ": " + i.effect
+                        + (i == Inlays.Inlay.GUNPOWDER_INJECTOR ? " (" + s.getOrDefault(INJECTOR_USES.get(), Gadgets.INJECTOR_MAX) + " uses left)" : "")).withStyle(ChatFormatting.AQUA));
                 int free = Inlays.free(s);
                 if (free > 0) add.add(Component.literal(free + " inlay slot" + (free == 1 ? "" : "s") + " free").withStyle(ChatFormatting.DARK_GRAY));
                 add.add(Component.literal("Placeholder numbers until the balance pass").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
@@ -364,6 +382,8 @@ public final class Forge {
         }
         if (s.is(SETTING_BENCH_ITEM.get())) add.add(Component.literal("Sets inlays into a head or a finished tool, each in the slot you choose").withStyle(ChatFormatting.GRAY));
         if (s.is(PUNCH.get())) add.add(Component.literal("At a setting bench, click a set inlay with this to knock it out. The inlay is destroyed").withStyle(ChatFormatting.GRAY));
+        Inlays.Inlay made = ours ? null : Inlays.from(s);
+        if (made != null) add.add(Component.literal("Inlay: " + made.effect).withStyle(ChatFormatting.DARK_AQUA));
         if (s.is(HEARTH_ITEM.get())) add.add(Component.literal("Burns charcoal or coal; light it with flint and steel. A crucible sits on top").withStyle(ChatFormatting.GRAY));
         if (s.is(BELLOWS_ITEM.get())) add.add(Component.literal("Against a hearth: pump for steel heat. Against a crucible: blows carbon out of molten iron").withStyle(ChatFormatting.GRAY));
         if (s.is(SHELF_ITEM.get())) add.add(Component.literal("Set it against a hearth: one place in the fire, one on the warm ledge for tempering").withStyle(ChatFormatting.GRAY));

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "wrought_glow_gem",
+  "ingredients": [
+    "minecraft:glowstone_dust",
+    "minecraft:blue_stained_glass"
+  ],
+  "result": {
+    "id": "wrought:blue_glow_gem"
+  }
+}

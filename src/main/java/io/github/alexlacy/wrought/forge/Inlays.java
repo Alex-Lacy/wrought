@@ -27,51 +27,81 @@ public final class Inlays {
 
     public enum Inlay {
         /** Swift sneak: sneaking is nearly as fast as walking. */
-        ECHO_SHARD("echo shard", "swift sneak", Style.STRIP, 0x0E3B43, 0x29DFEB, Items.ECHO_SHARD),
+        ECHO_SHARD("echo shard", "swift sneak", Style.STRIP, 0x0E3B43, 0x29DFEB, "minecraft:echo_shard"),
         /** A slight damage bonus (+1). */
-        NETHER_QUARTZ("nether quartz", "+1 damage", Style.STRIP, 0xEDE6DC, 0xC9B8A6, Items.QUARTZ),
+        NETHER_QUARTZ("nether quartz", "+1 damage", Style.STRIP, 0xEDE6DC, 0xC9B8A6, "minecraft:quartz"),
         /** No mining slowdown underwater, and impaling: 2.5 more damage to creatures of the sea. */
-        PRISMARINE_CRYSTALS("prismarine crystals", "digs underwater as fast as on land; impaling", Style.STRIP, 0x8FD3C3, 0xD9F7EE, Items.PRISMARINE_CRYSTALS),
+        PRISMARINE_CRYSTALS("prismarine crystals", "digs underwater as fast as on land; impaling", Style.STRIP, 0x8FD3C3, 0xD9F7EE, "minecraft:prismarine_crystals"),
         /** One mining level higher, and a flat 250 uses that doesn't depend on the metal. */
-        DIAMOND("diamond", "mines a level higher, +250 uses", Style.STRIP, 0x4AEDD9, 0xFFFFFF, Items.DIAMOND),
+        DIAMOND("diamond", "mines a level higher, +250 uses", Style.STRIP, 0x4AEDD9, 0xFFFFFF, "minecraft:diamond"),
         /** A chance of wither on a hit. */
-        WITHER_ROSE("wither rose", "hits may wither", Style.GEM, 0x1A1A1A, 0x6B0F1A, Items.WITHER_ROSE),
+        WITHER_ROSE("wither rose", "hits may wither", Style.GEM, 0x1A1A1A, 0x6B0F1A, "minecraft:wither_rose"),
         /** Fire aspect. */
-        BLAZE_ROD("blaze rod", "fire aspect", Style.STRIP, 0xFFB627, 0xFF6B1A, Items.BLAZE_ROD),
+        BLAZE_ROD("blaze rod", "fire aspect", Style.STRIP, 0xFFB627, 0xFF6B1A, "minecraft:blaze_rod"),
         /** Poison on a hit. */
-        SPIDER_EYE("spider eye", "hits poison", Style.GEM, 0xB2242E, 0xF05A64, Items.SPIDER_EYE, Items.FERMENTED_SPIDER_EYE),
+        SPIDER_EYE("spider eye", "hits poison", Style.GEM, 0xB2242E, 0xF05A64, "minecraft:spider_eye", "minecraft:fermented_spider_eye"),
         /** A moderate damage bonus (+2) at the cost of a fifth of the tool's life. */
-        FLINT("flint", "+2 damage, wears a fifth faster", Style.STRIP, 0x3B3B3F, 0x6E6E73, Items.FLINT),
+        FLINT("flint", "+2 damage, wears a fifth faster", Style.STRIP, 0x3B3B3F, 0x6E6E73, "minecraft:flint"),
         /** Flat armour pierce, as Breach. */
-        POINTED_DRIPSTONE("pointed dripstone", "pierces armour", Style.STRIP, 0x8B6B4A, 0xB89670, Items.POINTED_DRIPSTONE),
+        POINTED_DRIPSTONE("pointed dripstone", "pierces armour", Style.STRIP, 0x8B6B4A, 0xB89670, "minecraft:pointed_dripstone"),
         /** The tool can't be destroyed by fire, lava or explosions. */
-        OBSIDIAN("obsidian", "the tool survives fire, lava and explosions", Style.STRIP, 0x14101F, 0x4A3A6B, Items.OBSIDIAN),
+        OBSIDIAN("obsidian", "the tool survives fire, lava and explosions", Style.STRIP, 0x14101F, 0x4A3A6B, "minecraft:obsidian"),
         /** Monsters killed with it sometimes drop an emerald. */
-        EMERALD("emerald", "monsters may drop an emerald", Style.GEM, 0x17DD62, 0x0B8A3A, Items.EMERALD),
+        EMERALD("emerald", "monsters may drop an emerald", Style.GEM, 0x17DD62, 0x0B8A3A, "minecraft:emerald"),
         /** A little of each blow comes back as health, and a burst on a kill. */
-        SCULK_CATALYST("sculk catalyst", "lifesteal, more on a kill", Style.GEM, 0xE8E4D0, 0x18C9D8, Items.SCULK_CATALYST),
+        SCULK_CATALYST("sculk catalyst", "lifesteal, more on a kill", Style.GEM, 0xE8E4D0, 0x18C9D8, "minecraft:sculk_catalyst"),
         /** Chimes when ore or crystal is within three blocks. */
-        AMETHYST_SHARD("amethyst shard", "chimes near ore and crystal", Style.GEM, 0x9A5CC6, 0xD7B3F5, Items.AMETHYST_SHARD),
+        AMETHYST_SHARD("amethyst shard", "chimes near ore and crystal", Style.GEM, 0x9A5CC6, 0xD7B3F5, "minecraft:amethyst_shard"),
         /** Whatever it hits blinks away. */
-        ENDER_PEARL("ender pearl", "what it hits blinks away", Style.GEM, 0x0D3D35, 0x2FD1A9, Items.ENDER_PEARL),
+        ENDER_PEARL("ender pearl", "what it hits blinks away", Style.GEM, 0x0D3D35, 0x2FD1A9, "minecraft:ender_pearl"),
         /** The weapon is sticky and holds on: its hits knock nothing back. */
-        SLIME_BALL("slime ball", "hits deal no knockback", Style.GEM, 0x7DCB5F, 0xB5F09A, Items.SLIME_BALL),
+        SLIME_BALL("slime ball", "hits deal no knockback", Style.GEM, 0x7DCB5F, 0xB5F09A, "minecraft:slime_ball"),
         /** In the main hand it saves its holder from dying, as a totem does, and cracks. */
-        TOTEM_OF_UNDYING("totem of undying", "saves you from death once, then cracks", Style.GEM, 0xF2C94C, 0x3FBF5F, Items.TOTEM_OF_UNDYING),
+        TOTEM_OF_UNDYING("totem of undying", "saves you from death once, then cracks", Style.GEM, 0xF2C94C, 0x3FBF5F, "minecraft:totem_of_undying"),
         /** A spent totem: it does nothing until it is punched out. It shows as a totem, but {@link #from} never makes one (the whole totem comes first). */
-        CRACKED_TOTEM("cracked totem", "spent; punch it out", Style.GEM, 0xF2C94C, 0x3FBF5F, Items.TOTEM_OF_UNDYING),
+        CRACKED_TOTEM("cracked totem", "spent; punch it out", Style.GEM, 0xF2C94C, 0x3FBF5F, "minecraft:totem_of_undying"),
         /** Water breathing while held. */
-        HEART_OF_THE_SEA("heart of the sea", "water breathing", Style.GEM, 0x2A6FDB, 0xF4D35E, Items.HEART_OF_THE_SEA),
+        HEART_OF_THE_SEA("heart of the sea", "water breathing", Style.GEM, 0x2A6FDB, 0xF4D35E, "minecraft:heart_of_the_sea"),
         /** Nacre: a chance that a hit lifts its target off the ground. */
-        SHULKER_SHELL("nacre", "hits may levitate", Style.STRIP, 0x9B6FB5, 0xE0B8E8, Items.SHULKER_SHELL),
+        SHULKER_SHELL("nacre", "hits may levitate", Style.STRIP, 0x9B6FB5, 0xE0B8E8, "minecraft:shulker_shell"),
         /** A flat two levels of fortune and looting. */
-        LAPIS_LAZULI("lapis lazuli", "fortune and looting +2", Style.STRIP, 0x1F3FBF, 0xE8C547, Items.LAPIS_LAZULI),
+        LAPIS_LAZULI("lapis lazuli", "fortune and looting +2", Style.STRIP, 0x1F3FBF, 0xE8C547, "minecraft:lapis_lazuli"),
         /** Piglin brutes leave the holder alone unless struck. */
-        GILDED_BLACKSTONE("gilded blackstone", "piglin brutes leave you be", Style.STRIP, 0x2A2528, 0xE3B23C, Items.GILDED_BLACKSTONE),
+        GILDED_BLACKSTONE("gilded blackstone", "piglin brutes leave you be", Style.STRIP, 0x2A2528, 0xE3B23C, "minecraft:gilded_blackstone"),
         /** The tool stays with its owner through death. */
-        CRYING_OBSIDIAN("crying obsidian", "kept when you die", Style.STRIP, 0x1B0F2E, 0xA23BFF, Items.CRYING_OBSIDIAN),
+        CRYING_OBSIDIAN("crying obsidian", "kept when you die", Style.STRIP, 0x1B0F2E, 0xA23BFF, "minecraft:crying_obsidian"),
+        /** Now and then a burst of mining speed; a hit may leave its target open to the next one at once. */
+        REDSTONE("redstone", "bursts of mining speed; hits may skip the hit delay", Style.STRIP, 0xB3170F, 0xFF3B2F, "minecraft:redstone"),
+        /** Illagers near the holder lose their nerve and run. */
+        OMINOUS_BOTTLE("ominous bottle", "illagers fear you", Style.GEM, 0x1E2A2A, 0x2E8B7A, "minecraft:ominous_bottle"),
+        /** Shrieks, for the holder, when a monster is near. */
+        SHRIEKER("sculk shrieker", "shrieks when a monster is near", Style.GEM, 0x0F4B5C, 0x3FF2FF, "minecraft:sculk_shrieker", "minecraft:sculk_sensor"),
+        /** The same warning without the noise. */
+        MUTED_SHRIEKER("muted shrieker", "pulses when a monster is near", Style.GEM, 0x0F4B5C, 0x9A9A9A, "wrought:muted_shrieker"),
+        /** Silk touch. */
+        FEATHER_CHARM("feather charm", "silk touch", Style.GEM, 0xF4F1EA, 0x9AA8C9, "wrought:feather_charm"),
+        /** Crops it harvests are replanted from their own seed. */
+        FERTILIZER_CHARM("fertilizer charm", "replants the crops it cuts", Style.STRIP, 0xA77B4F, 0xF2F0E6, "wrought:fertilizer_charm"),
+        /** A hit spends up to five gunpowder from the pack; the target bursts once for each, two seconds on. It wears out. */
+        GUNPOWDER_INJECTOR("gunpowder injector", "hits inject gunpowder, which bursts", Style.GEM, 0x8A8A8A, 0x4A4A4A, "wrought:gunpowder_injector"),
+        WHITE_GLOW_GEM("white glow gem", "lights the way", Style.GEM, 0xF9FFFE, 0xFFFFFF, "wrought:white_glow_gem"),
+        ORANGE_GLOW_GEM("orange glow gem", "lights the way", Style.GEM, 0xF9801D, 0xFFFFFF, "wrought:orange_glow_gem"),
+        MAGENTA_GLOW_GEM("magenta glow gem", "lights the way", Style.GEM, 0xC74EBD, 0xFFFFFF, "wrought:magenta_glow_gem"),
+        LIGHT_BLUE_GLOW_GEM("light blue glow gem", "lights the way", Style.GEM, 0x3AB3DA, 0xFFFFFF, "wrought:light_blue_glow_gem"),
+        YELLOW_GLOW_GEM("yellow glow gem", "lights the way", Style.GEM, 0xFED83D, 0xFFFFFF, "wrought:yellow_glow_gem"),
+        LIME_GLOW_GEM("lime glow gem", "lights the way", Style.GEM, 0x80C71F, 0xFFFFFF, "wrought:lime_glow_gem"),
+        PINK_GLOW_GEM("pink glow gem", "lights the way", Style.GEM, 0xF38BAA, 0xFFFFFF, "wrought:pink_glow_gem"),
+        GRAY_GLOW_GEM("gray glow gem", "lights the way", Style.GEM, 0x474F52, 0xFFFFFF, "wrought:gray_glow_gem"),
+        LIGHT_GRAY_GLOW_GEM("light gray glow gem", "lights the way", Style.GEM, 0x9D9D97, 0xFFFFFF, "wrought:light_gray_glow_gem"),
+        CYAN_GLOW_GEM("cyan glow gem", "lights the way", Style.GEM, 0x169C9C, 0xFFFFFF, "wrought:cyan_glow_gem"),
+        PURPLE_GLOW_GEM("purple glow gem", "lights the way", Style.GEM, 0x8932B8, 0xFFFFFF, "wrought:purple_glow_gem"),
+        BLUE_GLOW_GEM("blue glow gem", "lights the way", Style.GEM, 0x3C44AA, 0xFFFFFF, "wrought:blue_glow_gem"),
+        BROWN_GLOW_GEM("brown glow gem", "lights the way", Style.GEM, 0x835432, 0xFFFFFF, "wrought:brown_glow_gem"),
+        GREEN_GLOW_GEM("green glow gem", "lights the way", Style.GEM, 0x5E7C16, 0xFFFFFF, "wrought:green_glow_gem"),
+        RED_GLOW_GEM("red glow gem", "lights the way", Style.GEM, 0xB02E26, 0xFFFFFF, "wrought:red_glow_gem"),
+        BLACK_GLOW_GEM("black glow gem", "lights the way", Style.GEM, 0x1D1D21, 0xFFFFFF, "wrought:black_glow_gem"),
         /** Subaru: takes a head slot and opens two floating slots, which orbit the head like stars. Several may be set, one per head slot. */
-        NETHER_STAR("nether star", "Subaru: two floating slots", Style.GEM, 0xFFFFFF, 0xE8F0FF, Items.NETHER_STAR);
+        NETHER_STAR("nether star", "Subaru: two floating slots", Style.GEM, 0xFFFFFF, 0xE8F0FF, "minecraft:nether_star");
 
         public final String label, effect;
         /**
@@ -81,9 +111,10 @@ public final class Inlays {
          */
         public final Style style;
         public final int colour, accent;
-        private final Item[] items;
+        /** Item ids, so another mod's items can be named without that mod being there. The first is the one shown. */
+        private final String[] items;
 
-        Inlay(String label, String effect, Style style, int colour, int accent, Item... items) {
+        Inlay(String label, String effect, Style style, int colour, int accent, String... items) {
             this.label = label;
             this.effect = effect;
             this.style = style;
@@ -92,13 +123,20 @@ public final class Inlays {
             this.items = items;
         }
 
+        /** The item shown for it (air if the mod that owns it isn't loaded). */
         public Item item() {
-            return items[0];
+            return net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(items[0]));
         }
 
         public boolean made(ItemStack s) {
-            for (Item i : items) if (s.is(i)) return true;
+            String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
+            for (String i : items) if (i.equals(id)) return true;
             return false;
+        }
+
+        /** A glow gem of any colour. */
+        public boolean glows() {
+            return name().endsWith("_GLOW_GEM");
         }
 
         public String id() {
@@ -191,6 +229,7 @@ public final class Inlays {
         Inlay[] now = positions(piece);
         now[position] = inlay;
         store(piece, now);
+        if (inlay == Inlay.GUNPOWDER_INJECTOR) piece.set(Forge.INJECTOR_USES.get(), Gadgets.rollInjector(java.util.concurrent.ThreadLocalRandom.current().nextDouble()));
         refresh(piece);
         return true;
     }
@@ -208,6 +247,7 @@ public final class Inlays {
             }
         now[position] = null;
         store(piece, now);
+        if (gone.contains(Inlay.GUNPOWDER_INJECTOR)) piece.remove(Forge.INJECTOR_USES.get());
         refresh(piece);
         return gone;
     }
@@ -244,6 +284,7 @@ public final class Inlays {
         if (inlays.isEmpty()) return;
         if (inlays.contains(Inlay.PRISMARINE_CRYSTALS) && event.getEntity().getType().builtInRegistryHolder().is(net.minecraft.tags.EntityTypeTags.SENSITIVE_TO_IMPALING))
             event.setAmount(event.getAmount() + IMPALING);
+        if (inlays.contains(Inlay.REDSTONE) && event.getEntity().getRandom().nextFloat() < OPEN_CHANCE) event.getContainer().setPostAttackInvulnerabilityTicks(0);
         if (inlays.contains(Inlay.SLIME_BALL)) GRABBED.put(event.getEntity(), event.getEntity().level().getGameTime());
         if (inlays.contains(Inlay.POINTED_DRIPSTONE))
             event.addReductionModifier(net.neoforged.neoforge.common.damagesource.DamageContainer.Reduction.ARMOR, (container, reduction) -> reduction * (1 - PIERCE));
@@ -281,6 +322,7 @@ public final class Inlays {
         if (inlays.contains(Inlay.BLAZE_ROD)) target.igniteForSeconds(4);
         if (inlays.contains(Inlay.SCULK_CATALYST) && attacker.isAlive()) attacker.heal(LIFESTEAL * event.getHealthDamage());
         if (inlays.contains(Inlay.ENDER_PEARL) && target.isAlive()) blink(target);
+        if (inlays.contains(Inlay.GUNPOWDER_INJECTOR)) Gadgets.inject(attacker, target);
         if (inlays.contains(Inlay.SHULKER_SHELL) && target.getRandom().nextFloat() < LEVITATE_CHANCE)
             target.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.LEVITATION, 40, 0), attacker);
     }
@@ -300,6 +342,8 @@ public final class Inlays {
         }
     }
 
+    /** Chance a redstone-inlaid hit leaves its target open to the next blow at once, and that a block it breaks sets off a burst of haste. */
+    public static final float OPEN_CHANCE = 0.25f, BURST_CHANCE = 0.08f;
     /** Chance nacre lifts what it hits, for two seconds. */
     public static final float LEVITATE_CHANCE = 0.2f;
     /** Levels of fortune and looting lapis adds. */
@@ -335,12 +379,27 @@ public final class Inlays {
                 event.getHolder(key).ifPresent(h -> event.getEnchantments().set(h, event.getEnchantments().getLevel(h) + LAPIS_LEVELS));
     }
 
+    /** The feather charm: silk touch. */
+    public static void onSilkTouch(net.neoforged.neoforge.event.enchanting.GetEnchantmentLevelEvent event) {
+        var key = net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH;
+        if (!event.isTargetting(key) || !event.getStack().has(Forge.INLAYS.get()) || count(event.getStack(), Inlay.FEATHER_CHARM) == 0) return;
+        event.getHolder(key).ifPresent(h -> event.getEnchantments().set(h, Math.max(1, event.getEnchantments().getLevel(h))));
+    }
+
     /** Gilded blackstone: a piglin brute doesn't pick the holder as a target, unless the holder struck it. */
     public static void onTarget(net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent event) {
         LivingEntity target = event.getNewAboutToBeSetTarget();
         if (target == null || !(event.getEntity() instanceof net.minecraft.world.entity.monster.piglin.PiglinBrute brute)) return;
         if (brute.getLastHurtByMob() == target || count(target.getMainHandItem(), Inlay.GILDED_BLACKSTONE) == 0) return;
         event.setCanceled(true);
+    }
+
+    /** Redstone: a block broken with it now and then sets off a few seconds of haste. */
+    public static void onBreak(net.neoforged.neoforge.event.level.block.BreakBlockEvent event) {
+        var player = event.getPlayer();
+        if (player.level().isClientSide() || count(player.getMainHandItem(), Inlay.REDSTONE) == 0 || player.getRandom().nextFloat() >= BURST_CHANCE) return;
+        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.HASTE, 80, 1, true, false, true));
+        player.level().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.REDSTONE_TORCH_BURNOUT, player.getSoundSource(), 0.4f, 1.8f);
     }
 
     /**
@@ -399,9 +458,12 @@ public final class Inlays {
     /** Amethyst: once a second, a tool held in the main hand chimes softly, for its holder alone, when ore is near. */
     public static void onPlayerTick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) || (player.tickCount + player.getId()) % 20 != 0) return;
-        if (count(player.getMainHandItem(), Inlay.HEART_OF_THE_SEA) > 0)
+        List<Inlay> held = player.getMainHandItem().getItem() instanceof ForgedToolItem ? of(player.getMainHandItem()) : List.of();
+        if (held.isEmpty()) return;
+        Gadgets.everySecond(player, held);
+        if (held.contains(Inlay.HEART_OF_THE_SEA))
             player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WATER_BREATHING, 60, 0, true, false, true));
-        if (count(player.getMainHandItem(), Inlay.AMETHYST_SHARD) == 0 || !hearsOre(player.level(), player.blockPosition().above())) return;
+        if (!held.contains(Inlay.AMETHYST_SHARD) || !hearsOre(player.level(), player.blockPosition().above())) return;
         player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(net.minecraft.core.Holder.direct(net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME),
                 net.minecraft.sounds.SoundSource.PLAYERS, player.getX(), player.getY(), player.getZ(), 0.6f, 0.8f + player.getRandom().nextFloat() * 0.6f, player.getRandom().nextLong()));
     }

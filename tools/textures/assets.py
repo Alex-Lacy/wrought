@@ -329,6 +329,12 @@ def smelter(lang):
         lang["item.wrought." + name] = label
 
 
+# The dye colours, as vanilla tints them.
+DYES = {"white": 0xF9FFFE, "orange": 0xF9801D, "magenta": 0xC74EBD, "light_blue": 0x3AB3DA, "yellow": 0xFED83D, "lime": 0x80C71F,
+        "pink": 0xF38BAA, "gray": 0x474F52, "light_gray": 0x9D9D97, "cyan": 0x169C9C, "purple": 0x8932B8, "blue": 0x3C44AA,
+        "brown": 0x835432, "green": 0x5E7C16, "red": 0xB02E26, "black": 0x1D1D21}
+
+
 def setting_bench(lang):
     """The setting bench (a plain bench of vanilla textures until the visual pass) and the punch."""
     write(os.path.join(ASSETS, "models/block/setting_bench.json"), {
@@ -343,6 +349,16 @@ def setting_bench(lang):
     item_model("inlay_punch", "minecraft:item/handheld", "wrought:item/inlay_punch")
     write(os.path.join(ASSETS, "items", "inlay_punch.json"), {"model": {"type": "minecraft:model", "model": "wrought:item/inlay_punch"}})
     lang["item.wrought.inlay_punch"] = "Inlay punch"
+    for name, label in (("muted_shrieker", "Muted shrieker"), ("feather_charm", "Feather charm"), ("fertilizer_charm", "Fertilizer charm"),
+                        ("gunpowder_injector", "Gunpowder injector")):
+        item_model(name, "minecraft:item/generated", "wrought:item/" + name)
+        write(os.path.join(ASSETS, "items", name + ".json"), {"model": {"type": "minecraft:model", "model": "wrought:item/" + name}})
+        lang["item.wrought." + name] = label
+    item_model("glow_gem", "minecraft:item/generated", "wrought:item/glow_gem")
+    for colour, rgb in DYES.items():
+        write(os.path.join(ASSETS, "items", colour + "_glow_gem.json"), {"model": {
+            "type": "minecraft:model", "model": "wrought:item/glow_gem", "tints": [{"type": "minecraft:constant", "value": rgb - (1 << 24)}]}})
+        lang["item.wrought.%s_glow_gem" % colour] = cap(colour.replace("_", " ")) + " glow gem"
 
 
 def recipes():
@@ -391,6 +407,22 @@ def recipes():
     write(os.path.join(r, "inlay_punch.json"), {"type": "minecraft:crafting_shaped", "category": "equipment",
                                                 "key": {"I": "minecraft:iron_ingot", "S": "minecraft:stick"}, "pattern": ["I", "S"],
                                                 "result": {"id": "wrought:inlay_punch"}})
+    write(os.path.join(r, "muted_shrieker.json"), {"type": "minecraft:crafting_shapeless", "category": "misc",
+                                                   "ingredients": ["minecraft:sculk_shrieker", "minecraft:clay_ball"],
+                                                   "result": {"id": "wrought:muted_shrieker"}})
+    write(os.path.join(r, "feather_charm.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
+                                                  "key": {"F": "minecraft:feather", "S": "minecraft:string", "M": "minecraft:phantom_membrane"},
+                                                  "pattern": ["FSF", "FMF", " S "], "result": {"id": "wrought:feather_charm"}})
+    write(os.path.join(r, "fertilizer_charm.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
+                                                     "key": {"P": "#minecraft:planks", "B": "minecraft:bone_meal"},
+                                                     "pattern": [" P ", "PBP", " P "], "result": {"id": "wrought:fertilizer_charm"}})
+    write(os.path.join(r, "gunpowder_injector.json"), {"type": "minecraft:crafting_shaped", "category": "equipment",
+                                                       "key": {"F": "minecraft:flint", "I": "minecraft:iron_ingot"},
+                                                       "pattern": ["F", "I", "I"], "result": {"id": "wrought:gunpowder_injector"}})
+    for colour in DYES:
+        write(os.path.join(r, colour + "_glow_gem.json"), {"type": "minecraft:crafting_shapeless", "category": "misc", "group": "wrought_glow_gem",
+                                                           "ingredients": ["minecraft:glowstone_dust", "minecraft:%s_stained_glass" % colour],
+                                                           "result": {"id": "wrought:%s_glow_gem" % colour}})
     for fuel in ("charcoal", "coal"):
         write(os.path.join(r, "%s_piece.json" % fuel), {"type": "minecraft:crafting_shapeless", "category": "misc",
                                                         "ingredients": ["minecraft:" + fuel], "result": {"id": "wrought:%s_piece" % fuel, "count": 9}})

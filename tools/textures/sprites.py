@@ -873,6 +873,11 @@ def write_all():
     png_rgb(os.path.join(item, "fire_brick.png"), BRICK_ITEM, FIRE_BRICK)
     png_rgb(os.path.join(item, "unfired_fire_brick.png"), BRICK_ITEM, UNFIRED_BRICK)
     png_rgb(os.path.join(item, "inlay_punch.png"), PUNCH, STEEL)
+    png_rgb(os.path.join(item, "muted_shrieker.png"), MUTED_SHRIEKER, SCULK)
+    png_rgb(os.path.join(item, "feather_charm.png"), FEATHER_CHARM, CHARM)
+    png_rgb(os.path.join(item, "fertilizer_charm.png"), FERTILIZER_CHARM, CHARM)
+    png_rgb(os.path.join(item, "gunpowder_injector.png"), INJECTOR, STEEL)
+    png(os.path.join(item, "glow_gem.png"), GLOW_GEM, METAL)
     setting_gui(os.path.join(TEX, "gui", "setting_bench.png"))
     png(os.path.join(block, "molten.png"), MOLTEN, METAL)
     png(os.path.join(block, "solid_metal.png"), SOLID, METAL)
@@ -899,6 +904,105 @@ PUNCH = grid("""
 14|................|
 15|................|
 """)
+# Stand-ins for the made inlay pieces, until the visual pass.
+SCULK = {"K": 0x052A32, "1": 0x0F4B5C, "2": 0x16697A, "3": 0x9A9A9A, "4": 0xC8C0A8}
+CHARM = {"K": 0x3A2A1A, "1": 0x7A5A3A, "2": 0xA77B4F, "3": 0xF4F1EA, "4": 0x9AA8C9, "g": 0x5FAE3D, "s": 0xD8D8D8}
+
+MUTED_SHRIEKER = grid("""
+0 |................|
+1 |................|
+2 |................|
+3 |...KKKKKKKKKK...|
+4 |..K4444444444K..|
+5 |..K4KKKKKKKK4K..|
+6 |..K4K333333K4K..|
+7 |..K4K333333K4K..|
+8 |..K4KKKKKKKK4K..|
+9 |..K4444444444K..|
+10|..K1212121212K..|
+11|..K2121212121K..|
+12|..K1111111111K..|
+13|...KKKKKKKKKK...|
+14|................|
+15|................|
+""")
+
+FEATHER_CHARM = grid("""
+0 |................|
+1 |.......ss.......|
+2 |......s..s......|
+3 |......s..s......|
+4 |.......ss.......|
+5 |.......KK.......|
+6 |......K33K......|
+7 |.....K3343K.....|
+8 |.....K3433K.....|
+9 |.....K3343K.....|
+10|.....K3433K.....|
+11|......K33K......|
+12|......K34K......|
+13|.......KK.......|
+14|.......K........|
+15|................|
+""")
+
+FERTILIZER_CHARM = grid("""
+0 |................|
+1 |.......ss.......|
+2 |......s..s......|
+3 |......s..s......|
+4 |.......ss.......|
+5 |.....KKKKKK.....|
+6 |....K222222K....|
+7 |....K2g22g2K....|
+8 |....K23gg32K....|
+9 |....K233332K....|
+10|....K233332K....|
+11|....K211112K....|
+12|....K111111K....|
+13|.....KKKKKK.....|
+14|................|
+15|................|
+""")
+
+INJECTOR = grid("""
+0 |................|
+1 |............K...|
+2 |...........K4K..|
+3 |..........K4K...|
+4 |.........K3K....|
+5 |.......KK3K.....|
+6 |......K332K.....|
+7 |.....K3322K.....|
+8 |....K33221K.....|
+9 |...K33221K......|
+10|...K3221K.......|
+11|...K221K........|
+12|....KKK.........|
+13|................|
+14|................|
+15|................|
+""")
+
+GLOW_GEM = grid("""
+0 |................|
+1 |................|
+2 |................|
+3 |......KKKK......|
+4 |.....K3443K.....|
+5 |....K344443K....|
+6 |...K23444432K...|
+7 |...K23344332K...|
+8 |...K22333322K...|
+9 |...K12233221K...|
+10|....K122221K....|
+11|.....K1221K.....|
+12|......K11K......|
+13|.......KK.......|
+14|................|
+15|................|
+""")
+
 STEEL = {"K": 0x2B2B30, "1": 0x5A5C63, "2": 0x82858D, "3": 0xA9ACB3, "4": 0xD4D6DB}
 
 

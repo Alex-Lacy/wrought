@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:sculk_shrieker",
+    "minecraft:clay_ball"
+  ],
+  "result": {
+    "id": "wrought:muted_shrieker"
+  }
+}
