@@ -94,7 +94,7 @@ def tier(hv):
     return name
 
 
-def analyse(wt, quench=None, temper_c=None, thickness_in=0.15, T_struct=800.0):
+def analyse(wt, quench=None, temper_c=None, thickness_in=0.15, T_struct=800.0, inclusions=0.0):
     wt = {k.upper(): float(v) for k, v in wt.items() if float(v) > 0}
     total = sum(wt.values())
     wt = {k: 100 * v / total for k, v in wt.items()}
@@ -152,6 +152,7 @@ def analyse(wt, quench=None, temper_c=None, thickness_in=0.15, T_struct=800.0):
         hvw += 20 * 4 * f * (1 - f)
     brittle = sum(q["share"] for q in parts if q["tough"] < 0.3)
     tough = sum(q["share"] * q["tough"] for q in parts) * (0.4 if brittle > 0.25 else 1.0)
+    tough *= inclusion_factor(inclusions)  # additives count as inclusions
     edge = hvw if not any(q["kind"] == "iron" for q in parts) or quench is None else hv
     if fe_phases and interstitial.get("C", 0) > 0:  # carbon lowers iron's melting range a lot
         pw = mole_to_wt({e: v for e, v in fe_phases[0]["comp"].items() if v > 1e-6})
@@ -165,6 +166,15 @@ def analyse(wt, quench=None, temper_c=None, thickness_in=0.15, T_struct=800.0):
         out["temper_colour"] = steel.temper_colour(temper_c)
     return out
 
+
+# Inclusions (game additives, slag): Hahn and Rosenfield (1975) give ductile fracture toughness falling as
+# inclusion volume fraction ^ -1/6. Measured against a clean baseline (about 0.2% inclusions), so the first
+# percent costs the most and later additions cost less. Applied as a multiplier on the toughness index, so
+# metals that start less tough (hard steels) reach the 0.3 brittle floor first.
+INCLUSION_BASE = 0.002
+
+def inclusion_factor(f_vol):
+    return ((INCLUSION_BASE) / (INCLUSION_BASE + max(f_vol, 0.0))) ** (1 / 6)
 
 def density(wt):
     """Approximate density (g/cm^3) from molar volumes, for weight and swing speed."""

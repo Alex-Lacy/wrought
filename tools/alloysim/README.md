@@ -44,7 +44,8 @@ Values are weight percents. Quench media: `brine`, `water`, `oil`, `air`, and pl
    - martensite hardness (Maynier form);
    - Hollomon-Jaffe tempering and temper colours;
    - hot shortness (sulfur, copper), cold shortness (phosphorus) and high-silicon brittleness.
-4. **Properties** (`alloy.py`). Non-iron solid solutions use Labusch-type solid-solution strengthening.
+4. **Properties** (`alloy.py`). Game additives count as inclusions: toughness is multiplied by
+   (0.002 / (0.002 + f))^(1/6) for inclusion volume fraction f (Hahn and Rosenfield, 1975). Non-iron solid solutions use Labusch-type solid-solution strengthening.
    Size misfit is why gold-copper is hard and gold-silver (electrum) is soft. That rule has one
    Size and shear-modulus misfit both count; the two constants are calibrated on gold-copper 50 at% and
    cupronickel 70/30. Phases combine by weight fraction, and a large brittle
