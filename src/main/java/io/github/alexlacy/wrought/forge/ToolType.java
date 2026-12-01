@@ -86,6 +86,11 @@ public enum ToolType {
         return this == AXE || this == PICKAXE_AXE || this == SHOVEL_AXE || this == BATTLEAXE;
     }
 
+    /** Takes both hands: nothing in the off hand can be used while it is held. */
+    public boolean twoHanded() {
+        return this == ULTRA_GREATSWORD || this == OODACHI;
+    }
+
     public boolean isWeapon() {
         return mines == null;
     }

@@ -130,6 +130,16 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         return new ToolStats(up, edgeHv, toughness, density, life, miningSpeed, attackBonus, attackSpeedBonus, brittle);
     }
 
+    /** Blocking as a shield does: seconds to raise, degrees covered to each side, and the share of a blocked blow it stops. */
+    private static net.minecraft.world.item.component.BlocksAttacks guard(net.minecraft.core.HolderLookup.Provider registries, float delay, float arc, float stops) {
+        java.util.Optional<net.minecraft.core.HolderSet<net.minecraft.world.damagesource.DamageType>> bypass = registries == null ? java.util.Optional.empty()
+                : java.util.Optional.of(registries.lookupOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE).getOrThrow(DamageTypeTags.BYPASSES_SHIELD));
+        return new net.minecraft.world.item.component.BlocksAttacks(delay, 1f,
+                List.of(new net.minecraft.world.item.component.BlocksAttacks.DamageReduction(arc, java.util.Optional.empty(), 0f, stops)),
+                new net.minecraft.world.item.component.BlocksAttacks.ItemDamageFunction(3f, 1f, 1f), bypass,
+                java.util.Optional.of(net.minecraft.sounds.SoundEvents.SHIELD_BLOCK), java.util.Optional.of(net.minecraft.sounds.SoundEvents.SHIELD_BREAK));
+    }
+
     /** Writes the stats onto a tool stack (keeps its damage). */
     public void apply(ItemStack stack, ToolType type, String wood, net.minecraft.core.HolderLookup.Provider registries) {
         stack.set(DataComponents.MAX_DAMAGE, durability);
@@ -146,7 +156,8 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         }
         float baseSpeed = type == ToolType.SPEAR ? (float) (1 / 0.95 - 4) : type.speed;
         float baseAttack = type == ToolType.SPEAR ? 0 : type.attack;
-        float hit = (float) (baseAttack + attackBonus * Math.sqrt(mass)) + Inlays.count(stack, Inlays.Inlay.NETHER_QUARTZ) + 2 * Inlays.count(stack, Inlays.Inlay.FLINT);
+        float hit = (float) (baseAttack + attackBonus * Math.sqrt(mass)) + Inlays.count(stack, Inlays.Inlay.NETHER_QUARTZ) + 2 * Inlays.count(stack, Inlays.Inlay.FLINT)
+                + (type.axe() ? (float) Abilities.cleave(density, type) : 0);
         float swing = (float) (baseSpeed + attackSpeedBonus - 0.15 * (mass - 1));
         var modifiers = ItemAttributeModifiers.builder()
                 .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, hit, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
@@ -158,15 +169,12 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         if (type.blade()) modifiers.add(Attributes.SWEEPING_DAMAGE_RATIO, new AttributeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "sweep"),
                 Abilities.sweep(edgeHv), AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
         if (type.axe()) stack.set(DataComponents.WEAPON, new net.minecraft.world.item.component.Weapon(2, Abilities.shieldBreak(density, type)));
+        if (type == ToolType.ULTRA_GREATSWORD) // raised across the body it guards as a shield does, at the cost of its own edge
+            stack.set(DataComponents.BLOCKS_ATTACKS, guard(registries, 0.35f, 90, brittle ? 0.6f : 1f));
         if (type == ToolType.GREATSHIELD) {
             // a wall of metal: it covers more than a shield does, comes up slower and weighs on whoever carries it;
             // brittle metal lets part of every blow through
-            java.util.Optional<net.minecraft.core.HolderSet<net.minecraft.world.damagesource.DamageType>> bypass = registries == null ? java.util.Optional.empty()
-                    : java.util.Optional.of(registries.lookupOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE).getOrThrow(DamageTypeTags.BYPASSES_SHIELD));
-            stack.set(DataComponents.BLOCKS_ATTACKS, new net.minecraft.world.item.component.BlocksAttacks(0.4f, 1f,
-                    List.of(new net.minecraft.world.item.component.BlocksAttacks.DamageReduction(GREATSHIELD_ARC, java.util.Optional.empty(), 0f, brittle ? 0.6f : 1f)),
-                    new net.minecraft.world.item.component.BlocksAttacks.ItemDamageFunction(3f, 1f, 1f), bypass,
-                    java.util.Optional.of(net.minecraft.sounds.SoundEvents.SHIELD_BLOCK), java.util.Optional.of(net.minecraft.sounds.SoundEvents.SHIELD_BREAK)));
+            stack.set(DataComponents.BLOCKS_ATTACKS, guard(registries, 0.4f, GREATSHIELD_ARC, brittle ? 0.6f : 1f));
             modifiers.add(Attributes.MOVEMENT_SPEED, new AttributeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "greatshield"),
                     -Math.min(0.3, 0.12 * density / 8.9), AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL), EquipmentSlotGroup.HAND);
         }

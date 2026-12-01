@@ -739,25 +739,55 @@ public final class ForgeGameTests {
         var big = heavy.get(net.minecraft.core.component.DataComponents.WEAPON);
         check(helper, light != null && big != null && Math.abs(light.disableBlockingForSeconds() - 5) < 0.3 && big.disableBlockingForSeconds() > 8,
                 "a copper axe downs a shield as vanilla's does, a gold battleaxe for longer");
-        check(helper, Abilities.cleave(gold.properties().density(), ToolType.BATTLEAXE) > Abilities.cleave(copper.properties().density(), ToolType.AXE), "and bites through more armour");
-        var dummy = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 1, 1));
+        var attackDamage = net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE;
+        ToolStats copperStats = ToolStats.of(copper, "oak");
+        double withoutCleave = ToolType.AXE.attack + copperStats.attackBonus();
+        check(helper, Math.abs(attribute(axe, attackDamage) - withoutCleave - 1) < 0.05, "and adds a little damage: one for a copper axe, " + (attribute(axe, attackDamage) - withoutCleave));
         var attacker = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 1, 2));
-        dummy.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
-        dummy.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
-        dummy.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+        var dummy = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 1, 0));
+
+        // two-handed: an ultra greatsword in the main hand, and the off hand can't be used
+        ItemStack ultra = new ItemStack(Forge.TOOLS.get(ToolType.ULTRA_GREATSWORD).get());
+        Forge.finishTool(ultra, ToolType.ULTRA_GREATSWORD, steel, "oak", registries);
+        check(helper, ultra.has(net.minecraft.core.component.DataComponents.BLOCKS_ATTACKS), "an ultra greatsword guards like a shield");
+        Player knight = helper.makeMockPlayer(GameType.SURVIVAL);
+        knight.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ultra);
+        knight.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new ItemStack(Items.SHIELD));
+        var offhand = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem(knight, net.minecraft.world.InteractionHand.OFF_HAND);
+        Abilities.onUseItem(offhand);
+        var mainhand = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem(knight, net.minecraft.world.InteractionHand.MAIN_HAND);
+        Abilities.onUseItem(mainhand);
+        check(helper, offhand.isCanceled() && !mainhand.isCanceled(), "with it in hand the off hand does nothing");
+        knight.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, hard);
+        var free = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem(knight, net.minecraft.world.InteractionHand.OFF_HAND);
+        Abilities.onUseItem(free);
+        check(helper, !free.isCanceled(), "a sword leaves it free");
+
+        // the heavy blow: sneak and hold, let go when charged
+        knight.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ultra);
+        knight.setPos(attacker.getX(), attacker.getY(), attacker.getZ() + 0.0);
+        attacker.setPos(attacker.getX(), attacker.getY(), attacker.getZ() - 0.0);
+        knight.setPos(dummy.getX(), dummy.getY(), dummy.getZ() + 2);
+        knight.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, dummy.getEyePosition());
+        knight.setShiftKeyDown(false);
+        Abilities.startUse(knight);
+        knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        check(helper, !Abilities.charging(knight), "standing, right-click is the guard");
+        knight.stopUsingItem();
+        knight.setShiftKeyDown(true);
+        Abilities.startUse(knight);
+        knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        check(helper, Abilities.charging(knight), "sneaking, it winds up");
+        Abilities.useTick(knight, Abilities.CHARGE);
+        check(helper, knight.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING), "fully charged, the wielder flashes");
         dummy.setHealth(dummy.getMaxHealth());
-        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, pick);
-        dummy.hurtServer(level, level.damageSources().mobAttack(attacker), 8);
-        float plain = dummy.getMaxHealth() - dummy.getHealth();
-        var second = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 1, 0));
-        for (var slot : java.util.List.of(net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.LEGS))
-            second.setItemSlot(slot, dummy.getItemBySlot(slot).copy());
-        second.setHealth(second.getMaxHealth());
-        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, heavy);
-        second.hurtServer(level, level.damageSources().mobAttack(attacker), 8);
-        float cleft = second.getMaxHealth() - second.getHealth();
-        second.discard();
-        check(helper, plain > 0 && cleft > plain, "the same blow through the same armour: " + plain + " with a pickaxe, " + cleft + " with a heavy axe");
+        Abilities.release(ultra, knight, Abilities.CHARGE - 5);
+        check(helper, dummy.getHealth() == dummy.getMaxHealth(), "let go early, nothing happens");
+        Abilities.startUse(knight);
+        Abilities.release(ultra, knight, Abilities.CHARGE + 5);
+        check(helper, dummy.getHealth() < dummy.getMaxHealth() && knight.getCooldowns().isOnCooldown(ultra) && !Abilities.charging(knight),
+                "a full charge lands a heavy blow: " + (dummy.getMaxHealth() - dummy.getHealth()));
+        knight.stopUsingItem();
 
         // the lunge runs after a jab, through the mixin
         ItemStack spear = new ItemStack(Forge.TOOLS.get(ToolType.SPEAR).get()), goldSpear = new ItemStack(Forge.TOOLS.get(ToolType.SPEAR).get());

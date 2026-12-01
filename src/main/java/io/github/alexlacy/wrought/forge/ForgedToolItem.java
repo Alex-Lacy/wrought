@@ -25,6 +25,24 @@ public class ForgedToolItem extends Item {
         return super.canPerformAction(stack, ability);
     }
 
+    /** The ultra greatsword's right-click: a guard, or sneaking, the wind-up of a heavy blow (see {@link Abilities}). */
+    @Override
+    public net.minecraft.world.InteractionResult use(net.minecraft.world.level.Level level, net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand) {
+        if (type == ToolType.ULTRA_GREATSWORD && hand == net.minecraft.world.InteractionHand.MAIN_HAND) Abilities.startUse(player);
+        return super.use(level, player, hand);
+    }
+
+    @Override
+    public void onUseTick(net.minecraft.world.level.Level level, net.minecraft.world.entity.LivingEntity user, net.minecraft.world.item.ItemStack stack, int ticksRemaining) {
+        if (type == ToolType.ULTRA_GREATSWORD) Abilities.useTick(user, getUseDuration(stack, user) - ticksRemaining);
+    }
+
+    @Override
+    public boolean releaseUsing(net.minecraft.world.item.ItemStack stack, net.minecraft.world.level.Level level, net.minecraft.world.entity.LivingEntity user, int remainingTime) {
+        if (type == ToolType.ULTRA_GREATSWORD) Abilities.release(stack, user, getUseDuration(stack, user) - remainingTime);
+        return super.releaseUsing(stack, level, user, remainingTime);
+    }
+
     public ToolType type() {
         return type;
     }
