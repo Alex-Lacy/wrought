@@ -50,6 +50,10 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         }
     }
 
+    /** What an obsidian-inlaid tool shrugs off as an item: fire, lava and explosions. */
+    public static final TagKey<net.minecraft.world.damagesource.DamageType> FIRE_AND_EXPLOSIONS = TagKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE,
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "fire_and_explosions"));
+
     /** Degrees to each side a greatshield covers (a vanilla shield: 90). */
     public static final float GREATSHIELD_ARC = 120;
 
@@ -115,12 +119,15 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         return Math.max(lo, Math.min(hi, v));
     }
 
-    /** These stats with the piece's inlays counted in: a diamond lifts the mining level a step and adds a flat 250 uses. */
+    /** These stats with the piece's inlays counted in: a diamond lifts the mining level a step and adds a flat
+     * 250 uses; flint adds 2 damage and takes a fifth of the life. */
     public ToolStats withInlays(ItemStack piece) {
         int diamonds = Inlays.count(piece, Inlays.Inlay.DIAMOND);
-        if (diamonds == 0) return this;
-        Level up = Level.values()[Math.min(Level.values().length - 1, level.ordinal() + 1)];
-        return new ToolStats(up, edgeHv, toughness, density, durability + 250 * diamonds, miningSpeed, attackBonus, attackSpeedBonus, brittle);
+        boolean flint = Inlays.count(piece, Inlays.Inlay.FLINT) > 0;
+        if (diamonds == 0 && !flint) return this;
+        Level up = Level.values()[Math.min(Level.values().length - 1, level.ordinal() + diamonds)];
+        int life = (int) Math.max(8, Math.round(durability * (flint ? 0.8 : 1))) + 250 * diamonds; // flint chips: it wears the tool a fifth faster
+        return new ToolStats(up, edgeHv, toughness, density, life, miningSpeed, attackBonus, attackSpeedBonus, brittle);
     }
 
     /** Writes the stats onto a tool stack (keeps its damage). */
@@ -139,7 +146,7 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         }
         float baseSpeed = type == ToolType.SPEAR ? (float) (1 / 0.95 - 4) : type.speed;
         float baseAttack = type == ToolType.SPEAR ? 0 : type.attack;
-        float hit = (float) (baseAttack + attackBonus * Math.sqrt(mass)) + Inlays.count(stack, Inlays.Inlay.NETHER_QUARTZ);
+        float hit = (float) (baseAttack + attackBonus * Math.sqrt(mass)) + Inlays.count(stack, Inlays.Inlay.NETHER_QUARTZ) + 2 * Inlays.count(stack, Inlays.Inlay.FLINT);
         float swing = (float) (baseSpeed + attackSpeedBonus - 0.15 * (mass - 1));
         var modifiers = ItemAttributeModifiers.builder()
                 .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, hit, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
@@ -170,8 +177,10 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
                 new AttributeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "inlay_prismarine_crystals"), 4, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL),
                 EquipmentSlotGroup.MAINHAND);
         stack.set(DataComponents.ATTRIBUTE_MODIFIERS, modifiers.build());
-        if (wood.equals("crimson") || wood.equals("warped"))
-            stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(
-                    registries.lookupOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE).getOrThrow(DamageTypeTags.IS_FIRE)));
+        if (registries == null) return;
+        var damage = registries.lookupOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE);
+        if (Inlays.count(stack, Inlays.Inlay.OBSIDIAN) > 0) stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(damage.getOrThrow(FIRE_AND_EXPLOSIONS)));
+        else if (wood.equals("crimson") || wood.equals("warped")) stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(damage.getOrThrow(DamageTypeTags.IS_FIRE)));
+        else stack.remove(DataComponents.DAMAGE_RESISTANT);
     }
 }

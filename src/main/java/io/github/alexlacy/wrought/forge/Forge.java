@@ -201,6 +201,10 @@ public final class Forge {
         gameBus.addListener(SparkTest::onRightClickBlock);
         gameBus.addListener(Inlays::onAnvilUpdate);
         gameBus.addListener(Inlays::onDamage);
+        gameBus.addListener(Inlays::onHit);
+        gameBus.addListener(Inlays::onDeath);
+        gameBus.addListener(Inlays::onDrops);
+        gameBus.addListener(Inlays::onPlayerTick);
         gameBus.addListener(Abilities::onDamage);
         gameBus.addListener(net.neoforged.bus.api.EventPriority.LOW, AreaTools::onBreak);
         gameBus.addListener(Inlays::onGrindstone);

@@ -41,6 +41,7 @@ public final class ForgeGameTests {
         add(event, env, "bigger_heads_dig_more_and_hit_harder", ForgeGameTests::tiers);
         add(event, env, "two_half_moulds_cast_the_biggest_shapes", ForgeGameTests::halves);
         add(event, env, "blades_sweep_spears_lunge_axes_cleave", ForgeGameTests::abilities);
+        add(event, env, "inlays_act_on_a_hit", ForgeGameTests::inlayEffects);
     }
 
     /** Three copper ingots in a crucible, melted, poured into a pickaxe mould, lifted out hot, cooled and hafted. */
@@ -776,6 +777,86 @@ public final class ForgeGameTests {
         check(helper, far > 0.4 && near > 0.1 && near < far, "a steel spear's jab carries further than a gold one's: " + far + ", " + near);
         check(helper, attacker.getDeltaMovement().horizontalDistance() == 0, "a sword doesn't lunge");
         dummy.discard();
+        attacker.discard();
+        helper.succeed();
+    }
+
+    /** The on-hit inlays from the ideas sheet, struck with a tool in the main hand. */
+    static void inlayEffects(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var registries = level.registryAccess();
+        Metal steel = Metal.cast(java.util.Map.of("fe", 0.992, "c", 0.008), 0).quenched("water", ToolType.GREATSWORD.section).withTemper(230);
+        java.util.function.Function<Inlays.Inlay[], ItemStack> sword = inlays -> {
+            ItemStack s = new ItemStack(Forge.TOOLS.get(ToolType.GREATSWORD).get());
+            Forge.finishTool(s, ToolType.GREATSWORD, steel, "oak", registries);
+            for (Inlays.Inlay i : inlays) check(helper, Inlays.fit(s, i), i.label + " fits");
+            return s;
+        };
+        ItemStack plain = sword.apply(new Inlays.Inlay[0]);
+        check(helper, Inlays.from(new ItemStack(Items.FERMENTED_SPIDER_EYE)) == Inlays.Inlay.SPIDER_EYE, "a fermented eye is a spider eye inlay");
+
+        ItemStack flint = sword.apply(new Inlays.Inlay[]{Inlays.Inlay.FLINT});
+        var attack = net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE;
+        check(helper, Math.abs(attribute(flint, attack) - attribute(plain, attack) - 2) < 0.01 && flint.getMaxDamage() < 0.85 * plain.getMaxDamage()
+                && flint.getMaxDamage() > 0.75 * plain.getMaxDamage(), "flint: two more damage for a fifth of the life");
+        ItemStack obsidian = sword.apply(new Inlays.Inlay[]{Inlays.Inlay.OBSIDIAN});
+        var resistant = obsidian.get(net.minecraft.core.component.DataComponents.DAMAGE_RESISTANT);
+        check(helper, resistant != null && resistant.isResistantTo(level.damageSources().lava()) && resistant.isResistantTo(level.damageSources().explosion(null, null))
+                && !plain.has(net.minecraft.core.component.DataComponents.DAMAGE_RESISTANT), "obsidian: the tool survives lava and explosions");
+
+        var attacker = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.HUSK, new BlockPos(1, 1, 2));
+        java.util.function.Supplier<net.minecraft.world.entity.LivingEntity> victim = () -> {
+            var pig = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.PIG, new BlockPos(1, 1, 1));
+            return pig;
+        };
+        // poison, fire, and the blink
+        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, sword.apply(new Inlays.Inlay[]{Inlays.Inlay.SPIDER_EYE, Inlays.Inlay.BLAZE_ROD, Inlays.Inlay.SCULK_CATALYST}));
+        attacker.setHealth(5);
+        var pig = victim.get();
+        pig.hurtServer(level, level.damageSources().mobAttack(attacker), 4);
+        check(helper, pig.hasEffect(net.minecraft.world.effect.MobEffects.POISON) && pig.isOnFire(), "a spider eye poisons and a blaze rod sets alight");
+        check(helper, attacker.getHealth() > 5 && attacker.getHealth() < 6, "a sculk catalyst gives a little of the blow back: " + attacker.getHealth());
+        float before = attacker.getHealth();
+        pig.hurtServer(level, level.damageSources().mobAttack(attacker), 1000);
+        check(helper, pig.isDeadOrDying() && attacker.getHealth() >= before + Inlays.KILL_HEAL, "and a burst on the kill: " + attacker.getHealth());
+        // an arrow shot by the holder is not a blow with the tool
+        var shot = victim.get();
+        var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(level, attacker, new ItemStack(Items.ARROW), null);
+        shot.hurtServer(level, level.damageSources().arrow(arrow, attacker), 2);
+        check(helper, !shot.hasEffect(net.minecraft.world.effect.MobEffects.POISON), "an arrow carries none of it");
+        shot.discard();
+        arrow.discard();
+
+        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, sword.apply(new Inlays.Inlay[]{Inlays.Inlay.ENDER_PEARL}));
+        var blinker = victim.get();
+        var from = blinker.position();
+        blinker.hurtServer(level, level.damageSources().mobAttack(attacker), 1);
+        check(helper, blinker.position().distanceTo(from) > 0.5, "an ender pearl throws what it hits away: " + blinker.position().distanceTo(from));
+        blinker.discard();
+
+        // dripstone bites through armour
+        float[] taken = new float[2];
+        for (int i = 0; i < 2; i++) {
+            var armoured = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 1, 0));
+            armoured.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+            armoured.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+            armoured.setHealth(armoured.getMaxHealth());
+            attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, i == 0 ? plain : sword.apply(new Inlays.Inlay[]{Inlays.Inlay.POINTED_DRIPSTONE}));
+            armoured.hurtServer(level, level.damageSources().mobAttack(attacker), 8);
+            taken[i] = armoured.getMaxHealth() - armoured.getHealth();
+            armoured.discard();
+        }
+        check(helper, taken[0] > 0 && taken[1] > taken[0], "pointed dripstone gets more through armour: " + taken[0] + ", " + taken[1]);
+
+        // amethyst hears ore, but not coal or stone
+        BlockPos centre = helper.absolutePos(new BlockPos(1, 2, 1));
+        check(helper, !Inlays.chimesAt(Blocks.COAL_ORE.defaultBlockState()) && !Inlays.chimesAt(Blocks.REDSTONE_ORE.defaultBlockState()) && !Inlays.chimesAt(Blocks.STONE.defaultBlockState())
+                && Inlays.chimesAt(Blocks.IRON_ORE.defaultBlockState()) && Inlays.chimesAt(Blocks.DEEPSLATE_DIAMOND_ORE.defaultBlockState())
+                && Inlays.chimesAt(Blocks.AMETHYST_CLUSTER.defaultBlockState()), "amethyst answers ore and crystal, not coal, redstone or stone");
+        check(helper, !Inlays.hearsOre(level, centre), "nothing near, no chime");
+        level.setBlock(centre.above(), Blocks.COPPER_ORE.defaultBlockState(), 3);
+        check(helper, Inlays.hearsOre(level, centre), "ore within three blocks, a chime");
+        level.setBlock(centre.above(), Blocks.AIR.defaultBlockState(), 3);
         attacker.discard();
         helper.succeed();
     }

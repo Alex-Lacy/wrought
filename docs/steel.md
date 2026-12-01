@@ -116,10 +116,27 @@ Vanilla controls, nothing to fit. Numbers are placeholders.
 
 ## Inlays
 
-Inlays sit in the head and go with it onto the tool; effects follow the Wrought ideas sheet. Four work so far:
-**echo shard** (swift sneak), **nether quartz** (slight damage bonus, +1), **prismarine crystals** (no mining
-slowdown underwater, and impaling: +2.5 damage to sea creatures) and **diamond** (one mining level higher and a flat
-250 uses that doesn't scale with the metal).
+Inlays sit in the head and go with it onto the tool; effects follow the Wrought ideas sheet and work while the tool
+is in the main hand. Fourteen work so far:
+
+| Inlay | Effect |
+| --- | --- |
+| Echo shard | Swift sneak |
+| Nether quartz | +1 damage |
+| Flint | +2 damage, and the tool has a fifth less life |
+| Prismarine crystals | No mining slowdown underwater; impaling (+2.5 damage to sea creatures) |
+| Diamond | One mining level higher and a flat 250 uses that doesn't scale with the metal |
+| Wither rose | A quarter of hits wither the target for 5 s |
+| Spider eye (or fermented) | Hits poison for 4 s |
+| Blaze rod | Fire aspect: hits set the target alight for 4 s |
+| Pointed dripstone | Ignores 15% of the target's armour (Breach I) |
+| Sculk catalyst | Heals 8% of the damage dealt, and a heart on a kill |
+| Ender pearl | Whatever it hits blinks up to 8 blocks away (not bosses) |
+| Emerald | A monster killed by a player with it has a 5% chance to drop an emerald |
+| Obsidian | The tool, as an item, survives fire, lava and explosions |
+| Amethyst shard | Chimes softly, for the holder only, while ore or crystal is within 3 blocks (not coal or redstone). The glow is left for the visual pass |
+
+On-hit effects need a direct blow with the tool; arrows and other indirect damage carry none of them.
 
 Set one at a vanilla anvil: the finished tool on the left, the inlay on the right. It fills the next free slot, uses
 one item and costs one level. Each inlay goes in a tool only once. A vanilla grindstone chips all of a tool's inlays
