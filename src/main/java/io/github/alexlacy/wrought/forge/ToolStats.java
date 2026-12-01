@@ -184,6 +184,17 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         if (Inlays.count(stack, Inlays.Inlay.PRISMARINE_CRYSTALS) > 0) modifiers.add(Attributes.SUBMERGED_MINING_SPEED,
                 new AttributeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "inlay_prismarine_crystals"), 4, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL),
                 EquipmentSlotGroup.MAINHAND);
+        // the Pleiades that are plain bonuses: Maia's quickness, Taygeta's luck, Atlas standing fast
+        if (Inlays.count(stack, Inlays.Inlay.MAIA) > 0) {
+            modifiers.add(Attributes.MOVEMENT_SPEED, new AttributeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "inlay_maia"),
+                    Inlays.MAIA_SPEED, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL), EquipmentSlotGroup.MAINHAND);
+            modifiers.add(Attributes.ATTACK_SPEED, new AttributeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "inlay_maia"),
+                    Inlays.MAIA_SPEED, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL), EquipmentSlotGroup.MAINHAND);
+        }
+        if (Inlays.count(stack, Inlays.Inlay.TAYGETA) > 0) modifiers.add(Attributes.LUCK,
+                new AttributeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "inlay_taygeta"), 1, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
+        if (Inlays.count(stack, Inlays.Inlay.ATLAS) > 0) modifiers.add(Attributes.KNOCKBACK_RESISTANCE,
+                new AttributeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "inlay_atlas"), 1, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
         stack.set(DataComponents.ATTRIBUTE_MODIFIERS, modifiers.build());
         if (registries == null) return;
         var damage = registries.lookupOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE);

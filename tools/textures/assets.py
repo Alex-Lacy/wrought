@@ -335,6 +335,13 @@ DYES = {"white": 0xF9FFFE, "orange": 0xF9801D, "magenta": 0xC74EBD, "light_blue"
         "brown": 0x835432, "green": 0x5E7C16, "red": 0xB02E26, "black": 0x1D1D21}
 
 
+# The Pleiades: each star's colour (from the ideas sheet) and what a nether star is worked with. Merope has no recipe.
+STARS = {"maia": (0xBFE6FF, ["minecraft:feather", "minecraft:sugar"]), "electra": (0xFFF23A, "minecraft:lightning_rod"),
+         "sterope": (0xFF4A1C, ["minecraft:gunpowder", "minecraft:tnt"]), "alcyone": (0xFFC7D9, "minecraft:ghast_tear"),
+         "celaeno": (0xD9D4CC, "minecraft:creaking_heart"), "taygeta": (0x7BD88F, "minecraft:rabbit_foot"), "merope": (0xE6E6F0, None),
+         "atlas": (0x3A1E5C, "minecraft:obsidian"), "pleione": (0x2A8BDB, "minecraft:heart_of_the_sea")}
+
+
 def setting_bench(lang):
     """The setting bench (a plain bench of vanilla textures until the visual pass) and the punch."""
     write(os.path.join(ASSETS, "models/block/setting_bench.json"), {
@@ -354,6 +361,13 @@ def setting_bench(lang):
         item_model(name, "minecraft:item/generated", "wrought:item/" + name)
         write(os.path.join(ASSETS, "items", name + ".json"), {"model": {"type": "minecraft:model", "model": "wrought:item/" + name}})
         lang["item.wrought." + name] = label
+    item_model("star", "minecraft:item/generated", "wrought:item/star")
+    for star, (rgb, _) in STARS.items():
+        write(os.path.join(ASSETS, "items", star + "_star.json"), {"model": {
+            "type": "minecraft:model", "model": "wrought:item/star", "tints": [{"type": "minecraft:constant", "value": rgb - (1 << 24)}]}})
+        lang["item.wrought.%s_star" % star] = cap(star)
+    lang["key.wrought.tool_ability"] = "Tool ability"
+    lang["key.category.wrought.wrought"] = "Wrought"
     item_model("glow_gem", "minecraft:item/generated", "wrought:item/glow_gem")
     for colour, rgb in DYES.items():
         write(os.path.join(ASSETS, "items", colour + "_glow_gem.json"), {"model": {
@@ -419,6 +433,10 @@ def recipes():
     write(os.path.join(r, "gunpowder_injector.json"), {"type": "minecraft:crafting_shaped", "category": "equipment",
                                                        "key": {"F": "minecraft:flint", "I": "minecraft:iron_ingot"},
                                                        "pattern": ["F", "I", "I"], "result": {"id": "wrought:gunpowder_injector"}})
+    for star, (_, with_) in STARS.items():
+        if with_:
+            write(os.path.join(r, star + "_star.json"), {"type": "minecraft:crafting_shapeless", "category": "misc",
+                                                         "ingredients": ["minecraft:nether_star", with_], "result": {"id": "wrought:%s_star" % star}})
     for colour in DYES:
         write(os.path.join(r, colour + "_glow_gem.json"), {"type": "minecraft:crafting_shapeless", "category": "misc", "group": "wrought_glow_gem",
                                                            "ingredients": ["minecraft:glowstone_dust", "minecraft:%s_stained_glass" % colour],

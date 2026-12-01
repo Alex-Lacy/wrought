@@ -185,11 +185,15 @@ public final class Forge {
     public static final DeferredItem<Item> FERTILIZER_CHARM = ITEMS.registerItem("fertilizer_charm", Item::new);
     public static final DeferredItem<Item> GUNPOWDER_INJECTOR = ITEMS.registerItem("gunpowder_injector", Item::new);
     public static final Map<net.minecraft.world.item.DyeColor, DeferredItem<Item>> GLOW_GEMS = new EnumMap<>(net.minecraft.world.item.DyeColor.class);
+    /** The Pleiades: a nether star worked with one more thing (Merope is found, not crafted). */
+    public static final List<String> STAR_NAMES = List.of("maia", "electra", "sterope", "alcyone", "celaeno", "taygeta", "merope", "atlas", "pleione");
+    public static final Map<String, DeferredItem<Item>> STARS = new java.util.LinkedHashMap<>();
     public static final DeferredItem<Item> HAMMER = ITEMS.registerItem("smithing_hammer", Item::new, p -> p.durability(250));
     public static final Map<ToolType, DeferredItem<PartItem>> HEADS = new EnumMap<>(ToolType.class);
     public static final Map<ToolType, DeferredItem<ForgedToolItem>> TOOLS = new EnumMap<>(ToolType.class);
 
     static {
+        for (String star : STAR_NAMES) STARS.put(star, ITEMS.registerItem(star + "_star", Item::new, p -> p.rarity(net.minecraft.world.item.Rarity.RARE).component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true)));
         for (net.minecraft.world.item.DyeColor c : net.minecraft.world.item.DyeColor.values()) GLOW_GEMS.put(c, ITEMS.registerItem(c.getName() + "_glow_gem", Item::new));
         for (ToolType t : ToolType.values()) {
             HEADS.put(t, ITEMS.registerItem(t.part, p -> new PartItem(t, p), p -> p.stacksTo(16)));
@@ -248,6 +252,12 @@ public final class Forge {
         gameBus.addListener(Inlays::onPickupXp);
         gameBus.addListener(Gadgets::onUseComposter);
         gameBus.addListener(Gadgets::onIceDrops);
+        gameBus.addListener(net.neoforged.bus.api.EventPriority.HIGH, Inlays::onDefend);
+        gameBus.addListener(Inlays::onLuck);
+        gameBus.addListener(Inlays::onVisibility);
+        gameBus.addListener(Gadgets::onStruck);
+        gameBus.addListener(Gadgets::onItemTick);
+        modBus.addListener(ToolKey::register);
         gameBus.addListener(Gadgets::onServerTick);
         gameBus.addListener(Gadgets::onLogout);
         gameBus.addListener(Gadgets::onServerStopping);

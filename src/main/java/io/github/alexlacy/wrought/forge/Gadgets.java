@@ -110,6 +110,7 @@ public final class Gadgets {
                 if (--c.left <= 0) it.remove();
             }
         }
+        loosen();
         if (event.getServer().getTickCount() % 2 == 0) for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
             carryLight(player);
             frostWalk(player);
@@ -168,9 +169,109 @@ public final class Gadgets {
     public static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
         LIGHTS.forEach((id, was) -> douse(event.getServer().getLevel(was.dimension()), was.pos()));
         LIGHTS.clear();
+        BOUND.clear();
         synchronized (CHARGES) {
             CHARGES.clear();
         }
+    }
+
+    // ----- the stars: Electra's lightning, Sterope's blast, Celaeno's hold, Merope's making -----
+
+    /** Damage Electra's bolt adds, Sterope's blast size, and seconds a nether star must lie in the dark to become Merope. */
+    public static final float BOLT_DAMAGE = 5f, BLAST = 2f;
+    public static final int MEROPE_SECONDS = 60;
+
+    /**
+     * Electra: a bolt on the target, in any weather. The bolt is for show (no fire, no charged creepers, no witches
+     * from villagers); the hurt is added to the blow as lightning would have dealt it.
+     */
+    static void strike(LivingEntity target) {
+        if (!(target.level() instanceof ServerLevel level)) return;
+        var bolt = net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT.create(level, net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
+        if (bolt == null) return;
+        bolt.setVisualOnly(true);
+        bolt.snapTo(target.position());
+        level.addFreshEntity(bolt);
+        STRUCK.put(target, level.getGameTime());
+    }
+
+    private static final Map<LivingEntity, Long> STRUCK = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** The bolt's share of the blow, added once armour has had its say on the blade's. */
+    public static void onStruck(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre event) {
+        Long tick = STRUCK.remove(event.getEntity());
+        if (tick != null && tick == event.getEntity().level().getGameTime()) event.setNewDamage(event.getNewDamage() + BOLT_DAMAGE);
+    }
+
+    /**
+     * Sterope: a blast at {@code at} that never hurts the one who set it off. On a hit it breaks nothing; from a mined
+     * block it breaks blocks as TNT does, with the miner as the explosion's source so claims can judge it.
+     */
+    static void burst(LivingEntity by, Vec3 at, boolean breaksBlocks) {
+        if (!(by.level() instanceof ServerLevel level) || BURSTING.get()) return;
+        BURSTING.set(true);
+        try {
+            level.explode(by, null, new net.minecraft.world.level.ExplosionDamageCalculator() {
+                @Override
+                public boolean shouldDamageEntity(net.minecraft.world.level.Explosion explosion, net.minecraft.world.entity.Entity entity) {
+                    return entity != by && !(entity instanceof net.minecraft.world.entity.item.ItemEntity);
+                }
+            }, at.x, at.y, at.z, BLAST, false, breaksBlocks ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE);
+        } finally {
+            BURSTING.set(false);
+        }
+    }
+
+    /** A blast's own hurt is not a blow with the tool: it must not set off another. */
+    private static final ThreadLocal<Boolean> BURSTING = ThreadLocal.withInitial(() -> false);
+
+    private static final net.minecraft.resources.Identifier HELD_ID = net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "bound");
+    private static final Map<LivingEntity, Long> BOUND = new ConcurrentHashMap<>();
+
+    /** Holds a creature where it stands for {@code ticks}. */
+    public static void hold(LivingEntity target, int ticks) {
+        var op = net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL;
+        for (var attribute : List.of(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED, net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH,
+                net.minecraft.world.entity.ai.attributes.Attributes.FLYING_SPEED)) {
+            var instance = target.getAttribute(attribute);
+            if (instance != null) instance.addOrUpdateTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(HELD_ID, -1, op));
+        }
+        if (target instanceof net.minecraft.world.entity.Mob mob) mob.getNavigation().stop();
+        target.setDeltaMovement(Vec3.ZERO);
+        BOUND.put(target, target.level().getGameTime() + ticks);
+    }
+
+    public static boolean bound(LivingEntity target) {
+        return BOUND.containsKey(target);
+    }
+
+    private static void loosen() {
+        BOUND.entrySet().removeIf(e -> {
+            LivingEntity target = e.getKey();
+            if (target.isAlive() && target.level().getGameTime() < e.getValue()) return false;
+            for (var attribute : List.of(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED, net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH,
+                    net.minecraft.world.entity.ai.attributes.Attributes.FLYING_SPEED)) {
+                var instance = target.getAttribute(attribute);
+                if (instance != null) instance.removeModifier(HELD_ID);
+            }
+            return true;
+        });
+    }
+
+    /**
+     * Merope, the star that hides: a nether star left lying in complete darkness (no block light, no sky light, as in
+     * a sealed room) for a minute becomes one. There is no recipe to look up.
+     */
+    public static void onItemTick(net.neoforged.neoforge.event.tick.EntityTickEvent.Post event) {
+        if (!(event.getEntity() instanceof net.minecraft.world.entity.item.ItemEntity item) || item.tickCount % 20 != 0 || !(item.level() instanceof ServerLevel level)) return;
+        if (!item.getItem().is(Items.NETHER_STAR)) return;
+        var data = item.getPersistentData();
+        int dark = level.getMaxLocalRawBrightness(item.blockPosition()) == 0 ? data.getIntOr("wrought_dark", 0) + 1 : 0;
+        data.putInt("wrought_dark", dark);
+        if (dark < MEROPE_SECONDS) return;
+        item.setItem(new ItemStack(Forge.STARS.get("merope").get(), item.getItem().getCount()));
+        data.putInt("wrought_dark", 0);
+        level.playSound(null, item.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, net.minecraft.sounds.SoundSource.BLOCKS, 0.5f, 0.5f);
     }
 
     // ----- frozen antarcticite walks on water -----

@@ -122,6 +122,20 @@ public final class Inlays {
         SINGULARITY("singularity", "hits bring darkness", Style.GEM, 0x000000, 0x4B2A7A, "darktorch:darkness_singularity"),
         /** A deeper darkness on a hit: nothing to be seen through it. */
         CORRUPT_SINGULARITY("corrupt singularity", "hits bring absolute darkness", Style.GEM, 0x000000, 0x7A0F1F, "darktorch:corrupted_singularity"),
+        /** Riptide, on the tool ability key: hold and let go, in water or rain. */
+        NAUTILUS_SHELL("nautilus shell", "ability key: riptide", Style.STRIP, 0xE8DCC4, 0x9C6B4E, "minecraft:nautilus_shell"),
+        /** On the tool ability key: everything alive nearby shows through walls for a few seconds. */
+        EYE_OF_ENDER("eye of ender", "ability key: reveal what lives nearby", Style.GEM, 0x3E8E41, 0xE6D96B, "minecraft:ender_eye"),
+        // The Pleiades: a nether star worked with one more thing. Each takes a head slot, as Subaru does, and opens none.
+        MAIA("Maia", "faster on your feet and with the blade", Style.GEM, 0xBFE6FF, 0xFFFFFF, "wrought:maia_star"),
+        ELECTRA("Electra", "lightning on a hit", Style.GEM, 0xFFF23A, 0x7AD7FF, "wrought:electra_star"),
+        STEROPE("Sterope", "hits and mined blocks explode", Style.GEM, 0xFF4A1C, 0xFFD0A0, "wrought:sterope_star"),
+        ALCYONE("Alcyone", "slow healing", Style.GEM, 0xFFC7D9, 0xFFFFFF, "wrought:alcyone_star"),
+        CELAENO("Celaeno", "ability key: bind what you look at", Style.GEM, 0xD9D4CC, 0xFF8A1F, "wrought:celaeno_star"),
+        TAYGETA("Taygeta", "a chance to dodge; a little fortune and luck", Style.GEM, 0x7BD88F, 0xF2C94C, "wrought:taygeta_star"),
+        MEROPE("Merope", "unseen while crouched on the ground", Style.GEM, 0xE6E6F0, 0xFFFFFF, "wrought:merope_star"),
+        ATLAS("Atlas", "no explosion harms you, nothing knocks you back", Style.GEM, 0x3A1E5C, 0x6B4A9C, "wrought:atlas_star"),
+        PLEIONE("Pleione", "water breathing and fast swimming", Style.GEM, 0x2A8BDB, 0xBFE6FF, "wrought:pleione_star"),
         /** Subaru: takes a head slot and opens two floating slots, which orbit the head like stars. Several may be set, one per head slot. */
         NETHER_STAR("nether star", "Subaru: two floating slots", Style.GEM, 0xFFFFFF, 0xE8F0FF, "minecraft:nether_star");
 
@@ -159,6 +173,16 @@ public final class Inlays {
             String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
             for (String i : items) if (i.equals(id)) return true;
             return false;
+        }
+
+        /** A nether star, plain or worked: it only goes in a head slot. */
+        public boolean star() {
+            return this == NETHER_STAR || items[0].endsWith("_star");
+        }
+
+        /** Answers the tool ability key. A tool holds one of these at most. */
+        public boolean active() {
+            return this == NAUTILUS_SHELL || this == EYE_OF_ENDER || this == CELAENO;
         }
 
         /** A glow gem of any colour. */
@@ -243,11 +267,14 @@ public final class Inlays {
 
     /**
      * Whether {@code inlay} may go in {@code position}: the position exists and is empty; a star takes a head slot
-     * (floating slots hold no stars); anything else goes in a tool only once, since most are one-off abilities.
+     * (floating slots hold no stars, plain or worked); anything else goes in a tool only once, since most are one-off
+     * abilities; and a tool holds one inlay for the ability key at most.
      */
     public static boolean canSet(ItemStack piece, int position, Inlay inlay) {
         if (!inlay.present() || !usable(piece, position) || positions(piece)[position] != null) return false;
-        return inlay == Inlay.NETHER_STAR ? position < HEAD_SLOTS : count(piece, inlay) == 0;
+        if (inlay.star() && position >= HEAD_SLOTS) return false;
+        if (inlay.active()) for (Inlay set : of(piece)) if (set.active()) return false;
+        return inlay == Inlay.NETHER_STAR || count(piece, inlay) == 0;
     }
 
     /** Sets an inlay in a chosen position of a head or a finished tool's head. */
@@ -308,7 +335,8 @@ public final class Inlays {
 
     /** The holder's inlays when {@code source} is a blow struck directly with a forged tool in the main hand; otherwise none. */
     private static List<Inlay> struckWith(net.minecraft.world.damagesource.DamageSource source) {
-        if (!(source.getDirectEntity() instanceof LivingEntity attacker)) return List.of();
+        // an explosion a holder set off (an injector's, Sterope's) names them as its source, but it is not a blow with the tool
+        if (!(source.getDirectEntity() instanceof LivingEntity attacker) || source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)) return List.of();
         ItemStack held = attacker.getMainHandItem();
         return held.getItem() instanceof ForgedToolItem ? of(held) : List.of();
     }
@@ -319,6 +347,7 @@ public final class Inlays {
         if (inlays.isEmpty()) return;
         if (inlays.contains(Inlay.PRISMARINE_CRYSTALS) && event.getEntity().getType().builtInRegistryHolder().is(net.minecraft.tags.EntityTypeTags.SENSITIVE_TO_IMPALING))
             event.setAmount(event.getAmount() + IMPALING);
+        if (inlays.contains(Inlay.ELECTRA)) Gadgets.strike(event.getEntity());
         if (inlays.contains(Inlay.MICRO_SUN)) event.setAmount(event.getAmount() + SUN_DAMAGE);
         if (inlays.contains(Inlay.ANTARCTICITE) && cold(event.getSource().getDirectEntity())) {
             event.setAmount(event.getAmount() + FROZEN_DAMAGE);
@@ -370,6 +399,7 @@ public final class Inlays {
         if (inlays.contains(Inlay.SCULK_CATALYST) && attacker.isAlive()) attacker.heal(LIFESTEAL * event.getHealthDamage());
         if (inlays.contains(Inlay.ENDER_PEARL) && target.isAlive()) blink(target);
         if (inlays.contains(Inlay.GUNPOWDER_INJECTOR)) Gadgets.inject(attacker, target);
+        if (inlays.contains(Inlay.STEROPE)) Gadgets.burst(attacker, target.position().add(0, target.getBbHeight() / 2, 0), false);
         if (inlays.contains(Inlay.SHULKER_SHELL) && target.getRandom().nextFloat() < LEVITATE_CHANCE)
             target.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.LEVITATION, 40, 0), attacker);
     }
@@ -441,6 +471,53 @@ public final class Inlays {
         return player.getBlockY() > io.github.alexlacy.wrought.spike.Antarcticite.COLD_ABOVE_Y || level.getBiome(player.blockPosition()).is(io.github.alexlacy.wrought.spike.Antarcticite.COLD);
     }
 
+    /** How much faster Maia makes its holder, on foot and with the blade. */
+    public static final double MAIA_SPEED = 0.15;
+    /** Chance Taygeta's holder slips a blow, and the fortune it adds. */
+    public static final float DODGE_CHANCE = 0.15f;
+    public static final int TAYGETA_FORTUNE = 1;
+
+    /** The holder's inlays, if what they hold in the main hand is a forged tool. */
+    public static List<Inlay> held(LivingEntity holder) {
+        ItemStack held = holder.getMainHandItem();
+        return held.getItem() instanceof ForgedToolItem && held.has(Forge.INLAYS.get()) ? of(held) : List.of();
+    }
+
+    /** What the holder is spared: Atlas turns explosions aside, and Taygeta now and then a blow or a shot. */
+    public static void onDefend(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
+        LivingEntity holder = event.getEntity();
+        List<Inlay> inlays = held(holder);
+        if (inlays.isEmpty()) return;
+        var source = event.getSource();
+        if (inlays.contains(Inlay.ATLAS) && source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)) {
+            event.setCanceled(true);
+            return;
+        }
+        if (inlays.contains(Inlay.TAYGETA) && source.getDirectEntity() != null && source.getDirectEntity() != holder && holder.getRandom().nextFloat() < DODGE_CHANCE) {
+            event.setCanceled(true);
+            if (holder.level() instanceof net.minecraft.server.level.ServerLevel level) {
+                level.playSound(null, holder.blockPosition(), net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_NODAMAGE, holder.getSoundSource(), 0.7f, 1.6f);
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF, holder.getX(), holder.getY(0.5), holder.getZ(), 6, 0.3, 0.4, 0.3, 0.02);
+            }
+        }
+    }
+
+    /** Taygeta: a level of fortune. */
+    public static void onLuck(net.neoforged.neoforge.event.enchanting.GetEnchantmentLevelEvent event) {
+        var key = net.minecraft.world.item.enchantment.Enchantments.FORTUNE;
+        if (!event.isTargetting(key) || !event.getStack().has(Forge.INLAYS.get()) || count(event.getStack(), Inlay.TAYGETA) == 0) return;
+        event.getHolder(key).ifPresent(h -> event.getEnchantments().set(h, event.getEnchantments().getLevel(h) + TAYGETA_FORTUNE));
+    }
+
+    /** Merope: crouched on the ground, its holder can't be seen by anything that looks for them. */
+    public static boolean hidden(LivingEntity holder) {
+        return holder.isShiftKeyDown() && holder.onGround() && held(holder).contains(Inlay.MEROPE);
+    }
+
+    public static void onVisibility(net.neoforged.neoforge.event.entity.living.LivingEvent.LivingVisibilityEvent event) {
+        if (hidden(event.getEntity())) event.modifyVisibility(0);
+    }
+
     /** Phosphophyllite and universal essence: mending. */
     public static void onMending(net.neoforged.neoforge.event.enchanting.GetEnchantmentLevelEvent event) {
         var key = net.minecraft.world.item.enchantment.Enchantments.MENDING;
@@ -507,9 +584,12 @@ public final class Inlays {
         event.setCanceled(true);
     }
 
-    /** Redstone: a block broken with it now and then sets off a few seconds of haste. */
+    /** Redstone: a block broken with it now and then sets off a few seconds of haste. Sterope: the block goes up, and its neighbours with it. */
     public static void onBreak(net.neoforged.neoforge.event.level.block.BreakBlockEvent event) {
         var player = event.getPlayer();
+        if (!event.isCanceled() && !player.level().isClientSide() && player.getMainHandItem().getItem() instanceof ForgedToolItem
+                && count(player.getMainHandItem(), Inlay.STEROPE) > 0 && !player.isShiftKeyDown())
+            Gadgets.burst(player, net.minecraft.world.phys.Vec3.atCenterOf(event.getPos()), true);
         if (player.level().isClientSide() || count(player.getMainHandItem(), Inlay.REDSTONE) == 0 || player.getRandom().nextFloat() >= BURST_CHANCE) return;
         player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.HASTE, 80, 1, true, false, true));
         player.level().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.REDSTONE_TORCH_BURNOUT, player.getSoundSource(), 0.4f, 1.8f);
@@ -574,9 +654,15 @@ public final class Inlays {
         List<Inlay> held = player.getMainHandItem().getItem() instanceof ForgedToolItem ? of(player.getMainHandItem()) : List.of();
         if (held.isEmpty()) return;
         Gadgets.everySecond(player, held);
+        if (hidden(player)) player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.INVISIBILITY, 30, 0, true, false, false));
         if (held.contains(Inlay.MICRO_SUN))
             for (LivingEntity near : player.level().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(SUN_RANGE),
                     e -> e instanceof net.minecraft.world.entity.monster.Enemy && e.isAlive() && !e.fireImmune())) near.igniteForSeconds(3);
+        if (held.contains(Inlay.ALCYONE)) player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, 60, 0, true, false, true));
+        if (held.contains(Inlay.PLEIONE)) {
+            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WATER_BREATHING, 60, 0, true, false, true));
+            if (player.isInWater()) player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DOLPHINS_GRACE, 40, 0, true, false, true));
+        }
         if (held.contains(Inlay.HEART_OF_THE_SEA))
             player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WATER_BREATHING, 60, 0, true, false, true));
         if (!held.contains(Inlay.AMETHYST_SHARD) || !hearsOre(player.level(), player.blockPosition().above())) return;

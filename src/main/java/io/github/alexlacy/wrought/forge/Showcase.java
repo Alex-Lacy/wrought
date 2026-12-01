@@ -50,6 +50,7 @@ public final class Showcase {
         out.add(new ItemStack(Forge.FEATHER_CHARM.get()));
         out.add(new ItemStack(Forge.FERTILIZER_CHARM.get()));
         out.add(new ItemStack(Forge.GUNPOWDER_INJECTOR.get()));
+        for (var star : Forge.STARS.entrySet()) if (!star.getKey().equals("merope")) out.add(new ItemStack(star.getValue().get())); // Merope is a secret
         for (var gem : Forge.GLOW_GEMS.values()) out.add(new ItemStack(gem.get()));
         for (String wood : ToolStats.WOODS.keySet()) out.add(Forge.handle(wood));
         for (var e : EXAMPLES.entrySet()) {

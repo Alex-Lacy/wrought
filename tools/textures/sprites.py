@@ -878,6 +878,7 @@ def write_all():
     png_rgb(os.path.join(item, "fertilizer_charm.png"), FERTILIZER_CHARM, CHARM)
     png_rgb(os.path.join(item, "gunpowder_injector.png"), INJECTOR, STEEL)
     png(os.path.join(item, "glow_gem.png"), GLOW_GEM, METAL)
+    png(os.path.join(item, "star.png"), STAR, METAL)
     png_rgb(os.path.join(item, "phosphophyllite.png"), CRYSTAL, {"K": 0x2E7A5E, "1": 0x4FB58F, "2": 0x7FE0B8, "3": 0xA9EDD0, "4": 0xCFF7E5})
     png_rgb(os.path.join(item, "antarcticite.png"), CRYSTAL, {"K": 0x4A8FB0, "1": 0x7FC8E8, "2": 0xA9DEF3, "3": 0xCFF3FF, "4": 0xFFFFFF})
     setting_gui(os.path.join(TEX, "gui", "setting_bench.png"))
@@ -1002,6 +1003,25 @@ CRYSTAL = grid("""
 12|....K111K..K1K..|
 13|.....KKK....K...|
 14|................|
+15|................|
+""")
+
+STAR = grid("""
+0 |................|
+1 |.......KK.......|
+2 |.......K4K......|
+3 |......K44K......|
+4 |......K444K.....|
+5 |.KKKKK4444KKKKK.|
+6 |.K3444444444443K|
+7 |..K34444444443K.|
+8 |...K344444443K..|
+9 |....K3444443K...|
+10|....K3443443K...|
+11|...K344K.K443K..|
+12|...K34K...K43K..|
+13|..K3K.......K3K.|
+14|..KK.........KK.|
 15|................|
 """)
 

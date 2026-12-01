@@ -158,7 +158,18 @@ is in the main hand. These work so far (numbers are placeholders for the balance
 | Micro sun (Dark Torch) | Monsters within 3 blocks catch fire; fire aspect; +2 damage |
 | Singularity (Dark Torch) | Hits bring darkness for 6 s. Stand-in: Dark Torch has no darkness that can be put on a creature yet |
 | Corrupt singularity (Dark Torch) | Darkness and blindness for 6 s. Same stand-in |
+| Nautilus shell | Ability key: riptide. Hold the key half a second and let go, in water or rain |
+| Eye of ender | Ability key: everything alive within 24 blocks glows through walls for 6 s; rests 20 s. The glow is a plain glowing effect, so others see it too |
 | Nether star (Subaru) | Opens two floating slots (see below) |
+| Maia (star + feather or sugar) | 15% faster on foot and 15% faster attacks |
+| Electra (star + lightning rod) | A bolt on every hit, in any weather: +5 damage. The bolt is for show, so no fires |
+| Sterope (star + gunpowder or TNT) | Every hit sets off a blast (radius 2) that breaks nothing; every block mined sets off one that breaks blocks as TNT does. Neither hurts you. Sneak to mine quietly |
+| Alcyone (star + ghast tear) | Regeneration I while held |
+| Celaeno (star + creaking heart) | Ability key: what you look at within 8 blocks is held in place 3 s (a boss half a second); rests 8 s |
+| Taygeta (star + rabbit's foot) | 15% chance to dodge a blow or shot; fortune +1, luck +1 |
+| Merope (no recipe) | Crouched on the ground, nothing that looks for you finds you, and you are invisible. Armour and held items still show to players for now |
+| Atlas (star + obsidian) | Explosions don't harm you and nothing knocks you back |
+| Pleione (star + heart of the sea) | Water breathing, and dolphin's grace in water |
 | Amethyst shard | Chimes softly, for the holder only, while ore or crystal is within 3 blocks (not coal or redstone). The glow is left for the visual pass |
 
 On-hit effects need a direct blow with the tool; arrows and other indirect damage carry none of them.
@@ -173,6 +184,10 @@ tool only once.
 
 Nothing set comes back out by hand. To remove one, click it with an **inlay punch** (iron ingot over a stick, 64
 uses) on the cursor: that one inlay is knocked out and destroyed. The anvil and grindstone no longer touch inlays.
+
+The **tool ability key** (default R, rebindable under Controls, Wrought) works the active inlays: riptide, the eye of
+ender and Celaeno. A tool holds only one of them. The worked stars (the Pleiades) take a head slot each, like Subaru,
+but open no floating slots and can't go in one.
 
 **Nether star (Subaru)** takes a head slot and opens two floating slots beside it, which take any inlay but a star.
 Several stars may be set, one per head slot (a tier 4 head can reach eight floating slots). Punching a star out

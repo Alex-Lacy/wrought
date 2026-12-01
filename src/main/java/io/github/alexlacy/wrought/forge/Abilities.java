@@ -95,7 +95,7 @@ public final class Abilities {
     private static final java.util.Map<LivingEntity, java.util.Map<String, Long>> RESTS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
     public static final String HEAVY_BLOW = "heavy_blow", DRAW_CUT = "draw_cut", PARRY_MOVE = "parry";
 
-    private static void rest(LivingEntity entity, String move, int ticks) {
+    static void rest(LivingEntity entity, String move, int ticks) {
         RESTS.computeIfAbsent(entity, e -> new java.util.concurrent.ConcurrentHashMap<>()).put(move, entity.level().getGameTime() + ticks);
     }
 
@@ -338,7 +338,7 @@ public final class Abilities {
         double reach = player.entityInteractionRange();
         Vec3 from = player.getEyePosition(), to = from.add(player.getLookAngle().scale(reach));
         var hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(player, from, to, player.getBoundingBox().expandTowards(player.getLookAngle().scale(reach)).inflate(1),
-                e -> e.isPickable() && !e.isSpectator() && e != player, reach * reach);
+                e -> e.isAlive() && e.isPickable() && !e.isSpectator() && e != player, reach * reach); // not a body still falling over
         var block = level.clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, player));
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, player.getSoundSource(), 1f, 0.6f);
         if (hit == null || block.getLocation().distanceToSqr(from) < hit.getLocation().distanceToSqr(from)) { // nothing there, or a wall first

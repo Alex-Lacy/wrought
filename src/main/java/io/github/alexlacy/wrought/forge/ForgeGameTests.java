@@ -1165,6 +1165,68 @@ public final class ForgeGameTests {
         warm.discard();
         check(helper, !Inlays.boilOut(icy, attacker) && Inlays.count(icy, Inlays.Inlay.ANTARCTICITE) == 1, "and it only boils out in the Nether");
 
+        // the ability key: one active inlay per tool; the eye reveals, Celaeno binds, each on its own wait
+        ItemStack keyed = sword.apply(new Inlays.Inlay[]{Inlays.Inlay.EYE_OF_ENDER});
+        check(helper, !Inlays.fit(keyed, Inlays.Inlay.NAUTILUS_SHELL) && !Inlays.fit(keyed, Inlays.Inlay.CELAENO) && Inlays.fit(keyed, Inlays.Inlay.MAIA),
+                "a tool takes one inlay for the ability key, and passive ones beside it");
+        check(helper, !Inlays.canSet(sword.apply(new Inlays.Inlay[]{Inlays.Inlay.NETHER_STAR}), Inlays.HEAD_SLOTS, Inlays.Inlay.ATLAS), "a worked star takes a head slot, never a floating one");
+        Player seer = helper.makeMockPlayer(GameType.SURVIVAL);
+        for (Player other : java.util.List.of(sapper, mourner, reborn)) other.snapTo(other.position().add(0, 30, 0)); // out of the line of sight
+        seer.snapTo(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5, 1, 1.5))); // beside the pig, clear of the husk
+        seer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, keyed);
+        var seen = victim.get();
+        check(helper, ToolKey.active(seer) == Inlays.Inlay.EYE_OF_ENDER && ToolKey.reveal(seer) && seen.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING) && !ToolKey.reveal(seer),
+                "the eye of ender shows what lives nearby, then rests");
+        ItemStack binder = sword.apply(new Inlays.Inlay[]{Inlays.Inlay.CELAENO});
+        seer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, binder);
+        seer.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, seen.getEyePosition());
+        var speed = seen.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        boolean boundIt = ToolKey.bind(seer);
+        check(helper, boundIt && Gadgets.bound(seen) && speed.getValue() == 0 && !ToolKey.bind(seer),
+                "Celaeno holds what its holder looks at, then rests: " + boundIt + " " + Gadgets.bound(seen) + " " + speed.getValue() + " look " + seer.getLookAngle());
+        check(helper, !ToolKey.riptide(seer), "riptide needs water or rain");
+        seen.discard();
+
+        // the passive stars
+        ItemStack stars = sword.apply(new Inlays.Inlay[]{Inlays.Inlay.MAIA, Inlays.Inlay.TAYGETA, Inlays.Inlay.ATLAS});
+        check(helper, attribute(stars, net.minecraft.world.entity.ai.attributes.Attributes.LUCK) == 1 && stars.getEnchantmentLevel(fortune) == Inlays.TAYGETA_FORTUNE,
+                "Taygeta is luck and a level of fortune");
+        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, stars);
+        attacker.setHealth(attacker.getMaxHealth());
+        attacker.hurtServer(level, level.damageSources().explosion(null, null), 10);
+        check(helper, attacker.getHealth() == attacker.getMaxHealth(), "Atlas turns explosions aside");
+        int dodged = 0;
+        var bully = victim.get();
+        for (int i = 0; i < 200; i++) { // a fresh holder each time: one just struck shrugs off the next blow anyway
+            var lucky = victim.get();
+            lucky.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, stars);
+            lucky.hurtServer(level, level.damageSources().mobAttack(bully), 2);
+            if (lucky.getHealth() == lucky.getMaxHealth()) dodged++;
+            lucky.discard();
+        }
+        check(helper, dodged > 10 && dodged < 70, "Taygeta dodges about one blow in seven: " + dodged);
+        bully.discard();
+        attacker.setHealth(attacker.getMaxHealth());
+        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, sword.apply(new Inlays.Inlay[]{Inlays.Inlay.ELECTRA}));
+        var shocked = victim.get();
+        shocked.hurtServer(level, level.damageSources().mobAttack(attacker), 1);
+        check(helper, Math.abs(shocked.getMaxHealth() - shocked.getHealth() - 1 - Gadgets.BOLT_DAMAGE) < 0.01, "Electra's bolt adds its damage: " + (shocked.getMaxHealth() - shocked.getHealth()));
+        shocked.discard();
+        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, sword.apply(new Inlays.Inlay[]{Inlays.Inlay.STEROPE}));
+        var blasted = victim.get();
+        var bystander = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.PIG, new BlockPos(1, 1, 1));
+        attacker.setHealth(attacker.getMaxHealth());
+        blasted.hurtServer(level, level.damageSources().mobAttack(attacker), 1);
+        check(helper, bystander.getHealth() < bystander.getMaxHealth() && attacker.getHealth() == attacker.getMaxHealth(), "Sterope's blast catches what stands near, never its holder");
+        blasted.discard();
+        bystander.discard();
+        seer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword.apply(new Inlays.Inlay[]{Inlays.Inlay.MEROPE}));
+        seer.setShiftKeyDown(true);
+        seer.setOnGround(true);
+        check(helper, Inlays.hidden(seer), "Merope hides a holder crouched on the ground");
+        seer.setShiftKeyDown(false);
+        check(helper, !Inlays.hidden(seer), "and only then");
+
         // amethyst hears ore, but not coal or stone
         BlockPos centre = helper.absolutePos(new BlockPos(1, 2, 1));
         check(helper, !Inlays.chimesAt(Blocks.COAL_ORE.defaultBlockState()) && !Inlays.chimesAt(Blocks.REDSTONE_ORE.defaultBlockState()) && !Inlays.chimesAt(Blocks.STONE.defaultBlockState())
