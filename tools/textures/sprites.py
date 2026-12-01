@@ -885,6 +885,8 @@ def write_all():
     png_rgb(os.path.join(item, "touchstone.png"), LUMP, {"K": 0x0C0C10, "1": 0x1E1E26, "2": 0x2C2C36, "3": 0x2C2C36, "4": 0xE8C95A})
     png_rgb(os.path.join(item, "tallow.png"), LUMP, {"K": 0x9A8A5E, "1": 0xD2C596, "2": 0xE8DDB4, "3": 0xF4ECCC, "4": 0xFFFBEA})
     png_rgb(os.path.join(block, "tallow.png"), SOLID, {"K": 0xD2C596, "1": 0xE0D4A8, "2": 0xE8DDB4, "3": 0xF0E6C2, "4": 0xF4ECCC})
+    png_rgb(os.path.join(item, "return_to_nothing.png"), [r.replace("k", "2").replace("a", "3").replace("b", "4").replace("c", "3") for r in tool_rows("sword")],
+            {"K": 0xB8C0CC, "1": 0xD8DEE6, "2": 0xE9EDF2, "3": 0xF6F8FA, "4": 0xFFFFFF})
     for name, palette in EGGS.items():
         png_rgb(os.path.join(item, name + ".png"), EGG, palette)
     png_rgb(os.path.join(item, "phosphophyllite.png"), CRYSTAL, {"K": 0x2E7A5E, "1": 0x4FB58F, "2": 0x7FE0B8, "3": 0xA9EDD0, "4": 0xCFF7E5})

@@ -116,6 +116,10 @@ public class SettingMenu extends AbstractContainerMenu {
                 load(); // not something this position takes after all: show what is really there
                 return;
             }
+            if (Nothing.is(piece())) { // the last piece of the secret: it is no longer a tool with inlays
+                tool.setItem(0, Nothing.sword());
+                access.execute((level, pos) -> level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 1f, 0.5f));
+            }
             tool.setChanged();
             access.execute((level, pos) -> level.playSound(null, pos, SoundEvents.SMITHING_TABLE_USE, SoundSource.BLOCKS, 0.6f, 1.4f));
         }

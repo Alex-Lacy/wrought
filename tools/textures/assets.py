@@ -362,6 +362,9 @@ def setting_bench(lang):
         item_model(name, "minecraft:item/generated", "wrought:item/" + name)
         write(os.path.join(ASSETS, "items", name + ".json"), {"model": {"type": "minecraft:model", "model": "wrought:item/" + name}})
         lang["item.wrought." + name] = label
+    item_model("return_to_nothing", "minecraft:item/handheld", "wrought:item/return_to_nothing")
+    write(os.path.join(ASSETS, "items", "return_to_nothing.json"), {"model": {"type": "minecraft:model", "model": "wrought:item/return_to_nothing"}})
+    lang["item.wrought.return_to_nothing"] = "Return to Nothing"
     item_model("star", "minecraft:item/generated", "wrought:item/star")
     for star, (rgb, _) in STARS.items():
         write(os.path.join(ASSETS, "items", star + "_star.json"), {"model": {

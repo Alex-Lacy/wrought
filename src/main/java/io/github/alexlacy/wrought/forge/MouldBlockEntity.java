@@ -132,7 +132,15 @@ public class MouldBlockEntity extends BlockEntity {
         int heat = 0;
         if (be.nuggets > 0) {
             be.temperature = Heat.cool(be.temperature, 5, coolingTicks(be.nuggets));
-            content = be.molten() ? MouldBlock.Content.MOLTEN : MouldBlock.Content.SET;
+            if (Frost.icy(be.composition)) { // antarcticite sets only in the cold, and boils off in the Nether
+                be.temperature = Frost.inMould(level, pos, be.temperature);
+                if (Double.isNaN(be.temperature)) {
+                    Frost.boilMould(level, pos);
+                    be.clear();
+                    be.sync();
+                }
+            }
+            content = be.nuggets == 0 ? MouldBlock.Content.EMPTY : be.molten() ? MouldBlock.Content.MOLTEN : MouldBlock.Content.SET;
             heat = Heat.level(be.temperature);
         }
         show(level, pos, state, content, heat);

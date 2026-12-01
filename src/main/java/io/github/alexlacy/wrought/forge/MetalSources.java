@@ -108,6 +108,7 @@ public final class MetalSources {
         if (item == Items.RAW_GOLD_BLOCK) return Optional.of(raw(s, m, PLAIN_GOLD, 81));
         if (item == Items.RAW_IRON) return Optional.of(raw(s, m, PLAIN_IRON, 9));
         if (item == Items.RAW_IRON_BLOCK) return Optional.of(raw(s, m, PLAIN_IRON, 81));
+        if (item == Forge.ANTARCTICITE.get()) return Optional.of(new Charge(Metal.pure(Frost.KEY), 9, 0));
         if (item == Items.DRAGON_EGG) return Optional.of(Charge.EGG);
         if (item == io.github.alexlacy.wrought.spike.Spikes.RAW_HIHIIROKANE.get()) return Optional.of(raw(s, m, PLAIN_HIHIIROKANE, 9));
         if (item == Items.IRON_BLOCK) return Optional.of(new Charge(Metal.pure("fe"), 81, 0));

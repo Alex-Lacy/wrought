@@ -200,6 +200,9 @@ public final class Forge {
     public static final DeferredItem<Item> TALLOW = ITEMS.registerItem("tallow", Item::new);
     public static final DeferredBlock<TallowCauldronBlock> TALLOW_CAULDRON = BLOCKS.registerBlock("tallow_cauldron", TallowCauldronBlock::new,
             p -> p.strength(2f).requiresCorrectToolForDrops().noOcclusion().mapColor(MapColor.STONE));
+    /** The secret sword (see {@link Nothing}). */
+    public static final DeferredItem<Item> RETURN_TO_NOTHING = ITEMS.registerItem("return_to_nothing", Item::new,
+            p -> p.stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant().component(DataComponents.ATTRIBUTE_MODIFIERS, Nothing.attributes()));
     public static final DeferredItem<Item> MUTED_SHRIEKER = ITEMS.registerItem("muted_shrieker", Item::new);
     public static final DeferredItem<Item> FEATHER_CHARM = ITEMS.registerItem("feather_charm", Item::new);
     public static final DeferredItem<Item> FERTILIZER_CHARM = ITEMS.registerItem("fertilizer_charm", Item::new);
@@ -292,6 +295,11 @@ public final class Forge {
         gameBus.addListener(Additives::onMeetMerchant);
         gameBus.addListener(Cementation::onUse);
         gameBus.addListener(Handles::onPlayerTick);
+        gameBus.addListener(Frost::onEntityTick);
+        gameBus.addListener(Frost::onDamage);
+        gameBus.addListener(Frost::onBreakSpeed);
+        gameBus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, Nothing::onDamage);
+        gameBus.addListener(Nothing::onDrops);
         gameBus.addListener(Handles::onGameEvent);
         gameBus.addListener(TallowCauldronBlock::onUseCauldron);
         gameBus.addListener(Quenching::onDamage);
@@ -438,6 +446,9 @@ public final class Forge {
             String wood = s.getOrDefault(HANDLE.get(), "oak");
             add.add(Component.literal(wood.replace('_', ' ') + " wood" + (Handles.PERKS.containsKey(wood) ? ". " + Handles.PERKS.get(wood) : "")).withStyle(ChatFormatting.GRAY));
         }
+        if (m != null && Frost.icy(s)) add.add(Component.literal(Frost.slushy(s) ? "Slushy: useless until it refreezes in the cold"
+                : "Antarcticite: frosts what it hits while frozen. Goes slushy outside the cold; boils away in the Nether").withStyle(Frost.slushy(s) ? ChatFormatting.RED : ChatFormatting.AQUA));
+        if (s.is(RETURN_TO_NOTHING.get())) add.add(Component.literal("Nothing lessens its blows").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
         if (s.is(TALLOW.get())) add.add(Component.literal("Craft with a forged tool to finish its handle. Three fill a cauldron: a gentle quench").withStyle(ChatFormatting.GRAY));
         Heat h = s.get(HEAT.get());
         if (h != null && event.getContext().level() != null) {

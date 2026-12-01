@@ -227,6 +227,27 @@ durability x0.9, a little faster; birch finish spares 35%; cherry finish lasts 6
 in rain or water; spruce stops freezing while held; mangrove +0.3 submerged mining speed; acacia +0.5 damage and
 +0.5 knockback; pale oak makes its holder silent to sculk and the warden; crimson and warped don't burn.
 
+## Antarcticite heads
+
+An antarcticite crystal melts down as one ingot of antarcticite (`Frost.java`): a salt that melts at 30 C, so any
+fire melts it. Poured into a mould it only sets in the cold (the biome tag `wrought:antarcticite_stays_frozen`,
+above y 160, or anywhere in the End); in warm air the mould stays liquid, and in the Nether it boils away.
+
+A head or tool at least half antarcticite is light (density 1.7), quick and sharp (650 HV, iron level) but fragile
+(toughness 0.5). Frozen, it does 3 more damage and frosts what it hits. Carried or dropped outside the cold for 10
+seconds it goes slushy and neither hurts nor digs until about 4 seconds back in the cold. In the Nether it boils
+away and a tool leaves its handle. Nothing changes in a chest or frame. The slushy sprite is for the visual pass.
+
+## Return to Nothing (secret)
+
+A forged tool of any type and handle becomes the white sword Return to Nothing the moment it is assembled or its
+last inlay is set (`Nothing.java`) when: its head is at least 75% gold with no made-up metal and under 0.5% slag; it
+holds lapis lazuli, phosphophyllite and a nautilus shell, each as an inlay or dissolved in the metal, and an ender
+pearl inlay; and it holds no other inlay or additive. The sword is its own item (no remelting, no setting bench). It
+always does 3.5 damage that armour, enchantments and effects don't reduce, has no swing wait (targets keep their
+usual half second between hits), and whatever it kills drops a phosphophyllite crystal. It is in the creative tab
+with no recipe.
+
 ## Inlays
 
 Inlays sit in the head and go with it onto the tool; effects follow the Wrought ideas sheet and work while the tool

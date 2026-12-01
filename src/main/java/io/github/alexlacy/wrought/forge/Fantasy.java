@@ -24,7 +24,9 @@ public final class Fantasy {
     public static final String MITHRIL = "mithril", HIHIIROKANE = "hihiirokane";
     public static final Map<String, Kind> KINDS = Map.of(
             MITHRIL, new Kind(MITHRIL, 380, 480, 900, 1.0, 4.2, 1180, 1230, 700),
-            HIHIIROKANE, new Kind(HIHIIROKANE, 480, 600, 1150, 0.85, 13.5, 1450, 1500, 1000));
+            HIHIIROKANE, new Kind(HIHIIROKANE, 480, 600, 1150, 0.85, 13.5, 1450, 1500, 1000),
+            // antarcticite (see Frost): a salt, not a metal. Light, sharp, melts at 30 C and no quench hardens it
+            Frost.KEY, new Kind(Frost.KEY, 650, 650, 650, 0.5, 1.7, 29, 30, Double.NaN));
     /** What a fresh quench leaves of the toughness, and how far up the temper range it is all back. */
     public static final double QUENCHED_TOUGHNESS = 0.35, TEMPERED_AT = 0.45;
     /** From this share of hihiirokane a tool stays warm: fire and lava don't destroy it. */
@@ -47,7 +49,7 @@ public final class Fantasy {
 
     /** The made-up metals in the piece averaged by weight, or null if it has none. */
     static Kind kind(Map<String, Double> composition) {
-        double total = 0;
+        double total = 0, hardening = 0;
         double[] v = new double[8];
         for (var e : composition.entrySet()) {
             Kind k = KINDS.get(e.getKey());
@@ -55,10 +57,15 @@ public final class Fantasy {
             double w = e.getValue();
             total += w;
             double[] of = {k.hv, k.hvWorked, k.hvQuenched, k.toughness, k.density, k.solidus, k.liquidus, k.critical};
-            for (int i = 0; i < v.length; i++) v[i] += w * of[i];
+            for (int i = 0; i < 7; i++) v[i] += w * of[i];
+            if (!Double.isNaN(k.critical)) { // the critical temperature is that of the part that hardens at all
+                v[7] += w * k.critical;
+                hardening += w;
+            }
         }
         if (total <= 0) return null;
-        for (int i = 0; i < v.length; i++) v[i] /= total;
+        for (int i = 0; i < 7; i++) v[i] /= total;
+        v[7] = hardening <= 0 ? Double.NaN : v[7] / hardening;
         return new Kind("", v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
     }
 
@@ -89,7 +96,7 @@ public final class Fantasy {
         if (k == null) return rest;
         double f = share(m.composition());
         double hv = k.hv, worked = k.hvWorked, tough = k.toughness * Alloy.inclusionFactor(inclusions);
-        if (m.isQuenched()) {
+        if (m.isQuenched() && !Double.isNaN(k.critical)) {
             // steel-like: glass-hard and brittle from the quench; tempering trades hardness for toughness
             double x = m.temperC() < 100 ? 0 : Math.max(0, Math.min(1, (m.temperC() - 150) / (k.critical - 150)));
             hv = worked = k.hvQuenched - (k.hvQuenched - k.hvWorked) * Math.pow(x, 1.5);

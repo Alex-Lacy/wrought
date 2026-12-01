@@ -45,6 +45,7 @@ public final class ForgeGameTests {
         add(event, env, "additives_dissolve_and_act", ForgeGameTests::additives);
         add(event, env, "a_dragon_egg_makes_mithril", ForgeGameTests::fantasy);
         add(event, env, "quench_liquids_finishes_and_woods", ForgeGameTests::liquidsAndHandles);
+        add(event, env, "antarcticite_heads_and_the_white_sword", ForgeGameTests::secrets);
     }
 
     /** Three copper ingots in a crucible, melted, poured into a pickaxe mould, lifted out hot, cooled and hafted. */
@@ -1448,7 +1449,7 @@ public final class ForgeGameTests {
                 && Quenching.lightBonus(lit, 15) == Quenching.LIGHT_BONUS && Quenching.lightBonus(lit, 8) == 0 && Quenching.lightBonus(steel.quenched("water", section), 0) == 0, "dark water and brightwater");
 
         // where a dropped piece lies decides the liquid
-        BlockPos pot = helper.absolutePos(new BlockPos(1, 1, 1)), comb = helper.absolutePos(new BlockPos(3, 1, 1));
+        BlockPos pot = helper.absolutePos(new BlockPos(0, 1, 0)), comb = helper.absolutePos(new BlockPos(2, 1, 2));
         level.setBlock(pot, Forge.TALLOW_CAULDRON.get().defaultBlockState(), 3);
         level.setBlock(comb, Blocks.HONEY_BLOCK.defaultBlockState(), 3);
         java.util.function.Function<BlockPos, net.minecraft.world.entity.item.ItemEntity> drop = at -> {
@@ -1514,5 +1515,89 @@ public final class ForgeGameTests {
             onHoney.discard();
             helper.succeed();
         });
+    }
+
+    /** Antarcticite cast as a head, and Return to Nothing. */
+    static void secrets(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var registries = level.registryAccess();
+        var crystal = MetalSources.of(new ItemStack(Forge.ANTARCTICITE.get())).get();
+        Metal ice = crystal.metal();
+        check(helper, crystal.nuggets() == 9 && Frost.icy(ice.composition()) && ice.meltingRange()[1] == 30 && Double.isNaN(Thermal.hardensAbove(ice))
+                && !Thermal.quench(ice, 800, "water", 0.15f, 1, 0, 0).hardened(), "a crystal is an ingot of antarcticite: melts at 30 C, never hardens");
+        // a mould of it here (not a cold biome) never sets
+        BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
+        level.setBlock(at, Forge.MOULDS.get(MouldShape.SWORD).get().defaultBlockState(), 3);
+        var mould = (MouldBlockEntity) level.getBlockEntity(at);
+        mould.receive(ice.composition(), MouldShape.SWORD.nuggets, 60, 0);
+        for (int i = 0; i < 2000; i++) MouldBlockEntity.serverTick(level, at, level.getBlockState(at), mould);
+        check(helper, mould.molten() && Frost.climate(level, at) == io.github.alexlacy.wrought.spike.Antarcticite.Climate.WARM, "in warm air the mould stays liquid");
+        check(helper, Frost.inMould(level, at, 20) == Frost.WARM_AIR, "held just above its melting point");
+        level.setBlock(at, Blocks.AIR.defaultBlockState(), 3);
+
+        ItemStack blade = new ItemStack(Forge.TOOLS.get(ToolType.SWORD).get());
+        Forge.finishTool(blade, ToolType.SWORD, ice, "spruce", registries);
+        ToolStats stats = ToolStats.of(ice, "oak"), steel = ToolStats.of(Metal.cast(java.util.Map.of("fe", 0.992, "c", 0.008), 0).quenched("water", 0.15f).withTemper(230), "oak");
+        check(helper, stats.miningSpeed() > steel.miningSpeed() && stats.attackSpeedBonus() > 0.2 && stats.durability() < steel.durability(), "light, quick and fragile: " + stats);
+        var smith = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        smith.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(4.5, 1, 4.5)));
+        smith.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, blade);
+        var pig = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.PIG, new BlockPos(1, 1, 3));
+        pig.hurtServer(level, level.damageSources().mobAttack(smith), 2);
+        check(helper, Math.abs(pig.getMaxHealth() - pig.getHealth() - 2 - Frost.FROZEN_DAMAGE) < 0.01 && pig.getTicksFrozen() > 0, "frozen, it hits harder and frosts: " + (pig.getMaxHealth() - pig.getHealth()));
+        for (int i = 0; i < io.github.alexlacy.wrought.spike.Antarcticite.MELT_SECONDS; i++) Frost.carried(blade, smith);
+        check(helper, Frost.slushy(blade), "ten warm seconds and it is slush");
+        pig.discard();
+        var second = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.PIG, new BlockPos(1, 1, 3));
+        second.hurtServer(level, level.damageSources().mobAttack(smith), 2);
+        check(helper, second.getHealth() == second.getMaxHealth(), "slush hurts nothing");
+        second.discard();
+        ItemStack chested = blade.copy();
+        check(helper, Frost.slushy(chested) && chested.get(Forge.METAL.get()).equals(blade.get(Forge.METAL.get())), "state rides on the item");
+        pig.discard();
+
+        // Return to Nothing
+        Metal gold = Metal.cast(java.util.Map.of("au", 0.9, "ag", 0.1), 0);
+        java.util.function.BiFunction<Metal, ToolType, ItemStack> tool = (metal, type) -> {
+            ItemStack s = new ItemStack(Forge.TOOLS.get(type).get());
+            Forge.finishTool(s, type, metal, "oak", registries);
+            return s;
+        };
+        ItemStack four = tool.apply(gold, ToolType.GREATSHIELD); // four head slots: all four as inlays
+        Inlays.force(four, 0, Inlays.Inlay.LAPIS_LAZULI);
+        Inlays.force(four, 1, Inlays.Inlay.PHOSPHOPHYLLITE);
+        Inlays.force(four, 2, Inlays.Inlay.ENDER_PEARL);
+        check(helper, !Nothing.is(four), "three of the four is nothing yet");
+        Inlays.force(four, 3, Inlays.Inlay.NAUTILUS_SHELL);
+        check(helper, Nothing.is(four) && Nothing.become(four).is(Forge.RETURN_TO_NOTHING.get()), "all four as inlays, in any tool");
+        java.util.Map<String, Double> mixed = new java.util.LinkedHashMap<>(java.util.Map.of("au", 0.96, Additives.Additive.LAPIS.key, 0.02, Additives.Additive.NAUTILUS.key, 0.02));
+        ItemStack pick = tool.apply(Metal.cast(mixed, 0), ToolType.PICKAXE); // two slots: two inlaid, two dissolved
+        Inlays.force(pick, 0, Inlays.Inlay.PHOSPHOPHYLLITE);
+        Inlays.force(pick, 1, Inlays.Inlay.ENDER_PEARL);
+        check(helper, Nothing.is(pick), "two inlaid and two in the metal");
+        mixed.put(Additives.Additive.FLINT.key, 0.01);
+        ItemStack spoiled = tool.apply(Metal.cast(mixed, 0), ToolType.PICKAXE);
+        Inlays.force(spoiled, 0, Inlays.Inlay.PHOSPHOPHYLLITE);
+        Inlays.force(spoiled, 1, Inlays.Inlay.ENDER_PEARL);
+        check(helper, !Nothing.is(spoiled), "anything else in the metal spoils it");
+        ItemStack copper = tool.apply(Metal.cast(java.util.Map.of("cu", 0.5, "au", 0.5), 0), ToolType.GREATSHIELD);
+        for (int p = 0; p < 4; p++) Inlays.force(copper, p, new Inlays.Inlay[]{Inlays.Inlay.LAPIS_LAZULI, Inlays.Inlay.PHOSPHOPHYLLITE, Inlays.Inlay.ENDER_PEARL, Inlays.Inlay.NAUTILUS_SHELL}[p]);
+        check(helper, !Nothing.is(copper), "the head must be gold");
+        ItemStack white = Nothing.sword();
+        check(helper, MetalSources.of(white).isEmpty() && Inlays.typeOf(white) == null && !(white.getItem() instanceof ForgedToolItem), "it is its own item: no remelting, no bench");
+        smith.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, white);
+        var knight = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 1, 3));
+        knight.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
+        knight.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
+        knight.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE, 200, 2));
+        float full = knight.getHealth();
+        knight.hurtServer(level, level.damageSources().mobAttack(smith), 20);
+        check(helper, Math.abs(full - knight.getHealth() - Nothing.DAMAGE) < 0.01, "3.5, through armour and resistance, whatever the swing was: " + (full - knight.getHealth()));
+        float after = knight.getHealth();
+        knight.hurtServer(level, level.damageSources().mobAttack(smith), 20);
+        check(helper, knight.getHealth() == after, "a second blow at once waits out the usual half second");
+        knight.discard();
+        smith.discard();
+        helper.succeed();
     }
 }

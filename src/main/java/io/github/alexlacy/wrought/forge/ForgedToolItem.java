@@ -18,6 +18,8 @@ public class ForgedToolItem extends Item {
         PartItem.dropHeatWhenCold(stack, level.getGameTime());
         if (level.getGameTime() % 20 == 0) {
             Inlays.boilOut(stack, owner);
+            Frost.carried(stack, owner);
+            if (stack.isEmpty()) return;
             Additives.mend(stack, level);
         }
     }

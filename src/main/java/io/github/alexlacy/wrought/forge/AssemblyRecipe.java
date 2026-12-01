@@ -89,7 +89,7 @@ public class AssemblyRecipe extends SimpleSmithingRecipe {
                 if (c >= Heat.COLD) tool.set(Forge.HEAT.get(), h);
             }
         }
-        return tool;
+        return Nothing.become(tool);
     }
 
     @Override

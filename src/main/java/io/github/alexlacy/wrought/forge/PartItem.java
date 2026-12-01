@@ -27,6 +27,7 @@ public class PartItem extends Item {
     @Override
     public void inventoryTick(ItemStack stack, ServerLevel level, Entity owner, @Nullable EquipmentSlot slot) {
         dropHeatWhenCold(stack, level.getGameTime());
+        if (type != null && level.getGameTime() % 20 == 0) Frost.carried(stack, owner);
     }
 
     public static void dropHeatWhenCold(ItemStack stack, long now) {

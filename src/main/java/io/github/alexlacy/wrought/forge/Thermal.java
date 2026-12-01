@@ -30,7 +30,7 @@ public final class Thermal {
     public static double hardensAbove(Metal m) {
         Steel.Critical c = steel(m);
         double carbon = m.carbonPct();
-        if (c == null) return Fantasy.share(m.composition()) >= 0.05 ? Fantasy.critical(m.composition()) : Double.NaN;
+        if (c == null) return Fantasy.share(m.composition()) >= 0.05 ? Fantasy.critical(m.composition()) : Double.NaN; // NaN too for antarcticite
         if (carbon < 0.05 || carbon > c.Cmax()) return Double.NaN;
         return carbon <= c.Ce() ? c.A3() : c.A1() + 20;
     }
@@ -82,7 +82,7 @@ public final class Thermal {
     public static Quench quench(Metal m, double celsius, String medium, float section, double warpiness, double crackRoll, double warpRoll) {
         Steel.Critical c = steel(m);
         double severity = Math.sqrt(io.github.alexlacy.wrought.metal.AlloyData.INSTANCE.quenchH.getOrDefault(medium, 1.0));
-        if (c == null && celsius >= 200 && Fantasy.share(m.composition()) >= 0.05) {
+        if (c == null && celsius >= 200 && Fantasy.share(m.composition()) >= 0.05 && !Double.isNaN(Fantasy.critical(m.composition()))) {
             // mithril and hihiirokane harden like steel but take the shock well: they never crack, and seldom warp
             double crit = Fantasy.critical(m.composition());
             if (celsius < crit) return m.isQuenched() ? new Quench(m, "", false) : new Quench(m, String.format(Locale.ROOT, "Not hot enough to harden: quenched from %.0f C, it needs %.0f C", celsius, crit), false);
