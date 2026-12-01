@@ -146,12 +146,12 @@ public final class Forge {
         for (ToolType t : ToolType.values()) {
             HEADS.put(t, ITEMS.registerItem(t.part, p -> new PartItem(t, p), p -> p.stacksTo(16)));
             TOOLS.put(t, ITEMS.registerItem("forged_" + t.name, p -> new ForgedToolItem(t, p), p -> switch (t) {
-                case PICKAXE -> p.pickaxe(ToolMaterial.IRON, t.attack, t.speed);
-                case AXE -> p.axe(ToolMaterial.IRON, t.attack, t.speed);
-                case SHOVEL -> p.shovel(ToolMaterial.IRON, t.attack, t.speed);
-                case HOE -> p.hoe(ToolMaterial.IRON, t.attack, t.speed);
+                case PICKAXE, SLEDGEHAMMER -> p.pickaxe(ToolMaterial.IRON, t.attack, t.speed);
+                case AXE, PICKAXE_AXE, SHOVEL_AXE -> p.axe(ToolMaterial.IRON, t.attack, t.speed);
+                case SHOVEL, SHOVEL_PICKAXE -> p.shovel(ToolMaterial.IRON, t.attack, t.speed);
+                case HOE, SHOVEL_HOE -> p.hoe(ToolMaterial.IRON, t.attack, t.speed);
                 case SPEAR -> p.spear(ToolMaterial.IRON, 0.95F, 0.95F, 0.6F, 2.5F, 11.0F, 6.75F, 5.1F, 11.25F, 4.6F);
-                case SWORD, KATANA, DAGGER -> p.sword(ToolMaterial.IRON, t.attack, t.speed);
+                case SWORD, KATANA, DAGGER, BATTLEAXE, GREATSWORD, NAGINATA -> p.sword(ToolMaterial.IRON, t.attack, t.speed);
             }));
         }
     }

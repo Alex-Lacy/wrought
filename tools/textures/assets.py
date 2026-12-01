@@ -13,8 +13,11 @@ DATA = os.path.join(ROOT, "src/main/resources/data/wrought")
 
 # tool name -> head item id (matches ToolType)
 TOOLS = {"pickaxe": "pickaxe_head", "axe": "axe_head", "shovel": "shovel_head", "hoe": "hoe_head", "spear": "spear_head",
-         "sword": "sword_blade", "katana": "katana_blade", "dagger": "dagger_blade"}
-TANGED = {"sword", "katana", "dagger"}
+         "sword": "sword_blade", "katana": "katana_blade", "dagger": "dagger_blade",
+         "shovel_pickaxe": "shovel_pickaxe_head", "pickaxe_axe": "pickaxe_axe_head", "shovel_axe": "shovel_axe_head",
+         "shovel_hoe": "shovel_hoe_head", "battleaxe": "battleaxe_head",
+         "sledgehammer": "sledgehammer_head", "greatsword": "greatsword_blade", "naginata": "naginata_blade"}
+TANGED = {"sword", "katana", "dagger", "greatsword"}
 MOULDS = ["ingot"] + list(TOOLS)
 WOODS = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "bamboo", "crimson",
          "warped", "poplar"]

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "wrought:item/tool/greatsword_handle",
+    "layer1": "wrought:item/tool/greatsword_head"
+  }
+}

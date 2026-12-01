@@ -1,0 +1,13 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "wrought:item/greatsword_blade",
+    "tints": [
+      {
+        "type": "wrought:metal",
+        "channel": "metal",
+        "default": -5658199
+      }
+    ]
+  }
+}

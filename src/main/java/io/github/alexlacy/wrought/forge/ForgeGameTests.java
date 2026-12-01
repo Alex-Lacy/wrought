@@ -38,6 +38,7 @@ public final class ForgeGameTests {
         add(event, env, "no_free_metal", ForgeGameTests::exploits);
         add(event, env, "smelter_runs_ore_to_cast_iron", ForgeGameTests::smelter);
         add(event, env, "small_crucible_carries_its_melt", ForgeGameTests::smallCrucible);
+        add(event, env, "bigger_heads_dig_more_and_hit_harder", ForgeGameTests::tiers);
     }
 
     /** Three copper ingots in a crucible, melted, poured into a pickaxe mould, lifted out hot, cooled and hafted. */
@@ -340,6 +341,47 @@ public final class ForgeGameTests {
     }
 
     /** Things that used to make metal from nothing. */
+    /** Tier 2 and 3 heads: bigger moulds, combination tools that dig two kinds of block, weight in the swing, reach on the naginata. */
+    static void tiers(GameTestHelper helper) {
+        var level = helper.getLevel();
+        check(helper, MouldShape.SHOVEL_PICKAXE.nuggets == 54 && MouldShape.SLEDGEHAMMER.nuggets == 81 && ToolType.GREATSWORD.tanged, "six and nine ingot heads");
+        BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
+        level.setBlock(at, Forge.MOULDS.get(MouldShape.SLEDGEHAMMER).get().defaultBlockState(), 3);
+        var mould = (MouldBlockEntity) level.getBlockEntity(at);
+        mould.receive(java.util.Map.of("cu", 1.0), 81, 1150, 0);
+        mould.temperature = 500;
+        check(helper, mould.takeCasting().is(Forge.HEADS.get(ToolType.SLEDGEHAMMER).get()), "a full crucible casts a sledgehammer head");
+
+        Metal bronze = Metal.cast(java.util.Map.of("cu", 0.9, "sn", 0.1), 0).withWork(1);
+        var registries = level.registryAccess();
+        ItemStack combo = new ItemStack(Forge.TOOLS.get(ToolType.SHOVEL_PICKAXE).get());
+        Forge.finishTool(combo, ToolType.SHOVEL_PICKAXE, bronze, "oak", registries);
+        ItemStack pick = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get());
+        Forge.finishTool(pick, ToolType.PICKAXE, bronze, "oak", registries);
+        float comboStone = combo.getDestroySpeed(Blocks.STONE.defaultBlockState()), comboDirt = combo.getDestroySpeed(Blocks.DIRT.defaultBlockState());
+        float pickStone = pick.getDestroySpeed(Blocks.STONE.defaultBlockState()), pickDirt = pick.getDestroySpeed(Blocks.DIRT.defaultBlockState());
+        check(helper, comboStone > 1 && comboDirt > 1 && comboStone == comboDirt, "a shovel-pickaxe digs stone and dirt alike: " + comboStone + ", " + comboDirt);
+        check(helper, pickDirt == 1 && comboStone < pickStone && comboStone > 0.75 * pickStone, "a little slower than a plain pickaxe, for its weight: " + comboStone + " against " + pickStone);
+
+        ItemStack axe = new ItemStack(Forge.TOOLS.get(ToolType.AXE).get()), battleaxe = new ItemStack(Forge.TOOLS.get(ToolType.BATTLEAXE).get());
+        Forge.finishTool(axe, ToolType.AXE, bronze, "oak", registries);
+        Forge.finishTool(battleaxe, ToolType.BATTLEAXE, bronze, "oak", registries);
+        check(helper, attribute(battleaxe, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) > attribute(axe, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)
+                && attribute(battleaxe, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED) < attribute(axe, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED),
+                "a battleaxe hits harder and swings slower than an axe of the same metal");
+        ItemStack naginata = new ItemStack(Forge.TOOLS.get(ToolType.NAGINATA).get());
+        Forge.finishTool(naginata, ToolType.NAGINATA, bronze, "oak", registries);
+        check(helper, attribute(naginata, net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE) == 1.0, "a naginata reaches a block further");
+        helper.succeed();
+    }
+
+    private static double attribute(ItemStack stack, Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute) {
+        var modifiers = stack.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS);
+        double total = 0;
+        if (modifiers != null) for (var e : modifiers.modifiers()) if (e.attribute().equals(attribute)) total += e.modifier().amount();
+        return total;
+    }
+
     /** The small crucible: two ingots, and what is in it goes with it when it is picked up, cooling on the way. */
     static void smallCrucible(GameTestHelper helper) {
         var level = helper.getLevel();

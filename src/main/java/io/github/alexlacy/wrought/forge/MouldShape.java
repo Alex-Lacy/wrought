@@ -5,7 +5,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
-/** What a mould casts: an ingot (1 ingot) or a tier 1 head or blade (3 ingots). */
+/** What a mould casts: an ingot (1 ingot) or a head or blade (3, 6 or 9 ingots by tier). */
 public enum MouldShape {
     INGOT(null, 9),
     PICKAXE(ToolType.PICKAXE, 27),
@@ -15,7 +15,15 @@ public enum MouldShape {
     SPEAR(ToolType.SPEAR, 27),
     SWORD(ToolType.SWORD, 27),
     KATANA(ToolType.KATANA, 27),
-    DAGGER(ToolType.DAGGER, 27);
+    DAGGER(ToolType.DAGGER, 27),
+    SHOVEL_PICKAXE(ToolType.SHOVEL_PICKAXE, 54),
+    PICKAXE_AXE(ToolType.PICKAXE_AXE, 54),
+    SHOVEL_AXE(ToolType.SHOVEL_AXE, 54),
+    SHOVEL_HOE(ToolType.SHOVEL_HOE, 54),
+    BATTLEAXE(ToolType.BATTLEAXE, 54),
+    SLEDGEHAMMER(ToolType.SLEDGEHAMMER, 81),
+    GREATSWORD(ToolType.GREATSWORD, 81),
+    NAGINATA(ToolType.NAGINATA, 81);
 
     public final @Nullable ToolType tool;
     public final int nuggets;

@@ -115,20 +115,29 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
     /** Writes the stats onto a tool stack (keeps its damage). */
     public void apply(ItemStack stack, ToolType type, String wood, net.minecraft.core.HolderLookup.Provider registries) {
         stack.set(DataComponents.MAX_DAMAGE, durability);
+        // weight: a head of twice the metal digs and swings slower and hits harder, whatever it is shaped like
+        double mass = type.ingots / 3.0;
+        float dig = (float) (miningSpeed * Math.pow(mass, -0.25));
         if (type.mines != null) {
             var blocks = BuiltInRegistries.BLOCK;
-            stack.set(DataComponents.TOOL, new Tool(List.of(
-                    Tool.Rule.deniesDrops(blocks.getOrThrow(level.incorrect)),
-                    Tool.Rule.minesAndDrops(blocks.getOrThrow(type.mines), miningSpeed)), 1f, 1, true));
+            List<Tool.Rule> rules = new java.util.ArrayList<>();
+            rules.add(Tool.Rule.deniesDrops(blocks.getOrThrow(level.incorrect)));
+            rules.add(Tool.Rule.minesAndDrops(blocks.getOrThrow(type.mines), dig));
+            if (type.alsoMines != null) rules.add(Tool.Rule.minesAndDrops(blocks.getOrThrow(type.alsoMines), dig));
+            stack.set(DataComponents.TOOL, new Tool(rules, 1f, 1, true));
         }
         float baseSpeed = type == ToolType.SPEAR ? (float) (1 / 0.95 - 4) : type.speed;
         float baseAttack = type == ToolType.SPEAR ? 0 : type.attack;
-        stack.set(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.builder()
-                .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, baseAttack + attackBonus, AttributeModifier.Operation.ADD_VALUE),
-                        EquipmentSlotGroup.MAINHAND)
-                .add(Attributes.ATTACK_SPEED, new AttributeModifier(Item.BASE_ATTACK_SPEED_ID, baseSpeed + attackSpeedBonus, AttributeModifier.Operation.ADD_VALUE),
-                        EquipmentSlotGroup.MAINHAND)
-                .build());
+        float hit = (float) (baseAttack + attackBonus * Math.sqrt(mass));
+        float swing = (float) (baseSpeed + attackSpeedBonus - 0.15 * (mass - 1));
+        var modifiers = ItemAttributeModifiers.builder()
+                .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, hit, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.ATTACK_SPEED, new AttributeModifier(Item.BASE_ATTACK_SPEED_ID, swing, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
+        if (type.reach > 0) {
+            var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "reach");
+            modifiers.add(Attributes.ENTITY_INTERACTION_RANGE, new AttributeModifier(id, type.reach, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
+        }
+        stack.set(DataComponents.ATTRIBUTE_MODIFIERS, modifiers.build());
         if (wood.equals("crimson") || wood.equals("warped"))
             stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(
                     registries.lookupOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE).getOrThrow(DamageTypeTags.IS_FIRE)));
