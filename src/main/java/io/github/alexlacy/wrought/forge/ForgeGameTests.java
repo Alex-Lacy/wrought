@@ -372,6 +372,21 @@ public final class ForgeGameTests {
         ItemStack naginata = new ItemStack(Forge.TOOLS.get(ToolType.NAGINATA).get());
         Forge.finishTool(naginata, ToolType.NAGINATA, bronze, "oak", registries);
         check(helper, attribute(naginata, net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE) == 1.0, "a naginata reaches a block further");
+
+        // inlays sit in the head, as many as it has slots, and go with it onto the tool
+        ItemStack head = new ItemStack(Forge.HEADS.get(ToolType.PICKAXE).get());
+        head.set(Forge.METAL.get(), bronze);
+        check(helper, Inlays.fit(head, Inlays.Inlay.DIAMOND) && Inlays.fit(head, Inlays.Inlay.NETHER_QUARTZ) && !Inlays.fit(head, Inlays.Inlay.ECHO_SHARD),
+                "a three-ingot head has two inlay slots");
+        check(helper, Inlays.slots(ToolType.GREATSWORD) == 3 && Inlays.from(new ItemStack(Items.QUARTZ)) == Inlays.Inlay.NETHER_QUARTZ, "a nine-ingot head has three");
+        ItemStack inlaid = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get());
+        inlaid.set(Forge.INLAYS.get(), head.get(Forge.INLAYS.get()));
+        Forge.finishTool(inlaid, ToolType.PICKAXE, bronze, "oak", registries);
+        ToolStats plain = ToolStats.of(bronze, "oak"), gemmed = plain.withInlays(inlaid);
+        check(helper, gemmed.level().ordinal() == plain.level().ordinal() + 1 && gemmed.durability() == plain.durability() + 250, "a diamond lifts the mining level and adds 250 uses");
+        check(helper, inlaid.getMaxDamage() == gemmed.durability(), "and the tool has them: " + inlaid.getMaxDamage());
+        check(helper, Math.abs(attribute(inlaid, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)
+                - attribute(pick, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) - 1) < 1e-4, "nether quartz adds a point of damage");
         helper.succeed();
     }
 

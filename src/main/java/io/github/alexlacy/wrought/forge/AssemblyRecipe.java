@@ -75,6 +75,8 @@ public class AssemblyRecipe extends SimpleSmithingRecipe {
         String wood = in.addition().getOrDefault(Forge.HANDLE.get(), "oak");
         if (m != null && tool.getItem() instanceof ForgedToolItem t) {
             Heat h = in.base().get(Forge.HEAT.get());
+            List<String> inlays = in.base().get(Forge.INLAYS.get());
+            if (inlays != null) tool.set(Forge.INLAYS.get(), inlays); // the inlays are in the head and go with it
             Forge.finishTool(tool, t.type(), m, wood, null);
             if (h != null) {
                 // a head still hot from the mould goes on, but chars the wood it touches; it keeps cooling on the tool

@@ -72,6 +72,10 @@ public final class Forge {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<MeltBlockEntity.Contents>> CONTENTS = COMPONENTS.register("contents",
             () -> new DataComponentType.Builder<MeltBlockEntity.Contents>().persistent(MeltBlockEntity.Contents.CODEC)
                     .networkSynchronized(ByteBufCodecs.fromCodec(MeltBlockEntity.Contents.CODEC)).build());
+    /** The inlays set in a head or tool, by id (see {@link Inlays}). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<String>>> INLAYS = COMPONENTS.register("inlays",
+            () -> new DataComponentType.Builder<List<String>>().persistent(Codec.STRING.listOf())
+                    .networkSynchronized(ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list())).build());
     /** The biome raw ore was mined in, when it carries that biome's signature. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> ORIGIN = COMPONENTS.register("origin",
             () -> new DataComponentType.Builder<String>().persistent(Codec.STRING).networkSynchronized(ByteBufCodecs.STRING_UTF8).build());
@@ -219,7 +223,7 @@ public final class Forge {
             var server = ServerLifecycleHooks.getCurrentServer();
             if (server != null) registries = server.registryAccess();
         }
-        ToolStats stats = ToolStats.of(m, wood, scorch);
+        ToolStats stats = ToolStats.of(m, wood, scorch).withInlays(tool);
         if (registries != null) stats.apply(tool, type, wood, registries);
         else stats.apply(tool, type, "oak", null);
     }
@@ -274,7 +278,7 @@ public final class Forge {
             if (amount != null) add.add(Component.literal(CrucibleBlockEntity.ingots(amount) + " ingots of metal").withStyle(ChatFormatting.GRAY));
             if (s.getItem() instanceof PartItem p && p.type() != null || s.getItem() instanceof ForgedToolItem) {
                 String wood = s.getOrDefault(HANDLE.get(), "oak");
-                ToolStats st = ToolStats.of(m, wood, s.getOrDefault(SCORCH.get(), 0f));
+                ToolStats st = ToolStats.of(m, wood, s.getOrDefault(SCORCH.get(), 0f)).withInlays(s);
                 String head = s.getItem() instanceof ForgedToolItem ? "" : "As a tool: ";
                 add.add(Component.literal(String.format(Locale.ROOT, "%sedge %.0f HV, toughness %.2f: mines like %s, %d uses%s", head, st.edgeHv(),
                         st.toughness(), st.level().label, st.durability(), st.brittle() ? ", brittle (chips)" : "")).withStyle(ChatFormatting.DARK_GRAY));
@@ -283,6 +287,11 @@ public final class Forge {
                     add.add(Component.literal("Handle: " + wood.replace('_', ' ') + (scorch > 0
                             ? String.format(Locale.ROOT, ", scorched %.0f%% (fitted hot)", scorch * 100) : "")).withStyle(ChatFormatting.GRAY));
                 }
+                ToolType inlaid = s.getItem() instanceof PartItem pt ? pt.type() : ((ForgedToolItem) s.getItem()).type();
+                List<Inlays.Inlay> inlays = Inlays.of(s);
+                for (Inlays.Inlay i : inlays) add.add(Component.literal("Inlaid " + i.label + ": " + i.effect).withStyle(ChatFormatting.AQUA));
+                int free = Inlays.slots(inlaid) - inlays.size();
+                if (free > 0) add.add(Component.literal(free + " inlay slot" + (free == 1 ? "" : "s") + " free").withStyle(ChatFormatting.DARK_GRAY));
                 add.add(Component.literal("Placeholder numbers until the balance pass").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
             }
         }

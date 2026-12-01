@@ -113,6 +113,14 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
     }
 
     /** Writes the stats onto a tool stack (keeps its damage). */
+    /** These stats with the piece's inlays counted in: a diamond lifts the mining level a step and adds a flat 250 uses. */
+    public ToolStats withInlays(ItemStack piece) {
+        int diamonds = Inlays.count(piece, Inlays.Inlay.DIAMOND);
+        if (diamonds == 0) return this;
+        Level up = Level.values()[Math.min(Level.values().length - 1, level.ordinal() + 1)];
+        return new ToolStats(up, edgeHv, toughness, density, durability + 250 * diamonds, miningSpeed, attackBonus, attackSpeedBonus, brittle);
+    }
+
     public void apply(ItemStack stack, ToolType type, String wood, net.minecraft.core.HolderLookup.Provider registries) {
         stack.set(DataComponents.MAX_DAMAGE, durability);
         // weight: a head of twice the metal digs and swings slower and hits harder, whatever it is shaped like
@@ -128,7 +136,7 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         }
         float baseSpeed = type == ToolType.SPEAR ? (float) (1 / 0.95 - 4) : type.speed;
         float baseAttack = type == ToolType.SPEAR ? 0 : type.attack;
-        float hit = (float) (baseAttack + attackBonus * Math.sqrt(mass));
+        float hit = (float) (baseAttack + attackBonus * Math.sqrt(mass)) + Inlays.count(stack, Inlays.Inlay.NETHER_QUARTZ);
         float swing = (float) (baseSpeed + attackSpeedBonus - 0.15 * (mass - 1));
         var modifiers = ItemAttributeModifiers.builder()
                 .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, hit, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
@@ -137,6 +145,12 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
             var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "reach");
             modifiers.add(Attributes.ENTITY_INTERACTION_RANGE, new AttributeModifier(id, type.reach, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
         }
+        if (Inlays.count(stack, Inlays.Inlay.ECHO_SHARD) > 0) modifiers.add(Attributes.SNEAKING_SPEED,
+                new AttributeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "inlay_echo_shard"), 0.45, AttributeModifier.Operation.ADD_VALUE),
+                EquipmentSlotGroup.MAINHAND);
+        if (Inlays.count(stack, Inlays.Inlay.PRISMARINE_CRYSTALS) > 0) modifiers.add(Attributes.SUBMERGED_MINING_SPEED,
+                new AttributeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "inlay_prismarine_crystals"), 4, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL),
+                EquipmentSlotGroup.MAINHAND);
         stack.set(DataComponents.ATTRIBUTE_MODIFIERS, modifiers.build());
         if (wood.equals("crimson") || wood.equals("warped"))
             stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(

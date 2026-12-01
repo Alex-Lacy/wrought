@@ -62,6 +62,28 @@ while you carry it (about 20 seconds before it sets), and reheating melts it aga
 **Spark test:** sneak-use a piece on a vanilla grindstone. Iron throws long plain streaks, more carbon makes them
 burst, cast iron gives short dull red sparks, and other metals give none. It costs nothing and tells you the band.
 
+## Bigger heads
+
+| Tier | Ingots | Types | Inlay slots |
+| --- | --- | --- | --- |
+| 1 | 3 | pickaxe, axe, shovel, hoe, spear, sword, katana, dagger | 2 |
+| 2 | 6 | shovel-pickaxe, pickaxe-axe, shovel-axe, shovel-hoe, battleaxe | 2 |
+| 3 | 9 | sledgehammer, greatsword, naginata | 3 |
+
+Each has its own sandstone mould on the stonecutter; a tier 3 mould takes a whole block crucible. A combination tool
+digs both of its kinds of block (its right-click is the first tool's: path, strip or till). The type only sets the
+shape; the metal sets how good it is. Weight does the rest: a head of twice the metal digs about 16% slower, swings
+slower, and adds about 40% to the metal's damage bonus. The sledgehammer is a heavy pickaxe-class tool (no area
+mining), the greatsword reaches half a block further and the naginata a whole block. Sweep, cleave and lunge
+abilities are not in yet, and neither is tier 4 (18 ingots, two-block moulds).
+
+## Inlays
+
+Inlays sit in the head and go with it onto the tool. Four work so far: **echo shard** (swift sneak), **nether
+quartz** (+1 damage), **prismarine crystals** (digs underwater as fast as on land) and **diamond** (one mining level
+higher and a flat 250 uses). How an inlay is set into a head is not decided yet, so for now inlaid examples are in
+the creative tab (a pickaxe, a sword and a greatsword) and tooltips show the inlays and free slots.
+
 ## Where things are
 
 `forge/Thermal.java` (soaking and quenching rules, Minecraft-free), `HearthBlock*`, `BellowsBlock`, `ShelfBlock*`,
