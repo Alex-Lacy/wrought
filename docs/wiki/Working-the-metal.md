@@ -25,11 +25,12 @@ Harsher quenches harden deeper but risk cracks.
 
 | Medium | Severity | Notes |
 |---|---|---|
-| Brine | Harshest | Hardens plain carbon steel best; most cracking risk |
-| Water | Harsh | |
-| Oil | Gentle | Needs manganese, nickel or chromium in the steel to fully harden thicker pieces |
-| Air | Barely | Only hardens highly alloyed steel |
-| Dark water, brightwater (Dark Torch) | Placeholders | Fantasy quenches, to be designed |
+| Dark water, brightwater (Dark Torch) | 3 | Harshest. Dark water blades hit harder in the dark; brightwater blades hit harder in the light and glow faintly |
+| Brine | 2 | Water in an ocean or beach biome. Hardens plain carbon steel best of the real liquids; most cracking risk |
+| Water | 1 | Water or a water cauldron |
+| Honey | 0.5 | A honey block |
+| Tallow | 0.3 | A cauldron of tallow. Needs manganese, nickel or chromium in the steel to fully harden thicker pieces |
+| Air | 0.02 | Only hardens highly alloyed steel |
 
 ### Thickness and hardenability
 
