@@ -288,6 +288,30 @@ public final class Inlays {
         return true;
     }
 
+    /**
+     * A head or tool put through a vanilla grindstone on its own comes out with every inlay ground away; the inlays
+     * are lost.
+     */
+    public static void onGrindstone(net.neoforged.neoforge.event.GrindstoneEvent.OnPlaceItem event) {
+        ItemStack top = event.getTopItem(), bottom = event.getBottomItem();
+        ItemStack piece = bottom.isEmpty() ? top : top.isEmpty() ? bottom : ItemStack.EMPTY;
+        if (piece.isEmpty() || piece.getCount() != 1 || typeOf(piece) == null || !piece.has(Forge.INLAYS.get())) return;
+        ItemStack ground = piece.copy();
+        ground.remove(Forge.INLAYS.get());
+        ground.remove(Forge.INJECTOR_USES.get());
+        refresh(ground);
+        event.setOutput(ground);
+        event.setXp(0);
+    }
+
+    /**
+     * The vanilla anvil can rename a forged tool and nothing else: no repairing it with another tool (a copper blade
+     * would mend a mithril one) and no enchanted books.
+     */
+    public static void onAnvil(net.neoforged.neoforge.event.AnvilUpdateEvent event) {
+        if (event.getLeft().getItem() instanceof ForgedToolItem && !event.getRight().isEmpty()) event.setCanceled(true);
+    }
+
     /** Punches one inlay out; it is destroyed. A star takes whatever floats under it along. Returns what was removed. */
     public static List<Inlay> remove(ItemStack piece, int position) {
         Inlay[] now = positions(piece);

@@ -1583,6 +1583,14 @@ public final class ForgeGameTests {
         ItemStack copper = tool.apply(Metal.cast(java.util.Map.of("cu", 0.5, "au", 0.5), 0), ToolType.GREATSHIELD);
         for (int p = 0; p < 4; p++) Inlays.force(copper, p, new Inlays.Inlay[]{Inlays.Inlay.LAPIS_LAZULI, Inlays.Inlay.PHOSPHOPHYLLITE, Inlays.Inlay.ENDER_PEARL, Inlays.Inlay.NAUTILUS_SHELL}[p]);
         check(helper, !Nothing.is(copper), "the head must be gold");
+        // the grindstone strips inlays; the anvil only renames
+        var grind = new net.neoforged.neoforge.event.GrindstoneEvent.OnPlaceItem(pick, ItemStack.EMPTY, -1);
+        Inlays.onGrindstone(grind);
+        check(helper, !grind.getOutput().isEmpty() && !grind.getOutput().has(Forge.INLAYS.get()) && grind.getOutput().get(Forge.METAL.get()).equals(pick.get(Forge.METAL.get()))
+                && pick.has(Forge.INLAYS.get()), "a grindstone grinds the inlays off a tool and leaves the metal");
+        var both = new net.neoforged.neoforge.event.GrindstoneEvent.OnPlaceItem(pick, four, -1);
+        Inlays.onGrindstone(both);
+        check(helper, both.getOutput().isEmpty() && !pick.isCombineRepairable(), "two tools don't merge");
         ItemStack white = Nothing.sword();
         check(helper, MetalSources.of(white).isEmpty() && Inlays.typeOf(white) == null && !(white.getItem() instanceof ForgedToolItem), "it is its own item: no remelting, no bench");
         smith.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, white);

@@ -294,6 +294,8 @@ public final class Forge {
         gameBus.addListener(Additives::onPlayerTick);
         gameBus.addListener(Additives::onMeetMerchant);
         gameBus.addListener(Cementation::onUse);
+        gameBus.addListener(Inlays::onGrindstone);
+        gameBus.addListener(Inlays::onAnvil);
         gameBus.addListener(Handles::onPlayerTick);
         gameBus.addListener(Frost::onEntityTick);
         gameBus.addListener(Frost::onDamage);

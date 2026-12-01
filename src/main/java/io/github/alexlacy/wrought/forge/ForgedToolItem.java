@@ -79,4 +79,10 @@ public class ForgedToolItem extends Item {
     public <T extends net.minecraft.world.entity.LivingEntity> int damageItem(net.minecraft.world.item.ItemStack stack, int amount, T entity, java.util.function.Consumer<net.minecraft.world.item.ItemStack> onBroken) {
         return Handles.wear(stack, amount, entity);
     }
+
+    /** Two forged tools are two different pieces of metal: they don't merge in the crafting grid or the grindstone. */
+    @Override
+    public boolean isCombineRepairable(net.minecraft.world.item.ItemStack stack) {
+        return false;
+    }
 }
