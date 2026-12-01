@@ -63,6 +63,15 @@ public class SmelterBlockEntity extends MeltBlockEntity {
     private boolean dirty;
     /** Slag carried along by the running metal, and metal run out on the ground, not yet a whole piece. */
     private double slagCarry;
+    /** How far the lining has burned away (0 sound, 1 breached), and metal that has leaked through it. */
+    double wear;
+    /** Fumes hanging in the room the top opens into, when it has no way out; the room's air blocks, found now and then. */
+    double fumes;
+    private long[] room = new long[0];
+    boolean vented = true;
+    private boolean roomKnown;
+    /** Air blocks a room can have and still hold the fumes in; anything bigger counts as the open air. */
+    static final int ROOM_CAP = 600;
     private int spilled;
     private Metal spilledMetal;
 
@@ -146,6 +155,7 @@ public class SmelterBlockEntity extends MeltBlockEntity {
     public boolean light() {
         if (lit || carbon <= 0 || height == 0) return false;
         lit = true;
+        roomKnown = false;
         changed();
         return true;
     }
@@ -191,6 +201,11 @@ public class SmelterBlockEntity extends MeltBlockEntity {
         if (be.slagOpen) be.runSlag(sl, state);
         if (be.open) be.run(sl, state);
         if (be.lit) be.effects(sl);
+        if (be.tick % 20 == 0) {
+            be.wearLining(sl, state);
+            if (be.lit || be.fumes > 0) be.fume(sl);
+        }
+        if (be.tick % 10 == 0 && be.height > 0) be.drawFromHoppers(sl);
         BlockState next = state.setValue(SmelterBlock.LIT, be.lit).setValue(SmelterBlock.OPEN, be.open).setValue(SmelterBlock.SLAG, be.slagOpen).setValue(SmelterBlock.HEAT, Heat.level(be.temperature));
         if (next != state) level.setBlock(pos, next, 3);
         if (be.dirty) {
@@ -322,20 +337,132 @@ public class SmelterBlockEntity extends MeltBlockEntity {
     private void effects(ServerLevel level) {
         double[] t = top();
         var rnd = level.getRandom();
-        BlockPos above = BlockPos.containing(t[0] - 0.5, t[1] + 0.5, t[2] - 0.5);
-        boolean vented = level.canSeeSky(above) || level.canSeeSky(above.east()) || level.canSeeSky(above.south()) || level.canSeeSky(above.east().south());
         if (rnd.nextInt(2) == 0) level.sendParticles(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, t[0], t[1] + 0.2, t[2], 0, (rnd.nextDouble() - 0.5) * 0.02, 1, (rnd.nextDouble() - 0.5) * 0.02, 0.06 + 0.04 * blast);
         if (blast > 0.15) level.sendParticles(ParticleTypes.FLAME, t[0], t[1] + 0.1, t[2], 2 + (int) (6 * blast), 0.3, 0.15, 0.3, 0.02);
         if (blast > 0.5 && rnd.nextInt(3) == 0) level.sendParticles(ParticleTypes.LAVA, t[0], t[1] + 0.1, t[2], 1, 0.3, 0, 0.3, 0);
         if (tick % 40 == 0) level.playSound(null, worldPosition, SoundEvents.BLASTFURNACE_FIRE_CRACKLE, SoundSource.BLOCKS, 0.7f + 0.6f * (float) blast, 0.6f + 0.3f * (float) blast);
-        if (!vented && tick % 40 == 0) {
-            level.sendParticles(ParticleTypes.LARGE_SMOKE, t[0], worldPosition.getY() + 1.2, t[2], 12, 1.8, 0.8, 1.8, 0.01);
-            for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class, new AABB(worldPosition).inflate(6, 4, 6).expandTowards(0, height, 0))) {
-                if (p.isCreative() || p.isSpectator()) continue;
-                p.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 0));
-                Forge.say(p, Component.literal("The smelter's fumes have nowhere to go: open its top to the sky"), true);
+    }
+
+    /** The four air blocks over the shaft's top. */
+    private BlockPos[] mouth() {
+        Direction back = getBlockState().getValue(SmelterBlock.FACING).getOpposite();
+        Direction sd = side == null ? back.getClockWise() : side;
+        BlockPos p = worldPosition.above(height + 1);
+        return new BlockPos[]{p, p.relative(sd), p.relative(back), p.relative(sd).relative(back)};
+    }
+
+    /**
+     * Where the smoke goes. Under the open sky, or into a space too big to fill, it disperses. Otherwise it fills the
+     * room the top opens into (every air block reachable from it), thickening as the fire burns, and poisons whoever
+     * stands in it: slowly in a big hall, in seconds in a closet. It thins again once there is a way out.
+     */
+    private void fume(ServerLevel level) {
+        if (lit && (tick % 100 == 0 || !roomKnown)) findRoom(level);
+        if (!lit || vented) fumes *= vented ? 0.5 : 0.97;
+        else fumes += 80 * burnRate();
+        if (fumes < 0.05) {
+            fumes = 0;
+            return;
+        }
+        if (room.length == 0) return;
+        double thick = fumes / room.length;
+        var rnd = level.getRandom();
+        for (int i = 0; i < Math.min(24, 1 + (int) (thick * 30)); i++) {
+            BlockPos p = BlockPos.of(room[rnd.nextInt(room.length)]);
+            level.sendParticles(thick > 0.3 ? ParticleTypes.LARGE_SMOKE : ParticleTypes.SMOKE, p.getX() + rnd.nextDouble(), p.getY() + rnd.nextDouble(), p.getZ() + rnd.nextDouble(), 1, 0, 0, 0, 0.005);
+        }
+        if (thick < 0.15) return;
+        var cells = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(room);
+        for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class, new AABB(worldPosition).inflate(18))) {
+            if (p.isCreative() || p.isSpectator()) continue;
+            if (!cells.contains(BlockPos.containing(p.getEyePosition()).asLong()) && !cells.contains(p.blockPosition().asLong())) continue;
+            if (thick >= 0.3) p.addEffect(new MobEffectInstance(MobEffects.POISON, 100, thick >= 1 ? 1 : 0));
+            Forge.say(p, Component.literal(thick >= 0.3 ? "The smelter's fumes are choking you: get out, or open the room to the sky"
+                    : "The smelter's fumes are gathering: they have no way out"), true);
+        }
+    }
+
+    /** Flood-fills the air from the top of the shaft: a way to the sky, or more air than {@link #ROOM_CAP}, means the smoke gets away. */
+    private void findRoom(ServerLevel level) {
+        var seen = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        var queue = new java.util.ArrayDeque<BlockPos>();
+        for (BlockPos p : mouth()) if (open(level, p) && seen.add(p.asLong())) queue.add(p);
+        // a top that is covered over has nowhere to send its smoke: it comes back out around the base
+        if (seen.isEmpty()) for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos p = worldPosition.relative(d);
+            if (open(level, p) && seen.add(p.asLong())) queue.add(p);
+        }
+        boolean out = false;
+        while (!queue.isEmpty() && !out) {
+            BlockPos p = queue.poll();
+            // nothing solid overhead (by the height map, which unlike sky light is right the moment a roof goes on or comes off)
+            if (level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, p.getX(), p.getZ()) <= p.getY() || seen.size() > ROOM_CAP) {
+                out = true;
+                break;
+            }
+            for (Direction d : Direction.values()) {
+                BlockPos q = p.relative(d);
+                if (!seen.contains(q.asLong()) && level.isLoaded(q) && open(level, q)) {
+                    seen.add(q.asLong());
+                    queue.add(q);
+                }
             }
         }
+        roomKnown = true;
+        vented = out;
+        room = out ? new long[0] : seen.toLongArray();
+    }
+
+    private static boolean open(ServerLevel level, BlockPos p) {
+        BlockState s = level.getBlockState(p);
+        return s.getCollisionShape(level, p).isEmpty() && s.getFluidState().isEmpty();
+    }
+
+    /** Takes a charge from each hopper standing over the top of the shaft and pointing down into it. */
+    private void drawFromHoppers(ServerLevel level) {
+        for (BlockPos p : mouth()) {
+            BlockState s = level.getBlockState(p);
+            if (!(level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.HopperBlockEntity hopper)) continue;
+            if (s.getValue(net.minecraft.world.level.block.HopperBlock.FACING) != Direction.DOWN || !s.getValue(net.minecraft.world.level.block.HopperBlock.ENABLED)) continue;
+            for (int i = 0; i < hopper.getContainerSize(); i++) {
+                ItemStack stack = hopper.getItem(i);
+                if (stack.isEmpty()) continue;
+                var charge = chargeOf(stack);
+                if (charge.isEmpty() || !accept(charge.get())) continue;
+                hopper.removeItem(i, 1);
+                break;
+            }
+        }
+    }
+
+    /**
+     * The lining burns away while the furnace is hot, faster the hotter it runs (about two hours at copper heat, half an
+     * hour at full iron heat). A clay ball patches a tenth of it. Once it is breached, molten metal leaks out at the base.
+     */
+    private void wearLining(ServerLevel level, BlockState state) {
+        if (temperature > 1000) {
+            wear = Math.min(1, wear + (1 + Math.max(0, (temperature - 1300) / 100)) / 7200);
+            setChanged();
+        }
+        if (wear > 0.7 && lit && level.getRandom().nextInt(3) == 0)
+            level.sendParticles(ParticleTypes.SMOKE, worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5, 3, 0.55, 0.3, 0.55, 0.005);
+        if (wear >= 1 && poolState() == PoolState.MOLTEN) {
+            int n = Math.min(2, poolNuggets());
+            float inclusions = poolInclusions;
+            spilledMetal = takePool(n).withInclusions(inclusions);
+            spilled += n;
+            level.sendParticles(ParticleTypes.LAVA, worldPosition.getX() + 0.5, worldPosition.getY() + 0.2, worldPosition.getZ() + 0.5, 3, 0.5, 0.1, 0.5, 0);
+            if (spilled >= 9 || poolNuggets() == 0) finishSpill(level, state);
+        }
+    }
+
+    /** Patches the lining with clay; false if it needs none. */
+    boolean patch() {
+        if (wear < 0.02) return false;
+        wear = Math.max(0, wear - 0.1);
+        if (level != null) level.playSound(null, worldPosition, SoundEvents.MUD_PLACE, SoundSource.BLOCKS, 0.9f, 0.8f);
+        changed();
+        return true;
     }
 
     // ----- what the player reads and gets back -----
@@ -361,6 +488,10 @@ public class SmelterBlockEntity extends MeltBlockEntity {
         }
         if (!pieces.isEmpty()) sb.append(String.format(Locale.ROOT, ". %d piece%s not melted yet", pieces.size(), pieces.size() == 1 ? "" : "s"));
         if (dross > 0) sb.append(String.format(Locale.ROOT, ". Slag: %d (tap it off before the metal)", dross));
+        if (wear >= 1) sb.append(". Lining breached: molten metal leaks out (patch it with clay)");
+        else if (wear > 0.7) sb.append(String.format(Locale.ROOT, ". Lining cracked, %.0f%% gone (patch it with clay)", wear * 100));
+        else if (wear > 0.3) sb.append(String.format(Locale.ROOT, ". Lining worn, %.0f%% gone", wear * 100));
+        if (fumes > 0 && room.length > 0) sb.append(". Its fumes have no way out");
         sb.append(slagOpen ? ". Slag tap open" : ". Slag tap plugged").append(open ? ", metal tap open" : ", metal tap plugged")
                 .append(" (sneak-use the upper or lower half to open or plug)");
         return Component.literal(sb.toString());
@@ -384,6 +515,8 @@ public class SmelterBlockEntity extends MeltBlockEntity {
         open = in.getBooleanOr("open", false);
         slagOpen = in.getBooleanOr("slag_open", false);
         slagRun = in.getIntOr("slag_run", 0);
+        wear = in.read("wear", com.mojang.serialization.Codec.DOUBLE).orElse(0.0);
+        fumes = in.read("fumes", com.mojang.serialization.Codec.DOUBLE).orElse(0.0);
         blast = in.read("blast", com.mojang.serialization.Codec.DOUBLE).orElse(0.0);
     }
 
@@ -395,6 +528,8 @@ public class SmelterBlockEntity extends MeltBlockEntity {
         out.putBoolean("open", open);
         out.putBoolean("slag_open", slagOpen);
         out.putInt("slag_run", slagRun);
+        out.store("wear", com.mojang.serialization.Codec.DOUBLE, wear);
+        out.store("fumes", com.mojang.serialization.Codec.DOUBLE, fumes);
         out.store("blast", com.mojang.serialization.Codec.DOUBLE, blast);
     }
 }

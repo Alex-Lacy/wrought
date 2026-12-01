@@ -399,6 +399,52 @@ public final class ForgeGameTests {
         for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(crucibleAt).inflate(1)))
             if (e.getItem().is(Forge.METAL_CAKE.get())) spilt += e.getItem().getOrDefault(Forge.AMOUNT.get(), 0) * e.getItem().getCount();
         check(helper, be.metalNuggets() == 0 && spilt == 18, "with the tap left open and nothing in front, the copper runs out on the ground: " + spilt);
+
+        // a hopper over the top feeds it
+        be.setTap(false);
+        level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(crucibleAt).inflate(1)).forEach(net.minecraft.world.entity.Entity::discard);
+        BlockPos hopperAt = at.above(3);
+        level.setBlock(hopperAt, Blocks.HOPPER.defaultBlockState(), 3);
+        ((net.minecraft.world.level.block.entity.HopperBlockEntity) level.getBlockEntity(hopperAt)).setItem(0, new ItemStack(Items.GOLD_INGOT, 2));
+        for (int i = 0; i < 40; i++) SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
+        check(helper, be.metalNuggets() == 18, "the hopper's gold went into the shaft: " + be.metalNuggets());
+        level.removeBlock(hopperAt, false);
+        for (int i = 0; i < 20 * 30; i++) {
+            if (i % BellowsBlock.STROKE_TICKS == 0) be.pump();
+            SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
+        }
+        check(helper, be.poolNuggets() == 18, "and melted");
+
+        // a breached lining leaks; clay patches it
+        be.wear = 1;
+        for (int i = 0; i < 20 * 5; i++) SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
+        check(helper, be.poolNuggets() < 18, "a breached lining leaks molten metal");
+        check(helper, be.patch() && be.wear < 1, "clay patches it");
+        int inside = be.poolNuggets(), leaked = 0;
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(crucibleAt).inflate(1)))
+            if (e.getItem().is(Forge.METAL_CAKE.get())) leaked += e.getItem().getOrDefault(Forge.AMOUNT.get(), 0);
+        for (int i = 0; i < 20 * 3; i++) SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
+        check(helper, be.poolNuggets() == inside || inside + leaked == 18, "what leaked is on the ground, none lost: " + inside + " + " + leaked);
+
+        // fumes: under the sky they get away; roofed over, they fill the room
+        for (int i = 0; i < 20; i++) be.accept(MetalSources.smelted(new ItemStack(Items.CHARCOAL)).orElseThrow());
+        be.light();
+        for (int i = 0; i < 20 * 6; i++) SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
+        check(helper, be.lit && be.vented && be.fumes == 0, "under the open sky the smoke gets away");
+        BlockPos[] mouth = {at.above(3), at.above(3).south(), at.above(3).east(), at.above(3).south().east()};
+        java.util.List<BlockPos> shell = new java.util.ArrayList<>();
+        for (int dx = -1; dx <= 2; dx++)
+            for (int dz = -1; dz <= 2; dz++) {
+                boolean over = dx >= 0 && dx <= 1 && dz >= 0 && dz <= 1;
+                shell.add(over ? at.above(4).offset(dx, 0, dz) : at.above(3).offset(dx, 0, dz));
+            }
+        for (BlockPos p : shell) level.setBlock(p, Blocks.STONE.defaultBlockState(), 3);
+        for (int i = 0; i < 20 * 12; i++) SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
+        check(helper, !be.vented && be.fumes > 1, "roofed over, the fumes gather: " + be.fumes);
+        level.removeBlock(at.above(4), false);
+        for (int i = 0; i < 20 * 20; i++) SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
+        check(helper, be.vented && be.fumes == 0, "and clear once there is a way out: " + be.fumes);
+        for (BlockPos p : shell) level.removeBlock(p, false);
         helper.succeed();
     }
 

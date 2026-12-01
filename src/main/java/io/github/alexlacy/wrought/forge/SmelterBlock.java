@@ -91,6 +91,14 @@ public class SmelterBlock extends BaseEntityBlock {
             }
             return InteractionResult.SUCCESS;
         }
+        if (stack.is(net.minecraft.world.item.Items.CLAY_BALL)) {
+            if (!level.isClientSide()) {
+                if (be.patch()) {
+                    if (!player.getAbilities().instabuild) stack.shrink(1);
+                } else Forge.say(player, Component.literal("The lining is sound"), true);
+            }
+            return InteractionResult.SUCCESS;
+        }
         var charge = be.chargeOf(stack);
         if (charge.isPresent()) {
             if (!level.isClientSide()) {

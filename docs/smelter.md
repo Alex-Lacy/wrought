@@ -27,11 +27,13 @@ Use an empty hand on the base to read it; it says so if the shaft isn't complete
 | 4 | 64 | 64 | 1,400 C |
 | 5 | 80 | 80 | 1,550 C |
 
-Leave the top open to the sky. A lit smelter with a roof over it fills the room with fumes and poisons whoever is near.
+Leave the top open to the sky. Under a roof the smoke fills whatever room the top opens into: slowly in a big hall,
+within seconds in a closet. Thin smoke is a warning, thick smoke poisons whoever stands in it, and it clears once
+there is a way out. A space of more than about 600 air blocks counts as the open air.
 
 ## Running it
 
-1. Charge it: toss charcoal (or coal) and ore onto the top of the shaft, or use them on the base. Ingots, cakes, old
+1. Charge it: toss charcoal (or coal) and ore onto the top of the shaft, feed it with a hopper, or use them on the base. Ingots, cakes, old
    tools and metal-bearing slag go in too.
 2. Light the base with flint and steel. On its own it idles at 700 to 900 C, which melts nothing useful.
 3. Set a bellows against the base (the side with the tuyere, or any free side) and pump. A taller shaft burns more
@@ -58,6 +60,17 @@ brittle, and it cracks under the hammer.
 A crucible now holds its heat longer the fuller it is (25 s empty, about two minutes full), so tapped metal can be
 poured before it sets. Standing the crucible on a lit hearth in front of the taps keeps it molten.
 
+## Hopper feed
+
+A hopper standing over the top of the shaft and pointing down feeds it, one item at a time. It covers only a
+quarter of the top, so the smoke still gets out. Cover all four and the smoke comes back out around the base.
+
+## The lining
+
+The lining burns away while the furnace is above 1,000 C: about two hours of running at copper heat, about half an
+hour at full iron heat. Reading the base tells you when it is worn or cracked, and a cracked lining smokes at the
+base. Use a clay ball on the base to patch a tenth of it. A breached lining leaks molten metal onto the ground.
+
 ## Not in yet
 
-Hopper feed, lining wear, the fume cloud spreading through an enclosed room, and overheating effects.
+Overheating effects (silicon in iron, extra slag loss) and the dragon egg.
