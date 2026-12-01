@@ -356,7 +356,8 @@ def setting_bench(lang):
     item_model("inlay_punch", "minecraft:item/handheld", "wrought:item/inlay_punch")
     write(os.path.join(ASSETS, "items", "inlay_punch.json"), {"model": {"type": "minecraft:model", "model": "wrought:item/inlay_punch"}})
     lang["item.wrought.inlay_punch"] = "Inlay punch"
-    for name, label in (("phosphophyllite", "Phosphophyllite"), ("antarcticite", "Antarcticite"), ("muted_shrieker", "Muted shrieker"), ("feather_charm", "Feather charm"), ("fertilizer_charm", "Fertilizer charm"),
+    for name, label in (("cementation_pot", "Cementation pot"), ("packed_cementation_pot", "Packed cementation pot"), ("spent_cement", "Spent cement"),
+                        ("touchstone", "Touchstone"), ("phosphophyllite", "Phosphophyllite"), ("antarcticite", "Antarcticite"), ("muted_shrieker", "Muted shrieker"), ("feather_charm", "Feather charm"), ("fertilizer_charm", "Fertilizer charm"),
                         ("gunpowder_injector", "Gunpowder injector")):
         item_model(name, "minecraft:item/generated", "wrought:item/" + name)
         write(os.path.join(ASSETS, "items", name + ".json"), {"model": {"type": "minecraft:model", "model": "wrought:item/" + name}})
@@ -433,6 +434,12 @@ def recipes():
     write(os.path.join(r, "gunpowder_injector.json"), {"type": "minecraft:crafting_shaped", "category": "equipment",
                                                        "key": {"F": "minecraft:flint", "I": "minecraft:iron_ingot"},
                                                        "pattern": ["F", "I", "I"], "result": {"id": "wrought:gunpowder_injector"}})
+    write(os.path.join(r, "cementation_pot.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
+                                                    "key": {"T": "minecraft:terracotta"}, "pattern": ["T T", "TTT"],
+                                                    "result": {"id": "wrought:cementation_pot"}})
+    for stone in ("blackstone", "basalt"):
+        write(os.path.join(r, "touchstone_from_%s.json" % stone), {"type": "minecraft:stonecutting", "ingredient": "minecraft:" + stone,
+                                                                   "result": {"id": "wrought:touchstone"}})
     for star, (_, with_) in STARS.items():
         if with_:
             write(os.path.join(r, star + "_star.json"), {"type": "minecraft:crafting_shapeless", "category": "misc",

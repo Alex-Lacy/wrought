@@ -158,6 +158,21 @@ most. Effects apply while the tool is in the main hand unless noted. All numbers
 Two real metals act the same way by their share of the alloy: **silver** smites the undead (+6 for pure silver) and
 **gold** mends itself wherever it is carried (2 points a minute for pure gold).
 
+## Touchstone and salt cementation
+
+Gold and silver mix in every proportion, so melting never parts them. Two tools deal with that.
+
+**Touchstone** (stonecut from blackstone or basalt): hold it and use it with a piece of metal in the other hand.
+The streak's colour gives a rough band for the gold and silver in the piece (fine gold, about a tenth, about a
+quarter, electrum, mostly silver, fine silver, and a reddish tinge for copper). Nothing is used up and it never
+gives numbers.
+
+**Cementation pot** (four terracotta): hold the empty pot and use it with clean metal in the other hand, with sand
+(standing in for salt) and a clay ball in the pack. Bake the packed pot in a forge shelf at 700 C or hotter but below
+the metal's melting point. A run takes 20 s times the square root of the nuggets inside. Use the pot again to open
+it: the metal comes back with half its silver gone, along with spent cement that melts down to that silver. Repeat
+for purity. If the metal melts in the pot the run stalls and the metal comes back as it went in.
+
 ## Inlays
 
 Inlays sit in the head and go with it onto the tool; effects follow the Wrought ideas sheet and work while the tool

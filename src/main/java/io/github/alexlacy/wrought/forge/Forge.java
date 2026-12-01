@@ -77,6 +77,9 @@ public final class Forge {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<String>>> INLAYS = COMPONENTS.register("inlays",
             () -> new DataComponentType.Builder<List<String>>().persistent(Codec.STRING.listOf())
                     .networkSynchronized(ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list())).build());
+    /** Seconds a packed cementation pot has baked ({@link Cementation#STALLED} once its metal has melted). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> CEMENT = COMPONENTS.register("cement",
+            () -> new DataComponentType.Builder<Float>().persistent(Codec.FLOAT).networkSynchronized(ByteBufCodecs.FLOAT).build());
     /** Hits an inlaid gunpowder injector has left. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> INJECTOR_USES = COMPONENTS.register("injector_uses",
             () -> new DataComponentType.Builder<Integer>().persistent(Codec.intRange(0, 1000)).networkSynchronized(ByteBufCodecs.VAR_INT).build());
@@ -176,6 +179,12 @@ public final class Forge {
     /** Knocks one inlay out at the setting bench, destroying it. */
     public static final DeferredItem<Item> PUNCH = ITEMS.registerItem("inlay_punch", Item::new, p -> p.durability(64));
     /** Inlay pieces that are made, not found (see {@link Inlays}). */
+    /** Salt cementation (see {@link Cementation}): the pot, the pot packed with metal and cement, and the cement afterwards, which holds the silver. */
+    public static final DeferredItem<Item> CEMENTATION_POT = ITEMS.registerItem("cementation_pot", Item::new, p -> p.stacksTo(16));
+    public static final DeferredItem<PartItem> PACKED_POT = ITEMS.registerItem("packed_cementation_pot", p -> new PartItem(null, p), p -> p.stacksTo(1));
+    public static final DeferredItem<PartItem> SPENT_CEMENT = ITEMS.registerItem("spent_cement", p -> new PartItem(null, p), p -> p.stacksTo(1));
+    /** A black stone that takes a streak: reads gold and silver, roughly. */
+    public static final DeferredItem<Item> TOUCHSTONE = ITEMS.registerItem("touchstone", Item::new, p -> p.stacksTo(1));
     /** A mint-green phosphate crystal, very rare: found now and then when slag is composted. */
     public static final DeferredItem<Item> PHOSPHOPHYLLITE = ITEMS.registerItem("phosphophyllite", Item::new);
     /** A salt crystal that only stays solid in the cold: found in ice. */
@@ -266,6 +275,8 @@ public final class Forge {
         gameBus.addListener(Additives::onTarget);
         gameBus.addListener(Additives::onPlayerTick);
         gameBus.addListener(Additives::onMeetMerchant);
+        gameBus.addListener(Cementation::onUse);
+        gameBus.addListener(Cementation::onTouchstone);
         gameBus.addListener(Gadgets::onServerTick);
         gameBus.addListener(Gadgets::onLogout);
         gameBus.addListener(Gadgets::onServerStopping);
@@ -411,6 +422,10 @@ public final class Forge {
                     + " half beside it. It holds two crucibles' worth: pour both at once, or run it hot from a smelter's tap").withStyle(ChatFormatting.GRAY));
         }
         if (s.is(SETTING_BENCH_ITEM.get())) add.add(Component.literal("Sets inlays into a head or a finished tool, each in the slot you choose").withStyle(ChatFormatting.GRAY));
+        if (s.is(CEMENTATION_POT.get())) add.add(Component.literal("Parts silver from gold. Use it with a cold piece of metal in the other hand, and sand and a clay ball in your pack").withStyle(ChatFormatting.GRAY));
+        if (s.is(PACKED_POT.get())) add.add(Component.literal(Cementation.describe(s)).withStyle(ChatFormatting.GRAY));
+        if (s.is(SPENT_CEMENT.get())) add.add(Component.literal("Cement that has drawn silver out of gold. Melt it down for the silver").withStyle(ChatFormatting.GRAY));
+        if (s.is(TOUCHSTONE.get())) add.add(Component.literal("Use it with a piece of metal in the other hand: the streak shows its gold and silver, roughly").withStyle(ChatFormatting.GRAY));
         if (s.is(PUNCH.get())) add.add(Component.literal("At a setting bench, click a set inlay with this to knock it out. The inlay is destroyed").withStyle(ChatFormatting.GRAY));
         Inlays.Inlay made = ours ? null : Inlays.from(s);
         if (made != null) add.add(Component.literal("Inlay: " + made.effect).withStyle(ChatFormatting.DARK_AQUA));

@@ -44,6 +44,8 @@ public final class Showcase {
         out.add(new ItemStack(Forge.HAMMER.get()));
         out.add(new ItemStack(Forge.SETTING_BENCH_ITEM.get()));
         out.add(new ItemStack(Forge.PUNCH.get()));
+        out.add(new ItemStack(Forge.TOUCHSTONE.get()));
+        out.add(new ItemStack(Forge.CEMENTATION_POT.get()));
         out.add(new ItemStack(Forge.PHOSPHOPHYLLITE.get()));
         out.add(new ItemStack(Forge.ANTARCTICITE.get()));
         out.add(new ItemStack(Forge.MUTED_SHRIEKER.get()));

@@ -75,7 +75,7 @@ public final class AnvilWork {
 
     /** Heads, ingots and cakes can go on the anvil. */
     static boolean workable(ItemStack s) {
-        return s.getItem() instanceof PartItem && s.has(Forge.METAL.get()) && !s.is(Forge.SLAG.get());
+        return s.getItem() instanceof PartItem && s.has(Forge.METAL.get()) && !s.is(Forge.SLAG.get()) && !s.is(Forge.PACKED_POT.get()) && !s.is(Forge.SPENT_CEMENT.get());
     }
 
     static SlotAccess slot(Display.ItemDisplay d) {

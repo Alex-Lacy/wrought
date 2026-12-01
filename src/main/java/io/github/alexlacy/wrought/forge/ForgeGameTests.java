@@ -1306,6 +1306,30 @@ public final class ForgeGameTests {
         check(helper, Additives.smite(Metal.pure("ag")) == Additives.SMITE && Additives.smite(plainSteel) == 0 && Additives.mendPerMinute(Metal.pure("au")) == Additives.GOLD_MEND_PER_MINUTE,
                 "silver smites and gold mends, by their share of the metal");
 
+        // salt cementation: half the silver into the cement each run, inside the temperature window
+        Metal electrum = Metal.cast(java.util.Map.of("au", 0.75, "ag", 0.25), 0);
+        ItemStack pot = Cementation.pack(electrum, 9);
+        check(helper, !Cementation.bake(pot, 600) && !Cementation.done(pot), "too cool, nothing happens");
+        for (int i = 0; i < 2 * Cementation.seconds(9); i++) Cementation.bake(pot, 850);
+        check(helper, Cementation.done(pot) && !Cementation.stalled(pot), "baked long enough at 850 C, it is done");
+        var parted = Cementation.open(pot, 0);
+        Metal purer = parted.get(1).get(Forge.METAL.get());
+        check(helper, parted.size() == 3 && parted.get(0).is(Forge.CEMENTATION_POT.get()) && Math.abs(purer.share("ag") - 0.143) < 0.01 && parted.get(1).get(Forge.AMOUNT.get()) == 8
+                && parted.get(2).is(Forge.SPENT_CEMENT.get()) && parted.get(2).get(Forge.AMOUNT.get()) == 1, "a quarter silver goes to about an eighth: " + purer.describe());
+        var silverBack = MetalSources.of(parted.get(2));
+        check(helper, silverBack.isPresent() && silverBack.get().nuggets() == 1 && silverBack.get().metal().share("ag") == 1, "the spent cement melts down to silver");
+        check(helper, Cementation.seconds(1) < Cementation.seconds(9), "a nugget is quicker than an ingot");
+        ItemStack ruined = Cementation.pack(electrum, 9);
+        Cementation.bake(ruined, 1100);
+        for (int i = 0; i < 400; i++) Cementation.bake(ruined, 850);
+        var wasted = Cementation.open(ruined, 0);
+        check(helper, Cementation.stalled(ruined) && wasted.size() == 2 && wasted.get(1).get(Forge.METAL.get()).share("ag") == 0.25, "overheated, the metal melts and keeps its silver");
+        check(helper, Cementation.chargeable(new ItemStack(Items.GOLD_INGOT)) != null && Cementation.chargeable(new ItemStack(Items.RAW_GOLD)) == null
+                && Cementation.chargeable(new ItemStack(Items.LAPIS_LAZULI)) == null, "a pot takes clean metal, not ore or additives");
+        // the touchstone gives bands, not numbers
+        check(helper, Cementation.streak(Metal.pure("au")).contains("fine gold") && Cementation.streak(electrum).contains("quarter") && Cementation.streak(Metal.pure("ag")).contains("fine silver")
+                && Cementation.streak(Metal.pure("fe")).contains("neither") && Cementation.streak(Metal.cast(java.util.Map.of("au", 0.9, "cu", 0.1), 0)).contains("copper"), "touchstone streaks");
+
         // on a hit
         var attacker = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.HUSK, new BlockPos(1, 1, 2));
         java.util.function.Function<ItemStack, Float> hitSpider = tool -> {

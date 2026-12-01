@@ -879,6 +879,10 @@ def write_all():
     png_rgb(os.path.join(item, "gunpowder_injector.png"), INJECTOR, STEEL)
     png(os.path.join(item, "glow_gem.png"), GLOW_GEM, METAL)
     png(os.path.join(item, "star.png"), STAR, METAL)
+    png_rgb(os.path.join(item, "cementation_pot.png"), POT, {**CLAY, "c": 0x3A2418})
+    png_rgb(os.path.join(item, "packed_cementation_pot.png"), POT, {**CLAY, "c": 0xD9C9A0})
+    png_rgb(os.path.join(item, "spent_cement.png"), LUMP, {"K": 0x5E564A, "1": 0x8C8270, "2": 0xB5AA94, "3": 0xD6D2C8, "4": 0xF2F2F2})
+    png_rgb(os.path.join(item, "touchstone.png"), LUMP, {"K": 0x0C0C10, "1": 0x1E1E26, "2": 0x2C2C36, "3": 0x2C2C36, "4": 0xE8C95A})
     png_rgb(os.path.join(item, "phosphophyllite.png"), CRYSTAL, {"K": 0x2E7A5E, "1": 0x4FB58F, "2": 0x7FE0B8, "3": 0xA9EDD0, "4": 0xCFF7E5})
     png_rgb(os.path.join(item, "antarcticite.png"), CRYSTAL, {"K": 0x4A8FB0, "1": 0x7FC8E8, "2": 0xA9DEF3, "3": 0xCFF3FF, "4": 0xFFFFFF})
     setting_gui(os.path.join(TEX, "gui", "setting_bench.png"))
@@ -1002,6 +1006,46 @@ CRYSTAL = grid("""
 11|...K21111KK211K.|
 12|....K111K..K1K..|
 13|.....KKK....K...|
+14|................|
+15|................|
+""")
+
+CLAY = {"K": 0x4A2A1C, "1": 0x8A4A32, "2": 0xB0603F, "3": 0xC97A55}
+
+POT = grid("""
+0 |................|
+1 |................|
+2 |................|
+3 |....KKKKKKKK....|
+4 |...K33333333K...|
+5 |...KccccccccK...|
+6 |....KKKKKKKK....|
+7 |...K32222221K...|
+8 |..K3222222211K..|
+9 |..K3222222211K..|
+10|..K3222222211K..|
+11|..K2222222211K..|
+12|...K22222211K...|
+13|....KKKKKKKK....|
+14|................|
+15|................|
+""")
+
+LUMP = grid("""
+0 |................|
+1 |................|
+2 |................|
+3 |................|
+4 |......KKKK......|
+5 |....KK3322KK....|
+6 |...K33342221K...|
+7 |..K3334422211K..|
+8 |..K3324222111K..|
+9 |..K3222221111K..|
+10|...K22211111K...|
+11|....KK1111KK....|
+12|......KKKK......|
+13|................|
 14|................|
 15|................|
 """)

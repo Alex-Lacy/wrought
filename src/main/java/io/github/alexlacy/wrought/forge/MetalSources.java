@@ -84,6 +84,7 @@ public final class MetalSources {
         Metal m = s.get(Forge.METAL.get());
         if (item == Forge.ALLOY_INGOT.get() && m != null) return Optional.of(new Charge(m, 9, 0));
         if (item == Forge.METAL_CAKE.get() && m != null) return Optional.of(new Charge(m, Math.max(1, s.getOrDefault(Forge.AMOUNT.get(), 9)), 0));
+        if (item == Forge.SPENT_CEMENT.get() && m != null) return Optional.of(new Charge(m, Math.max(1, s.getOrDefault(Forge.AMOUNT.get(), 1)), 2));
         if (item == Forge.SLAG.get()) return m == null ? Optional.empty() : Optional.of(new Charge(m, 1, 1));
         if (item == Items.CHARCOAL) return Optional.of(Charge.carbon(1, 0, 0));
         if (item == Items.COAL) return Optional.of(Charge.carbon(1, COAL_SULFUR, 1));

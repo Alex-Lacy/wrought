@@ -90,6 +90,13 @@ public class ShelfBlockEntity extends BlockEntity {
             double target = be.placeTemperature(i);
             double next = target > current ? target + (current - target) * Math.exp(-0.5 / TAU[i]) : current;
             if (h == null && target < Heat.COLD) continue; // cold piece by a cold hearth: nothing happens
+            if (s.is(Forge.PACKED_POT.get())) { // a cementation pot bakes; what is inside is not worked by the heat
+                Cementation.bake(s, next);
+                if (next >= Heat.COLD || target >= Heat.COLD) s.set(Forge.HEAT.get(), new Heat((float) next, now));
+                else s.remove(Forge.HEAT.get());
+                changed = true;
+                continue;
+            }
             Metal soaked = Thermal.soak(m, next, 0.5);
             double solidus = m.meltingRange()[0];
             if (!Double.isNaN(solidus) && next >= solidus) {
