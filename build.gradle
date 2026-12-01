@@ -119,6 +119,8 @@ dependencies {
     testImplementation platform("org.junit:junit-bom:${junit_version}")
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    // The metal model reads its data with Gson, which Minecraft provides in game.
+    testImplementation 'com.google.code.gson:gson:2.13.1'
 
     // Optional: JEI lists every metal of a forged tool as its own entry. Compile-time only; Wrought runs without JEI.
     compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
