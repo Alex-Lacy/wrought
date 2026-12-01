@@ -36,6 +36,7 @@ public final class ForgeGameTests {
         add(event, env, "hearth_bellows_and_shelf", ForgeGameTests::forge);
         add(event, env, "hot_steel_tossed_in_water_is_quenched", ForgeGameTests::quenchInWorld);
         add(event, env, "no_free_metal", ForgeGameTests::exploits);
+        add(event, env, "smelter_runs_ore_to_cast_iron", ForgeGameTests::smelter);
     }
 
     /** Three copper ingots in a crucible, melted, poured into a pickaxe mould, lifted out hot, cooled and hafted. */
@@ -332,6 +333,73 @@ public final class ForgeGameTests {
     }
 
     /** Things that used to make metal from nothing. */
+    /** A two-layer smelter: charged with ore and charcoal, lit, pumped, raked and tapped into a crucible; then tapped onto the ground. */
+    static void smelter(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos crucibleAt = at.relative(Direction.NORTH);
+        level.setBlock(at, Forge.SMELTER.get().defaultBlockState().setValue(SmelterBlock.FACING, Direction.NORTH), 3);
+        var be = (SmelterBlockEntity) level.getBlockEntity(at);
+        be.survey();
+        check(helper, be.height == 0 && !be.accept(MetalSources.smelted(new ItemStack(Items.CHARCOAL)).orElseThrow()) && !be.light(), "the base alone is no furnace");
+        BlockState brick = Forge.FIRE_BRICKS.get().defaultBlockState();
+        for (int y = 0; y <= 2; y++)
+            for (BlockPos p : new BlockPos[]{at, at.south(), at.east(), at.south().east()})
+                if (y > 0 || !p.equals(at)) level.setBlock(p.above(y), brick, 3);
+        be.survey();
+        check(helper, be.height == 2 && be.capacity() == 2 * SmelterBlockEntity.LAYER, "two layers of shaft found: " + be.height);
+
+        ItemStack sulfury = new ItemStack(Items.RAW_COPPER);
+        sulfury.set(Forge.METAL.get(), Metal.cast(java.util.Map.of("cu", 0.96, "fe", 0.02, "s", 0.02), 0));
+        var ore = MetalSources.smelted(sulfury).orElseThrow();
+        check(helper, ore.nuggets() == 9 && ore.metal().share("s") == 0 && ore.metal().share("fe") > 0.015, "a smelter gets all the ore's metal and vents its sulfur");
+        check(helper, MetalSources.of(sulfury).orElseThrow().nuggets() == 3, "a crucible still gets a third");
+
+        for (int i = 0; i < 30; i++) check(helper, be.accept(MetalSources.smelted(new ItemStack(Items.CHARCOAL)).orElseThrow()), "charcoal " + i);
+        for (int i = 0; i < 9; i++) check(helper, be.accept(MetalSources.smelted(new ItemStack(Items.RAW_IRON)).orElseThrow()), "ore " + i);
+        check(helper, be.metalNuggets() == 81 && be.dross == 18, "nine ores are nine ingots of iron and their rock");
+        check(helper, be.light(), "it lights");
+        for (int i = 0; i < 20 * 60; i++) SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
+        check(helper, be.temperature() < 800 && be.poolNuggets() == 0, "without a bellows it only idles: " + be.temperature());
+        for (int i = 0; i < 20 * 200 && be.solidNuggets() > 0; i++) {
+            if (i % BellowsBlock.STROKE_TICKS == 0) be.pump();
+            SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
+        }
+        check(helper, be.lit && be.temperature() > 1150 && be.temperature() < 1210, "pumped, two layers reach about 1,200 C: " + be.temperature());
+        check(helper, be.poolState() == MeltBlockEntity.PoolState.MOLTEN && be.poolNuggets() == 81, "the iron soaked up carbon and ran: " + be.poolNuggets() + " " + be.poolState());
+        check(helper, be.poolMetal().carbonPct() > 3, "as cast iron: " + be.poolMetal().carbonPct());
+        check(helper, level.getBlockState(at).getValue(SmelterBlock.LIT), "the block shows lit");
+
+        check(helper, be.rake() && be.dross == 0 && be.poolNuggets() == 79, "raking the slag takes two nuggets with it: " + be.poolNuggets());
+        int rich = 0;
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(crucibleAt).inflate(1)))
+            if (e.getItem().is(Forge.SLAG.get()) && e.getItem().has(Forge.METAL.get())) rich += e.getItem().getCount();
+        check(helper, rich == 2, "and the slag that took them remembers it: " + rich);
+
+        level.setBlock(crucibleAt, Forge.CRUCIBLE.get().defaultBlockState(), 3);
+        var crucible = (CrucibleBlockEntity) level.getBlockEntity(crucibleAt);
+        be.setTap(true);
+        for (int i = 0; i < 20 * 10; i++) {
+            if (i % BellowsBlock.STROKE_TICKS == 0) be.pump();
+            SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
+        }
+        check(helper, be.poolNuggets() == 0 && crucible.poolNuggets() == 79, "the tap runs it all into the crucible: " + crucible.poolNuggets());
+        check(helper, crucible.temperature() > 1000 && crucible.poolMetal().carbonPct() > 3, "hot, and still cast iron: " + crucible.temperature());
+
+        level.removeBlock(crucibleAt, false);
+        level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(crucibleAt).inflate(1)).forEach(net.minecraft.world.entity.Entity::discard);
+        for (int i = 0; i < 2; i++) be.accept(MetalSources.smelted(new ItemStack(Items.COPPER_INGOT)).orElseThrow());
+        for (int i = 0; i < 20 * 20; i++) {
+            if (i % BellowsBlock.STROKE_TICKS == 0) be.pump();
+            SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
+        }
+        int spilt = 0;
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(crucibleAt).inflate(1)))
+            if (e.getItem().is(Forge.METAL_CAKE.get())) spilt += e.getItem().getOrDefault(Forge.AMOUNT.get(), 0) * e.getItem().getCount();
+        check(helper, be.metalNuggets() == 0 && spilt == 18, "with the tap left open and nothing in front, the copper runs out on the ground: " + spilt);
+        helper.succeed();
+    }
+
     static void exploits(GameTestHelper helper) {
         var level = helper.getLevel();
         CrucibleBlockEntity be = crucibleAt(helper, new BlockPos(1, 1, 1));

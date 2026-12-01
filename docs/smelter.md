@@ -1,0 +1,63 @@
+# The smelter
+
+The smelter is the bulk route from ore to metal. A crucible will take raw ore, but it has no slag tap and no draft:
+it keeps a third of the metal, the rest is dross, and the ore's sulfur stays in the melt. The smelter gets all the
+metal, runs the rock off as slag, vents the sulfur, and holds far more.
+
+All numbers are placeholders until the balance pass.
+
+## Building it
+
+| Recipe | Makes |
+| --- | --- |
+| clay ball + sand (shapeless) | 2 unfired fire bricks |
+| unfired fire brick in a furnace | fire brick |
+| 4 fire bricks (2x2) | fire bricks block |
+| 7 fire bricks around a clay ball (open top) | smelter base |
+
+The smelter base is one corner of a two-by-two square. Place it with its taps facing you, complete the square with
+three fire brick blocks (behind it and to either side), then add one to five two-by-two layers of fire bricks on top.
+Use an empty hand on the base to read it; it says so if the shaft isn't complete.
+
+| Layers | Holds | Fuel | Full blast |
+| --- | --- | --- | --- |
+| 1 | 16 ingots | 16 charcoal | about 1,100 C |
+| 2 | 32 | 32 | 1,200 C |
+| 3 | 48 | 48 | 1,300 C |
+| 4 | 64 | 64 | 1,400 C |
+| 5 | 80 | 80 | 1,550 C |
+
+Leave the top open to the sky. A lit smelter with a roof over it fills the room with fumes and poisons whoever is near.
+
+## Running it
+
+1. Charge it: toss charcoal (or coal) and ore onto the top of the shaft, or use them on the base. Ingots, cakes, old
+   tools and metal-bearing slag go in too.
+2. Light the base with flint and steel. On its own it idles at 700 to 900 C, which melts nothing useful.
+3. Set a bellows against the base (the side with the tuyere, or any free side) and pump. A taller shaft burns more
+   fuel: five layers at full blast go through about seven charcoal a minute.
+4. Rake the slag out with a shovel on the base. It drops in front; the pieces that carried metal off give it back
+   when they are charged again.
+5. Put a crucible or a mould in front of the taps and sneak-use the base with an empty hand to open the tap. The
+   metal runs out at twelve nuggets a second. The tap plugs itself when what is in front is full; sneak-use again to
+   plug it by hand.
+
+Consequences rather than refusals:
+
+- Tap with slag still in the shaft and some of it follows the metal (dross in the crucible, inclusions in a mould).
+- Open the tap with nothing in front and the metal runs out on the ground as cakes.
+- Coal works as fuel, but about a third of its sulfur ends up in iron.
+
+## Iron
+
+The metal sits in the fuel, so iron soaks up carbon as it heats (above about 900 C), which is what lets it melt well
+below pure iron's 1,538 C. It always leaves the smelter as cast iron, saturated with carbon. Tap it into a crucible on
+a hearth and blow it with a bellows to fine it down to steel (see [steel.md](steel.md)), or cast it as it is: hard,
+brittle, and it cracks under the hammer.
+
+A crucible now holds its heat longer the fuller it is (25 s empty, about two minutes full), so tapped metal can be
+poured before it sets. Standing the crucible on a lit hearth in front of the taps keeps it molten.
+
+## Not in yet
+
+Hopper feed, lining wear, the fume cloud spreading through an enclosed room, and overheating effects.

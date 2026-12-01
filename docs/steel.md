@@ -1,6 +1,6 @@
 # Iron and steel (milestone 2, first part)
 
-The forge, carbon, quenching and tempering. The smelter comes next. All numbers are placeholders.
+The forge, carbon, quenching and tempering. The smelter has its own page, [smelter.md](smelter.md). All numbers are placeholders.
 
 ## Playing it
 

@@ -3,6 +3,7 @@
   "block.wrought.bellows": "Bellows",
   "block.wrought.crucible": "Crucible",
   "block.wrought.dagger_mould": "Dagger blade mould",
+  "block.wrought.fire_bricks": "Fire bricks",
   "block.wrought.forge_shelf": "Forge shelf",
   "block.wrought.hearth": "Forge hearth",
   "block.wrought.hihiiro_ore": "Hihiiro Ore",
@@ -11,6 +12,7 @@
   "block.wrought.katana_mould": "Katana blade mould",
   "block.wrought.pickaxe_mould": "Pickaxe head mould",
   "block.wrought.shovel_mould": "Shovel head mould",
+  "block.wrought.smelter": "Smelter",
   "block.wrought.spear_mould": "Spear head mould",
   "block.wrought.sword_mould": "Sword blade mould",
   "item.wrought.alloy_ingot": "Alloy ingot",
@@ -19,6 +21,7 @@
   "item.wrought.charcoal_piece": "Charcoal piece",
   "item.wrought.coal_piece": "Coal piece",
   "item.wrought.dagger_blade": "Dagger blade",
+  "item.wrought.fire_brick": "Fire brick",
   "item.wrought.forged_axe": "Forged axe",
   "item.wrought.forged_dagger": "Forged dagger",
   "item.wrought.forged_hoe": "Forged hoe",
@@ -38,5 +41,6 @@
   "item.wrought.smithing_hammer": "Smithing hammer",
   "item.wrought.spear_head": "Spear head",
   "item.wrought.sword_blade": "Sword blade",
+  "item.wrought.unfired_fire_brick": "Unfired fire brick",
   "itemGroup.wrought": "Wrought"
 }

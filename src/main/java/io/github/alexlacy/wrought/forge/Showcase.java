@@ -30,6 +30,10 @@ public final class Showcase {
         out.add(new ItemStack(Forge.HEARTH_ITEM.get()));
         out.add(new ItemStack(Forge.BELLOWS_ITEM.get()));
         out.add(new ItemStack(Forge.SHELF_ITEM.get()));
+        out.add(new ItemStack(Forge.SMELTER_ITEM.get()));
+        out.add(new ItemStack(Forge.FIRE_BRICKS_ITEM.get()));
+        out.add(new ItemStack(Forge.FIRE_BRICK.get()));
+        out.add(new ItemStack(Forge.UNFIRED_FIRE_BRICK.get()));
         out.add(new ItemStack(Forge.CHARCOAL_PIECE.get()));
         out.add(new ItemStack(Forge.COAL_PIECE.get()));
         out.add(new ItemStack(Forge.HAMMER.get()));

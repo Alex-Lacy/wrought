@@ -124,6 +124,25 @@ public final class MetalSources {
         return new Charge(m, metal, nuggets - metal + extra * nuggets / 9);
     }
 
+    /**
+     * What one of this item gives a smelter. Raw ore gives all its metal: the rock runs off as slag instead of trapping
+     * it, and the draft carries the ore's sulfur off as fumes (its other traces stay). Everything else is as in a
+     * crucible, except that fuel burns in the furnace's draft, so only some of coal's sulfur reaches the metal.
+     */
+    public static Optional<Charge> smelted(ItemStack s) {
+        Optional<Charge> c = of(s);
+        if (c.isEmpty()) return c;
+        Charge charge = c.get();
+        if (charge.carbon() > 0) return Optional.of(new Charge(charge.metal(), 0, charge.dross(), charge.carbon(), charge.sulfur() * 0.3));
+        if (!isRawOre(s)) return c;
+        int nuggets = s.is(Items.RAW_COPPER_BLOCK) || s.is(Items.RAW_GOLD_BLOCK) || s.is(Items.RAW_IRON_BLOCK) ? 81 : 9;
+        Signature sig = signatureOf(s);
+        int dross = (sig != null ? sig.dross() : 2) * nuggets / 9;
+        Map<String, Double> comp = new java.util.LinkedHashMap<>(charge.metal().composition());
+        comp.remove("s");
+        return Optional.of(new Charge(charge.metal().withComposition(comp), nuggets, dross));
+    }
+
     /** True for raw ore, whose crucible yield is poor. */
     public static boolean isRawOre(ItemStack s) {
         return s.is(Items.RAW_COPPER) || s.is(Items.RAW_GOLD) || s.is(Items.RAW_IRON) || s.is(Items.RAW_COPPER_BLOCK) || s.is(Items.RAW_GOLD_BLOCK)

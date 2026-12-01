@@ -105,7 +105,7 @@ public class CrucibleBlock extends BaseEntityBlock {
             if (level instanceof ServerLevel sl) skim(sl, pos, be, player, stack, hand);
             return InteractionResult.SUCCESS;
         }
-        var charge = MetalSources.of(stack);
+        var charge = be.chargeOf(stack);
         if (charge.isPresent()) {
             if (!level.isClientSide()) {
                 if (be.accept(charge.get())) {
@@ -134,20 +134,7 @@ public class CrucibleBlock extends BaseEntityBlock {
             Forge.say(player, Component.literal("Nothing to skim"), true);
             return;
         }
-        int slag = (be.dross + 2) / 3;
-        int carried = be.dross / 9; // a little metal clings to the dross
-        Metal main = be.poolNuggets() > 0 ? be.poolMetal() : !be.pieces.isEmpty() ? be.pieces.getFirst().metal() : Metal.pure("cu");
-        int lost = Math.min(carried, be.poolNuggets());
-        if (lost > 0) main = be.takePool(lost);
-        be.dross = 0;
-        be.changed();
-        // only the slag that carried metal off remembers it; the rest is barren rock
-        if (lost > 0) {
-            ItemStack rich = new ItemStack(Forge.SLAG.get(), lost);
-            rich.set(Forge.METAL.get(), Metal.cast(main.composition(), 0));
-            Forge.give(player, rich);
-        }
-        if (slag > lost) Forge.give(player, new ItemStack(Forge.SLAG.get(), slag - lost));
+        for (ItemStack slag : be.skim()) Forge.give(player, slag);
         shovel.hurtAndBreak(1, player, hand.asEquipmentSlot());
         level.playSound(null, pos, SoundEvents.SHOVEL_FLATTEN.value(), SoundSource.BLOCKS, 0.8f, 0.8f);
     }

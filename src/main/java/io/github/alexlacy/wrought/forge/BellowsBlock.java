@@ -27,7 +27,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * A bellows: set it with its nozzle against a hearth and use it to pump. Each stroke adds to the hearth's blast,
  * which dies down again in a few seconds, so a hot fire needs steady pumping (holding use pumps about twice a second).
- * Aimed at a crucible instead, it blows air across the melt, which burns carbon out of molten iron (fining cast iron
+ * Against a smelter's base it drives the shaft the same way. Aimed at a crucible instead, it blows air across the melt, which burns carbon out of molten iron (fining cast iron
  * down to steel).
  */
 public class BellowsBlock extends HorizontalDirectionalBlock {
@@ -57,7 +57,7 @@ public class BellowsBlock extends HorizontalDirectionalBlock {
     }
 
     private static boolean target(BlockState s) {
-        return s.getBlock() instanceof HearthBlock || s.getBlock() instanceof CrucibleBlock;
+        return s.getBlock() instanceof HearthBlock || s.getBlock() instanceof CrucibleBlock || s.getBlock() instanceof SmelterBlock;
     }
 
     @Override
@@ -91,6 +91,9 @@ public class BellowsBlock extends HorizontalDirectionalBlock {
                     sl.sendParticles(ParticleTypes.LAVA, front.getX() + 0.5, front.getY() + 0.85, front.getZ() + 0.5, 3, 0.15, 0, 0.15, 0);
                     sl.sendParticles(ParticleTypes.SMALL_FLAME, front.getX() + 0.5, front.getY() + 0.9, front.getZ() + 0.5, 4, 0.12, 0.05, 0.12, 0.02);
                 }
+            } else if (level.getBlockEntity(front) instanceof SmelterBlockEntity smelter) {
+                smelter.pump();
+                if (smelter.lit) level.playSound(null, front, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.3f, 0.5f);
             } else if (level.getBlockEntity(front) instanceof HearthBlockEntity hearth) {
                 hearth.pump();
                 if (hearth.lit()) {

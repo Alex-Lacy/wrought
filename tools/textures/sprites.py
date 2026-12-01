@@ -430,6 +430,94 @@ HEARTH_COLD = {"K": 0x241C1A, "1": 0x18151A, "2": 0x221E22, "3": 0x2E292C}
 HEARTH_LIT = {"K": 0x3A1A10, "1": 0x8A2A0E, "2": 0xE0661A, "3": 0xFFC24A}
 
 
+# The smelter: taps on its front (slag hole high, metal tap low over a stone lip) and the tuyere in its side.
+TAPS = grid("""
+0 |................|
+1 |................|
+2 |.....KKKKKK.....|
+3 |....K122221K....|
+4 |....K233332K....|
+5 |....KKKKKKKK....|
+6 |................|
+7 |................|
+8 |................|
+9 |......KKKK......|
+10|.....KTUTTK.....|
+11|.....KTTUTK.....|
+12|....SSSSSSSS....|
+13|.....SLLLLS.....|
+14|................|
+15|................|
+""")
+TUYERE = grid("""
+0 |................|
+1 |................|
+2 |................|
+3 |................|
+4 |................|
+5 |................|
+6 |................|
+7 |................|
+8 |......KKKK......|
+9 |.....K1221K.....|
+10|.....K2332K.....|
+11|.....K1221K.....|
+12|......KKKK......|
+13|................|
+14|................|
+15|................|
+""")
+SMELTER_COLD = {"K": 0x3A3028, "1": 0x18151A, "2": 0x221E22, "3": 0x2E292C, "S": 0x6E6458, "L": 0x5A5248}
+SMELTER_LIT = {"K": 0x3A1A10, "1": 0x8A2A0E, "2": 0xE0661A, "3": 0xFFC24A, "S": 0x6E6458, "L": 0x5A5248}
+PLUG_COLD, PLUG_LIT = {"T": 0x9AA0AC, "U": 0x868C98}, {"T": 0xB89484, "U": 0xA07C6E}
+RUN_COLD, RUN_LIT = {"T": 0x18151A, "U": 0x221E22, "L": 0x5A5248}, {"T": 0xFFD86A, "U": 0xFFF0B0, "L": 0xE0661A}
+
+BRICK_ITEM = grid("""
+0 |................|
+1 |................|
+2 |................|
+3 |................|
+4 |................|
+5 |...KKKKKKKKKK...|
+6 |..K3333333332K..|
+7 |..K3222222221K..|
+8 |..K3222122221K..|
+9 |..K3221222221K..|
+10|..K2111111111K..|
+11|...KKKKKKKKKK...|
+12|................|
+13|................|
+14|................|
+15|................|
+""")
+FIRE_BRICK = {"K": 0x6E6044, "1": 0xA8956A, "2": 0xCDB98C, "3": 0xE6D6AC}
+UNFIRED_BRICK = {"K": 0x4E5460, "1": 0x7C8494, "2": 0x9AA2B0, "3": 0xB4BBC8}
+
+
+def fire_bricks_png(path):
+    """Buff refractory brick: four courses, each brick a slightly different shade, lighter on its top edge."""
+    import random
+    rnd = random.Random(23)
+    mortar = (0x8E, 0x80, 0x64)
+    shades = {}
+    raw = b""
+    for y in range(16):
+        raw += b"\x00"
+        course = y // 4
+        for x in range(16):
+            shift = 0 if course % 2 == 0 else 4
+            if y % 4 == 3 or (x + shift) % 8 == 7:
+                c = mortar
+            else:
+                key = (course, ((x + shift) % 16) // 8)
+                if key not in shades:
+                    shades[key] = rnd.randint(-10, 10)
+                d = shades[key] + (9 if y % 4 == 0 else -7 if y % 4 == 2 else 0) + rnd.randint(-3, 3)
+                c = tuple(max(0, min(255, v + d)) for v in (0xCB, 0xB6, 0x8A))
+            raw += struct.pack(">BBBB", c[0], c[1], c[2], 255)
+    write_png(path, 16, 16, raw)
+
+
 def png_rgb(path, rows, palette):
     raw = b""
     for r in rows:
@@ -487,6 +575,14 @@ def write_all():
     for name, rows in (("mouth", MOUTH), ("bed", BED)):
         png_rgb(os.path.join(block, "hearth_%s.png" % name), rows, HEARTH_COLD)
         png_rgb(os.path.join(block, "hearth_%s_lit.png" % name), rows, HEARTH_LIT)
+    for lit, base, plug, run in ((False, SMELTER_COLD, PLUG_COLD, RUN_COLD), (True, SMELTER_LIT, PLUG_LIT, RUN_LIT)):
+        suffix = "_lit" if lit else ""
+        png_rgb(os.path.join(block, "smelter_taps%s.png" % suffix), TAPS, {**base, **plug})
+        png_rgb(os.path.join(block, "smelter_taps%s_open.png" % suffix), TAPS, {**base, **run})
+        png_rgb(os.path.join(block, "smelter_tuyere%s.png" % suffix), TUYERE, base)
+    fire_bricks_png(os.path.join(block, "fire_bricks.png"))
+    png_rgb(os.path.join(item, "fire_brick.png"), BRICK_ITEM, FIRE_BRICK)
+    png_rgb(os.path.join(item, "unfired_fire_brick.png"), BRICK_ITEM, UNFIRED_BRICK)
     png(os.path.join(block, "molten.png"), MOLTEN, METAL)
     png(os.path.join(block, "solid_metal.png"), SOLID, METAL)
     for name, rows in MOULDS.items():

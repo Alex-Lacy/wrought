@@ -100,6 +100,15 @@ public final class Forge {
     public static final DeferredBlock<ShelfBlock> SHELF = BLOCKS.registerBlock("forge_shelf", ShelfBlock::new,
             p -> p.strength(2f, 6f).sound(SoundType.STONE).mapColor(MapColor.COLOR_RED).requiresCorrectToolForDrops().noOcclusion());
     public static final DeferredItem<BlockItem> SHELF_ITEM = ITEMS.registerSimpleBlockItem(SHELF);
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> FIRE_BRICKS = BLOCKS.registerSimpleBlock("fire_bricks",
+            p -> p.strength(2f, 6f).sound(SoundType.STONE).mapColor(MapColor.SAND).requiresCorrectToolForDrops());
+    public static final DeferredItem<BlockItem> FIRE_BRICKS_ITEM = ITEMS.registerSimpleBlockItem(FIRE_BRICKS);
+    public static final DeferredBlock<SmelterBlock> SMELTER = BLOCKS.registerBlock("smelter", SmelterBlock::new,
+            p -> p.strength(2f, 6f).sound(SoundType.STONE).mapColor(MapColor.SAND).requiresCorrectToolForDrops()
+                    .lightLevel(s -> s.getValue(SmelterBlock.LIT) ? Math.max(9, s.getValue(SmelterBlock.HEAT) * 2) : s.getValue(SmelterBlock.HEAT)));
+    public static final DeferredItem<BlockItem> SMELTER_ITEM = ITEMS.registerSimpleBlockItem(SMELTER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SmelterBlockEntity>> SMELTER_BE = BLOCK_ENTITIES.register("smelter",
+            () -> new BlockEntityType<>(SmelterBlockEntity::new, SMELTER.get()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HearthBlockEntity>> HEARTH_BE = BLOCK_ENTITIES.register("hearth",
             () -> new BlockEntityType<>(HearthBlockEntity::new, HEARTH.get()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ShelfBlockEntity>> SHELF_BE = BLOCK_ENTITIES.register("forge_shelf",
@@ -118,6 +127,8 @@ public final class Forge {
     /** A ninth of a piece of charcoal or coal, for adding carbon to a crucible in fine steps. */
     public static final DeferredItem<Item> CHARCOAL_PIECE = ITEMS.registerItem("charcoal_piece", Item::new);
     public static final DeferredItem<Item> COAL_PIECE = ITEMS.registerItem("coal_piece", Item::new);
+    public static final DeferredItem<Item> UNFIRED_FIRE_BRICK = ITEMS.registerItem("unfired_fire_brick", Item::new);
+    public static final DeferredItem<Item> FIRE_BRICK = ITEMS.registerItem("fire_brick", Item::new);
     public static final DeferredItem<Item> HANDLE_ITEM = ITEMS.registerItem("handle", Item::new);
     public static final DeferredItem<Item> HAMMER = ITEMS.registerItem("smithing_hammer", Item::new, p -> p.durability(250));
     public static final Map<ToolType, DeferredItem<PartItem>> HEADS = new EnumMap<>(ToolType.class);
@@ -268,7 +279,7 @@ public final class Forge {
         }
         if (!ours) MetalSources.of(s).filter(c -> c.nuggets() > 0).ifPresent(c -> add.add(Component.literal(String.format(Locale.ROOT, "Melts down to %s ingot%s of %s%s",
                 CrucibleBlockEntity.ingots(c.nuggets()), c.nuggets() == 9 ? "" : "s", c.metal().describe(),
-                MetalSources.isRawOre(s) ? ". In a crucible most of the ore is lost as dross" : c.dross() > 0 ? ", with some dross" : "")).withStyle(ChatFormatting.GRAY)));
+                MetalSources.isRawOre(s) ? " in a crucible, where most of the ore is lost as dross. A smelter gets it all" : c.dross() > 0 ? ", with some dross" : "")).withStyle(ChatFormatting.GRAY)));
         if (s.is(HANDLE_ITEM.get())) add.add(Component.literal(s.getOrDefault(HANDLE.get(), "oak").replace('_', ' ') + " wood").withStyle(ChatFormatting.GRAY));
         Heat h = s.get(HEAT.get());
         if (h != null && event.getContext().level() != null) {
@@ -283,6 +294,9 @@ public final class Forge {
         if (s.is(HEARTH_ITEM.get())) add.add(Component.literal("Burns charcoal or coal; light it with flint and steel. A crucible sits on top").withStyle(ChatFormatting.GRAY));
         if (s.is(BELLOWS_ITEM.get())) add.add(Component.literal("Against a hearth: pump for steel heat. Against a crucible: blows carbon out of molten iron").withStyle(ChatFormatting.GRAY));
         if (s.is(SHELF_ITEM.get())) add.add(Component.literal("Set it against a hearth: one place in the fire, one on the warm ledge for tempering").withStyle(ChatFormatting.GRAY));
+        if (s.is(SMELTER_ITEM.get())) add.add(Component.literal("One corner of a two-by-two shaft of fire bricks, up to five layers above the base. Charge it at the top, pump it, tap it").withStyle(ChatFormatting.GRAY));
+        if (s.is(FIRE_BRICKS_ITEM.get())) add.add(Component.literal("Builds a smelter's shaft: taller holds more and runs hotter").withStyle(ChatFormatting.GRAY));
+        if (s.is(UNFIRED_FIRE_BRICK.get())) add.add(Component.literal("Fire it in a furnace").withStyle(ChatFormatting.GRAY));
         if (s.is(CHARCOAL_PIECE.get()) || s.is(COAL_PIECE.get()) || s.is(net.minecraft.world.item.Items.CHARCOAL) || s.is(net.minecraft.world.item.Items.COAL))
             add.add(Component.literal(s.is(COAL_PIECE.get()) || s.is(net.minecraft.world.item.Items.COAL)
                     ? "In a crucible: carbon for steel, but coal brings sulfur" : "In a crucible: clean carbon for steel").withStyle(ChatFormatting.GRAY));

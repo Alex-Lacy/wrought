@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": "wrought:fire_brick",
+    "C": "minecraft:clay_ball"
+  },
+  "pattern": [
+    "# #",
+    "#C#",
+    "###"
+  ],
+  "result": {
+    "id": "wrought:smelter"
+  }
+}

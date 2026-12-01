@@ -210,6 +210,40 @@ def forge(lang):
     lang["block.wrought.forge_shelf"] = "Forge shelf"
 
 
+def smelter(lang):
+    """Fire bricks, and the smelter's base: a fire-brick cube with the taps on its front and a tuyere in each side."""
+    fb = "wrought:block/fire_bricks"
+    write(os.path.join(ASSETS, "models/block/fire_bricks.json"), {"parent": "minecraft:block/cube_all", "textures": {"all": fb}})
+    write(os.path.join(ASSETS, "blockstates/fire_bricks.json"), {"variants": {"": {"model": "wrought:block/fire_bricks"}}})
+    block_item("fire_bricks")
+    lang["block.wrought.fire_bricks"] = "Fire bricks"
+    for lit in (False, True):
+        for opened in (False, True):
+            suffix = ("_lit" if lit else "") + ("_open" if opened else "")
+            cube = {"from": [0, 0, 0], "to": [16, 16, 16], "faces": {d: face("#bricks", cull=d) for d in ("north", "east", "south", "west", "up", "down")}}
+            taps = {"from": [0, 0, -0.01], "to": [16, 16, -0.01], "faces": {"north": face("#taps")}}
+            east = {"from": [16.01, 0, 0], "to": [16.01, 16, 16], "faces": {"east": face("#tuyere")}}
+            west = {"from": [-0.01, 0, 0], "to": [-0.01, 16, 16], "faces": {"west": face("#tuyere")}}
+            if lit:
+                for e in (taps, east, west):
+                    e["light_emission"] = 15
+            write(os.path.join(ASSETS, "models/block/smelter%s.json" % suffix), {
+                "parent": "minecraft:block/block",
+                "textures": {"particle": fb, "bricks": fb, "taps": "wrought:block/smelter_taps" + suffix,
+                             "tuyere": "wrought:block/smelter_tuyere" + ("_lit" if lit else "")},
+                "elements": [cube, taps, east, west]})
+    write(os.path.join(ASSETS, "blockstates/smelter.json"), {"variants": {
+        "facing=%s,lit=%s,open=%s" % (f, str(lit).lower(), str(o).lower()):
+            {"model": "wrought:block/smelter" + ("_lit" if lit else "") + ("_open" if o else ""), "y": y}
+        for f, y in FACINGS for lit in (False, True) for o in (False, True)}})
+    block_item("smelter")
+    lang["block.wrought.smelter"] = "Smelter"
+    for name, label in (("fire_brick", "Fire brick"), ("unfired_fire_brick", "Unfired fire brick")):
+        item_model(name, "minecraft:item/generated", "wrought:item/" + name)
+        write(os.path.join(ASSETS, "items", name + ".json"), {"model": {"type": "minecraft:model", "model": "wrought:item/" + name}})
+        lang["item.wrought." + name] = label
+
+
 def recipes():
     r = os.path.join(DATA, "recipe")
     write(os.path.join(r, "crucible.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
@@ -237,6 +271,16 @@ def recipes():
                                             "pattern": ["PPP", "LLN", "PPP"], "result": {"id": "wrought:bellows"}})
     write(os.path.join(r, "forge_shelf.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
                                                 "key": {"#": "minecraft:brick"}, "pattern": ["###", "###"], "result": {"id": "wrought:forge_shelf"}})
+    write(os.path.join(r, "unfired_fire_brick.json"), {"type": "minecraft:crafting_shapeless", "category": "misc",
+                                                       "ingredients": ["minecraft:clay_ball", ["minecraft:sand", "minecraft:red_sand"]],
+                                                       "result": {"id": "wrought:unfired_fire_brick", "count": 2}})
+    write(os.path.join(r, "fire_brick.json"), {"type": "minecraft:smelting", "category": "misc", "cookingtime": 200, "experience": 0.1,
+                                               "ingredient": "wrought:unfired_fire_brick", "result": {"id": "wrought:fire_brick"}})
+    write(os.path.join(r, "fire_bricks.json"), {"type": "minecraft:crafting_shaped", "category": "building",
+                                                "key": {"#": "wrought:fire_brick"}, "pattern": ["##", "##"], "result": {"id": "wrought:fire_bricks"}})
+    write(os.path.join(r, "smelter.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
+                                            "key": {"#": "wrought:fire_brick", "C": "minecraft:clay_ball"}, "pattern": ["# #", "#C#", "###"],
+                                            "result": {"id": "wrought:smelter"}})
     for fuel in ("charcoal", "coal"):
         write(os.path.join(r, "%s_piece.json" % fuel), {"type": "minecraft:crafting_shapeless", "category": "misc",
                                                         "ingredients": ["minecraft:" + fuel], "result": {"id": "wrought:%s_piece" % fuel, "count": 9}})
@@ -250,7 +294,7 @@ def recipes():
 
 def loot():
     moulds = [m + "_mould" for m in MOULDS]
-    stone = ["crucible", "hearth", "forge_shelf"] + moulds
+    stone = ["crucible", "hearth", "forge_shelf", "fire_bricks", "smelter"] + moulds
     for b in stone + ["bellows"]:
         entry = {"type": "minecraft:item", "name": "wrought:" + b}
         if b in moulds:  # a mould keeps its wear when it is picked up
@@ -273,6 +317,7 @@ def main():
     crucible()
     moulds(lang)
     forge(lang)
+    smelter(lang)
     recipes()
     loot()
     write(path, dict(sorted(lang.items())))
