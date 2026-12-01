@@ -125,8 +125,10 @@ public record Metal(Map<String, Double> composition, MetalLook.Finish finish, fl
 
     /** Simulated properties with this piece's quench, temper and inclusions. */
     public Alloy.Properties properties() {
-        return Alloy.properties(composition, new Alloy.Treatment(quench.isEmpty() ? null : quench,
-                quench.isEmpty() || temperC < 100 ? Double.NaN : temperC, section, inclusions + Additives.inclusions(composition)));
+        double trapped = inclusions + Additives.inclusions(composition);
+        Alloy.Properties real = Alloy.properties(composition, new Alloy.Treatment(quench.isEmpty() ? null : quench,
+                quench.isEmpty() || temperC < 100 ? Double.NaN : temperC, section, trapped));
+        return Fantasy.properties(this, real, trapped);
     }
 
     /** Toughness index with this piece's flaws: a crack runs when it is struck, so a cracked piece is as good as broken. */
@@ -145,7 +147,11 @@ public record Metal(Map<String, Double> composition, MetalLook.Finish finish, fl
 
     /** Where it starts to melt and where it is fully molten (Celsius). */
     public double[] meltingRange() {
-        return Alloy.meltingRange(composition);
+        return meltingRange(composition);
+    }
+
+    public static double[] meltingRange(Map<String, Double> composition) {
+        return Fantasy.meltingRange(composition, Alloy.meltingRange(composition));
     }
 
     public int colour() {
@@ -155,7 +161,7 @@ public record Metal(Map<String, Double> composition, MetalLook.Finish finish, fl
     static final Map<String, String> NAMES = Map.ofEntries(Map.entry("fe", "iron"), Map.entry("c", "carbon"), Map.entry("cu", "copper"),
             Map.entry("au", "gold"), Map.entry("ag", "silver"), Map.entry("as", "arsenic"), Map.entry("p", "phosphorus"), Map.entry("v", "vanadium"),
             Map.entry("sn", "tin"), Map.entry("ni", "nickel"), Map.entry("ti", "titanium"), Map.entry("s", "sulfur"), Map.entry("mn", "manganese"),
-            Map.entry("si", "silicon"), Map.entry("cr", "chromium"), Map.entry("co", "cobalt"), Map.entry("hihiirokane", "hihiirokane"));
+            Map.entry("si", "silicon"), Map.entry("cr", "chromium"), Map.entry("co", "cobalt"), Map.entry("hihiirokane", "hihiirokane"), Map.entry("mithril", "mithril"));
 
     public static String elementName(String el) {
         Additives.Additive additive = Additives.byKey(el);

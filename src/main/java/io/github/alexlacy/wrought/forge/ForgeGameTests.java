@@ -43,6 +43,7 @@ public final class ForgeGameTests {
         add(event, env, "blades_sweep_spears_lunge_axes_cleave", ForgeGameTests::abilities);
         add(event, env, "inlays_act_on_a_hit", ForgeGameTests::inlayEffects);
         add(event, env, "additives_dissolve_and_act", ForgeGameTests::additives);
+        add(event, env, "a_dragon_egg_makes_mithril", ForgeGameTests::fantasy);
     }
 
     /** Three copper ingots in a crucible, melted, poured into a pickaxe mould, lifted out hot, cooled and hafted. */
@@ -1360,6 +1361,72 @@ public final class ForgeGameTests {
         for (int i = 0; i < 600; i++) Additives.mend(golden, level);
         check(helper, golden.getDamageValue() < worn - 5 && golden.getDamageValue() > worn - 60, "gold mends itself slowly: " + (worn - golden.getDamageValue()) + " in ten minutes");
         attacker.discard();
+        helper.succeed();
+    }
+
+    /** Mithril from a dragon egg, hihiirokane from its ore, their heat treatment, and the egg chain that leads to the egg. */
+    static void fantasy(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var registries = level.registryAccess();
+        CrucibleBlockEntity pot = crucibleAt(helper, new BlockPos(1, 1, 1));
+        var egg = MetalSources.of(new ItemStack(Items.DRAGON_EGG)).get();
+        check(helper, !pot.accept(egg), "an egg does nothing to an empty pot (and isn't used up)");
+        for (int i = 0; i < 2; i++) pot.accept(MetalSources.of(new ItemStack(Items.COPPER_INGOT)).get());
+        pot.accept(MetalSources.of(new ItemStack(Items.LAPIS_LAZULI)).get());
+        hold(helper, pot, 1150, 2);
+        pot.accept(MetalSources.of(new ItemStack(Items.GOLD_INGOT)).get()); // one more piece, still solid
+        check(helper, pot.poolNuggets() == 19 && pot.solidNuggets() == 9, "copper and lapis molten, gold on top: " + pot.poolNuggets() + " " + pot.solidNuggets());
+        check(helper, pot.accept(egg), "the egg goes in");
+        Metal turned = pot.poolMetal();
+        check(helper, turned.main().equals(Fantasy.MITHRIL) && turned.share("cu") == 0 && Additives.share(turned, Additives.Additive.LAPIS) > 0.04 && pot.poolNuggets() == 19,
+                "the pool is mithril and keeps what was dissolved in it: " + turned.describe());
+        check(helper, pot.pieces.getFirst().metal().main().equals(Fantasy.MITHRIL) && pot.metalNuggets() == 28, "the solid gold turned too, and no metal was made or lost");
+        check(helper, pot.poolState() == MeltBlockEntity.PoolState.FROZEN, "at copper's heat mithril freezes: " + pot.poolState());
+        hold(helper, pot, 1300, 2);
+        check(helper, pot.poolState() == MeltBlockEntity.PoolState.MOLTEN && pot.solidNuggets() == 0, "hotter, it all melts");
+
+        // heat treatment: steel-like, with no cracking
+        Metal mithril = Metal.pure(Fantasy.MITHRIL), hihii = Metal.pure(Fantasy.HIHIIROKANE);
+        check(helper, mithril.shortName().equals("mithril") && Thermal.hardensAbove(mithril) == 700 && Thermal.hardensAbove(hihii) == 1000, "critical temperatures");
+        check(helper, !Thermal.quench(mithril, 600, "water", 0.15f, 1, 0, 1).hardened(), "too cool: no hardening");
+        var q = Thermal.quench(mithril, 800, "water", 0.15f, 1, 0, 1);
+        check(helper, q.hardened() && q.metal().flaw().isEmpty() && q.metal().edgeHv() == 900 && q.metal().toughness() < 0.4, "quenched hard and brittle, never cracked: " + q.message());
+        check(helper, Thermal.quench(mithril, 800, "water", 0.15f, 1, 1, 0).metal().flaw().equals(Metal.WARPED), "it can still warp");
+        Metal tempered = Thermal.soak(q.metal(), 400, 10);
+        check(helper, tempered.temperC() == 400 && tempered.toughness() > 0.95 && tempered.edgeHv() > 700 && tempered.edgeHv() < 900, "tempered: tough again, still hard: " + tempered.edgeHv());
+        check(helper, !Thermal.soak(tempered, 750, 5).isQuenched(), "past critical the quench is gone");
+        ToolStats light = ToolStats.of(tempered, "oak"), heavy = ToolStats.of(Thermal.soak(Thermal.quench(hihii, 1100, "water", 0.15f, 1, 1, 1).metal(), 550, 10), "oak");
+        ToolStats steel = ToolStats.of(Metal.cast(java.util.Map.of("fe", 0.992, "c", 0.008), 0).quenched("water", 0.15f).withTemper(230), "oak");
+        check(helper, light.level() == ToolStats.Level.DIAMOND && heavy.level() == ToolStats.Level.NETHERITE && steel.level().ordinal() < ToolStats.Level.NETHERITE.ordinal(),
+                "levels: mithril " + light.level() + ", hihiirokane " + heavy.level() + ", steel " + steel.level());
+        check(helper, light.attackSpeedBonus() > 0.1 && heavy.attackSpeedBonus() < -0.1 && heavy.attackBonus() > light.attackBonus() + 1 && light.miningSpeed() > heavy.miningSpeed()
+                && light.durability() > steel.durability() && heavy.durability() > steel.durability(), "mithril is light and fast, hihiirokane heavy and hard: " + light + " " + heavy);
+        Metal half = Metal.cast(java.util.Map.of(Fantasy.MITHRIL, 0.5, "cu", 0.5), 0);
+        double cu = Metal.pure("cu").meltingRange()[1];
+        check(helper, half.meltingRange()[1] > cu && half.meltingRange()[1] < 1230 && half.properties().density() > 4.2 && half.properties().density() < 8.9, "a mix sits between: " + half.meltingRange()[1]);
+        ItemStack blade = new ItemStack(Forge.TOOLS.get(ToolType.SWORD).get());
+        Forge.finishTool(blade, ToolType.SWORD, hihii, "oak", registries);
+        check(helper, blade.get(net.minecraft.core.component.DataComponents.DAMAGE_RESISTANT).isResistantTo(level.damageSources().lava()), "hihiirokane shrugs off lava");
+        var raw = new ItemStack(io.github.alexlacy.wrought.spike.Spikes.RAW_HIHIIROKANE.get());
+        check(helper, MetalSources.of(raw).get().nuggets() == 3 && MetalSources.smelted(raw).get().nuggets() == 9 && MetalSources.smelted(raw).get().metal().main().equals(Fantasy.HIHIIROKANE),
+                "raw hihiirokane: a third in a crucible, all of it in a smelter");
+
+        // the egg chain
+        var recipe = new EggChainRecipe();
+        java.util.function.Function<ItemStack, ItemStack> nine = s -> {
+            var input = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, java.util.Collections.nCopies(9, s));
+            return recipe.matches(input, level) ? recipe.assemble(input) : ItemStack.EMPTY;
+        };
+        check(helper, nine.apply(new ItemStack(Items.EGG)).isEmpty(), "plain eggs use the ordinary recipe");
+        ItemStack tier = new ItemStack(Forge.DENSE_EGGS.getFirst().get());
+        for (int i = 1; i < Forge.DENSE_EGGS.size(); i++) {
+            tier = nine.apply(tier);
+            check(helper, tier.is(Forge.DENSE_EGGS.get(i).get()), "tier " + (i + 1));
+        }
+        check(helper, nine.apply(tier).is(Items.DRAGON_EGG), "the fifth craft is a dragon egg");
+        var eight = new java.util.ArrayList<>(java.util.Collections.nCopies(8, new ItemStack(Forge.DENSE_EGGS.getFirst().get())));
+        eight.add(ItemStack.EMPTY);
+        check(helper, !recipe.matches(net.minecraft.world.item.crafting.CraftingInput.of(3, 3, eight), level), "eight won't do");
         helper.succeed();
     }
 }

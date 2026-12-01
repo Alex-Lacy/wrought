@@ -27,6 +27,13 @@ public final class MetalSources {
         }
 
         /** Fuel as a carbon source: carbon (and the sulfur coal brings) in nuggets, plus ash. */
+        /** A dragon egg: no metal of its own, it turns the batch it is dropped into to mithril. */
+        static final Charge EGG = new Charge(Metal.pure(Fantasy.MITHRIL), 0, 0, 0, 0);
+
+        public boolean transmutes() {
+            return this == EGG;
+        }
+
         static Charge carbon(double carbon, double sulfur, int ash) {
             return new Charge(Metal.pure("c"), 0, ash, carbon, sulfur);
         }
@@ -50,6 +57,7 @@ public final class MetalSources {
             "swamp", new Signature(Map.of("fe", 0.996, "p", 0.004), 4, "phosphorus (bog iron): hard but brittle in the cold"));
     static final Signature PLAIN_IRON = new Signature(Map.of("fe", 1.0), 2, "");
     static final Signature PLAIN_COPPER = new Signature(Map.of("cu", 1.0), 2, "");
+    static final Signature PLAIN_HIHIIROKANE = new Signature(Map.of(Fantasy.HIHIIROKANE, 1.0), 2, "");
     static final Signature PLAIN_GOLD = new Signature(Map.of("au", 0.9, "ag", 0.1), 2, "");
 
     /** The signature a raw ore item mined in this biome carries, or null for none (plain ore). */
@@ -100,6 +108,8 @@ public final class MetalSources {
         if (item == Items.RAW_GOLD_BLOCK) return Optional.of(raw(s, m, PLAIN_GOLD, 81));
         if (item == Items.RAW_IRON) return Optional.of(raw(s, m, PLAIN_IRON, 9));
         if (item == Items.RAW_IRON_BLOCK) return Optional.of(raw(s, m, PLAIN_IRON, 81));
+        if (item == Items.DRAGON_EGG) return Optional.of(Charge.EGG);
+        if (item == io.github.alexlacy.wrought.spike.Spikes.RAW_HIHIIROKANE.get()) return Optional.of(raw(s, m, PLAIN_HIHIIROKANE, 9));
         if (item == Items.IRON_BLOCK) return Optional.of(new Charge(Metal.pure("fe"), 81, 0));
         if (item == Items.COPPER_INGOT) return Optional.of(new Charge(Metal.pure("cu"), 9, 0));
         if (item == Items.COPPER_NUGGET) return Optional.of(new Charge(Metal.pure("cu"), 1, 0));
@@ -134,6 +144,7 @@ public final class MetalSources {
         Optional<Charge> c = of(s);
         if (c.isEmpty()) return c;
         Charge charge = c.get();
+        if (charge.transmutes()) return c;
         if (charge.carbon() > 0) return Optional.of(new Charge(charge.metal(), 0, charge.dross(), charge.carbon(), charge.sulfur() * 0.3));
         if (!isRawOre(s)) return c;
         int nuggets = s.is(Items.RAW_COPPER_BLOCK) || s.is(Items.RAW_GOLD_BLOCK) || s.is(Items.RAW_IRON_BLOCK) ? 81 : 9;
@@ -147,7 +158,7 @@ public final class MetalSources {
     /** True for raw ore, whose crucible yield is poor. */
     public static boolean isRawOre(ItemStack s) {
         return s.is(Items.RAW_COPPER) || s.is(Items.RAW_GOLD) || s.is(Items.RAW_IRON) || s.is(Items.RAW_COPPER_BLOCK) || s.is(Items.RAW_GOLD_BLOCK)
-                || s.is(Items.RAW_IRON_BLOCK);
+                || s.is(Items.RAW_IRON_BLOCK) || s.is(io.github.alexlacy.wrought.spike.Spikes.RAW_HIHIIROKANE.get());
     }
 
     private static Signature signatureOf(ItemStack s) {

@@ -189,6 +189,10 @@ public final class Forge {
     public static final DeferredItem<Item> PHOSPHOPHYLLITE = ITEMS.registerItem("phosphophyllite", Item::new);
     /** A salt crystal that only stays solid in the cold: found in ice. */
     public static final DeferredItem<Item> ANTARCTICITE = ITEMS.registerItem("antarcticite", Item::new);
+    /** The compressed egg chain (see {@link EggChainRecipe}): each is nine of the one before, and all throw like an egg. */
+    public static final List<String> DENSE_EGG_NAMES = List.of("dense_egg", "denser_egg", "densest_egg", "impossible_egg");
+    public static final List<DeferredItem<net.minecraft.world.item.EggItem>> DENSE_EGGS = DENSE_EGG_NAMES.stream()
+            .map(n -> ITEMS.registerItem(n, net.minecraft.world.item.EggItem::new, p -> p.stacksTo(16))).toList();
     public static final DeferredItem<Item> MUTED_SHRIEKER = ITEMS.registerItem("muted_shrieker", Item::new);
     public static final DeferredItem<Item> FEATHER_CHARM = ITEMS.registerItem("feather_charm", Item::new);
     public static final DeferredItem<Item> FERTILIZER_CHARM = ITEMS.registerItem("fertilizer_charm", Item::new);
@@ -221,6 +225,8 @@ public final class Forge {
     // ----- recipes and tab -----
 
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<AssemblyRecipe>> ASSEMBLY = SERIALIZERS.register("assembly", () -> AssemblyRecipe.SERIALIZER);
+
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<EggChainRecipe>> EGG_CHAIN = SERIALIZERS.register("egg_chain", () -> EggChainRecipe.SERIALIZER);
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("wrought", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.wrought"))
@@ -375,7 +381,7 @@ public final class Forge {
                 double crit = Thermal.hardensAbove(m);
                 if (!Double.isNaN(crit)) {
                     float section = part.type() == null ? 0.5f : part.type().section;
-                    add.add(Component.literal(String.format(Locale.ROOT, "Steel: hardens if quenched from above %.0f C (crack risk in water about %.0f%%)", crit,
+                    add.add(Component.literal(String.format(Locale.ROOT, (Thermal.steel(m) != null ? "Steel" : "Fey metal") + ": hardens if quenched from above %.0f C (crack risk in water about %.0f%%)", crit,
                             100 * Thermal.crackRisk(m, "water", section))).withStyle(ChatFormatting.GRAY));
                 }
             }

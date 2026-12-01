@@ -30,7 +30,8 @@ public final class Thermal {
     public static double hardensAbove(Metal m) {
         Steel.Critical c = steel(m);
         double carbon = m.carbonPct();
-        if (c == null || carbon < 0.05 || carbon > c.Cmax()) return Double.NaN;
+        if (c == null) return Fantasy.share(m.composition()) >= 0.05 ? Fantasy.critical(m.composition()) : Double.NaN;
+        if (carbon < 0.05 || carbon > c.Cmax()) return Double.NaN;
         return carbon <= c.Ce() ? c.A3() : c.A1() + 20;
     }
 
@@ -39,7 +40,8 @@ public final class Thermal {
         Metal out = m;
         Steel.Critical c = steel(m);
         if (m.isQuenched()) {
-            double a1 = c == null ? 727 : c.A1();
+            double made = Fantasy.critical(m.composition());
+            double a1 = c != null ? c.A1() : Double.isNaN(made) ? 727 : made;
             if (celsius >= a1) out = out.unquenched();
             else if (celsius >= 100 && celsius > out.temperC()) out = out.withTemper((int) Math.round(celsius));
         }
@@ -80,6 +82,15 @@ public final class Thermal {
     public static Quench quench(Metal m, double celsius, String medium, float section, double warpiness, double crackRoll, double warpRoll) {
         Steel.Critical c = steel(m);
         double severity = Math.sqrt(io.github.alexlacy.wrought.metal.AlloyData.INSTANCE.quenchH.getOrDefault(medium, 1.0));
+        if (c == null && celsius >= 200 && Fantasy.share(m.composition()) >= 0.05) {
+            // mithril and hihiirokane harden like steel but take the shock well: they never crack, and seldom warp
+            double crit = Fantasy.critical(m.composition());
+            if (celsius < crit) return m.isQuenched() ? new Quench(m, "", false) : new Quench(m, String.format(Locale.ROOT, "Not hot enough to harden: quenched from %.0f C, it needs %.0f C", celsius, crit), false);
+            Metal q = m.quenched(medium, section).withWork(0);
+            double hv = q.properties().edgeHv();
+            if (warpRoll < Math.min(0.9, 0.1 * severity * warpiness)) return new Quench(q.withFlaw(Metal.WARPED), String.format(Locale.ROOT, "Hardened to %.0f HV, but it warped. Heat it past critical and hammer it true, then quench again", hv), true);
+            return new Quench(q, String.format(Locale.ROOT, "Hardened to %.0f HV: glass-hard and brittle until tempered", hv), true);
+        }
         if (c == null || celsius < 200) return new Quench(m, "", false);
         double carbon = m.carbonPct();
         Map<String, Double> wt = Alloy.normalise(m.composition());

@@ -21,6 +21,8 @@ public final class Showcase {
         EXAMPLES.put("red gold", Map.of("au", 0.75, "cu", 0.25));
         EXAMPLES.put("electrum", Map.of("au", 0.75, "ag", 0.25));
         EXAMPLES.put("gold", Map.of("au", 1.0));
+        EXAMPLES.put("mithril", Map.of(Fantasy.MITHRIL, 1.0));
+        EXAMPLES.put("hihiirokane", Map.of(Fantasy.HIHIIROKANE, 1.0));
     }
 
     public static List<ItemStack> all(HolderLookup.Provider registries) {
@@ -46,6 +48,9 @@ public final class Showcase {
         out.add(new ItemStack(Forge.PUNCH.get()));
         out.add(new ItemStack(Forge.TOUCHSTONE.get()));
         out.add(new ItemStack(Forge.CEMENTATION_POT.get()));
+        out.add(new ItemStack(Forge.DENSE_EGGS.getFirst().get())); // the later tiers are a secret
+        out.add(new ItemStack(io.github.alexlacy.wrought.spike.Spikes.HIHIIRO_ORE_ITEM.get()));
+        out.add(new ItemStack(io.github.alexlacy.wrought.spike.Spikes.RAW_HIHIIROKANE.get()));
         out.add(new ItemStack(Forge.PHOSPHOPHYLLITE.get()));
         out.add(new ItemStack(Forge.ANTARCTICITE.get()));
         out.add(new ItemStack(Forge.MUTED_SHRIEKER.get()));

@@ -883,6 +883,8 @@ def write_all():
     png_rgb(os.path.join(item, "packed_cementation_pot.png"), POT, {**CLAY, "c": 0xD9C9A0})
     png_rgb(os.path.join(item, "spent_cement.png"), LUMP, {"K": 0x5E564A, "1": 0x8C8270, "2": 0xB5AA94, "3": 0xD6D2C8, "4": 0xF2F2F2})
     png_rgb(os.path.join(item, "touchstone.png"), LUMP, {"K": 0x0C0C10, "1": 0x1E1E26, "2": 0x2C2C36, "3": 0x2C2C36, "4": 0xE8C95A})
+    for name, palette in EGGS.items():
+        png_rgb(os.path.join(item, name + ".png"), EGG, palette)
     png_rgb(os.path.join(item, "phosphophyllite.png"), CRYSTAL, {"K": 0x2E7A5E, "1": 0x4FB58F, "2": 0x7FE0B8, "3": 0xA9EDD0, "4": 0xCFF7E5})
     png_rgb(os.path.join(item, "antarcticite.png"), CRYSTAL, {"K": 0x4A8FB0, "1": 0x7FC8E8, "2": 0xA9DEF3, "3": 0xCFF3FF, "4": 0xFFFFFF})
     setting_gui(os.path.join(TEX, "gui", "setting_bench.png"))
@@ -1030,6 +1032,29 @@ POT = grid("""
 14|................|
 15|................|
 """)
+
+EGG = grid("""
+0 |................|
+1 |................|
+2 |......KKKK......|
+3 |.....K3443K.....|
+4 |....K334433K....|
+5 |....K233433K....|
+6 |...K22333332K...|
+7 |...K22233322K...|
+8 |...K12223221K...|
+9 |...K11222211K...|
+10|...K11122111K...|
+11|....K111111K....|
+12|.....KK11KK.....|
+13|.......KK.......|
+14|................|
+15|................|
+""")
+EGGS = {"dense_egg": {"K": 0x5A4A32, "1": 0xA08A62, "2": 0xC2AC82, "3": 0xDCCBA4, "4": 0xF2E8CC},
+        "denser_egg": {"K": 0x3A3440, "1": 0x6E6478, "2": 0x8E849A, "3": 0xB0A6BC, "4": 0xD6CEE0},
+        "densest_egg": {"K": 0x20182E, "1": 0x40325A, "2": 0x5A4880, "3": 0x7C68A8, "4": 0xB09CD8},
+        "impossible_egg": {"K": 0x06040C, "1": 0x140E22, "2": 0x22183A, "3": 0x3A2860, "4": 0xD070F0}}
 
 LUMP = grid("""
 0 |................|

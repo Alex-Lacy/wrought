@@ -167,11 +167,38 @@ The streak's colour gives a rough band for the gold and silver in the piece (fin
 quarter, electrum, mostly silver, fine silver, and a reddish tinge for copper). Nothing is used up and it never
 gives numbers.
 
-**Cementation pot** (four terracotta): hold the empty pot and use it with clean metal in the other hand, with sand
+**Cementation pot** (five terracotta): hold the empty pot and use it with clean metal in the other hand, with sand
 (standing in for salt) and a clay ball in the pack. Bake the packed pot in a forge shelf at 700 C or hotter but below
 the metal's melting point. A run takes 20 s times the square root of the nuggets inside. Use the pot again to open
 it: the metal comes back with half its silver gone, along with spent cement that melts down to that silver. Repeat
 for purity. If the metal melts in the pot the run stalls and the metal comes back as it went in.
+
+## Mithril and hihiirokane
+
+Two made-up metals above netherite, sidegrades to each other (`Fantasy.java`). The alloy model doesn't know them:
+each has fixed properties, and a mix with real metal sits between the two by weight.
+
+| | as cast HV | quenched HV | toughness | density | melts (C) | hardens above (C) |
+|---|---|---|---|---|---|---|
+| mithril | 380 | 900 | 1.0 | 4.2 | 1180 to 1230 | 700 |
+| hihiirokane | 480 | 1150 | 0.85 | 13.5 | 1450 to 1500 | 1000 |
+
+Both heat treat like steel: quench from above the critical temperature (hard, and brittle at 35% toughness), then
+temper. Toughness is all back 45% of the way from 150 C to critical, and hardness falls off slowly past that. They
+never crack in the quench and seldom warp. Tempered mithril is diamond level, light and fast; tempered hihiirokane
+reaches the new netherite mining level (900 HV), hits hard and swings slowly, and a tool at least half hihiirokane
+survives fire and lava. A diamond inlay lifts tempered steel or mithril to netherite level too.
+
+**Mithril**: put a dragon egg into a crucible or smelter that has metal in it. The whole batch, molten or solid,
+becomes mithril; additives dissolved in it stay. The egg is used up.
+
+**Hihiirokane**: raw hihiirokane from hihiiro ore (under the bedrock, needs a netherite-level tool) melts like any
+raw ore: a third of it in a crucible, all of it in a smelter. It needs 1500 C: the tallest smelter or a hearth at
+full blast.
+
+**The egg chain** (secret): nine eggs make a dense egg (an ordinary recipe). Nine of each tier make the next, by a
+special recipe that recipe viewers don't list: dense, denser, densest, impossibly dense, and nine of those make a
+dragon egg (59,049 eggs). Only the dense egg is in the creative tab. Every tier throws like an egg.
 
 ## Inlays
 

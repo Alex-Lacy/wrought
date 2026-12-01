@@ -36,7 +36,8 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         STONE("stone", BlockTags.INCORRECT_FOR_STONE_TOOL, 90, 0.3),
         COPPER("copper", BlockTags.INCORRECT_FOR_COPPER_TOOL, 120, 0.3),
         IRON("iron", BlockTags.INCORRECT_FOR_IRON_TOOL, 170, 0.35),
-        DIAMOND("diamond", BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 700, 0.35);
+        DIAMOND("diamond", BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 700, 0.35),
+        NETHERITE("netherite", BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 900, 0.35);
 
         public final String label;
         public final TagKey<Block> incorrect;
@@ -224,7 +225,7 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         // netherite scrap in the metal, fire and lava; any netherite scrap at all, fire
         double scrap = Additives.share(metal, Additives.Additive.NETHERITE_SCRAP);
         if (Inlays.count(stack, Inlays.Inlay.OBSIDIAN) > 0) stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(damage.getOrThrow(FIRE_AND_EXPLOSIONS)));
-        else if (wood.equals("crimson") || wood.equals("warped") || scrap >= Additives.LAVAPROOF) stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(damage.getOrThrow(DamageTypeTags.IS_FIRE)));
+        else if (wood.equals("crimson") || wood.equals("warped") || scrap >= Additives.LAVAPROOF || metal.share(Fantasy.HIHIIROKANE) >= Fantasy.WARM) stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(damage.getOrThrow(DamageTypeTags.IS_FIRE)));
         else if (scrap > 0) stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(damage.getOrThrow(FIRE_NOT_LAVA)));
         else stack.remove(DataComponents.DAMAGE_RESISTANT);
     }

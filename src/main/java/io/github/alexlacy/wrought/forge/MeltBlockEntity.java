@@ -163,7 +163,7 @@ public abstract class MeltBlockEntity extends BlockEntity {
 
     /** Solidus and liquidus of the pool (C), worked out when its mix changes. */
     public double[] poolRange() {
-        if (range == null) range = pool.isEmpty() ? new double[]{Double.NaN, Double.NaN} : io.github.alexlacy.wrought.metal.Alloy.meltingRange(Metal.quantise(pool));
+        if (range == null) range = pool.isEmpty() ? new double[]{Double.NaN, Double.NaN} : Metal.meltingRange(Metal.quantise(pool));
         return range;
     }
 
@@ -179,6 +179,7 @@ public abstract class MeltBlockEntity extends BlockEntity {
 
     /** Adds one item's worth if it is metal and fits. */
     public boolean accept(MetalSources.Charge c) {
+        if (c.transmutes()) return transmute();
         // the pot's volume is shared by metal and the dross floating on it
         if (metalNuggets() + dross + c.nuggets() + c.dross() > capacity()) return false;
         if (c.carbon() > 0) {
@@ -188,6 +189,27 @@ public abstract class MeltBlockEntity extends BlockEntity {
         }
         if (c.nuggets() > 0) pieces.add(new Piece(c.metal(), c.nuggets()));
         dross += c.dross();
+        changed();
+        return true;
+    }
+
+    /**
+     * A dragon egg dropped in: the whole batch, molten or not, becomes mithril. What is dissolved in it stays, and so
+     * does the heat, so a pool cooler than mithril's melting point freezes. Nothing happens to an empty vessel.
+     */
+    boolean transmute() {
+        if (metalNuggets() <= 0) return false;
+        Map<String, Double> turned = Fantasy.transmute(pool);
+        pool.clear();
+        pool.putAll(turned);
+        pieces.replaceAll(p -> new Piece(p.metal().withComposition(Fantasy.transmute(p.metal().composition())), p.nuggets()));
+        range = null;
+        if (level instanceof net.minecraft.server.level.ServerLevel sl) {
+            sl.playSound(null, worldPosition, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.BLOCKS, 0.5f, 1.6f);
+            sl.playSound(null, worldPosition, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1f, 0.6f);
+            sl.sendParticles(net.minecraft.core.particles.ParticleTypes.PORTAL, worldPosition.getX() + 0.5, worldPosition.getY() + 1.1, worldPosition.getZ() + 0.5, 40, 0.3, 0.3, 0.3, 0.02);
+            sl.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD, worldPosition.getX() + 0.5, worldPosition.getY() + 1.1, worldPosition.getZ() + 0.5, 20, 0.3, 0.4, 0.3, 0.05);
+        }
         changed();
         return true;
     }
@@ -379,7 +401,7 @@ public abstract class MeltBlockEntity extends BlockEntity {
             Piece p = pieces.getFirst();
             Map<String, Double> mix = new LinkedHashMap<>(pool);
             for (var e : p.metal().composition().entrySet()) mix.merge(e.getKey(), e.getValue() * p.nuggets(), Double::sum);
-            double liquidus = io.github.alexlacy.wrought.metal.Alloy.meltingRange(Metal.quantise(mix))[1];
+            double liquidus = Metal.meltingRange(Metal.quantise(mix))[1];
             if (!Double.isNaN(liquidus) && temperature >= liquidus) {
                 pieces.removeFirst();
                 meltIn(p);
