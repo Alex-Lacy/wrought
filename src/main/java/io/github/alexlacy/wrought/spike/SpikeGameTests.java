@@ -41,7 +41,7 @@ public final class SpikeGameTests {
         io.github.alexlacy.wrought.forge.ForgeGameTests.register(event, env);
     }
 
-    static void add(RegisterGameTestsEvent event, Holder<TestEnvironmentDefinition<?>> env, String name, Consumer<GameTestHelper> body) {
+    public static void add(RegisterGameTestsEvent event, Holder<TestEnvironmentDefinition<?>> env, String name, Consumer<GameTestHelper> body) {
         TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(
                 env, Level.OVERWORLD, Wrought.id("empty3x3x3"), 100, 0, true, Rotation.NONE, false, 1, 1, false, 0);
         event.registerTest(Wrought.id(name), new Instance(data, name, body));
@@ -69,7 +69,7 @@ public final class SpikeGameTests {
         helper.succeed();
     }
 
-    static void check(GameTestHelper helper, boolean ok, String message) {
+    public static void check(GameTestHelper helper, boolean ok, String message) {
         if (!ok) throw helper.assertionException(Component.literal(message));
     }
 

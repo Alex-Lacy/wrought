@@ -1,0 +1,6 @@
+{
+  "type": "wrought:assembly",
+  "base": "wrought:shovel_head",
+  "result": "wrought:forged_shovel",
+  "tanged": false
+}

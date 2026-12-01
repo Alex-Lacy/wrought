@@ -1,0 +1,195 @@
+"""Writes Wrought's forge JSON: item definitions, item and block models, blockstates, recipes and the English names.
+Run from the repository root, after sprites.py:
+
+    python3 tools/textures/assets.py
+
+Everything it writes is generated; edit this script, not the JSON.
+"""
+import json, os
+
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+ASSETS = os.path.join(ROOT, "src/main/resources/assets/wrought")
+DATA = os.path.join(ROOT, "src/main/resources/data/wrought")
+
+# tool name -> head item id (matches ToolType)
+TOOLS = {"pickaxe": "pickaxe_head", "axe": "axe_head", "shovel": "shovel_head", "hoe": "hoe_head", "spear": "spear_head",
+         "sword": "sword_blade", "katana": "katana_blade", "dagger": "dagger_blade"}
+TANGED = {"sword", "katana", "dagger"}
+MOULDS = ["ingot"] + list(TOOLS)
+WOODS = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "bamboo", "crimson",
+         "warped", "poplar"]
+
+GREY_METAL = -5658199    # 0xFFA9A9A9, shown when a stack carries no metal (JEI, recipe book)
+OAK = -4680609           # 0xFFB8945F
+
+
+def write(path, obj):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(obj, f, indent=2)
+        f.write("\n")
+
+
+def tint(channel, default):
+    return {"type": "wrought:metal", "channel": channel, "default": default}
+
+
+def item_def(name, model, tints):
+    write(os.path.join(ASSETS, "items", name + ".json"), {"model": {"type": "minecraft:model", "model": model, "tints": tints}})
+
+
+def item_model(name, parent, *layers):
+    write(os.path.join(ASSETS, "models/item", name + ".json"),
+          {"parent": parent, "textures": {"layer%d" % i: t for i, t in enumerate(layers)}})
+
+
+def cap(s):
+    return s[0].upper() + s[1:]
+
+
+def items(lang):
+    for tool, head in TOOLS.items():
+        item_model(head, "minecraft:item/generated", "wrought:item/part/" + tool)
+        item_def(head, "wrought:item/" + head, [tint("metal", GREY_METAL)])
+        item_model("forged_" + tool, "minecraft:item/handheld", "wrought:item/tool/%s_handle" % tool, "wrought:item/tool/%s_head" % tool)
+        item_def("forged_" + tool, "wrought:item/forged_" + tool, [tint("handle", OAK), tint("metal", GREY_METAL)])
+        lang["item.wrought." + head] = cap(head.replace("_", " "))
+        lang["item.wrought.forged_" + tool] = "Forged " + tool
+    for name, label in (("alloy_ingot", "Alloy ingot"), ("metal_cake", "Metal cake"), ("slag", "Slag")):
+        item_model(name, "minecraft:item/generated", "wrought:item/" + name)
+        item_def(name, "wrought:item/" + name, [tint("metal", GREY_METAL)])
+        lang["item.wrought." + name] = label
+    item_model("handle", "minecraft:item/handheld", "wrought:item/handle")
+    item_def("handle", "wrought:item/handle", [tint("handle", OAK)])
+    lang["item.wrought.handle"] = "Handle"
+    item_model("smithing_hammer", "minecraft:item/handheld", "wrought:item/smithing_hammer_handle", "wrought:item/smithing_hammer_head")
+    item_def("smithing_hammer", "wrought:item/smithing_hammer", [tint("handle", OAK), tint("metal", GREY_METAL)])
+    lang["item.wrought.smithing_hammer"] = "Smithing hammer"
+
+
+def face(tex, tintindex=None, cull=None, uv=None):
+    f = {"texture": tex}
+    if tintindex is not None:
+        f["tintindex"] = tintindex
+    if cull:
+        f["cullface"] = cull
+    if uv:
+        f["uv"] = uv
+    return f
+
+
+def box(frm, to, tex, faces="nesw ud", tintindex=None, cull_bottom=False):
+    names = {"n": "north", "e": "east", "s": "south", "w": "west", "u": "up", "d": "down"}
+    fs = {}
+    for c in faces.replace(" ", ""):
+        fs[names[c]] = face(tex if isinstance(tex, str) else tex[names[c]], tintindex,
+                            "down" if c == "d" and cull_bottom and frm[1] == 0 else None)
+    return {"from": frm, "to": to, "faces": fs}
+
+
+def crucible():
+    """A fired-clay crucible: 12 wide, 12 tall, walls 2 thick, a spout on the north wall; its pool tinted by the block entity."""
+    tex = {"particle": "minecraft:block/terracotta", "wall": "minecraft:block/terracotta", "inside": "minecraft:block/brown_terracotta"}
+    els = [
+        box([2, 0, 2], [14, 2, 14], "#wall", cull_bottom=True),
+        box([2, 2, 2], [14, 12, 4], {"north": "#wall", "south": "#inside", "east": "#wall", "west": "#wall", "up": "#wall", "down": "#wall"}),
+        box([2, 2, 12], [14, 12, 14], {"north": "#inside", "south": "#wall", "east": "#wall", "west": "#wall", "up": "#wall", "down": "#wall"}),
+        box([2, 2, 4], [4, 12, 12], {"north": "#wall", "south": "#wall", "east": "#inside", "west": "#wall", "up": "#wall", "down": "#wall"}),
+        box([12, 2, 4], [14, 12, 12], {"north": "#wall", "south": "#wall", "east": "#wall", "west": "#inside", "up": "#wall", "down": "#wall"}),
+        box([7, 10, 0], [9, 12, 2], "#wall", "nesw ud"),  # spout
+        {"from": [4, 2.01, 4], "to": [12, 2.01, 12], "faces": {"up": face("#inside")}},
+    ]
+    write(os.path.join(ASSETS, "models/block/crucible.json"), {"parent": "minecraft:block/block", "ambientocclusion": False,
+                                                               "textures": tex, "elements": els})
+    for content, texture in (("molten", "wrought:block/molten"), ("solid", "wrought:block/solid_metal")):
+        for fill in range(1, 10):
+            top = 2 + fill * 10 / 9
+            write(os.path.join(ASSETS, "models/block/crucible_%s_%d.json" % (content, fill)), {
+                "textures": {"particle": texture, "pool": texture},
+                "elements": [{"from": [4, 2, 4], "to": [12, round(top, 3), 12], "faces": {"up": face("#pool", 0)}}]})
+    parts = [{"when": {"facing": f}, "apply": {"model": "wrought:block/crucible", "y": y}}
+             for f, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))]
+    for content in ("molten", "solid"):
+        for fill in range(1, 10):
+            fills = "0|1" if fill == 1 else str(fill)
+            parts.append({"when": {"content": content, "fill": fills}, "apply": {"model": "wrought:block/crucible_%s_%d" % (content, fill)}})
+    write(os.path.join(ASSETS, "blockstates/crucible.json"), {"multipart": parts})
+    write(os.path.join(ASSETS, "items/crucible.json"), {"model": {"type": "minecraft:model", "model": "wrought:block/crucible"}})
+
+
+def moulds(lang):
+    """A 6-high sandstone block with the cavity drawn on top; the casting is a tinted overlay of the same silhouette."""
+    for m in MOULDS:
+        name = m + "_mould"
+        write(os.path.join(ASSETS, "models/block", name + ".json"), {
+            "parent": "minecraft:block/block",
+            "textures": {"particle": "minecraft:block/sandstone_top", "top": "minecraft:block/sandstone_top",
+                         "side": "minecraft:block/sandstone", "bottom": "minecraft:block/sandstone_bottom",
+                         "cavity": "wrought:block/mould/%s_cavity" % m},
+            "elements": [
+                {"from": [0, 0, 0], "to": [16, 6, 16], "faces": {
+                    "north": face("#side", cull="north", uv=[0, 10, 16, 16]), "east": face("#side", cull="east", uv=[0, 10, 16, 16]),
+                    "south": face("#side", cull="south", uv=[0, 10, 16, 16]), "west": face("#side", cull="west", uv=[0, 10, 16, 16]),
+                    "up": face("#top"), "down": face("#bottom", cull="down")}},
+                {"from": [0, 6.01, 0], "to": [16, 6.01, 16], "faces": {"up": face("#cavity")}}]})
+        write(os.path.join(ASSETS, "models/block", name + "_fill.json"), {
+            "textures": {"particle": "wrought:block/mould/%s_fill" % m, "fill": "wrought:block/mould/%s_fill" % m},
+            "elements": [{"from": [0, 6.02, 0], "to": [16, 6.02, 16], "faces": {"up": face("#fill", 0)}}]})
+        parts = []
+        for f, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
+            parts.append({"when": {"facing": f}, "apply": {"model": "wrought:block/" + name, "y": y}})
+            parts.append({"when": {"facing": f, "content": "molten|set"}, "apply": {"model": "wrought:block/%s_fill" % name, "y": y}})
+        write(os.path.join(ASSETS, "blockstates", name + ".json"), {"multipart": parts})
+        write(os.path.join(ASSETS, "items", name + ".json"), {"model": {"type": "minecraft:model", "model": "wrought:block/" + name}})
+        lang["block.wrought." + name] = ("Ingot" if m == "ingot" else cap(TOOLS[m].replace("_", " "))) + " mould"
+    lang["block.wrought.crucible"] = "Crucible"
+
+
+def recipes():
+    r = os.path.join(DATA, "recipe")
+    write(os.path.join(r, "crucible.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
+                                             "key": {"#": "minecraft:brick"}, "pattern": ["# #", "# #", "###"],
+                                             "result": {"id": "wrought:crucible"}})
+    for m in MOULDS:
+        for stone in ("sandstone", "red_sandstone"):
+            write(os.path.join(r, "%s_mould_from_%s.json" % (m, stone)), {
+                "type": "minecraft:stonecutting", "ingredient": "minecraft:" + stone, "result": {"id": "wrought:%s_mould" % m}})
+    for wood in WOODS:
+        write(os.path.join(r, "handle_%s.json" % wood), {
+            "type": "minecraft:crafting_shapeless", "category": "misc", "group": "wrought_handle",
+            "ingredients": ["minecraft:%s_planks" % wood, "minecraft:stick"],
+            "result": {"id": "wrought:handle", "count": 2,
+                       "components": {"wrought:handle": wood, "minecraft:item_name": cap(wood.replace("_", " ")) + " handle"}}})
+    write(os.path.join(r, "smithing_hammer.json"), {
+        "type": "minecraft:crafting_shaped", "category": "equipment",
+        "key": {"I": ["minecraft:copper_ingot", "minecraft:iron_ingot"], "S": "minecraft:stick"},
+        "pattern": ["II", "IS", " S"], "result": {"id": "wrought:smithing_hammer"}})
+    for tool, head in TOOLS.items():
+        write(os.path.join(r, "assemble_%s.json" % tool), {
+            "type": "wrought:assembly", "base": "wrought:" + head, "result": "wrought:forged_" + tool, "tanged": tool in TANGED})
+
+
+def loot():
+    for b in ["crucible"] + [m + "_mould" for m in MOULDS]:
+        write(os.path.join(DATA, "loot_table/blocks", b + ".json"), {
+            "type": "minecraft:block", "random_sequence": "wrought:blocks/" + b,
+            "pools": [{"rolls": 1, "bonus_rolls": 0, "conditions": [{"condition": "minecraft:survives_explosion"}],
+                       "entries": [{"type": "minecraft:item", "name": "wrought:" + b}]}]})
+
+
+def main():
+    path = os.path.join(ASSETS, "lang/en_us.json")
+    lang = json.load(open(path))
+    for k in [k for k in lang if k.startswith("item.wrought.forged_") or k.endswith(("_head", "_blade")) or k == "item.wrought.metal_sample"]:
+        if k != "item.wrought.antarcticite_blade":
+            del lang[k]
+    items(lang)
+    crucible()
+    moulds(lang)
+    recipes()
+    loot()
+    write(path, dict(sorted(lang.items())))
+
+
+if __name__ == "__main__":
+    main()

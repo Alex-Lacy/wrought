@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "I": [
+      "minecraft:copper_ingot",
+      "minecraft:iron_ingot"
+    ],
+    "S": "minecraft:stick"
+  },
+  "pattern": [
+    "II",
+    "IS",
+    " S"
+  ],
+  "result": {
+    "id": "wrought:smithing_hammer"
+  }
+}

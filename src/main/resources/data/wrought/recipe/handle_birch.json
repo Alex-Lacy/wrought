@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "wrought_handle",
+  "ingredients": [
+    "minecraft:birch_planks",
+    "minecraft:stick"
+  ],
+  "result": {
+    "id": "wrought:handle",
+    "count": 2,
+    "components": {
+      "wrought:handle": "birch",
+      "minecraft:item_name": "Birch handle"
+    }
+  }
+}

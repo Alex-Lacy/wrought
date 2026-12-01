@@ -1,0 +1,445 @@
+"""Wrought's item and block sprites, drawn by hand as pixel grids and written as PNGs (run from the repository root):
+
+    python3 tools/textures/sprites.py            # writes the PNGs under src/main/resources/assets/wrought/textures
+    python3 tools/textures/sprites.py preview    # also writes build/sprite-preview.png, tinted as in game
+
+Vanilla rules: greyscale ramps the game tints (metal from the alloy's colour, handles from the wood), a one-pixel
+dark outline, light from the top left. Metal layers use 'K' (outline) and '1'..'4' (dark to light); handle layers use
+'k' (outline) and 'a'..'c'. Anything else is transparent. Pure Python, no imaging library needed.
+"""
+import os, struct, sys, zlib
+
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+TEX = os.path.join(ROOT, "src/main/resources/assets/wrought/textures")
+
+GREY = {"K": 0x262626, "1": 0x707070, "2": 0x9C9C9C, "3": 0xC8C8C8, "4": 0xF0F0F0,
+        "k": 0x2E2E2E, "a": 0x7E7E7E, "b": 0xA8A8A8, "c": 0xD2D2D2}
+METAL = set("K1234")
+WOOD = set("kabc")
+
+
+def grid(text):
+    rows = [r for r in text.strip("\n").split("\n")]
+    rows = [r.split("|")[1] if "|" in r else r for r in rows]
+    assert len(rows) == 16, len(rows)
+    for r in rows:
+        assert len(r) == 16, (len(r), r)
+    return rows
+
+
+def handle(length, x0=1, y0=14):
+    """A vanilla-style diagonal stick from the bottom left, `length` steps long: light core, shadow below right, outline."""
+    px = {}
+    for t in range(length):
+        x, y = x0 + t, y0 - t
+        px[(x, y)] = "c" if t % 3 == 0 else "b"
+        px[(x + 1, y)] = "a"
+    out = dict(px)
+    for (x, y) in px:
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            q = (x + dx, y + dy)
+            if q not in px and 0 <= q[0] < 16 and 0 <= q[1] < 16:
+                out[q] = "k"
+    return out
+
+
+def compose(head_rows, hnd):
+    """Tool: the handle under the head grid. Returns 16 strings."""
+    rows = [list("." * 16) for _ in range(16)]
+    for (x, y), c in hnd.items():
+        rows[y][x] = c
+    for y, r in enumerate(head_rows):
+        for x, c in enumerate(r):
+            if c != ".":
+                rows[y][x] = c
+    return ["".join(r) for r in rows]
+
+
+# ----- tools: head drawn over a diagonal handle -----
+
+PICKAXE = grid("""
+0 |................|
+1 |....KKKKK.......|
+2 |...K44433KK.....|
+3 |....KK33322KK...|
+4 |......KK3221K...|
+5 |.......K32211K..|
+6 |......K.K2K11K..|
+7 |.........KK11K..|
+8 |..........K11K..|
+9 |..........K11K..|
+10|...........KK...|
+11|................|
+12|................|
+13|................|
+14|................|
+15|................|
+""")
+
+AXE = grid("""
+0 |................|
+1 |.......KKK......|
+2 |......K433KK....|
+3 |.....K4333221K..|
+4 |.....K3332211K..|
+5 |......KK32211K..|
+6 |.......K3221K...|
+7 |......K.KKKK....|
+8 |................|
+9 |................|
+10|................|
+11|................|
+12|................|
+13|................|
+14|................|
+15|................|
+""")
+
+SHOVEL = grid("""
+0 |................|
+1 |.........KKKK...|
+2 |........K4433K..|
+3 |.......K443322K.|
+4 |.......K433221K.|
+5 |........K32211K.|
+6 |........K3211K..|
+7 |.......K.KKKK...|
+8 |................|
+9 |................|
+10|................|
+11|................|
+12|................|
+13|................|
+14|................|
+15|................|
+""")
+
+HOE = grid("""
+0 |................|
+1 |.....KKKKKK.....|
+2 |....K443332KK...|
+3 |.....KKK3221K...|
+4 |........K21K....|
+5 |.......K.KK.....|
+6 |................|
+7 |................|
+8 |................|
+9 |................|
+10|................|
+11|................|
+12|................|
+13|................|
+14|................|
+15|................|
+""")
+
+SPEAR = grid("""
+0 |............KKK.|
+1 |...........K43K.|
+2 |..........K432K.|
+3 |.........K4321K.|
+4 |........K4321K..|
+5 |........K321K...|
+6 |.......K.KKK....|
+7 |................|
+8 |................|
+9 |................|
+10|................|
+11|................|
+12|................|
+13|................|
+14|................|
+15|................|
+""")
+
+# Tanged blades: blade, guard and pommel are metal; the grip between guard and pommel is the handle (scales).
+SWORD = grid("""
+0 |.............KKK|
+1 |............K43K|
+2 |...........K432K|
+3 |..........K432K.|
+4 |.........K432K..|
+5 |........K432K...|
+6 |.......K432K....|
+7 |......K432K.....|
+8 |..KK.K432K......|
+9 |..K3K432K.......|
+10|...K322K........|
+11|....K2K.........|
+12|...K..K.........|
+13|................|
+14|.KK.............|
+15|.K2K............|
+""")
+
+KATANA = grid("""
+0 |..............KK|
+1 |.............K4K|
+2 |............K43K|
+3 |...........K43K.|
+4 |..........K432K.|
+5 |.........K432K..|
+6 |........K432K...|
+7 |.......K432K....|
+8 |......K432K.....|
+9 |....KK432K......|
+10|....K22KK.......|
+11|.....KK.........|
+12|................|
+13|................|
+14|................|
+15|.KK.............|
+""")
+
+DAGGER = grid("""
+0 |................|
+1 |................|
+2 |................|
+3 |................|
+4 |..........KKK...|
+5 |.........K43K...|
+6 |........K432K...|
+7 |.......K432K....|
+8 |......K432K.....|
+9 |...KK.K32K......|
+10|...K3K32K.......|
+11|....K22K........|
+12|...K..K.........|
+13|................|
+14|..KK............|
+15|..K2K...........|
+""")
+
+# grip lengths (steps of the diagonal handle) per tool
+TOOLS = {
+    "pickaxe": (PICKAXE, 9), "axe": (AXE, 9), "shovel": (SHOVEL, 9), "hoe": (HOE, 9), "spear": (SPEAR, 9),
+    "sword": (SWORD, 3), "katana": (KATANA, 4), "dagger": (DAGGER, 2),
+}
+TANGED_GRIP_START = {"sword": (2, 13), "katana": (2, 14), "dagger": (3, 13)}
+
+
+def tool_rows(name):
+    head, length = TOOLS[name]
+    if name in TANGED_GRIP_START:
+        x0, y0 = TANGED_GRIP_START[name]
+        return compose(head, handle(length, x0, y0))
+    return compose(head, handle(length))
+
+
+# ----- other items -----
+
+INGOT = grid("""
+0 |................|
+1 |................|
+2 |................|
+3 |................|
+4 |................|
+5 |......KKKKKK....|
+6 |....KK444433K...|
+7 |...K44433332K...|
+8 |..K4333322211K..|
+9 |..K3322221111K..|
+10|...KK22211KKK...|
+11|.....KKKKK......|
+12|................|
+13|................|
+14|................|
+15|................|
+""")
+
+CAKE = grid("""
+0 |................|
+1 |................|
+2 |................|
+3 |................|
+4 |.....KKKKKK.....|
+5 |...KK443332KK...|
+6 |..K4433332221K..|
+7 |..K4333222211K..|
+8 |.K33322221111K..|
+9 |.K32222211111K..|
+10|..K221111111K...|
+11|...KK11111KK....|
+12|.....KKKKK......|
+13|................|
+14|................|
+15|................|
+""")
+
+SLAG = grid("""
+0 |................|
+1 |................|
+2 |................|
+3 |................|
+4 |......KKK.......|
+5 |....KK322K.KK...|
+6 |...K32221KK21K..|
+7 |...K221111211K..|
+8 |..K3211K11111K..|
+9 |..K2111K1K111K..|
+10|...K111111K1K...|
+11|....KK1111KK....|
+12|......KKKK......|
+13|................|
+14|................|
+15|................|
+""")
+
+HANDLE = grid("""
+0 |................|
+1 |................|
+2 |.............kk.|
+3 |............kcak|
+4 |...........kcak.|
+5 |..........kbak..|
+6 |.........kcak...|
+7 |........kbak....|
+8 |.......kbak.....|
+9 |......kcak......|
+10|.....kbak.......|
+11|....kbak........|
+12|...kcak.........|
+13|..kbak..........|
+14|..kak...........|
+15|...k............|
+""")
+
+HAMMER = grid("""
+0 |................|
+1 |......KKKKK.....|
+2 |.....K44332K....|
+3 |....K443321K....|
+4 |....K33221K.....|
+5 |.....K221Kk.....|
+6 |......KKKkak....|
+7 |.......kbak.....|
+8 |......kcak......|
+9 |.....kbak.......|
+10|....kbak........|
+11|...kcak.........|
+12|..kbak..........|
+13|..kak...........|
+14|...k............|
+15|................|
+""")
+
+
+# ----- block overlays -----
+
+def noise(seed, levels):
+    """A 16x16 greyscale field of 'levels' characters, deterministic, smoothed a little (for the pool surfaces)."""
+    import random
+    rnd = random.Random(seed)
+    v = [[rnd.random() for _ in range(16)] for _ in range(16)]
+    out = []
+    for y in range(16):
+        row = ""
+        for x in range(16):
+            a = (2 * v[y][x] + v[y][(x + 1) % 16] + v[(y + 1) % 16][x] + v[y][(x - 1) % 16] + v[(y - 1) % 16][x]) / 6
+            row += levels[min(len(levels) - 1, int(a * len(levels) * 1.6 - len(levels) * 0.3) if a > 0.19 else 0)]
+        out.append(row)
+    return out
+
+
+MOLTEN = noise(7, "2344")   # bright, tinted by the metal colour and its glow
+SOLID = noise(11, "1223")   # a set cake: duller
+
+# A mould's cavity: the part's silhouette sunk into the sandstone (its outline the cavity wall, in shadow).
+CAVITY = {"K": 0x8A7448, "1": 0xA48D5C, "2": 0xA48D5C, "3": 0xA48D5C, "4": 0xA48D5C}
+
+
+def cavity_png(path, rows):
+    raw = b""
+    for r in rows:
+        raw += b"\x00"
+        for c in r:
+            if c in CAVITY:
+                v = CAVITY[c]
+                raw += struct.pack(">BBBB", v >> 16 & 255, v >> 8 & 255, v & 255, 255)
+            else:
+                raw += b"\x00\x00\x00\x00"
+    write_png(path, 16, 16, raw)
+
+
+# mould shape id -> grid of what it casts
+MOULDS = {"ingot": INGOT, "pickaxe": PICKAXE, "axe": AXE, "shovel": SHOVEL, "hoe": HOE, "spear": SPEAR,
+          "sword": SWORD, "katana": KATANA, "dagger": DAGGER}
+
+
+# ----- PNG writing -----
+
+def png(path, rows, keep):
+    """Write the pixels whose characters are in `keep` (greyscale RGBA)."""
+    raw = b""
+    for r in rows:
+        raw += b"\x00"
+        for c in r:
+            if c in keep:
+                v = GREY[c]
+                raw += struct.pack(">BBBB", v >> 16 & 255, v >> 8 & 255, v & 255, 255)
+            else:
+                raw += b"\x00\x00\x00\x00"
+    write_png(path, 16, 16, raw)
+
+
+def write_png(path, w, h, raw):
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+def write_all():
+    item = os.path.join(TEX, "item")
+    for name in TOOLS:
+        rows = tool_rows(name)
+        png(os.path.join(item, "tool", name + "_head.png"), rows, METAL)
+        png(os.path.join(item, "tool", name + "_handle.png"), rows, WOOD)
+        png(os.path.join(item, "part", name + ".png"), TOOLS[name][0], METAL)
+    png(os.path.join(item, "alloy_ingot.png"), INGOT, METAL)
+    png(os.path.join(item, "metal_cake.png"), CAKE, METAL)
+    png(os.path.join(item, "slag.png"), SLAG, METAL)
+    png(os.path.join(item, "handle.png"), HANDLE, WOOD)
+    png(os.path.join(item, "smithing_hammer_head.png"), HAMMER, METAL)
+    png(os.path.join(item, "smithing_hammer_handle.png"), HAMMER, WOOD)
+    block = os.path.join(TEX, "block")
+    png(os.path.join(block, "molten.png"), MOLTEN, METAL)
+    png(os.path.join(block, "solid_metal.png"), SOLID, METAL)
+    for name, rows in MOULDS.items():
+        cavity_png(os.path.join(block, "mould", name + "_cavity.png"), rows)
+        png(os.path.join(block, "mould", name + "_fill.png"), rows, METAL)
+
+
+# ----- preview -----
+
+def preview(path, scale=8):
+    """Every sprite tinted with a few metals and woods, scaled up, for checking by eye."""
+    metals = [0xC8754A, 0xE7BE4B, 0xD9DCDF, 0xA9ADB1]
+    woods = [0xB8945F, 0x4F3220, 0xE3B3AD]
+    sprites = [tool_rows(n) for n in TOOLS] + [TOOLS[n][0] for n in TOOLS] + [INGOT, CAKE, SLAG, HANDLE, HAMMER]
+    cols = len(sprites)
+    W, H = cols * 17 * scale, len(metals) * 17 * scale
+    img = [[(40, 40, 46, 255)] * W for _ in range(H)]
+    for j, metal in enumerate(metals):
+        wood = woods[j % len(woods)]
+        for i, rows in enumerate(sprites):
+            for y, r in enumerate(rows):
+                for x, c in enumerate(r):
+                    if c not in GREY:
+                        continue
+                    tint = metal if c in METAL else wood
+                    g = GREY[c]
+                    col = tuple(((g >> s & 255) * (tint >> s & 255)) // 255 for s in (16, 8, 0))
+                    for yy in range(scale):
+                        for xx in range(scale):
+                            img[(j * 17 + y) * scale + yy][(i * 17 + x) * scale + xx] = col + (255,)
+    raw = b"".join(b"\x00" + b"".join(struct.pack(">BBBB", *p) for p in row) for row in img)
+    write_png(path, W, H, raw)
+
+
+if __name__ == "__main__":
+    write_all()
+    if "preview" in sys.argv:
+        preview(os.path.join(ROOT, "build", "sprite-preview.png"))

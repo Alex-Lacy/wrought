@@ -1,0 +1,6 @@
+{
+  "type": "wrought:assembly",
+  "base": "wrought:hoe_head",
+  "result": "wrought:forged_hoe",
+  "tanged": false
+}

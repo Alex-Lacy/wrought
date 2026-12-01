@@ -1,0 +1,26 @@
+{
+  "textures": {
+    "particle": "wrought:block/solid_metal",
+    "pool": "wrought:block/solid_metal"
+  },
+  "elements": [
+    {
+      "from": [
+        4,
+        2,
+        4
+      ],
+      "to": [
+        12,
+        3.111,
+        12
+      ],
+      "faces": {
+        "up": {
+          "texture": "#pool",
+          "tintindex": 0
+        }
+      }
+    }
+  ]
+}

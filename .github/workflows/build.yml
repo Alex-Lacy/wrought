@@ -54,11 +54,12 @@ jobs:
           echo "MOD_VERSION_FULL=${VERSION}+mc${MC}" >> "$GITHUB_ENV"
           echo "Releasing ${VERSION}+mc${MC}"
 
-      - name: Tool preview sheet
-        # Redraws the committed tool sprites and models (same output) and a preview of them tinted as in game.
+      - name: Sprite preview sheet
+        # Redraws the committed sprites and JSON (the build fails below if they differ) and a preview tinted as in game.
         run: |
-          javac -d /tmp/tt src/main/java/io/github/alexlacy/wrought/look/MetalLook.java tools/textures/ToolTextures.java
-          mkdir -p build && java -cp /tmp/tt ToolTextures build/tool-preview.png
+          python3 tools/textures/sprites.py preview
+          python3 tools/textures/assets.py
+          git diff --exit-code --stat -- src/main/resources
 
       - name: Build and run unit tests
         run: ./gradlew build
@@ -89,7 +90,7 @@ jobs:
           path: |
             build/libs/*.jar
             build/look-preview.png
-            build/tool-preview.png
+            build/sprite-preview.png
             prod-server/server.log
 
       - name: Publish a downloadable build

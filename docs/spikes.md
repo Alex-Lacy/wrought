@@ -18,7 +18,7 @@ real NeoForge 26.3 server that generates a world and reports what lies under the
 
 `build/look-preview.png` (unit test output) shows 8 alloys by 9 treatments on two placeholder shapes.
 
-**In game** (`spike/LookSpike.java`, `assets/wrought/items/metal_sample.json`): the server writes the look into
+**In game** (removed in the first-pour milestone, which tints items with the `wrought:metal` tint source instead; see `docs/first-pour.md`). The spike used `spike/LookSpike.java` and `assets/wrought/items/metal_sample.json`: the server writes the look into
 vanilla's `custom_model_data` component (two floats, a flag, three colours), and a plain vanilla item model reads it:
 finish picks a shading layer, grain level picks one of three grain overlays, the flag adds a temper film, and three
 `custom_model_data` tints colour the layers. No client code at all. `/wrought look <alloy> <finish> <additive%> <temperC>`
