@@ -192,6 +192,14 @@ public final class Forge {
     public static final DeferredItem<Item> PHOSPHOPHYLLITE = ITEMS.registerItem("phosphophyllite", Item::new);
     /** A salt crystal that only stays solid in the cold: found in ice. */
     public static final DeferredItem<Item> ANTARCTICITE = ITEMS.registerItem("antarcticite", Item::new);
+    /** Antarcticite as found in the world (see {@link AntarcticiteFeature}). */
+    public static final DeferredBlock<AntarcticiteCrystalBlock> ANTARCTICITE_CRYSTAL = BLOCKS.registerBlock("antarcticite_crystal", AntarcticiteCrystalBlock::new,
+            p -> p.strength(0.5f).noCollision().noOcclusion().randomTicks().sound(SoundType.AMETHYST_CLUSTER).lightLevel(s -> 2).mapColor(MapColor.ICE)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.POPPED));
+    public static final DeferredRegister<com.mojang.serialization.MapCodec<? extends net.minecraft.world.level.levelgen.feature.Feature>> FEATURE_TYPES =
+            DeferredRegister.create(Registries.FEATURE_TYPE, Wrought.MODID);
+    public static final DeferredHolder<com.mojang.serialization.MapCodec<? extends net.minecraft.world.level.levelgen.feature.Feature>, com.mojang.serialization.MapCodec<AntarcticiteFeature>> ANTARCTICITE_FEATURE =
+            FEATURE_TYPES.register("antarcticite", () -> AntarcticiteFeature.CODEC);
     /** The compressed egg chain (see {@link EggChainRecipe}): each is nine of the one before, and all throw like an egg. */
     public static final List<String> DENSE_EGG_NAMES = List.of("dense_egg", "denser_egg", "densest_egg", "impossible_egg");
     public static final List<DeferredItem<net.minecraft.world.item.EggItem>> DENSE_EGGS = DENSE_EGG_NAMES.stream()
@@ -248,6 +256,7 @@ public final class Forge {
 
     public static void register(IEventBus modBus, IEventBus gameBus) {
         BLOCK_ENTITIES.register(modBus);
+        FEATURE_TYPES.register(modBus);
         SERIALIZERS.register(modBus);
         TABS.register(modBus);
         MENUS.register(modBus);
@@ -278,7 +287,6 @@ public final class Forge {
         gameBus.addListener(Inlays::onMending);
         gameBus.addListener(Inlays::onPickupXp);
         gameBus.addListener(Gadgets::onUseComposter);
-        gameBus.addListener(Gadgets::onIceDrops);
         gameBus.addListener(net.neoforged.bus.api.EventPriority.HIGH, Inlays::onDefend);
         gameBus.addListener(Inlays::onLuck);
         gameBus.addListener(Inlays::onVisibility);
@@ -404,7 +412,7 @@ public final class Forge {
                 double crit = Thermal.hardensAbove(m);
                 if (!Double.isNaN(crit)) {
                     float section = part.type() == null ? 0.5f : part.type().section;
-                    add.add(Component.literal(String.format(Locale.ROOT, (Thermal.steel(m) != null ? "Steel" : "Fey metal") + ": hardens if quenched from above %.0f C (crack risk in water about %.0f%%)", crit,
+                    add.add(Component.literal(String.format(Locale.ROOT, (Thermal.steel(m) != null ? "Steel" : "Carbon " + m.shortName()) + ": hardens if quenched from above %.0f C (crack risk in water about %.0f%%)", crit,
                             100 * Thermal.crackRisk(m, "water", section))).withStyle(ChatFormatting.GRAY));
                 }
             }

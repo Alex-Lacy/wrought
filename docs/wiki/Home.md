@@ -8,7 +8,7 @@ decisions live in the design doc; this wiki is the "what does the metal actually
 
 - [Alloys by hardness](Alloys.md): every useful alloy, softest to hardest, with how to make it
 - [Working the metal](Working-the-metal.md): how quenching, tempering and hammering change hardness
-- [Made-up metals](Made-up-metals.md): mithril, hihiirokane and antarcticite
+- [Made-up metals](Made-up-metals.md): netherite, mithril, hihiirokane and antarcticite
 - [Sources](Sources.md): where the numbers come from, and what could not be checked
 
 ## Reading the numbers

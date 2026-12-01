@@ -356,7 +356,8 @@ public abstract class MeltBlockEntity extends BlockEntity {
         PoolState state = poolState();
         boolean liquid = state == PoolState.MOLTEN || state == PoolState.MUSHY;
         double poolN = poolNuggets();
-        boolean ironPool = liquid && poolShare("fe") > 0.5;
+        // iron and the advanced metals take up carbon and give it back to blown air alike
+        boolean ironPool = liquid && poolShare("fe") + poolShare(Fantasy.MITHRIL) + poolShare(Fantasy.HIHIIROKANE) + poolShare(Fantasy.NETHERITE) > 0.5;
         if (carbon > 1e-6) {
             double sulfurPerCarbon = carbonSulfur / carbon;
             double taken = 0;
@@ -368,11 +369,11 @@ public abstract class MeltBlockEntity extends BlockEntity {
                     setPoolShare("c", (now + add) / 100);
                     taken = add / 100 * poolN;
                 }
-            } else if (temperature > 900 && pieces.stream().anyMatch(p -> p.metal().share("fe") > 0.5)) {
+            } else if (temperature > 900 && pieces.stream().anyMatch(p -> Fantasy.ferrous(p.metal().composition()) > 0.5)) {
                 double rate = 0.1 * (temperature - 900) / 500; // wt% per second into solid iron
                 for (int i = 0; i < pieces.size() && carbon - taken > 1e-6; i++) {
                     Piece p = pieces.get(i);
-                    if (p.metal().share("fe") <= 0.5) continue;
+                    if (Fantasy.ferrous(p.metal().composition()) <= 0.5) continue;
                     double now = p.metal().carbonPct();
                     double add = Math.min(Math.min(rate, 4.3 - now), 100 * (carbon - taken) / p.nuggets());
                     if (add <= 0) continue;
@@ -396,7 +397,7 @@ public abstract class MeltBlockEntity extends BlockEntity {
             setPoolShare("s", poolShare("s") + move / poolN);
             carbonSulfur -= move;
             changed();
-        } else if (carbon <= 0 && carbonSulfur > 0 && pieces.stream().noneMatch(p -> p.metal().share("fe") > 0.5)) carbonSulfur = 0;
+        } else if (carbon <= 0 && carbonSulfur > 0 && pieces.stream().noneMatch(p -> Fantasy.ferrous(p.metal().composition()) > 0.5)) carbonSulfur = 0;
         if (state == PoolState.MOLTEN && !pieces.isEmpty()) {
             Piece p = pieces.getFirst();
             Map<String, Double> mix = new LinkedHashMap<>(pool);

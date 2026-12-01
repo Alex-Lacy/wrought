@@ -173,24 +173,44 @@ the metal's melting point. A run takes 20 s times the square root of the nuggets
 it: the metal comes back with half its silver gone, along with spent cement that melts down to that silver. Repeat
 for purity. If the metal melts in the pot the run stalls and the metal comes back as it went in.
 
-## Mithril and hihiirokane
+## Netherite, mithril and hihiirokane
 
-Two made-up metals above netherite, sidegrades to each other (`Fantasy.java`). The alloy model doesn't know them:
-each has fixed properties, and a mix with real metal sits between the two by weight.
+The advanced metals (`Fantasy.java`). Mithril and hihiirokane sit above netherite and are sidegrades to each other.
+The alloy model doesn't know them: each has fixed base properties, and a mix with real metal sits between the two
+by weight.
 
 | | as cast HV | quenched HV | toughness | density | melts (C) | hardens above (C) |
 |---|---|---|---|---|---|---|
+| netherite | 420 | 1050 | 0.95 | 9.0 | 1350 to 1400 | 850 |
 | mithril | 380 | 900 | 1.0 | 4.2 | 1180 to 1230 | 700 |
 | hihiirokane | 480 | 1150 | 0.85 | 13.5 | 1450 to 1500 | 1000 |
 
-Both heat treat like steel: quench from above the critical temperature (hard, and brittle at 35% toughness), then
-temper. Toughness is all back 45% of the way from 150 C to critical, and hardness falls off slowly past that. They
-never crack in the quench and seldom warp. Tempered mithril is diamond level, light and fast; tempered hihiirokane
-reaches the new netherite mining level (900 HV), hits hard and swings slowly, and a tool at least half hihiirokane
-survives fire and lava. A diamond inlay lifts tempered steel or mithril to netherite level too.
+All three follow iron where carbon and process are concerned:
+
+- **Carbon is what hardens.** With under 0.05% carbon a quench does nothing. The response grows in a straight line
+  to the full quenched hardness at 0.8% carbon. Carbon also hardens the metal as cast, 20% at 0.8%.
+- **Too much carbon is cast metal.** Between 0.8 and 2.1% toughness falls by up to 40%. Past 2.1% only a quarter
+  of the toughness is left, a quench can't harden it and usually cracks it. Fine it back down with an air blast.
+- **They get carbon the way iron does.** A molten pool that is more than half iron or advanced metal takes carbon
+  from the fuel and loses it to blown air; a solid piece packed in charcoal carburises; a piece held above 900 C
+  in open air decarburises. Each percent of carbon lowers the melting range by 70 C.
+- **Quench and temper.** Quench from above the critical temperature (as quenched, full response leaves 35% of the
+  toughness), then temper. Toughness is all back 45% of the way from 150 C to critical, and hardness falls off
+  slowly past that. Heating past critical again undoes the quench.
+- **Quench shock.** More forgiving than steel: no crack risk up to 0.6% carbon, then rising to
+  `0.5 * severity * sqrt(section)` at 2.1%, so high carbon wants oil, tallow or honey. Warp chance is
+  `0.1 * severity * warpiness`.
+
+Tempered mithril steel is diamond level, light and fast. Tempered netherite steel and hihiirokane steel reach the
+netherite mining level (900 HV); hihiirokane hits hardest and swings slowest. A tool at least half hihiirokane or
+netherite survives fire and lava. A diamond inlay lifts tempered steel or mithril to netherite level too.
+
+**Netherite**: a netherite ingot melts as nine nuggets of netherite, a block as 81. It needs 1400 C. Netherite
+scrap is still an additive for other metals.
 
 **Mithril**: put a dragon egg into a crucible or smelter that has metal in it. The whole batch, molten or solid,
-becomes mithril; additives dissolved in it stay. The egg is used up.
+becomes mithril; its carbon and the additives dissolved in it stay, so steel turns into mithril steel. The egg is
+used up.
 
 **Hihiirokane**: raw hihiirokane from hihiiro ore (under the bedrock, needs a netherite-level tool) melts like any
 raw ore: a third of it in a crucible, all of it in a smelter. It needs 1500 C: the tallest smelter or a hearth at
@@ -229,7 +249,13 @@ in rain or water; spruce stops freezing while held; mangrove +0.3 submerged mini
 
 ## Antarcticite heads
 
-An antarcticite crystal melts down as one ingot of antarcticite (`Frost.java`): a salt that melts at 30 C, so any
+Antarcticite grows as crystal clusters on ice, packed ice, blue ice and snow blocks in ice spikes, frozen oceans
+and snowy slopes (`AntarcticiteFeature.java`, biome tag `wrought:has_antarcticite`): two tries a chunk, each one
+in four, so about one cluster in every two chunks at most. A cluster drops one crystal, breaks if its ice goes,
+melts if it ends up in warm air and boils off in the Nether, so it can't be farmed or moved. Ice itself no longer
+drops crystals.
+
+A crystal melts down as one ingot of antarcticite (`Frost.java`): a salt that melts at 30 C, so any
 fire melts it. Poured into a mould it only sets in the cold (the biome tag `wrought:antarcticite_stays_frozen`,
 above y 160, or anywhere in the End); in warm air the mould stays liquid, and in the Nether it boils away.
 

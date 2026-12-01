@@ -305,9 +305,8 @@ public final class Gadgets {
 
     // ----- phosphophyllite and antarcticite, found -----
 
-    /** Chance slag composted yields a layer, and a phosphophyllite crystal; chance ice broken in the cold holds antarcticite. */
+    /** Chance slag composted yields a layer, and a phosphophyllite crystal. */
     public static final float SLAG_COMPOST = 0.3f, PHOS_CHANCE = 0.01f;
-    public static final float ICE_CHANCE = 0.01f, PACKED_ICE_CHANCE = 0.02f, BLUE_ICE_CHANCE = 0.05f;
 
     /**
      * Slag goes in a composter like any scrap (its phosphate is what bone meal is made of), and very rarely a crystal of
@@ -332,15 +331,6 @@ public final class Gadgets {
         level.levelEvent(net.minecraft.world.level.block.LevelEvent.COMPOSTER_FILL, pos, layer ? 1 : 0);
         if (level.getRandom().nextFloat() < PHOS_CHANCE)
             net.minecraft.world.level.block.Block.popResource(level, pos.above(), new ItemStack(Forge.PHOSPHOPHYLLITE.get()));
-    }
-
-    /** Ice broken by hand in the cold now and then holds a crystal of antarcticite: the bluer the ice, the likelier. */
-    public static void onIceDrops(net.neoforged.neoforge.event.level.BlockDropsEvent event) {
-        BlockState state = event.getState();
-        float chance = state.is(Blocks.BLUE_ICE) ? BLUE_ICE_CHANCE : state.is(Blocks.PACKED_ICE) ? PACKED_ICE_CHANCE : state.is(Blocks.ICE) ? ICE_CHANCE : 0;
-        if (chance == 0 || !(event.getBreaker() instanceof Player player) || !Inlays.cold(player) || event.getLevel().getRandom().nextFloat() >= chance) return;
-        BlockPos pos = event.getPos();
-        event.getDrops().add(new net.minecraft.world.entity.item.ItemEntity(event.getLevel(), pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, new ItemStack(Forge.ANTARCTICITE.get())));
     }
 
     // ----- shrieker and ominous bottle -----

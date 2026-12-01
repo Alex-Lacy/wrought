@@ -22,8 +22,9 @@ public final class Showcase {
         EXAMPLES.put("electrum", Map.of("au", 0.75, "ag", 0.25));
         EXAMPLES.put("gold", Map.of("au", 1.0));
         EXAMPLES.put("antarcticite", Map.of(Frost.KEY, 1.0));
-        EXAMPLES.put("mithril", Map.of(Fantasy.MITHRIL, 1.0));
-        EXAMPLES.put("hihiirokane", Map.of(Fantasy.HIHIIROKANE, 1.0));
+        EXAMPLES.put("netherite steel", Map.of(Fantasy.NETHERITE, 0.992, "c", 0.008));
+        EXAMPLES.put("mithril steel", Map.of(Fantasy.MITHRIL, 0.992, "c", 0.008));
+        EXAMPLES.put("hihiirokane steel", Map.of(Fantasy.HIHIIROKANE, 0.992, "c", 0.008));
     }
 
     public static List<ItemStack> all(HolderLookup.Provider registries) {

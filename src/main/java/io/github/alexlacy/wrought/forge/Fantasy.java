@@ -6,10 +6,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The made-up metals above netherite: mithril (light and fast) and hihiirokane (heavy, hot and hard). The alloy model
- * knows nothing of them, so each has a fixed set of properties here, and a piece that mixes them with real metal sits
- * between the two by weight. Both heat treat like steel: quench from above the critical temperature to harden, then
- * temper to get the toughness back.
+ * The advanced metals: netherite, and above it mithril (light and fast) and hihiirokane (heavy, hot and hard). The
+ * alloy model knows nothing of them, so each has a fixed set of base properties here, and a piece that mixes them with
+ * real metal sits between the two by weight.
+ *
+ * <p>All three behave like iron where carbon and process are concerned. With no carbon they are plain metal that no
+ * quench hardens. Carbon dissolved in the melt (they take it up from charcoal as molten iron does, and lose it to
+ * blown air) hardens them a little as cast and decides how hard a quench makes them: nothing under 0.05%, all of it
+ * from {@link #EUTECTOID}%. More than that costs toughness, and past {@link #CAST}% the metal is brittle like cast
+ * iron, cracks in a quench and can only be fined back down. Hardened metal is glass-hard and brittle until tempered.
  */
 public final class Fantasy {
     private Fantasy() {}
@@ -21,15 +26,22 @@ public final class Fantasy {
     public record Kind(String key, double hv, double hvWorked, double hvQuenched, double toughness, double density, double solidus, double liquidus,
                        double critical) {}
 
-    public static final String MITHRIL = "mithril", HIHIIROKANE = "hihiirokane";
+    public static final String MITHRIL = "mithril", HIHIIROKANE = "hihiirokane", NETHERITE = "netherite";
+    /** Carbon (wt%) for a full quench response, and where the metal turns to brittle cast metal: iron's own numbers. */
+    public static final double EUTECTOID = 0.8, CAST = 2.1, MIN_CARBON = 0.05;
+    /** Hardness carbon adds as cast at the eutectoid, the toughness lost between there and the cast limit, and what is left past it. */
+    public static final double CARBON_HARDENS = 0.2, HIGH_CARBON_COST = 0.4, CAST_TOUGHNESS = 0.25;
+    /** Each percent of carbon lowers the melting range this much (C). */
+    public static final double CARBON_MELTS = 70;
     public static final Map<String, Kind> KINDS = Map.of(
+            NETHERITE, new Kind(NETHERITE, 420, 540, 1050, 0.95, 9.0, 1350, 1400, 850),
             MITHRIL, new Kind(MITHRIL, 380, 480, 900, 1.0, 4.2, 1180, 1230, 700),
             HIHIIROKANE, new Kind(HIHIIROKANE, 480, 600, 1150, 0.85, 13.5, 1450, 1500, 1000),
             // antarcticite (see Frost): a salt, not a metal. Light, sharp, melts at 30 C and no quench hardens it
             Frost.KEY, new Kind(Frost.KEY, 650, 650, 650, 0.5, 1.7, 29, 30, Double.NaN));
     /** What a fresh quench leaves of the toughness, and how far up the temper range it is all back. */
     public static final double QUENCHED_TOUGHNESS = 0.35, TEMPERED_AT = 0.45;
-    /** From this share of hihiirokane a tool stays warm: fire and lava don't destroy it. */
+    /** From this share of hihiirokane or netherite a tool doesn't burn: fire and lava don't destroy it. */
     public static final double WARM = 0.5;
 
     public static boolean isKey(String element) {
@@ -40,7 +52,7 @@ public final class Fantasy {
     public static double share(Map<String, Double> composition) {
         double fantasy = 0, all = 0;
         for (var e : composition.entrySet()) {
-            if (Additives.isKey(e.getKey())) continue;
+            if (Additives.isKey(e.getKey()) || e.getKey().equals("c") || e.getKey().equals("p") || e.getKey().equals("s")) continue;
             all += e.getValue();
             if (isKey(e.getKey())) fantasy += e.getValue();
         }
@@ -75,12 +87,22 @@ public final class Fantasy {
         return k == null ? Double.NaN : k.critical;
     }
 
-    /** The whole batch turned to mithril: every metal in it, with whatever is dissolved in it left as it was. */
+    /** The share of the piece that takes carbon as iron does: iron itself and the three advanced metals. */
+    public static double ferrous(Map<String, Double> composition) {
+        return composition.getOrDefault("fe", 0.0) + composition.getOrDefault(MITHRIL, 0.0) + composition.getOrDefault(HIHIIROKANE, 0.0) + composition.getOrDefault(NETHERITE, 0.0);
+    }
+
+    /** How far a quench hardens the advanced metal in a piece with this much carbon (wt%), 0 to 1. */
+    public static double response(double carbonPct) {
+        return carbonPct < MIN_CARBON || carbonPct > CAST ? 0 : Math.min(1, carbonPct / EUTECTOID);
+    }
+
+    /** The whole batch turned to mithril: every metal in it, with its carbon and whatever else is dissolved in it left as it was. */
     public static Map<String, Double> transmute(Map<String, Double> composition) {
         Map<String, Double> out = new LinkedHashMap<>();
         double metal = 0;
         for (var e : composition.entrySet()) {
-            if (Additives.isKey(e.getKey())) out.put(e.getKey(), e.getValue());
+            if (Additives.isKey(e.getKey()) || e.getKey().equals("c")) out.put(e.getKey(), e.getValue());
             else metal += e.getValue();
         }
         if (metal > 0) out.put(MITHRIL, metal);
@@ -96,16 +118,30 @@ public final class Fantasy {
         if (k == null) return rest;
         double f = share(m.composition());
         double hv = k.hv, worked = k.hvWorked, tough = k.toughness * Alloy.inclusionFactor(inclusions);
-        if (m.isQuenched() && !Double.isNaN(k.critical)) {
-            // steel-like: glass-hard and brittle from the quench; tempering trades hardness for toughness
-            double x = m.temperC() < 100 ? 0 : Math.max(0, Math.min(1, (m.temperC() - 150) / (k.critical - 150)));
-            hv = worked = k.hvQuenched - (k.hvQuenched - k.hvWorked) * Math.pow(x, 1.5);
-            tough *= QUENCHED_TOUGHNESS + (1 - QUENCHED_TOUGHNESS) * Math.min(1, x / TEMPERED_AT);
+        List<String> flaws = new java.util.ArrayList<>(rest.flaws());
+        flaws.remove("no metal: it is all dross"); // the model sees only the carbon
+        if (!Double.isNaN(k.critical)) {
+            double carbon = m.carbonPct(), response = response(carbon);
+            double harder = 1 + CARBON_HARDENS * Math.min(carbon, CAST) / EUTECTOID;
+            hv *= harder;
+            worked *= harder;
+            if (carbon > CAST) {
+                tough *= CAST_TOUGHNESS;
+                flaws.add("too much carbon: brittle as cast iron");
+            } else if (carbon > EUTECTOID) tough *= 1 - HIGH_CARBON_COST * (carbon - EUTECTOID) / (CAST - EUTECTOID);
+            if (m.isQuenched() && response > 0) {
+                // steel-like: glass-hard and brittle from the quench; tempering trades hardness for toughness
+                double x = m.temperC() < 100 ? 0 : Math.max(0, Math.min(1, (m.temperC() - 150) / (k.critical - 150)));
+                double full = worked + (k.hvQuenched - worked) * response;
+                hv = worked = full - (full - worked) * Math.pow(x, 1.5);
+                double asQuenched = 1 - (1 - QUENCHED_TOUGHNESS) * response;
+                tough *= asQuenched + (1 - asQuenched) * Math.min(1, x / TEMPERED_AT);
+            }
         }
-        if (f >= 0.9999 || rest.density() <= 1) return new Alloy.Properties(hv, worked, hv, tough, k.density, rest.colour(), List.of(), List.of(), List.of());
+        if (f >= 0.9999 || rest.density() <= 1) return new Alloy.Properties(hv, worked, hv, tough, k.density, rest.colour(), List.of(), List.of(), flaws);
         double r = 1 - f;
         return new Alloy.Properties(f * hv + r * rest.hvAnnealed(), f * worked + r * rest.hvWorked(), f * hv + r * rest.edgeHv(),
-                f * tough + r * rest.toughness(), f * k.density + r * rest.density(), rest.colour(), rest.phases(), rest.parts(), rest.flaws());
+                f * tough + r * rest.toughness(), f * k.density + r * rest.density(), rest.colour(), rest.phases(), rest.parts(), flaws);
     }
 
     /** Solidus and liquidus (C) with the made-up metal counted in; {@code rest} is the real metal's range. */
@@ -113,7 +149,8 @@ public final class Fantasy {
         Kind k = kind(composition);
         if (k == null) return rest;
         double f = share(composition);
-        if (f >= 0.9999 || Double.isNaN(rest[0])) return new double[]{k.solidus, k.liquidus};
+        double lower = Double.isNaN(k.critical) ? 0 : CARBON_MELTS * Math.min(4, 100 * composition.getOrDefault("c", 0.0));
+        if (f >= 0.9999 || Double.isNaN(rest[0])) return new double[]{k.solidus - lower, k.liquidus - lower};
         return new double[]{Math.round(f * k.solidus + (1 - f) * rest[0]), Math.round(f * k.liquidus + (1 - f) * rest[1])};
     }
 }

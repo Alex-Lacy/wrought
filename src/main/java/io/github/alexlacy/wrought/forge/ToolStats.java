@@ -232,7 +232,7 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         // netherite scrap in the metal, fire and lava; any netherite scrap at all, fire
         double scrap = Additives.share(metal, Additives.Additive.NETHERITE_SCRAP);
         if (Inlays.count(stack, Inlays.Inlay.OBSIDIAN) > 0) stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(damage.getOrThrow(FIRE_AND_EXPLOSIONS)));
-        else if (wood.equals("crimson") || wood.equals("warped") || scrap >= Additives.LAVAPROOF || metal.share(Fantasy.HIHIIROKANE) >= Fantasy.WARM) stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(damage.getOrThrow(DamageTypeTags.IS_FIRE)));
+        else if (wood.equals("crimson") || wood.equals("warped") || scrap >= Additives.LAVAPROOF || metal.share(Fantasy.HIHIIROKANE) + metal.share(Fantasy.NETHERITE) >= Fantasy.WARM) stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(damage.getOrThrow(DamageTypeTags.IS_FIRE)));
         else if (scrap > 0) stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(damage.getOrThrow(FIRE_NOT_LAVA)));
         else stack.remove(DataComponents.DAMAGE_RESISTANT);
     }

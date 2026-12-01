@@ -1387,13 +1387,34 @@ public final class ForgeGameTests {
         hold(helper, pot, 1300, 2);
         check(helper, pot.poolState() == MeltBlockEntity.PoolState.MOLTEN && pot.solidNuggets() == 0, "hotter, it all melts");
 
-        // heat treatment: steel-like, with no cracking
-        Metal mithril = Metal.pure(Fantasy.MITHRIL), hihii = Metal.pure(Fantasy.HIHIIROKANE);
-        check(helper, mithril.shortName().equals("mithril") && Thermal.hardensAbove(mithril) == 700 && Thermal.hardensAbove(hihii) == 1000, "critical temperatures");
+        // heat treatment: steel-like, and like steel it is the carbon that hardens
+        Metal soft = Metal.pure(Fantasy.MITHRIL), softHihii = Metal.pure(Fantasy.HIHIIROKANE);
+        Metal mithril = Metal.cast(java.util.Map.of(Fantasy.MITHRIL, 0.992, "c", 0.008), 0), hihii = Metal.cast(java.util.Map.of(Fantasy.HIHIIROKANE, 0.992, "c", 0.008), 0);
+        Metal nether = Metal.cast(java.util.Map.of(Fantasy.NETHERITE, 0.992, "c", 0.008), 0);
+        check(helper, soft.shortName().equals("mithril") && Double.isNaN(Thermal.hardensAbove(soft)) && !Thermal.quench(soft, 800, "water", 0.15f, 1, 0, 1).hardened()
+                && !Thermal.quench(softHihii, 1100, "water", 0.15f, 1, 0, 1).hardened(), "with no carbon nothing hardens: " + Thermal.quench(soft, 800, "water", 0.15f, 1, 0, 1).message());
+        check(helper, Thermal.hardensAbove(mithril) == 700 && Thermal.hardensAbove(hihii) == 1000 && Thermal.hardensAbove(nether) == 850, "critical temperatures");
+        check(helper, mithril.properties().hvAnnealed() > soft.properties().hvAnnealed() * 1.15 && Math.abs(mithril.properties().density() - 4.2) < 0.01 && mithril.flaw().isEmpty()
+                && mithril.meltingRange()[1] < soft.meltingRange()[1] - 40, "carbon hardens it a little as cast and lowers its melting point: " + mithril.describe());
         check(helper, !Thermal.quench(mithril, 600, "water", 0.15f, 1, 0, 1).hardened(), "too cool: no hardening");
-        var q = Thermal.quench(mithril, 800, "water", 0.15f, 1, 0, 1);
-        check(helper, q.hardened() && q.metal().flaw().isEmpty() && q.metal().edgeHv() == 900 && q.metal().toughness() < 0.4, "quenched hard and brittle, never cracked: " + q.message());
+        var q = Thermal.quench(mithril, 800, "water", 0.15f, 1, 1, 1);
+        check(helper, q.hardened() && q.metal().flaw().isEmpty() && q.metal().edgeHv() == 900 && q.metal().toughness() < 0.4, "quenched hard and brittle: " + q.message());
+        Metal mild = Metal.cast(java.util.Map.of(Fantasy.MITHRIL, 0.996, "c", 0.004), 0);
+        double mildHv = Thermal.quench(mild, 800, "water", 0.15f, 1, 1, 1).metal().edgeHv();
+        check(helper, mildHv > mild.edgeHv() + 100 && mildHv < 800, "half the carbon, half the response: " + mildHv);
+        Metal high = Metal.cast(java.util.Map.of(Fantasy.MITHRIL, 0.985, "c", 0.015), 0), castMetal = Metal.cast(java.util.Map.of(Fantasy.MITHRIL, 0.97, "c", 0.03), 0);
+        check(helper, Thermal.crackRisk(high, "water", 0.15f) > Thermal.crackRisk(mithril, "water", 0.15f) && Thermal.crackRisk(high, "water", 0.15f) > Thermal.crackRisk(high, "oil", 0.15f)
+                && Thermal.quench(high, 800, "water", 0.15f, 1, 0, 1).metal().flaw().equals(Metal.CRACKED), "high carbon cracks in a hard quench, less in oil");
+        check(helper, high.toughness() < mithril.toughness() && castMetal.toughness() < 0.3 && Thermal.quench(castMetal, 800, "water", 0.15f, 1, 0, 1).metal().flaw().equals(Metal.CRACKED),
+                "past the cast limit it is brittle and a quench only cracks it: " + castMetal.toughness());
         check(helper, Thermal.quench(mithril, 800, "water", 0.15f, 1, 1, 0).metal().flaw().equals(Metal.WARPED), "it can still warp");
+        check(helper, Thermal.soak(mithril, 1000, 600).carbonPct() < 0.8, "held hot in air it loses carbon like steel");
+        var egged = Fantasy.transmute(java.util.Map.of("fe", 0.99, "c", 0.01));
+        check(helper, egged.get("c") == 0.01 && egged.get(Fantasy.MITHRIL) == 0.99, "the egg leaves the carbon in the metal: " + egged);
+        var block = MetalSources.of(new ItemStack(Items.NETHERITE_INGOT)).get();
+        check(helper, block.nuggets() == 9 && block.metal().main().equals(Fantasy.NETHERITE), "a netherite ingot is nine nuggets of netherite");
+        ToolStats ns = ToolStats.of(Thermal.soak(Thermal.quench(nether, 950, "oil", 0.15f, 1, 1, 1).metal(), 350, 10), "oak");
+        check(helper, ns.level() == ToolStats.Level.NETHERITE, "netherite steel, hardened and tempered, mines as netherite: " + ns);
         Metal tempered = Thermal.soak(q.metal(), 400, 10);
         check(helper, tempered.temperC() == 400 && tempered.toughness() > 0.95 && tempered.edgeHv() > 700 && tempered.edgeHv() < 900, "tempered: tough again, still hard: " + tempered.edgeHv());
         check(helper, !Thermal.soak(tempered, 750, 5).isQuenched(), "past critical the quench is gone");
@@ -1534,6 +1555,22 @@ public final class ForgeGameTests {
         check(helper, mould.molten() && Frost.climate(level, at) == io.github.alexlacy.wrought.spike.Antarcticite.Climate.WARM, "in warm air the mould stays liquid");
         check(helper, Frost.inMould(level, at, 20) == Frost.WARM_AIR, "held just above its melting point");
         level.setBlock(at, Blocks.AIR.defaultBlockState(), 3);
+
+        // found in the world: clusters stand on ice and snow, and melt where it is warm (as it is here)
+        BlockPos bed = helper.absolutePos(new BlockPos(0, 1, 0));
+        level.setBlock(bed, Blocks.PACKED_ICE.defaultBlockState(), 3);
+        check(helper, AntarcticiteFeature.plant(level, bed.above().mutable()) && level.getBlockState(bed.above()).is(Forge.ANTARCTICITE_CRYSTAL.get()), "a cluster stands on packed ice");
+        level.setBlock(bed.east(), Blocks.STONE.defaultBlockState(), 3);
+        check(helper, !AntarcticiteFeature.plant(level, bed.east().above().mutable()), "not on stone");
+        var cluster = level.getBlockState(bed.above());
+        var loot = net.minecraft.world.level.block.Block.getDrops(cluster, level, bed.above(), null);
+        check(helper, loot.size() == 1 && loot.getFirst().is(Forge.ANTARCTICITE.get()), "broken, it gives a crystal: " + loot);
+        cluster.randomTick(level, bed.above(), level.getRandom());
+        check(helper, level.getBlockState(bed.above()).isAir(), "in warm air it melts away");
+        AntarcticiteFeature.plant(level, bed.above().mutable());
+        level.setBlock(bed, Blocks.AIR.defaultBlockState(), 3);
+        check(helper, level.getBlockState(bed.above()).isAir(), "and it goes with the ice under it");
+        level.setBlock(bed.east(), Blocks.AIR.defaultBlockState(), 3);
 
         ItemStack blade = new ItemStack(Forge.TOOLS.get(ToolType.SWORD).get());
         Forge.finishTool(blade, ToolType.SWORD, ice, "spruce", registries);

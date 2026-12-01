@@ -371,6 +371,12 @@ def setting_bench(lang):
             "type": "minecraft:model", "model": "wrought:item/star", "tints": [{"type": "minecraft:constant", "value": rgb - (1 << 24)}]}})
         lang["item.wrought.%s_star" % star] = cap(star)
     lang["block.wrought.tallow_cauldron"] = "Cauldron of tallow"
+    lang["block.wrought.antarcticite_crystal"] = "Antarcticite crystals"
+    write(os.path.join(ASSETS, "models/block/antarcticite_crystal.json"), {"parent": "minecraft:block/cross", "render_type": "minecraft:cutout",
+                                                                         "textures": {"cross": "wrought:item/antarcticite"}})
+    write(os.path.join(ASSETS, "blockstates/antarcticite_crystal.json"), {"variants": {"": {"model": "wrought:block/antarcticite_crystal"}}})
+    write(os.path.join(DATA, "loot_table/blocks/antarcticite_crystal.json"), {"type": "minecraft:block", "pools": [
+        {"rolls": 1, "entries": [{"type": "minecraft:item", "name": "wrought:antarcticite"}]}]})
     lang["key.wrought.tool_ability"] = "Tool ability"
     lang["key.category.wrought.wrought"] = "Wrought"
     item_model("glow_gem", "minecraft:item/generated", "wrought:item/glow_gem")

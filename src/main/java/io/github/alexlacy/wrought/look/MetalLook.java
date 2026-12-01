@@ -86,6 +86,7 @@ public final class MetalLook {
         // Fantasy metals, tuned like the others.
         element("hihiirokane", 0xD8402E, 3.0);
         element("mithril", 0xC9E4F2, 1.5);
+        element("netherite", 0x4D494D, 1.5);
         element("antarcticite", 0xA9DEF3, 2.0);
     }
 

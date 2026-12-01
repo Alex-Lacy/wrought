@@ -53,6 +53,13 @@ public final class Spikes {
         FEATURE_TYPES.register(modBus);
         SpikeGameTests.register(modBus);
         gameBus.addListener(SpikeCommands::register);
+        // WROUGHT_INSPECT="wrought antarcticite 6": a dedicated server runs that command once it is up and stops (worldgen checks from a script)
+        gameBus.addListener((net.neoforged.neoforge.event.server.ServerStartedEvent e) -> {
+            String command = System.getenv("WROUGHT_INSPECT");
+            if (command == null || command.isBlank() || !e.getServer().isDedicatedServer()) return;
+            for (String c : command.split(";")) e.getServer().getCommands().performPrefixedCommand(e.getServer().createCommandSourceStack(), c.trim());
+            e.getServer().halt(false);
+        });
         Antarcticite.register(gameBus);
     }
 }

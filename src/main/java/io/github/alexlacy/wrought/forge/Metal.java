@@ -161,7 +161,7 @@ public record Metal(Map<String, Double> composition, MetalLook.Finish finish, fl
     static final Map<String, String> NAMES = Map.ofEntries(Map.entry("fe", "iron"), Map.entry("c", "carbon"), Map.entry("cu", "copper"),
             Map.entry("au", "gold"), Map.entry("ag", "silver"), Map.entry("as", "arsenic"), Map.entry("p", "phosphorus"), Map.entry("v", "vanadium"),
             Map.entry("sn", "tin"), Map.entry("ni", "nickel"), Map.entry("ti", "titanium"), Map.entry("s", "sulfur"), Map.entry("mn", "manganese"),
-            Map.entry("si", "silicon"), Map.entry("cr", "chromium"), Map.entry("co", "cobalt"), Map.entry("hihiirokane", "hihiirokane"), Map.entry("mithril", "mithril"), Map.entry("antarcticite", "antarcticite"));
+            Map.entry("si", "silicon"), Map.entry("cr", "chromium"), Map.entry("co", "cobalt"), Map.entry("hihiirokane", "hihiirokane"), Map.entry("mithril", "mithril"), Map.entry("netherite", "netherite"), Map.entry("antarcticite", "antarcticite"));
 
     public static String elementName(String el) {
         Additives.Additive additive = Additives.byKey(el);

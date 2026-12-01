@@ -25,7 +25,8 @@ public final class SpikeCommands {
     static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("wrought")
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                .then(Commands.literal("floor").then(Commands.argument("radius", IntegerArgumentType.integer(0, 8)).executes(SpikeCommands::floor))));
+                .then(Commands.literal("floor").then(Commands.argument("radius", IntegerArgumentType.integer(0, 8)).executes(SpikeCommands::floor)))
+                .then(Commands.literal("antarcticite").then(Commands.argument("radius", IntegerArgumentType.integer(0, 8)).executes(SpikeCommands::antarcticite))));
     }
 
     /** Counts every block below the bedrock floor (blocks under the lowest bedrock of each column) in the chunks around. */
@@ -69,6 +70,37 @@ public final class SpikeCommands {
         }
         String line = String.format("[wrought] floor: world min y %d, %d columns, bedrock floor bottom y %d..%d, below/at floor: %s",
                 level.getMinY(), columns, lowestFloor, highestFloor, below);
+        Wrought.LOGGER.info(line);
+        c.getSource().sendSuccess(() -> Component.literal(line), false);
+        return 1;
+    }
+
+    /** Finds the nearest biome that grows antarcticite and counts the crystal clusters in the chunks around that spot. */
+    private static int antarcticite(CommandContext<CommandSourceStack> c) {
+        ServerLevel level = c.getSource().getLevel();
+        int r = IntegerArgumentType.getInteger(c, "radius");
+        var found = level.findClosestBiome3d(b -> b.is(io.github.alexlacy.wrought.forge.AntarcticiteFeature.BIOMES), BlockPos.containing(c.getSource().getPosition()), 6400, 32, 64);
+        if (found == null) {
+            c.getSource().sendSuccess(() -> Component.literal("[wrought] antarcticite: no such biome within 6400 blocks"), false);
+            return 0;
+        }
+        BlockPos centre = found.getFirst();
+        Map<String, Integer> onWhat = new TreeMap<>();
+        int chunks = 0, clusters = 0;
+        for (int cx = (centre.getX() >> 4) - r; cx <= (centre.getX() >> 4) + r; cx++) {
+            for (int cz = (centre.getZ() >> 4) - r; cz <= (centre.getZ() >> 4) + r; cz++) {
+                ChunkAccess chunk = level.getChunk(cx, cz);
+                chunks++;
+                BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+                for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = 40; y < 260; y++) {
+                    if (!chunk.getBlockState(at.set(cx * 16 + x, y, cz * 16 + z)).is(io.github.alexlacy.wrought.forge.Forge.ANTARCTICITE_CRYSTAL.get())) continue;
+                    clusters++;
+                    onWhat.merge(BuiltInRegistries.BLOCK.getKey(chunk.getBlockState(at.below()).getBlock()).toString(), 1, Integer::sum);
+                }
+            }
+        }
+        String line = String.format("[wrought] antarcticite: %s at %s, %d chunks, %d clusters, standing on %s",
+                found.getSecond().unwrapKey().map(k -> k.identifier().toString()).orElse("?"), centre.toShortString(), chunks, clusters, onWhat);
         Wrought.LOGGER.info(line);
         c.getSource().sendSuccess(() -> Component.literal(line), false);
         return 1;

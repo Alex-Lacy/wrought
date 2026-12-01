@@ -30,7 +30,7 @@ public final class Thermal {
     public static double hardensAbove(Metal m) {
         Steel.Critical c = steel(m);
         double carbon = m.carbonPct();
-        if (c == null) return Fantasy.share(m.composition()) >= 0.05 ? Fantasy.critical(m.composition()) : Double.NaN; // NaN too for antarcticite
+        if (c == null) return Fantasy.share(m.composition()) >= 0.05 && Fantasy.response(carbon) > 0 ? Fantasy.critical(m.composition()) : Double.NaN; // NaN too for antarcticite
         if (carbon < 0.05 || carbon > c.Cmax()) return Double.NaN;
         return carbon <= c.Ce() ? c.A3() : c.A1() + 20;
     }
@@ -53,7 +53,7 @@ public final class Thermal {
             if (out.work() < 0.02f) out = out.withWork(0);
         }
         // carbon burns out of hot steel's surface: slowly at forging heat, quickly near white heat
-        if (c != null && celsius > 900 && m.share("c") > 0) {
+        if ((c != null || Fantasy.ferrous(m.composition()) > 0.5) && celsius > 900 && m.share("c") > 0) {
             double lostPct = 0.0004 * (celsius - 900) / 100 * seconds;
             out = out.withComposition(withCarbon(out.composition(), Math.max(0, out.carbonPct() - lostPct)));
         }
@@ -83,11 +83,18 @@ public final class Thermal {
         Steel.Critical c = steel(m);
         double severity = Math.sqrt(io.github.alexlacy.wrought.metal.AlloyData.INSTANCE.quenchH.getOrDefault(medium, 1.0));
         if (c == null && celsius >= 200 && Fantasy.share(m.composition()) >= 0.05 && !Double.isNaN(Fantasy.critical(m.composition()))) {
-            // mithril and hihiirokane harden like steel but take the shock well: they never crack, and seldom warp
-            double crit = Fantasy.critical(m.composition());
+            // netherite, mithril and hihiirokane follow steel: carbon decides whether and how far they harden, and what the shock does
+            double carbon = m.carbonPct(), crit = Fantasy.critical(m.composition());
+            if (carbon > Fantasy.CAST) {
+                double p = clamp(0.7 * severity * (celsius - 200) / 600, 0, 1);
+                return crackRoll < p ? new Quench(m.withFlaw(Metal.CRACKED), "It cracks: with this much carbon it is cast metal, and can't take a quench", false)
+                        : new Quench(m, "Too much carbon: it gains nothing from a quench", false);
+            }
+            if (carbon < Fantasy.MIN_CARBON) return new Quench(m, "Too little carbon to harden", false);
             if (celsius < crit) return m.isQuenched() ? new Quench(m, "", false) : new Quench(m, String.format(Locale.ROOT, "Not hot enough to harden: quenched from %.0f C, it needs %.0f C", celsius, crit), false);
             Metal q = m.quenched(medium, section).withWork(0);
             double hv = q.properties().edgeHv();
+            if (crackRoll < fantasyCrack(carbon, severity, section)) return new Quench(q.withFlaw(Metal.CRACKED), String.format(Locale.ROOT, "A sharp tink: it hardened to %.0f HV but cracked. Only remelting saves the metal", hv), true);
             if (warpRoll < Math.min(0.9, 0.1 * severity * warpiness)) return new Quench(q.withFlaw(Metal.WARPED), String.format(Locale.ROOT, "Hardened to %.0f HV, but it warped. Heat it past critical and hammer it true, then quench again", hv), true);
             return new Quench(q, String.format(Locale.ROOT, "Hardened to %.0f HV: glass-hard and brittle until tempered", hv), true);
         }
@@ -116,10 +123,17 @@ public final class Thermal {
         return new Quench(q, String.format(Locale.ROOT, "Hardened to %.0f HV: glass-hard and brittle until tempered", hv), true);
     }
 
+    /** The advanced metals forgive more than steel: no crack risk up to 0.6% carbon, rising above it. */
+    static double fantasyCrack(double carbon, double severity, float section) {
+        return Math.min(0.9, 0.5 * clamp((carbon - 0.6) / 1.5, 0, 1) * severity * Math.sqrt(section / Metal.SECTION));
+    }
+
     /** Chance (0 to 1) that a quench cracks this piece, for the tooltip's warning. */
     public static double crackRisk(Metal m, String medium, float section) {
         Steel.Critical c = steel(m);
         double crit = hardensAbove(m);
+        if (c == null && !Double.isNaN(crit))
+            return fantasyCrack(m.carbonPct(), Math.sqrt(io.github.alexlacy.wrought.metal.AlloyData.INSTANCE.quenchH.getOrDefault(medium, 1.0)), section);
         if (c == null || Double.isNaN(crit)) return 0;
         Map<String, Double> wt = Alloy.normalise(m.composition());
         double ms = 539 - 423 * m.carbonPct() - 30.4 * wt.getOrDefault("MN", 0.0) - 17.7 * wt.getOrDefault("NI", 0.0) - 12.1 * wt.getOrDefault("CR", 0.0);
