@@ -366,6 +366,83 @@ MOULDS = {"ingot": INGOT, "pickaxe": PICKAXE, "axe": AXE, "shovel": SHOVEL, "hoe
           "sword": SWORD, "katana": KATANA, "dagger": DAGGER}
 
 
+# ----- coloured sprites (not tinted) -----
+
+PIECE = grid("""
+0 |................|
+1 |................|
+2 |................|
+3 |................|
+4 |................|
+5 |......KKKK......|
+6 |....KK3221K.....|
+7 |...K322211K.....|
+8 |...K2211211KK...|
+9 |...K21122111K...|
+10|....K1111121K...|
+11|.....KK1111K....|
+12|.......KKKK.....|
+13|................|
+14|................|
+15|................|
+""")
+CHARCOAL = {"K": 0x15120F, "1": 0x2A2520, "2": 0x443C34, "3": 0x6A5F53}
+COAL = {"K": 0x0B0B0F, "1": 0x1B1B21, "2": 0x2F2F3A, "3": 0x585870}
+
+# The hearth: overlays drawn over a brick cube. The mouth in its front and the bed of coals on top, unlit and lit.
+MOUTH = grid("""
+0 |................|
+1 |................|
+2 |................|
+3 |................|
+4 |................|
+5 |.....KKKKKK.....|
+6 |....K111111K....|
+7 |...K11111111K...|
+8 |...K11111111K...|
+9 |...K11122111K...|
+10|...K11222211K...|
+11|...K12233221K...|
+12|...K22333322K...|
+13|...KKKKKKKKKK...|
+14|................|
+15|................|
+""")
+BED = grid("""
+0 |................|
+1 |................|
+2 |..KKKKKKKKKKKK..|
+3 |..K1211231121K..|
+4 |..K2113112211K..|
+5 |..K1231121132K..|
+6 |..K1112311211K..|
+7 |..K3211123112K..|
+8 |..K1121211321K..|
+9 |..K2311132111K..|
+10|..K1123112123K..|
+11|..K1211321112K..|
+12|..K3112111231K..|
+13|..KKKKKKKKKKKK..|
+14|................|
+15|................|
+""")
+HEARTH_COLD = {"K": 0x241C1A, "1": 0x18151A, "2": 0x221E22, "3": 0x2E292C}
+HEARTH_LIT = {"K": 0x3A1A10, "1": 0x8A2A0E, "2": 0xE0661A, "3": 0xFFC24A}
+
+
+def png_rgb(path, rows, palette):
+    raw = b""
+    for r in rows:
+        raw += b"\x00"
+        for c in r:
+            if c in palette:
+                v = palette[c]
+                raw += struct.pack(">BBBB", v >> 16 & 255, v >> 8 & 255, v & 255, 255)
+            else:
+                raw += b"\x00\x00\x00\x00"
+    write_png(path, 16, 16, raw)
+
+
 # ----- PNG writing -----
 
 def png(path, rows, keep):
@@ -405,6 +482,11 @@ def write_all():
     png(os.path.join(item, "smithing_hammer_head.png"), HAMMER, METAL)
     png(os.path.join(item, "smithing_hammer_handle.png"), HAMMER, WOOD)
     block = os.path.join(TEX, "block")
+    png_rgb(os.path.join(item, "charcoal_piece.png"), PIECE, CHARCOAL)
+    png_rgb(os.path.join(item, "coal_piece.png"), PIECE, COAL)
+    for name, rows in (("mouth", MOUTH), ("bed", BED)):
+        png_rgb(os.path.join(block, "hearth_%s.png" % name), rows, HEARTH_COLD)
+        png_rgb(os.path.join(block, "hearth_%s_lit.png" % name), rows, HEARTH_LIT)
     png(os.path.join(block, "molten.png"), MOLTEN, METAL)
     png(os.path.join(block, "solid_metal.png"), SOLID, METAL)
     for name, rows in MOULDS.items():

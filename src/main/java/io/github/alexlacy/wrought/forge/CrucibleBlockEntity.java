@@ -58,6 +58,16 @@ public class CrucibleBlockEntity extends BlockEntity {
     /** Molten (or frozen) pool: element to amount in nuggets. */
     final Map<String, Double> pool = new LinkedHashMap<>();
     int dross;
+    /** Charcoal or coal floating on the charge, not yet dissolved (nuggets of carbon), and the sulfur it carries. */
+    double carbon, carbonSulfur;
+    public static final double MAX_CARBON = 9;
+    /** Air blown across the melt by a bellows aimed at the crucible (0 to 1, dying down in a few seconds): it burns carbon out fast. */
+    double air;
+
+    /** One stroke of a bellows aimed at the crucible. */
+    public void blow() {
+        air = Math.min(1, air + 0.3);
+    }
     double temperature = Heat.AIR;
     float poolInclusions;
     private double[] range;
@@ -108,8 +118,14 @@ public class CrucibleBlockEntity extends BlockEntity {
 
     /** Adds one item's worth if it is metal and fits. */
     public boolean accept(MetalSources.Charge c) {
-        if (metalNuggets() + c.nuggets() > CAPACITY) return false;
-        pieces.add(new Piece(c.metal(), c.nuggets()));
+        // the pot's volume is shared by metal and the dross floating on it
+        if (metalNuggets() + dross + c.nuggets() + c.dross() > CAPACITY) return false;
+        if (c.carbon() > 0) {
+            if (carbon + c.carbon() > MAX_CARBON + 1e-6) return false;
+            carbon += c.carbon();
+            carbonSulfur += c.sulfur();
+        }
+        if (c.nuggets() > 0) pieces.add(new Piece(c.metal(), c.nuggets()));
         dross = Math.min(MAX_DROSS, dross + c.dross());
         changed();
         return true;
@@ -148,6 +164,11 @@ public class CrucibleBlockEntity extends BlockEntity {
     // ----- heat -----
 
     /** The temperature the heat source under the crucible drives it towards (C). */
+    public static double sourceTemperature(Level level, BlockPos below) {
+        if (level.getBlockEntity(below) instanceof HearthBlockEntity h) return h.temperature();
+        return sourceTemperature(level.getBlockState(below));
+    }
+
     public static double sourceTemperature(BlockState below) {
         if (below.is(Blocks.LAVA)) return 1120;
         if (below.is(Blocks.SOUL_FIRE)) return 850;
@@ -160,7 +181,7 @@ public class CrucibleBlockEntity extends BlockEntity {
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, CrucibleBlockEntity be) {
         if (++be.tick % 5 != 0) return;
-        double target = sourceTemperature(level.getBlockState(pos.below()));
+        double target = sourceTemperature(level, pos.below());
         double tau = (target > be.temperature ? 15 : 25) * 20 / 5.0; // in 5-tick steps
         be.temperature = target + (be.temperature - target) * Math.exp(-1 / tau);
         // melt what is hot enough
@@ -175,6 +196,7 @@ public class CrucibleBlockEntity extends BlockEntity {
             }
         }
         if (be.tick % 10 == 0) be.absorbTossed((ServerLevel) level);
+        if (be.tick % 20 == 0) be.chemistry(level, pos);
         if (be.poolState() == PoolState.MOLTEN && level.getRandom().nextInt(8) == 0) {
             ((ServerLevel) level).sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 1, 0.15, 0, 0.15, 0);
         }
@@ -183,6 +205,112 @@ public class CrucibleBlockEntity extends BlockEntity {
             be.dirty = false;
             be.setChanged();
             level.sendBlockUpdated(pos, state, level.getBlockState(pos), 2);
+        }
+    }
+
+    private double poolShare(String el) {
+        double t = 0;
+        for (double v : pool.values()) t += v;
+        return t <= 0 ? 0 : pool.getOrDefault(el, 0.0) / t;
+    }
+
+    /** Sets one element's share of the pool, keeping the pool's size (carbon sits between the iron atoms; sulfur is a trace). */
+    private void setPoolShare(String el, double share) {
+        double total = 0;
+        for (double v : pool.values()) total += v;
+        double rest = total - pool.getOrDefault(el, 0.0);
+        if (total <= 0 || rest <= 0) return;
+        double k = total * (1 - share) / rest;
+        pool.replaceAll((e, v) -> e.equals(el) ? 0 : v * k);
+        if (share > 0) pool.put(el, total * share);
+        else pool.remove(el);
+        range = null;
+    }
+
+    /**
+     * Once a second: what the charge does chemically.
+     * <ul>
+     *   <li>Floating carbon dissolves into molten iron (up to saturation, which rises with heat) and, more slowly,
+     *       soaks into solid iron above about 900 C, lowering its melting point: this is how iron is melted at all
+     *       below 1,538 C. In a melt with no iron it doesn't dissolve and slowly burns away.</li>
+     *   <li>A solid piece dissolves into the molten pool when the mix of the two would be liquid.</li>
+     *   <li>Carbon burns out of molten iron: slowly on its own, quickly when a bellows blows across it. Sulfur and other
+     *       traces stay: a crucible has no fume draft or slag tap to carry them off.</li>
+     * </ul>
+     */
+    void chemistry(Level level, BlockPos pos) {
+        double blast = air;
+        air *= Math.exp(-1 / 4.0);
+        if (air < 0.01) air = 0;
+        PoolState state = poolState();
+        boolean liquid = state == PoolState.MOLTEN || state == PoolState.MUSHY;
+        double poolN = poolNuggets();
+        boolean ironPool = liquid && poolShare("fe") > 0.5;
+        if (carbon > 1e-6) {
+            double sulfurPerCarbon = carbonSulfur / carbon;
+            double taken = 0;
+            if (ironPool) {
+                double sat = 1.3 + 0.00257 * temperature; // carbon saturation of liquid iron, wt%
+                double now = 100 * poolShare("c");
+                double add = Math.min(Math.min(0.3, sat - now), 100 * carbon / poolN);
+                if (add > 1e-4) {
+                    setPoolShare("c", (now + add) / 100);
+                    taken = add / 100 * poolN;
+                }
+            } else if (temperature > 900 && pieces.stream().anyMatch(p -> p.metal().share("fe") > 0.5)) {
+                double rate = 0.1 * (temperature - 900) / 500; // wt% per second into solid iron
+                for (int i = 0; i < pieces.size() && carbon - taken > 1e-6; i++) {
+                    Piece p = pieces.get(i);
+                    if (p.metal().share("fe") <= 0.5) continue;
+                    double now = p.metal().carbonPct();
+                    double add = Math.min(Math.min(rate, 4.3 - now), 100 * (carbon - taken) / p.nuggets());
+                    if (add <= 0) continue;
+                    double next = now + add;
+                    pieces.set(i, new Piece(p.metal().withComposition(Thermal.withCarbon(p.metal().composition(), next)), p.nuggets()));
+                    taken += add / 100 * p.nuggets();
+                }
+            } else if (temperature > 500) {
+                taken = Math.min(carbon, 0.01); // nothing to dissolve into: it just burns, sulfur and all
+                carbonSulfur = Math.max(0, carbonSulfur - taken * sulfurPerCarbon);
+            }
+            if (taken > 0) {
+                carbon = Math.max(0, carbon - taken);
+                if (carbon < 1e-4) carbon = 0;
+                changed();
+            }
+        }
+        // the sulfur the fuel brought goes into molten iron (traces too fine to follow while the iron is still solid)
+        if (ironPool && carbonSulfur > 0) {
+            double move = carbon <= 0 ? carbonSulfur : Math.min(carbonSulfur, 0.01);
+            setPoolShare("s", poolShare("s") + move / poolN);
+            carbonSulfur -= move;
+            changed();
+        } else if (carbon <= 0 && carbonSulfur > 0 && pieces.stream().noneMatch(p -> p.metal().share("fe") > 0.5)) carbonSulfur = 0;
+        if (state == PoolState.MOLTEN && !pieces.isEmpty()) {
+            Piece p = pieces.getFirst();
+            Map<String, Double> mix = new LinkedHashMap<>(pool);
+            for (var e : p.metal().composition().entrySet()) mix.merge(e.getKey(), e.getValue() * p.nuggets(), Double::sum);
+            double liquidus = io.github.alexlacy.wrought.metal.Alloy.meltingRange(Metal.quantise(mix))[1];
+            if (!Double.isNaN(liquidus) && temperature >= liquidus) {
+                pieces.removeFirst();
+                meltIn(p);
+                changed();
+                level.playSound(null, pos, SoundEvents.LAVA_POP, SoundSource.BLOCKS, 0.6f, 0.7f + level.getRandom().nextFloat() * 0.2f);
+            }
+        }
+        if (ironPool && state == PoolState.MOLTEN) {
+            double c = 100 * poolShare("c");
+            // wt% carbon per second: a slow loss to the air, a fast one with air blown across it (floating fuel shields it,
+            // unless the air is blowing). Burning carbon gives off heat, which is what keeps a blown melt liquid as its
+            // melting point climbs.
+            double burn = Math.min(c, blast > 0.05 ? 0.004 + 0.05 * blast : carbon > 1e-6 ? 0 : 0.004);
+            if (burn > 0) {
+                setPoolShare("c", (c - burn) / 100);
+                if (blast > 0.05) temperature += 120 * burn;
+                changed();
+                if (blast > 0.3 && level instanceof ServerLevel sl)
+                    sl.sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5, pos.getY() + 0.85, pos.getZ() + 0.5, 2, 0.15, 0, 0.15, 0);
+            }
         }
     }
 
@@ -236,6 +364,7 @@ public class CrucibleBlockEntity extends BlockEntity {
             }).append(": ").append(m.describe());
         }
         if (!pieces.isEmpty()) sb.append(String.format(Locale.ROOT, ". %d piece%s not melted yet", pieces.size(), pieces.size() == 1 ? "" : "s"));
+        if (carbon > 0.005) sb.append(String.format(Locale.ROOT, ". Fuel floating on it: %.1f (carbon it hasn't taken up yet)", carbon));
         if (dross > 0) sb.append(String.format(Locale.ROOT, ". Dross crust: %d (skim with a shovel)", dross));
         return Component.literal(sb.toString());
     }
@@ -276,6 +405,8 @@ public class CrucibleBlockEntity extends BlockEntity {
         pool.clear();
         pool.putAll(in.read("pool", Codec.unboundedMap(Codec.STRING, Codec.DOUBLE)).orElse(Map.of()));
         dross = in.getIntOr("dross", 0);
+        carbon = in.read("carbon", Codec.DOUBLE).orElse(0.0);
+        carbonSulfur = in.read("carbon_sulfur", Codec.DOUBLE).orElse(0.0);
         temperature = in.read("temperature", Codec.DOUBLE).orElse(Heat.AIR);
         poolInclusions = in.read("inclusions", Codec.FLOAT).orElse(0f);
         clientColour = in.getIntOr("colour", 0x808080);
@@ -288,6 +419,8 @@ public class CrucibleBlockEntity extends BlockEntity {
         out.store("pieces", Codec.list(Piece.CODEC), List.copyOf(pieces));
         out.store("pool", Codec.unboundedMap(Codec.STRING, Codec.DOUBLE), Map.copyOf(pool));
         out.putInt("dross", dross);
+        out.store("carbon", Codec.DOUBLE, carbon);
+        out.store("carbon_sulfur", Codec.DOUBLE, carbonSulfur);
         out.store("temperature", Codec.DOUBLE, temperature);
         out.store("inclusions", Codec.FLOAT, poolInclusions);
         out.putInt("colour", pool.isEmpty() ? 0x808080 : poolMetal().colour());

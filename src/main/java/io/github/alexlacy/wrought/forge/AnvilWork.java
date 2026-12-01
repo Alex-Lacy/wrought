@@ -122,7 +122,8 @@ public final class AnvilWork {
         long now = level.getGameTime();
         Heat h = piece.get(Forge.HEAT.get());
         double t = h == null ? Heat.AIR : h.at(now);
-        Result r = blow(m, t, ingotsIn(piece));
+        Result r = blow(m, t, ingotsIn(piece), level.getRandom().nextDouble());
+        if (r.cracked()) level.playSound(null, pos, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 0.5f, 1.7f);
         piece.set(Forge.METAL.get(), r.metal());
         slot(d).set(piece);
         hammer.hurtAndBreak(1, player, InteractionHand.MAIN_HAND.asEquipmentSlot());
@@ -146,7 +147,15 @@ public final class AnvilWork {
     }
 
     /** What one blow does. */
-    record Result(Metal metal, String message) {}
+    record Result(Metal metal, String message, boolean cracked) {
+        Result(Metal metal, String message) {
+            this(metal, message, false);
+        }
+    }
+
+    static Result blow(Metal m, double t, int ingots) {
+        return blow(m, t, ingots, 1);
+    }
 
     /**
      * One hammer blow on a piece at temperature t (C). Minecraft-free, so it can be checked directly. Nothing is
@@ -157,10 +166,15 @@ public final class AnvilWork {
      *   <li>warm (0.3 to 0.5): the metal recovers as it is struck, so a blow hardens less and less;</li>
      *   <li>hot (from 0.35 up): existing cold work anneals away, all of it by 0.5;</li>
      *   <li>hot (from 0.4 up): the blow consolidates the casting, closing porosity and breaking up inclusions.</li>
+     *   <li>brittle metal (cast iron, glass-hard untempered steel) may crack when struck cold; metal with a hot-short
+     *       flaw (sulfur or copper in steel) may crack when struck hot;</li>
+     *   <li>a hot blow trues a warped piece.</li>
      * </ul>
      * So hot forging first and cold hammering last gives the best piece; hammering only hot wastes the hardening.
+     * {@code roll} is uniform 0 to 1 (1 = never cracks, for checking the rest).
      */
-    static Result blow(Metal m, double t, int ingots) {
+    static Result blow(Metal m, double t, int ingots, double roll) {
+        if (m.flaw().equals(Metal.CRACKED)) return new Result(m, "It is cracked through: hammering won't mend it, only remelting");
         double solidusK = m.meltingRange()[0] + 273.15;
         if (Double.isNaN(solidusK)) solidusK = 1300;
         double theta = (t + 273.15) / solidusK;
@@ -173,8 +187,26 @@ public final class AnvilWork {
         if (forge > 0) {
             next = next.withFinish(MetalLook.Finish.FORGED).withInclusions((float) (m.inclusions() * (1 - 0.15 * forge)));
         }
+        if (m.isQuenched() && Thermal.steel(m) != null && t >= Thermal.steel(m).A1()) next = next.unquenched();
+        var props = m.properties();
+        double pCrack = 0;
+        String why = "";
+        if (theta < 0.4 && m.toughness() < ToolStats.BRITTLE) {
+            pCrack = 0.5 * (ToolStats.BRITTLE - m.toughness()) / ToolStats.BRITTLE + 0.1;
+            why = "too brittle to hammer cold";
+        } else if (forge > 0 && props.flaws().stream().anyMatch(f -> f.startsWith("hot short"))) {
+            pCrack = 0.3;
+            why = "hot short";
+        } else if (props.flaws().stream().anyMatch(f -> f.startsWith("cast iron"))) {
+            pCrack = 0.5;
+            why = "cast iron can't be forged";
+        }
+        if (roll < pCrack) return new Result(next.withFlaw(Metal.CRACKED), "It cracks under the hammer (" + why + "). Only remelting saves the metal", true);
+        boolean trued = forge > 0 && m.flaw().equals(Metal.WARPED);
+        if (trued) next = next.withFlaw("");
         double hv = next.edgeHv();
         String msg;
+        if (trued) return new Result(next, "Hammered true again");
         if (forge > 0 && harden == 0) msg = String.format(Locale.ROOT, "Hot-forged at %.0f C: flaws %.1f%%, but the metal stays soft. Finish it cold to harden it",
                 t, next.inclusions() * 100);
         else if (harden < 1) msg = String.format(Locale.ROOT, "Warm (%.0f C): the blow only partly hardens it. %.0f HV", t, hv);

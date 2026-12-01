@@ -21,7 +21,19 @@ public final class MetalSources {
     private MetalSources() {}
 
     /** One thing in a crucible: its metal, how much (nuggets) and how much dross comes with it. */
-    public record Charge(Metal metal, int nuggets, int dross) {}
+    public record Charge(Metal metal, int nuggets, int dross, double carbon, double sulfur) {
+        public Charge(Metal metal, int nuggets, int dross) {
+            this(metal, nuggets, dross, 0, 0);
+        }
+
+        /** Fuel as a carbon source: carbon (and the sulfur coal brings) in nuggets, plus ash. */
+        static Charge carbon(double carbon, double sulfur, int ash) {
+            return new Charge(Metal.pure("c"), 0, ash, carbon, sulfur);
+        }
+    }
+
+    /** Sulfur in coal, as a share of its carbon: why coal-smelted iron was poor until coke. */
+    static final double COAL_SULFUR = 0.02;
 
     /** Raw copper and gold signatures by biome (design doc, "Ore signatures by location"). */
     record Signature(Map<String, Double> composition, int dross, String note) {}
@@ -32,6 +44,11 @@ public final class MetalSources {
     private static final Map<String, Signature> GOLD = Map.of(
             "jagged_peaks", new Signature(Map.of("au", 0.75, "ag", 0.25), 2, "a lot of silver: pale, soft, close to electrum"),
             "wooded_badlands", new Signature(Map.of("au", 0.92, "cu", 0.08), 2, "copper: red gold, harder than pure gold"));
+    private static final Map<String, Signature> IRON = Map.of(
+            "windswept_hills", new Signature(Map.of("fe", 0.994, "mn", 0.006), 2, "a little manganese: clean mountain iron, the best base for steel"),
+            "badlands", new Signature(Map.of("fe", 0.990, "si", 0.008, "ti", 0.002), 3, "silicon and a trace of titanium (red hematite)"),
+            "swamp", new Signature(Map.of("fe", 0.996, "p", 0.004), 4, "phosphorus (bog iron): hard but brittle in the cold"));
+    static final Signature PLAIN_IRON = new Signature(Map.of("fe", 1.0), 2, "");
     static final Signature PLAIN_COPPER = new Signature(Map.of("cu", 1.0), 2, "");
     static final Signature PLAIN_GOLD = new Signature(Map.of("au", 0.9, "ag", 0.1), 2, "");
 
@@ -40,6 +57,7 @@ public final class MetalSources {
         String b = biome.identifier().getNamespace().equals("minecraft") ? biome.identifier().getPath() : "";
         if (raw == Items.RAW_COPPER) return COPPER.get(b);
         if (raw == Items.RAW_GOLD) return GOLD.get(b);
+        if (raw == Items.RAW_IRON) return IRON.get(b);
         return null;
     }
 
@@ -66,7 +84,12 @@ public final class MetalSources {
         Metal m = s.get(Forge.METAL.get());
         if (item == Forge.ALLOY_INGOT.get() && m != null) return Optional.of(new Charge(m, 9, 0));
         if (item == Forge.METAL_CAKE.get() && m != null) return Optional.of(new Charge(m, Math.max(1, s.getOrDefault(Forge.AMOUNT.get(), 9)), 0));
-        if (item == Forge.SLAG.get()) return Optional.of(new Charge(m != null ? m : Metal.pure("cu"), 1, 1));
+        if (item == Forge.SLAG.get()) return m == null ? Optional.empty() : Optional.of(new Charge(m, 1, 1));
+        if (item == Items.CHARCOAL) return Optional.of(Charge.carbon(1, 0, 0));
+        if (item == Items.COAL) return Optional.of(Charge.carbon(1, COAL_SULFUR, 1));
+        if (item == Items.COAL_BLOCK) return Optional.of(Charge.carbon(9, 9 * COAL_SULFUR, 9));
+        if (item == Forge.CHARCOAL_PIECE.get()) return Optional.of(Charge.carbon(1 / 9.0, 0, 0));
+        if (item == Forge.COAL_PIECE.get()) return Optional.of(Charge.carbon(1 / 9.0, COAL_SULFUR / 9, 0));
         if (item instanceof PartItem part && m != null && part.type() != null) return Optional.of(new Charge(m, part.type().nuggets(), 0));
         // Salvage: a forged tool gives back its head's metal, less what is lost reworking it.
         if (item instanceof ForgedToolItem tool && m != null) return Optional.of(new Charge(m, tool.type().nuggets() - 3, 1));
@@ -74,7 +97,9 @@ public final class MetalSources {
         if (item == Items.RAW_GOLD) return Optional.of(raw(s, m, PLAIN_GOLD, 9));
         if (item == Items.RAW_COPPER_BLOCK) return Optional.of(raw(s, m, PLAIN_COPPER, 81));
         if (item == Items.RAW_GOLD_BLOCK) return Optional.of(raw(s, m, PLAIN_GOLD, 81));
-        if (item == Items.RAW_IRON) return Optional.of(new Charge(Metal.pure("fe"), 9, 2));
+        if (item == Items.RAW_IRON) return Optional.of(raw(s, m, PLAIN_IRON, 9));
+        if (item == Items.RAW_IRON_BLOCK) return Optional.of(raw(s, m, PLAIN_IRON, 81));
+        if (item == Items.IRON_BLOCK) return Optional.of(new Charge(Metal.pure("fe"), 81, 0));
         if (item == Items.COPPER_INGOT) return Optional.of(new Charge(Metal.pure("cu"), 9, 0));
         if (item == Items.COPPER_NUGGET) return Optional.of(new Charge(Metal.pure("cu"), 1, 0));
         if (item == Items.COPPER_BLOCK.weathering().unaffected()) return Optional.of(new Charge(Metal.pure("cu"), 81, 0));
@@ -86,18 +111,30 @@ public final class MetalSources {
         return Optional.empty();
     }
 
+    /**
+     * Raw ore is mostly rock. A crucible has no slag tap, so most of the metal stays trapped in the dross: it gets a
+     * third of what a furnace or smelter would, and the rest of the ore's bulk is dross crowding the pot. The ore's
+     * trace elements (its signature) all stay in the melt.
+     */
     private static Charge raw(ItemStack s, Metal tagged, Signature plain, int nuggets) {
         Metal m = tagged != null ? tagged : Metal.cast(plain.composition(), 0);
         Signature sig = signatureOf(s);
-        int dross = (sig != null ? sig : plain).dross();
-        return new Charge(m, nuggets, dross * nuggets / 9);
+        int extra = (sig != null ? sig : plain).dross() - 2; // dirtier ores carry more
+        int metal = nuggets / 3;
+        return new Charge(m, metal, nuggets - metal + extra * nuggets / 9);
+    }
+
+    /** True for raw ore, whose crucible yield is poor. */
+    public static boolean isRawOre(ItemStack s) {
+        return s.is(Items.RAW_COPPER) || s.is(Items.RAW_GOLD) || s.is(Items.RAW_IRON) || s.is(Items.RAW_COPPER_BLOCK) || s.is(Items.RAW_GOLD_BLOCK)
+                || s.is(Items.RAW_IRON_BLOCK);
     }
 
     private static Signature signatureOf(ItemStack s) {
         String origin = s.get(Forge.ORIGIN.get());
         if (origin == null) return null;
         Item item = s.getItem();
-        return (item == Items.RAW_COPPER || item == Items.RAW_COPPER_BLOCK ? COPPER : GOLD).get(origin);
+        return (item == Items.RAW_COPPER || item == Items.RAW_COPPER_BLOCK ? COPPER : item == Items.RAW_IRON || item == Items.RAW_IRON_BLOCK ? IRON : GOLD).get(origin);
     }
 
     /** The tooltip note for a signed raw ore ("Mined in stony peaks: carries arsenic, ..."), or null. */

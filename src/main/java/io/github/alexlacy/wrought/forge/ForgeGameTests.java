@@ -31,6 +31,11 @@ public final class ForgeGameTests {
         add(event, env, "copper_melts_pours_and_assembles", ForgeGameTests::firstPour);
         add(event, env, "cold_hammering_hardens_copper", ForgeGameTests::hammering);
         add(event, env, "raw_ore_carries_its_biome", ForgeGameTests::signatures);
+        add(event, env, "iron_melts_with_carbon_into_steel", ForgeGameTests::steelMelt);
+        add(event, env, "steel_quenches_and_tempers", ForgeGameTests::heatTreatment);
+        add(event, env, "hearth_bellows_and_shelf", ForgeGameTests::forge);
+        add(event, env, "hot_steel_tossed_in_water_is_quenched", ForgeGameTests::quenchInWorld);
+        add(event, env, "no_free_metal", ForgeGameTests::exploits);
     }
 
     /** Three copper ingots in a crucible, melted, poured into a pickaxe mould, lifted out hot, cooled and hafted. */
@@ -145,11 +150,224 @@ public final class ForgeGameTests {
         helper.succeed();
     }
 
+    private static CrucibleBlockEntity crucibleAt(GameTestHelper helper, BlockPos rel) {
+        BlockPos at = helper.absolutePos(rel);
+        helper.getLevel().setBlock(at, Forge.CRUCIBLE.get().defaultBlockState(), 3);
+        return (CrucibleBlockEntity) helper.getLevel().getBlockEntity(at);
+    }
+
+    /** Holds a crucible at a temperature for some seconds of its own ticking. */
+    private static void hold(GameTestHelper helper, CrucibleBlockEntity be, double celsius, int seconds) {
+        var level = helper.getLevel();
+        for (int i = 0; i < seconds * 20; i++) {
+            be.temperature = celsius;
+            CrucibleBlockEntity.serverTick(level, be.getBlockPos(), level.getBlockState(be.getBlockPos()), be);
+        }
+        be.temperature = celsius;
+    }
+
+    /** Iron alone won't melt at forge heat; with a little charcoal it takes up carbon, melts as steel, and the carbon then slowly burns out. */
+    static void steelMelt(GameTestHelper helper) {
+        CrucibleBlockEntity be = crucibleAt(helper, new BlockPos(1, 1, 1));
+        for (int i = 0; i < 3; i++) be.accept(MetalSources.of(new ItemStack(Items.IRON_INGOT)).orElseThrow());
+        hold(helper, be, 1500, 20);
+        check(helper, be.poolNuggets() == 0, "pure iron doesn't melt at 1500 C");
+        for (int i = 0; i < 2; i++) check(helper, be.accept(MetalSources.of(new ItemStack(Forge.CHARCOAL_PIECE.get())).orElseThrow()), "takes a charcoal piece");
+        hold(helper, be, 1500, 30);
+        double carbon = be.poolMetal().carbonPct();
+        check(helper, be.poolNuggets() == 27 && be.poolState() == CrucibleBlockEntity.PoolState.MOLTEN,
+                "iron with carbon melts at 1500 C: " + be.poolNuggets() + " nuggets, " + be.poolState() + ", " + be.status().getString());
+        check(helper, carbon > 0.5 && carbon < 0.9, "two charcoal pieces in three ingots give about 0.8% carbon, got " + carbon);
+        check(helper, be.poolMetal().shortName().equals("steel"), "it is called steel");
+        hold(helper, be, 1550, 30);
+        double later = be.poolMetal().carbonPct();
+        check(helper, later < carbon && later > carbon - 0.3, "carbon burns out slowly while it is held molten: " + carbon + " to " + later);
+        check(helper, be.poolNuggets() == 27, "the pool keeps its size as carbon comes and goes");
+        for (int i = 0; i < 10; i++) {
+            be.blow();
+            hold(helper, be, 1550, 1);
+        }
+        check(helper, be.poolMetal().carbonPct() < later - 0.2, "air blown across the melt burns carbon out fast: " + later + " to " + be.poolMetal().carbonPct());
+
+        // a whole charcoal in three ingots makes cast iron, which melts far lower
+        CrucibleBlockEntity cast = crucibleAt(helper, new BlockPos(0, 1, 0));
+        for (int i = 0; i < 3; i++) cast.accept(MetalSources.of(new ItemStack(Items.IRON_INGOT)).orElseThrow());
+        cast.accept(MetalSources.of(new ItemStack(Items.CHARCOAL)).orElseThrow());
+        hold(helper, cast, 1300, 60);
+        check(helper, cast.poolState() == CrucibleBlockEntity.PoolState.MOLTEN && cast.poolMetal().carbonPct() > 2.1,
+                "a whole charcoal makes cast iron, molten at 1300 C: " + cast.status().getString());
+        // coal brings sulfur with its carbon
+        CrucibleBlockEntity coal = crucibleAt(helper, new BlockPos(2, 1, 2));
+        for (int i = 0; i < 3; i++) coal.accept(MetalSources.of(new ItemStack(Items.IRON_INGOT)).orElseThrow());
+        coal.accept(MetalSources.of(new ItemStack(Items.COAL)).orElseThrow());
+        hold(helper, coal, 1300, 60);
+        check(helper, coal.poolMetal().share("s") > 0.0005, "coal leaves sulfur in the iron: " + coal.status().getString());
+        // copper doesn't take up carbon: it burns away
+        CrucibleBlockEntity copper = crucibleAt(helper, new BlockPos(0, 1, 2));
+        copper.accept(MetalSources.of(new ItemStack(Items.COPPER_INGOT)).orElseThrow());
+        copper.accept(MetalSources.of(new ItemStack(Forge.CHARCOAL_PIECE.get())).orElseThrow());
+        hold(helper, copper, 1150, 30);
+        check(helper, copper.poolMetal().share("c") == 0 && copper.carbon == 0, "carbon doesn't dissolve in copper");
+        helper.succeed();
+    }
+
+    /** Hardening, tempering, losing a quench, and the flaws a quench can leave. Also logs the steel balance table. */
+    static void heatTreatment(GameTestHelper helper) {
+        Metal steel = Metal.cast(java.util.Map.of("fe", 0.994, "c", 0.006), 0);
+        double crit = Thermal.hardensAbove(steel);
+        check(helper, crit > 700 && crit < 800, "0.6% carbon steel hardens from about 750 C, got " + crit);
+        var cold = Thermal.quench(steel, crit - 50, "water", 0.15f, 1, 1, 1);
+        check(helper, !cold.hardened() && !cold.metal().isQuenched(), "quenched from below critical it doesn't harden");
+        var q = Thermal.quench(steel, crit + 50, "water", 0.15f, 1, 1, 1);
+        check(helper, q.hardened() && q.metal().edgeHv() > 550, "quenched from above critical it hardens: " + q.metal().edgeHv());
+        check(helper, q.metal().toughness() < ToolStats.BRITTLE, "untempered it is brittle: " + q.metal().toughness());
+        Metal straw = Thermal.soak(q.metal(), 230, 1), blue = Thermal.soak(q.metal(), 300, 1);
+        check(helper, straw.temperC() == 230 && straw.edgeHv() > blue.edgeHv() && blue.toughness() > straw.toughness(),
+                "a straw temper is harder, a blue temper tougher");
+        check(helper, Thermal.soak(blue, 230, 1).temperC() == 300, "a temper only moves up");
+        check(helper, !Thermal.soak(blue, 800, 1).isQuenched(), "heating past critical loses the quench");
+        var cracked = Thermal.quench(Metal.cast(java.util.Map.of("fe", 0.99, "c", 0.01), 0), 850, "water", 0.15f, 1, 0, 1);
+        check(helper, cracked.metal().flaw().equals(Metal.CRACKED) && cracked.metal().toughness() < 0.1, "high-carbon steel can crack in water");
+        var warped = Thermal.quench(steel, 850, "water", 0.15f, 1.2, 1, 0);
+        check(helper, warped.metal().flaw().equals(Metal.WARPED), "a blade can warp");
+        check(helper, AnvilWork.blow(Thermal.soak(warped.metal(), 900, 1), 900, 3).metal().flaw().isEmpty(), "a hot blow trues a warped blade");
+        check(helper, Thermal.crackRisk(steel, "water", 0.15f) < Thermal.crackRisk(Metal.cast(java.util.Map.of("fe", 0.99, "c", 0.01), 0), "water", 0.15f),
+                "more carbon, more risk");
+        check(helper, AnvilWork.blow(q.metal(), Heat.AIR, 3, 0).cracked(), "glass-hard steel can crack under a cold hammer");
+        Metal castIron = Metal.cast(java.util.Map.of("fe", 0.964, "c", 0.036), 0);
+        check(helper, Double.isNaN(Thermal.hardensAbove(castIron)) && AnvilWork.blow(castIron, 900, 3, 0).cracked(), "cast iron doesn't harden and cracks when forged");
+        check(helper, Thermal.quench(Metal.cast(java.util.Map.of("cu", 1.0), 0), 800, "water", 0.15f, 1, 0, 0).metal().flaw().isEmpty(), "copper just cools");
+
+        StringBuilder table = new StringBuilder("[wrought] steel balance (pickaxe head, oak):");
+        double[] carbons = {0, 0.002, 0.004, 0.006, 0.008, 0.010, 0.012, 0.036};
+        int[] tempers = {-1, 0, 200, 230, 260, 300, 340};
+        for (double c : carbons) for (int t : tempers) {
+            Metal m = Metal.cast(c == 0 ? java.util.Map.of("fe", 1.0) : java.util.Map.of("fe", 1 - c, "c", c), 0);
+            if (t >= 0) {
+                if (Double.isNaN(Thermal.hardensAbove(m))) continue;
+                m = m.quenched("water", ToolType.PICKAXE.section).withTemper(t);
+            }
+            ToolStats st = ToolStats.of(m, "oak");
+            table.append(String.format(java.util.Locale.ROOT, "%n  C %.1f%% %s: %.0f HV, toughness %.2f, %s, %d uses, speed %.1f, attack +%.1f, crack risk %.0f%%",
+                    c * 100, t < 0 ? "as cast" : t == 0 ? "quenched" : "tempered " + t, st.edgeHv(), st.toughness(), st.level().label, st.durability(),
+                    st.miningSpeed(), st.attackBonus(), 100 * Thermal.crackRisk(m, "water", ToolType.PICKAXE.section)));
+        }
+        for (var e : Showcase.EXAMPLES.entrySet()) {
+            ToolStats st = ToolStats.of(Metal.cast(e.getValue(), 0).withWork(1), "oak");
+            table.append(String.format(java.util.Locale.ROOT, "%n  %s hammered: %.0f HV, toughness %.2f, %s, %d uses, speed %.1f, attack +%.1f", e.getKey(), st.edgeHv(),
+                    st.toughness(), st.level().label, st.durability(), st.miningSpeed(), st.attackBonus()));
+        }
+        Wrought.LOGGER.info(table.toString());
+        helper.succeed();
+    }
+
+    /** A lit hearth idles around 850 C; pumping the bellows drives it to steel heat; pieces on the shelf follow the fire. */
+    static void forge(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos hearthAt = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos bellowsAt = hearthAt.relative(Direction.SOUTH), shelfAt = hearthAt.relative(Direction.NORTH);
+        level.setBlock(hearthAt, Forge.HEARTH.get().defaultBlockState(), 3);
+        level.setBlock(bellowsAt, Forge.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, Direction.NORTH), 3);
+        level.setBlock(shelfAt, Forge.SHELF.get().defaultBlockState().setValue(ShelfBlock.FACING, Direction.SOUTH), 3);
+        var hearth = (HearthBlockEntity) level.getBlockEntity(hearthAt);
+        var shelf = (ShelfBlockEntity) level.getBlockEntity(shelfAt);
+        check(helper, !hearth.light(), "an empty hearth won't light");
+        check(helper, hearth.addFuel(HearthBlockEntity.fuelSeconds(new ItemStack(Items.CHARCOAL))) && hearth.light(), "fuel, then light");
+        for (int i = 0; i < 20 * 40; i++) HearthBlockEntity.serverTick(level, hearthAt, level.getBlockState(hearthAt), hearth);
+        check(helper, hearth.temperature() > 800 && hearth.temperature() < 900, "it idles around 850 C: " + hearth.temperature());
+        check(helper, level.getBlockState(hearthAt).getValue(HearthBlock.LIT), "the block shows lit");
+        for (int i = 0; i < 4; i++) hearth.addFuel(80);
+        double fuelBefore = hearth.fuel;
+        for (int i = 0; i < 20 * 25; i++) {
+            if (i % BellowsBlock.STROKE_TICKS == 0) hearth.pump();
+            HearthBlockEntity.serverTick(level, hearthAt, level.getBlockState(hearthAt), hearth);
+        }
+        check(helper, hearth.temperature() > 1500, "steady pumping brings it to steel heat: " + hearth.temperature());
+        check(helper, fuelBefore - hearth.fuel > 25 * 2, "and burns fuel faster");
+
+        ItemStack head = new ItemStack(Forge.HEADS.get(ToolType.SWORD).get());
+        head.set(Forge.METAL.get(), Metal.cast(java.util.Map.of("fe", 0.994, "c", 0.006), 0).quenched("water", 0.15f));
+        shelf.put(1, head.copy());
+        ItemStack copper = new ItemStack(Forge.HEADS.get(ToolType.AXE).get());
+        copper.set(Forge.METAL.get(), Metal.cast(java.util.Map.of("cu", 1.0), 0));
+        shelf.put(0, copper);
+        check(helper, level.getEntitiesOfClass(net.minecraft.world.entity.Display.ItemDisplay.class, new net.minecraft.world.phys.AABB(shelfAt)).size() == 2,
+                "both pieces show on the shelf");
+        for (int i = 0; i < 20 * 60; i++) {
+            if (i % 10 == 0) hearth.pump();
+            HearthBlockEntity.serverTick(level, hearthAt, level.getBlockState(hearthAt), hearth);
+            ShelfBlockEntity.serverTick(level, shelfAt, level.getBlockState(shelfAt), shelf);
+        }
+        Metal tempered = shelf.items[1].get(Forge.METAL.get());
+        check(helper, tempered.isQuenched() && tempered.temperC() > 250 && tempered.temperC() < 400, "the ledge tempers hardened steel: " + tempered.temperC());
+        check(helper, shelf.items[0].is(Forge.METAL_CAKE.get()), "copper left in a roaring fire slumps into a cake, got " + shelf.items[0]);
+        ItemStack back = shelf.take(1);
+        check(helper, back.has(Forge.HEAT.get()), "the tempered piece comes off warm");
+        level.removeBlock(shelfAt, false);
+        check(helper, level.getEntitiesOfClass(net.minecraft.world.entity.Display.ItemDisplay.class, new net.minecraft.world.phys.AABB(shelfAt)).isEmpty(),
+                "breaking the shelf clears its displays");
+        helper.succeed();
+    }
+
+    /** A hot steel blade dropped into a water cauldron is quenched by the world, not by a menu. */
+    static void quenchInWorld(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
+        level.setBlock(at, Blocks.WATER_CAULDRON.defaultBlockState().setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 3), 3);
+        ItemStack head = new ItemStack(Forge.HEADS.get(ToolType.DAGGER).get());
+        head.set(Forge.METAL.get(), Metal.cast(java.util.Map.of("fe", 0.996, "c", 0.004), 0));
+        head.set(Forge.HEAT.get(), new Heat(900, level.getGameTime()));
+        var item = new net.minecraft.world.entity.item.ItemEntity(level, at.getX() + 0.5, at.getY() + 0.6, at.getZ() + 0.5, head);
+        item.setDeltaMovement(0, 0, 0);
+        level.addFreshEntity(item);
+        helper.runAfterDelay(20, () -> {
+            ItemStack now = item.getItem();
+            Metal m = now.get(Forge.METAL.get());
+            check(helper, !now.has(Forge.HEAT.get()), "the water cooled it");
+            check(helper, m != null && m.isQuenched(), "and quenched it");
+            check(helper, level.getBlockState(at).getValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL) == 2, "boiling a layer off the cauldron");
+            item.discard();
+            helper.succeed();
+        });
+    }
+
+    /** Things that used to make metal from nothing. */
+    static void exploits(GameTestHelper helper) {
+        var level = helper.getLevel();
+        CrucibleBlockEntity be = crucibleAt(helper, new BlockPos(1, 1, 1));
+        be.accept(MetalSources.of(new ItemStack(Items.RAW_COPPER)).orElseThrow());
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        CrucibleBlock.skim(level, be.getBlockPos(), be, player, new ItemStack(Items.IRON_SHOVEL), net.minecraft.world.InteractionHand.MAIN_HAND);
+        int rich = 0;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack s = player.getInventory().getItem(i);
+            if (s.is(Forge.SLAG.get()) && MetalSources.of(s).isPresent()) rich += s.getCount();
+        }
+        check(helper, rich == 0 && be.solidNuggets() == 3, "raw ore gives a third of its metal, and skimming it unmelted gives only barren slag");
+        for (int i = 0; i < 8; i++) be.accept(MetalSources.of(new ItemStack(Items.RAW_COPPER)).orElseThrow());
+        check(helper, !be.accept(MetalSources.of(new ItemStack(Items.RAW_COPPER)).orElseThrow()), "nine raw ores of rock crowd the pot");
+        check(helper, MetalSources.of(new ItemStack(Forge.SLAG.get())).isEmpty(), "barren slag melts down to nothing");
+
+        BlockPos mouldAt = helper.absolutePos(new BlockPos(0, 1, 0));
+        level.setBlock(mouldAt, Forge.MOULDS.get(MouldShape.INGOT).get().defaultBlockState(), 3);
+        var mould = (MouldBlockEntity) level.getBlockEntity(mouldAt);
+        mould.receive(java.util.Map.of("cu", 1.0), 9, 1150, 0);
+        mould.takeCasting();
+        check(helper, mould.collectComponents().getOrDefault(Forge.POURS.get(), 0) == 1, "a mould carries its wear when picked up");
+
+        ItemStack tool = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get());
+        check(helper, !tool.has(net.minecraft.core.component.DataComponents.REPAIRABLE) && !tool.has(net.minecraft.core.component.DataComponents.ENCHANTABLE),
+                "forged tools aren't repaired with ingots or enchanted");
+        helper.succeed();
+    }
+
     static void signatures(GameTestHelper helper) {
         var stony = MetalSources.signature(Items.RAW_COPPER, Biomes.STONY_PEAKS);
         check(helper, stony.composition().getOrDefault("as", 0.0) > 0.01, "stony peaks copper carries arsenic");
         var badlands = MetalSources.signature(Items.RAW_GOLD, Biomes.WOODED_BADLANDS);
         check(helper, badlands.composition().getOrDefault("cu", 0.0) > 0.05, "wooded badlands gold carries copper");
+        var hills = MetalSources.signature(Items.RAW_IRON, Biomes.WINDSWEPT_HILLS);
+        check(helper, hills.composition().getOrDefault("mn", 0.0) > 0, "windswept hills iron carries manganese");
         var plain = MetalSources.signature(Items.RAW_COPPER, Biomes.PLAINS);
         check(helper, plain == null, "plains copper has no signature (it melts as pure copper)");
         helper.succeed();

@@ -1,0 +1,57 @@
+# Iron and steel (milestone 2, first part)
+
+The forge, carbon, quenching and tempering. The smelter comes next. All numbers are placeholders.
+
+## Playing it
+
+1. **Forge.** Three blocks. The **hearth** (8 bricks around a campfire) burns charcoal or coal: add fuel by hand, light
+   it with flint and steel, read it with an empty hand. It idles around 850 C. A **bellows** (planks, leather, a copper
+   ingot or iron nugget) set against the hearth blows it towards 1,600 C; the blast dies down in a few seconds, so hold
+   use to keep pumping, and fuel burns up to three times as fast. A **forge shelf** (6 bricks) set against the hearth
+   holds two pieces: the place nearest the hearth is in the fire (85% of the hearth's heat), the other is a warm ledge
+   (22%: about 200 C at idle, up to about 350 C at full blast).
+2. **Steel in the crucible.** Set the crucible on top of the hearth. Pure iron melts at 1,538 C, which the forge
+   barely reaches; carbon brings that down. Toss in iron with charcoal: above about 900 C the solid iron soaks up
+   carbon, and melts when its melting point drops to the crucible's heat. Charcoal crafts into 9 pieces for fine
+   steps: in 3 ingots of iron, 1 piece is about 0.4% carbon, 2 pieces 0.8%, a whole charcoal 3.7% (cast iron, which
+   melts near 1,200 C). Coal works too but leaves sulfur, which makes steel crack when forged hot. Carbon that has
+   nothing to dissolve into (a copper melt) just burns away.
+3. **Fining.** Molten iron slowly loses carbon to the air once no fuel floats on it (about 0.25% a minute). A bellows
+   aimed at the crucible itself burns it out fast (about 3% a minute) and the burning carbon heats the melt. So one
+   route is to make easy-melting cast iron and blow it down to steel, reading the crucible as you go.
+4. **Hardening.** A steel piece's tooltip gives the temperature it hardens from (about 750 to 850 C) and its crack risk.
+   Heat it in the fire past that, then toss it into water (a pool or a filled cauldron). It hisses and hardens;
+   quenched from too cold it only cools. More carbon means harder steel but more risk: a warped piece is heated past
+   critical again and hammered true on the anvil; a cracked one can only be remelted. Thick edges (pickaxe, axe)
+   harden less deeply than thin ones. Manganese (windswept hills iron) hardens deeper.
+5. **Tempering.** Fresh from the quench steel is glass-hard and chips (a tool made from it is close to useless). Lay
+   it on the warm ledge: its temper is the hottest it gets there, shown as temper colours on the sprite and in the
+   tooltip. A straw temper (about 230 C) keeps most of the hardness; a blue temper (about 300 C) is softer but tougher
+   and lasts longer. Heating past critical loses the quench altogether.
+6. **Everything else follows the same rules for every metal.** Cold-worked copper left in the fire anneals; any piece
+   left past its melting point slumps into a cake; brittle metal (cast iron, glass-hard steel) can crack under a cold
+   hammer; steel with sulfur can crack under a hot one.
+
+## Balance (placeholders, as of this milestone)
+
+Mining level comes from edge hardness with a toughness floor: stone 90 HV, copper 120, iron 170, diamond 700.
+
+| Head (pickaxe, oak handle) | HV | Level | Uses | Speed |
+| --- | --- | --- | --- | --- |
+| Cast copper | 50 | wood | about 120 | 4.5 |
+| Hammered copper | 113 | stone | 273 | 5.4 |
+| Hammered arsenical copper | 126 | copper | 307 | 5.5 |
+| Pure iron as cast | 100 | stone | 240 | 5.4 |
+| 0.4% carbon as cast | 181 | iron | 456 | 6.2 |
+| 0.8% carbon, quenched, untempered | 772 | wood (brittle) | 12 | 9.0 |
+| 0.8% carbon, straw temper | 595 | iron | 682 | 8.4 |
+| 0.8% carbon, blue temper | 495 | iron | 740 | 8.0 |
+
+For reference vanilla iron is 250 uses at speed 6 and diamond 1,561 at speed 8. Plain carbon steel stops short of
+diamond level (700 HV) on purpose: that is left for alloyed and crucible steels.
+
+## Where things are
+
+`forge/Thermal.java` (soaking and quenching rules, Minecraft-free), `HearthBlock*`, `BellowsBlock`, `ShelfBlock*`,
+`Quenching.java` (pieces tossed in water), the chemistry step in `CrucibleBlockEntity`, and the steel tests in
+`ForgeGameTests`.

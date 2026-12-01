@@ -111,7 +111,8 @@ public class CrucibleBlock extends BaseEntityBlock {
                 if (be.accept(charge.get())) {
                     if (!player.getAbilities().instabuild) stack.shrink(1);
                     level.playSound(null, pos, SoundEvents.STONE_HIT, SoundSource.BLOCKS, 0.5f, 1.4f);
-                } else Forge.say(player, Component.literal("That won't fit: a crucible holds 9 ingots"), true);
+                } else Forge.say(player, Component.literal(be.dross > 0 ? "That won't fit: metal and dross share the pot. Skim it with a shovel"
+                        : "That won't fit: a crucible holds 9 ingots"), true);
             }
             return InteractionResult.SUCCESS;
         }
@@ -127,21 +128,26 @@ public class CrucibleBlock extends BaseEntityBlock {
         return InteractionResult.SUCCESS;
     }
 
-    /** Skims the dross crust into slag, which takes a little metal with it (a nugget per 3 dross). */
+    /** Skims the dross crust into slag, which takes a little metal with it (a nugget per 9 dross). */
     static void skim(ServerLevel level, BlockPos pos, CrucibleBlockEntity be, Player player, ItemStack shovel, InteractionHand hand) {
         if (be.dross <= 0) {
             Forge.say(player, Component.literal("Nothing to skim"), true);
             return;
         }
         int slag = (be.dross + 2) / 3;
+        int carried = be.dross / 9; // a little metal clings to the dross
         Metal main = be.poolNuggets() > 0 ? be.poolMetal() : !be.pieces.isEmpty() ? be.pieces.getFirst().metal() : Metal.pure("cu");
-        int lost = Math.min(slag, be.poolNuggets());
+        int lost = Math.min(carried, be.poolNuggets());
         if (lost > 0) main = be.takePool(lost);
         be.dross = 0;
         be.changed();
-        ItemStack out = new ItemStack(Forge.SLAG.get(), slag);
-        out.set(Forge.METAL.get(), Metal.cast(main.composition(), 0));
-        Forge.give(player, out);
+        // only the slag that carried metal off remembers it; the rest is barren rock
+        if (lost > 0) {
+            ItemStack rich = new ItemStack(Forge.SLAG.get(), lost);
+            rich.set(Forge.METAL.get(), Metal.cast(main.composition(), 0));
+            Forge.give(player, rich);
+        }
+        if (slag > lost) Forge.give(player, new ItemStack(Forge.SLAG.get(), slag - lost));
         shovel.hurtAndBreak(1, player, hand.asEquipmentSlot());
         level.playSound(null, pos, SoundEvents.SHOVEL_FLATTEN.value(), SoundSource.BLOCKS, 0.8f, 0.8f);
     }

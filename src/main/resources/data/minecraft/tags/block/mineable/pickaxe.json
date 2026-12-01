@@ -1,5 +1,17 @@
 {
   "values": [
-    "wrought:hihiiro_ore"
+    "wrought:hihiiro_ore",
+    "wrought:crucible",
+    "wrought:hearth",
+    "wrought:forge_shelf",
+    "wrought:ingot_mould",
+    "wrought:pickaxe_mould",
+    "wrought:axe_mould",
+    "wrought:shovel_mould",
+    "wrought:hoe_mould",
+    "wrought:spear_mould",
+    "wrought:sword_mould",
+    "wrought:katana_mould",
+    "wrought:dagger_mould"
   ]
 }

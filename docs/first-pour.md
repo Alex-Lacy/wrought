@@ -4,13 +4,16 @@ The first playable loop. Iron and steel come next (milestone 2). All numbers are
 
 ## Playing it
 
-1. **Ore.** Raw copper and raw gold remember the biome they were mined in. Some biomes give a signature mix
-   (stony peaks copper carries arsenic, jagged peaks gold is electrum, wooded badlands gold carries copper); the
-   tooltip says so. Vanilla ingots, nuggets, blocks and raw ore all go in the crucible.
+1. **Ore.** Raw copper, gold and iron remember the biome they were mined in. Some biomes give a signature mix
+   (stony peaks copper carries arsenic, jagged peaks gold is electrum, wooded badlands gold carries copper, windswept
+   hills iron carries manganese); the tooltip says so. Vanilla ingots, nuggets and blocks go in the crucible at full
+   value. Raw ore goes in too, but it is mostly rock: a crucible gets a third of its metal and the rest crowds the
+   pot as dross. The smelter (a later milestone) is the proper ore route; until then the vanilla furnace gives full
+   yield but plain metal.
 2. **Crucible.** Craft from 7 bricks (cauldron pattern). Set it on a heat source: lava (about 1120 C), soul fire
    (850), fire or a lit soul campfire (800), a lit campfire (750), magma (550). Right-click with metal, or toss it in.
-   It holds 9 ingots. An empty hand reads it; raw ore leaves dross, which a shovel skims off as slag (taking a
-   little metal). Copper (1085 C) needs lava; gold (1064 C) too; most copper-gold and gold-silver mixes melt lower.
+   It holds 9 ingots, metal and dross together. An empty hand reads it (in chat); a shovel skims the dross off as
+   slag (a little metal clings to it; that slag remembers its metal and can be remelted). Copper (1085 C) needs lava; gold (1064 C) too; most copper-gold and gold-silver mixes melt lower.
 3. **Moulds.** Cut sandstone or red sandstone on the stonecutter: an ingot mould and eight head moulds (pickaxe,
    axe, shovel, hoe, spear, sword, katana, dagger; 3 ingots each). Put one in front of the crucible's spout (the
    same level or one down) and sneak-use the crucible with an empty hand to pour. A pool that is still mushy (between

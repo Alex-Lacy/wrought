@@ -36,7 +36,7 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         STONE("stone", BlockTags.INCORRECT_FOR_STONE_TOOL, 90, 0.3),
         COPPER("copper", BlockTags.INCORRECT_FOR_COPPER_TOOL, 120, 0.3),
         IRON("iron", BlockTags.INCORRECT_FOR_IRON_TOOL, 170, 0.35),
-        DIAMOND("diamond", BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 550, 0.4);
+        DIAMOND("diamond", BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 700, 0.35);
 
         public final String label;
         public final TagKey<Block> incorrect;
@@ -91,14 +91,19 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
 
     public static ToolStats of(Metal metal, String wood, float scorch) {
         var p = metal.properties();
-        double hv = metal.edgeHv(), tough = p.toughness(), dens = p.density();
+        double hv = metal.edgeHv(), tough = metal.toughness(), dens = p.density();
+        double warp = metal.flaw().equals(Metal.WARPED) ? 0.75 : 1; // a bent blade wastes the swing
         Level level = Level.WOOD;
         for (Level l : Level.values()) if (hv >= l.hv && tough >= l.toughness) level = l;
         boolean brittle = tough < BRITTLE;
         double[] w = WOODS.getOrDefault(wood, WOODS.get("oak"));
-        double dur = (30 + 1500 * Math.pow(Math.max(tough, 0), 1.5) * Math.pow(Math.max(hv, 0) / 600, 1.4)) * w[0] * (brittle ? 0.25 : 1) * (1 - 0.6 * scorch);
-        double speed = (2 + 6 * Math.pow(clamp((hv - 20) / 530, 0, 1.2), 0.7)) * Math.pow(8.9 / dens, 0.3);
-        double attack = 3 * Math.pow(clamp(hv / 550, 0, 1.3), 0.7) + Math.max(-0.5, 0.15 * (dens - 8.9));
+        // durability leans on toughness (chipping), with wear resistance from hardness: a blue temper outlasts a straw one
+        double dur = (30 + 1800 * Math.pow(Math.max(tough, 0), 2) * Math.pow(Math.max(hv, 0) / 600, 1.2)) * w[0] * (brittle ? 0.25 : 1) * (1 - 0.6 * scorch);
+        // anchors: cast copper digs about like stone (4), hammered copper like vanilla copper (5), 0.4% carbon iron like
+        // vanilla iron (6), tempered steel about like diamond (8) but at iron level and with half diamond's life
+        double speed = (2 + 4 * Math.pow(Math.max(hv, 0) / 181, 0.35)) * Math.pow(8.9 / dens, 0.3) * warp;
+        // vanilla's material bonuses run copper 1, iron 2, diamond 3; a heavy head hits harder (and swings slower)
+        double attack = (2 * Math.pow(Math.max(hv, 0) / 400, 0.4) + clamp(0.15 * (dens - 8.9), -0.5, 1)) * warp;
         double attackSpeed = -0.04 * (dens - 8.9) + w[1];
         return new ToolStats(level, hv, tough, dens, (int) Math.max(8, Math.round(dur)), (float) speed, (float) attack, (float) attackSpeed, brittle);
     }

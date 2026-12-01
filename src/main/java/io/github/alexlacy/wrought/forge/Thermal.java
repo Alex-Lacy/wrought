@@ -1,0 +1,127 @@
+package io.github.alexlacy.wrought.forge;
+
+import io.github.alexlacy.wrought.metal.Alloy;
+import io.github.alexlacy.wrought.metal.Steel;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * What heat does to a solid piece, for every metal by the same rules (Minecraft-free, so it can be checked directly):
+ * soaking at a temperature (tempering, annealing, losing a quench, carbon burning out of the surface), and quenching
+ * (hardening steel that is hot enough, with the risk of warping and cracking that goes with it). Nothing here refuses
+ * anything: a piece can be soaked or quenched at any heat, and gets what that does to it.
+ */
+public final class Thermal {
+    private Thermal() {}
+
+    /** The iron-carbon critical temperatures of a piece, or null when it isn't an iron alloy. */
+    public static Steel.@Nullable Critical steel(Metal m) {
+        if (m.share("fe") < 0.5) return null;
+        return Steel.critical(Alloy.normalise(m.composition()));
+    }
+
+    /**
+     * The temperature (C) a piece must be above for a quench to harden it, or NaN when no quench will: it needs to be
+     * steel (iron with some carbon, below the cast-iron limit). The lodestone test of the smith: steel stops being
+     * magnetic about here.
+     */
+    public static double hardensAbove(Metal m) {
+        Steel.Critical c = steel(m);
+        double carbon = m.carbonPct();
+        if (c == null || carbon < 0.05 || carbon > c.Cmax()) return Double.NaN;
+        return carbon <= c.Ce() ? c.A3() : c.A1() + 20;
+    }
+
+    /** Sitting at {@code celsius} for {@code seconds}. */
+    public static Metal soak(Metal m, double celsius, double seconds) {
+        Metal out = m;
+        Steel.Critical c = steel(m);
+        if (m.isQuenched()) {
+            double a1 = c == null ? 727 : c.A1();
+            if (celsius >= a1) out = out.unquenched();
+            else if (celsius >= 100 && celsius > out.temperC()) out = out.withTemper((int) Math.round(celsius));
+        }
+        if (out.work() > 0) {
+            double solidusK = m.meltingRange()[0] + 273.15;
+            if (Double.isNaN(solidusK)) solidusK = 1300;
+            double anneal = ramp((celsius + 273.15) / solidusK, 0.35, 0.5);
+            if (anneal > 0) out = out.withWork((float) (out.work() * Math.exp(-anneal * seconds / 4)));
+            if (out.work() < 0.02f) out = out.withWork(0);
+        }
+        // carbon burns out of hot steel's surface: slowly at forging heat, quickly near white heat
+        if (c != null && celsius > 900 && m.share("c") > 0) {
+            double lostPct = 0.0004 * (celsius - 900) / 100 * seconds;
+            out = out.withComposition(withCarbon(out.composition(), Math.max(0, out.carbonPct() - lostPct)));
+        }
+        return out;
+    }
+
+    /** The same mix with its carbon set to this weight percent. */
+    public static Map<String, Double> withCarbon(Map<String, Double> comp, double pct) {
+        Map<String, Double> next = new LinkedHashMap<>(comp);
+        double rest = 1 - comp.getOrDefault("c", 0.0);
+        double c = pct / 100;
+        next.replaceAll((k, v) -> k.equals("c") ? 0 : v / rest * (1 - c));
+        next.put("c", c);
+        return next;
+    }
+
+    /** What a quench did. */
+    public record Quench(Metal metal, String message, boolean hardened) {}
+
+    /**
+     * Plunging a piece at {@code celsius} into a quench medium. Steel above its critical temperature hardens (how far
+     * depends on its hardenability, the medium and the section). The shock can warp or crack it: more likely with
+     * more carbon (a lower martensite-start temperature, Andrews), a harsher medium and a thicker section.
+     * {@code warpiness} is how prone the shape is to warp (long thin blades most); the rolls are uniform 0 to 1.
+     */
+    public static Quench quench(Metal m, double celsius, String medium, float section, double warpiness, double crackRoll, double warpRoll) {
+        Steel.Critical c = steel(m);
+        double severity = Math.sqrt(io.github.alexlacy.wrought.metal.AlloyData.INSTANCE.quenchH.getOrDefault(medium, 1.0));
+        if (c == null || celsius < 200) return new Quench(m, "", false);
+        double carbon = m.carbonPct();
+        Map<String, Double> wt = Alloy.normalise(m.composition());
+        if (carbon > c.Cmax()) {
+            // cast iron: no hardening to gain, and the shock usually cracks it
+            double p = clamp(0.7 * severity * (celsius - 200) / 600, 0, 1);
+            return crackRoll < p ? new Quench(m.withFlaw(Metal.CRACKED), "It cracks: cast iron can't take a quench", false)
+                    : new Quench(m, "Cast iron gains nothing from a quench", false);
+        }
+        double crit = hardensAbove(m);
+        if (Double.isNaN(crit)) return new Quench(m, "Too little carbon to harden", false);
+        if (celsius < crit) return m.isQuenched() ? new Quench(m, "", false) : new Quench(m, String.format(Locale.ROOT, "Not hot enough to harden: quenched from %.0f C, it needs %.0f C", celsius, crit), false);
+        double ms = 539 - 423 * carbon - 30.4 * wt.getOrDefault("MN", 0.0) - 17.7 * wt.getOrDefault("NI", 0.0) - 12.1 * wt.getOrDefault("CR", 0.0);
+        double risk = clamp((320 - ms) / 260, 0, 1);
+        double overheat = clamp((celsius - crit - 150) / 300, 0, 1); // quenching from far above critical adds stress
+        double pCrack = Math.min(0.95, (0.6 * risk + 0.2 * overheat) * severity * Math.sqrt(section / Metal.SECTION)
+                + (wt.getOrDefault("P", 0.0) > 0.1 ? 0.15 : 0));
+        double pWarp = Math.min(0.9, (0.1 + 0.4 * risk + 0.2 * overheat) * severity * warpiness);
+        Metal q = m.quenched(medium, section).withWork(0);
+        double hv = q.properties().edgeHv();
+        if (crackRoll < pCrack) return new Quench(q.withFlaw(Metal.CRACKED), String.format(Locale.ROOT, "A sharp tink: it hardened to %.0f HV but cracked. Only remelting saves the metal", hv), true);
+        if (warpRoll < pWarp) return new Quench(q.withFlaw(Metal.WARPED), String.format(Locale.ROOT, "Hardened to %.0f HV, but it warped. Heat it past critical and hammer it true, then quench again", hv), true);
+        return new Quench(q, String.format(Locale.ROOT, "Hardened to %.0f HV: glass-hard and brittle until tempered", hv), true);
+    }
+
+    /** Chance (0 to 1) that a quench cracks this piece, for the tooltip's warning. */
+    public static double crackRisk(Metal m, String medium, float section) {
+        Steel.Critical c = steel(m);
+        double crit = hardensAbove(m);
+        if (c == null || Double.isNaN(crit)) return 0;
+        Map<String, Double> wt = Alloy.normalise(m.composition());
+        double ms = 539 - 423 * m.carbonPct() - 30.4 * wt.getOrDefault("MN", 0.0) - 17.7 * wt.getOrDefault("NI", 0.0) - 12.1 * wt.getOrDefault("CR", 0.0);
+        double severity = Math.sqrt(io.github.alexlacy.wrought.metal.AlloyData.INSTANCE.quenchH.getOrDefault(medium, 1.0));
+        return Math.min(0.95, 0.6 * clamp((320 - ms) / 260, 0, 1) * severity * Math.sqrt(section / Metal.SECTION));
+    }
+
+    private static double clamp(double v, double lo, double hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+
+    /** 0 at lo, 1 at hi, linear between. */
+    private static double ramp(double v, double lo, double hi) {
+        return clamp((v - lo) / (hi - lo), 0, 1);
+    }
+}

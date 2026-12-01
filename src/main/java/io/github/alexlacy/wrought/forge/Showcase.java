@@ -27,6 +27,11 @@ public final class Showcase {
         List<ItemStack> out = new ArrayList<>();
         out.add(new ItemStack(Forge.CRUCIBLE_ITEM.get()));
         for (var m : Forge.MOULD_ITEMS.values()) out.add(new ItemStack(m.get()));
+        out.add(new ItemStack(Forge.HEARTH_ITEM.get()));
+        out.add(new ItemStack(Forge.BELLOWS_ITEM.get()));
+        out.add(new ItemStack(Forge.SHELF_ITEM.get()));
+        out.add(new ItemStack(Forge.CHARCOAL_PIECE.get()));
+        out.add(new ItemStack(Forge.COAL_PIECE.get()));
         out.add(new ItemStack(Forge.HAMMER.get()));
         for (String wood : ToolStats.WOODS.keySet()) out.add(Forge.handle(wood));
         for (var e : EXAMPLES.entrySet()) {
@@ -44,6 +49,27 @@ public final class Showcase {
             for (ToolType t : ToolType.values()) {
                 ItemStack tool = new ItemStack(Forge.TOOLS.get(t).get());
                 Forge.finishTool(tool, t, hammered, "oak", registries);
+                out.add(tool);
+            }
+        }
+        // steels: as cast, and hardened in water then tempered (straw for a hard edge, blue for a tough one)
+        Object[][] steels = {{0.002, 0}, {0.006, 0}, {0.006, 300}, {0.008, 230}, {0.010, 180}, {0.036, 0}};
+        for (Object[] row : steels) {
+            double c = (double) row[0];
+            int temper = (int) row[1];
+            Metal cast = Metal.cast(Map.of("fe", 1 - c, "c", c), 0);
+            ItemStack ingot = new ItemStack(Forge.ALLOY_INGOT.get());
+            ingot.set(Forge.METAL.get(), cast);
+            Forge.name(ingot, cast, "ingot");
+            if (temper == 0) out.add(ingot);
+            for (ToolType t : ToolType.values()) {
+                Metal m = temper == 0 ? cast : cast.quenched("water", t.section).withTemper(temper);
+                ItemStack head = new ItemStack(Forge.HEADS.get(t).get());
+                head.set(Forge.METAL.get(), m);
+                Forge.name(head, m, t.part);
+                out.add(head);
+                ItemStack tool = new ItemStack(Forge.TOOLS.get(t).get());
+                Forge.finishTool(tool, t, m, "oak", registries);
                 out.add(tool);
             }
         }

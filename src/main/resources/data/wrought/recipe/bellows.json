@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": "#minecraft:planks",
+    "L": "minecraft:leather",
+    "N": [
+      "minecraft:copper_ingot",
+      "minecraft:iron_nugget"
+    ]
+  },
+  "pattern": [
+    "PPP",
+    "LLN",
+    "PPP"
+  ],
+  "result": {
+    "id": "wrought:bellows"
+  }
+}

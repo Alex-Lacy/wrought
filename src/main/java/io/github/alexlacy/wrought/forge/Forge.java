@@ -65,6 +65,9 @@ public final class Forge {
     /** How charred a tool's handle is, from fitting a hot head (0 to 1). */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> SCORCH = COMPONENTS.register("scorch",
             () -> new DataComponentType.Builder<Float>().persistent(Codec.floatRange(0, 1)).networkSynchronized(ByteBufCodecs.FLOAT).build());
+    /** Pours a mould has taken, kept on the item so breaking and replacing it doesn't make it new. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> POURS = COMPONENTS.register("pours",
+            () -> new DataComponentType.Builder<Integer>().persistent(Codec.intRange(0, 1000)).networkSynchronized(ByteBufCodecs.VAR_INT).build());
     /** The biome raw ore was mined in, when it carries that biome's signature. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> ORIGIN = COMPONENTS.register("origin",
             () -> new DataComponentType.Builder<String>().persistent(Codec.STRING).networkSynchronized(ByteBufCodecs.STRING_UTF8).build());
@@ -87,6 +90,21 @@ public final class Forge {
         }
     }
 
+    public static final DeferredBlock<HearthBlock> HEARTH = BLOCKS.registerBlock("hearth", HearthBlock::new,
+            p -> p.strength(2f, 6f).sound(SoundType.STONE).mapColor(MapColor.COLOR_RED).requiresCorrectToolForDrops()
+                    .lightLevel(s -> s.getValue(HearthBlock.LIT) ? Math.max(9, s.getValue(HearthBlock.HEAT) * 2) : s.getValue(HearthBlock.HEAT)));
+    public static final DeferredItem<BlockItem> HEARTH_ITEM = ITEMS.registerSimpleBlockItem(HEARTH);
+    public static final DeferredBlock<BellowsBlock> BELLOWS = BLOCKS.registerBlock("bellows", BellowsBlock::new,
+            p -> p.strength(1f).sound(SoundType.WOOD).mapColor(MapColor.WOOD).noOcclusion().ignitedByLava());
+    public static final DeferredItem<BlockItem> BELLOWS_ITEM = ITEMS.registerSimpleBlockItem(BELLOWS);
+    public static final DeferredBlock<ShelfBlock> SHELF = BLOCKS.registerBlock("forge_shelf", ShelfBlock::new,
+            p -> p.strength(2f, 6f).sound(SoundType.STONE).mapColor(MapColor.COLOR_RED).requiresCorrectToolForDrops().noOcclusion());
+    public static final DeferredItem<BlockItem> SHELF_ITEM = ITEMS.registerSimpleBlockItem(SHELF);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HearthBlockEntity>> HEARTH_BE = BLOCK_ENTITIES.register("hearth",
+            () -> new BlockEntityType<>(HearthBlockEntity::new, HEARTH.get()));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ShelfBlockEntity>> SHELF_BE = BLOCK_ENTITIES.register("forge_shelf",
+            () -> new BlockEntityType<>(ShelfBlockEntity::new, SHELF.get()));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CrucibleBlockEntity>> CRUCIBLE_BE = BLOCK_ENTITIES.register("crucible",
             () -> new BlockEntityType<>(CrucibleBlockEntity::new, CRUCIBLE.get()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MouldBlockEntity>> MOULD_BE = BLOCK_ENTITIES.register("mould",
@@ -97,6 +115,9 @@ public final class Forge {
     public static final DeferredItem<PartItem> ALLOY_INGOT = ITEMS.registerItem("alloy_ingot", p -> new PartItem(null, p));
     public static final DeferredItem<PartItem> METAL_CAKE = ITEMS.registerItem("metal_cake", p -> new PartItem(null, p), p -> p.stacksTo(16));
     public static final DeferredItem<PartItem> SLAG = ITEMS.registerItem("slag", p -> new PartItem(null, p));
+    /** A ninth of a piece of charcoal or coal, for adding carbon to a crucible in fine steps. */
+    public static final DeferredItem<Item> CHARCOAL_PIECE = ITEMS.registerItem("charcoal_piece", Item::new);
+    public static final DeferredItem<Item> COAL_PIECE = ITEMS.registerItem("coal_piece", Item::new);
     public static final DeferredItem<Item> HANDLE_ITEM = ITEMS.registerItem("handle", Item::new);
     public static final DeferredItem<Item> HAMMER = ITEMS.registerItem("smithing_hammer", Item::new, p -> p.durability(250));
     public static final Map<ToolType, DeferredItem<PartItem>> HEADS = new EnumMap<>(ToolType.class);
@@ -133,6 +154,14 @@ public final class Forge {
         gameBus.addListener(MetalSources::onBlockDrops);
         gameBus.addListener(AnvilWork::onRightClickBlock);
         gameBus.addListener(Forge::tooltip);
+        gameBus.addListener(Quenching::onEntityTick);
+        modBus.addListener(Forge::defaultComponents);
+    }
+
+    /** Forged tools take no enchantments and aren't mended with ingots on the anvil: they are repaired by reworking. */
+    static void defaultComponents(net.neoforged.neoforge.event.ModifyDefaultComponentsEvent event) {
+        for (var tool : TOOLS.values())
+            event.modify(tool, (components, context, item) -> components.set(DataComponents.ENCHANTABLE, null).set(DataComponents.REPAIRABLE, null));
     }
 
     // ----- helpers -----
@@ -206,8 +235,21 @@ public final class Forge {
             add.add(Component.literal(m.describe()).withStyle(ChatFormatting.GRAY));
             String how = m.finish() == MetalLook.Finish.FORGED ? "Hot-forged" : "Cast";
             if (m.work() > 0) how += String.format(Locale.ROOT, ", cold-hammered %.0f%%", m.work() * 100);
+            if (m.isQuenched()) how += ", quenched in " + m.quench().replace('_', ' ')
+                    + (m.temperC() >= 100 ? String.format(Locale.ROOT, ", tempered at %d C (%s)", m.temperC(), io.github.alexlacy.wrought.metal.Steel.temperColour(m.temperC())) : ", not tempered");
             if (m.inclusions() > 0.001f) how += String.format(Locale.ROOT, ", %.1f%% inclusions", m.inclusions() * 100);
             add.add(Component.literal(how).withStyle(ChatFormatting.GRAY));
+            if (m.flaw().equals(Metal.CRACKED)) add.add(Component.literal("Cracked: remelt it").withStyle(ChatFormatting.RED));
+            if (m.flaw().equals(Metal.WARPED)) add.add(Component.literal("Warped: heat it and hammer it true").withStyle(ChatFormatting.YELLOW));
+            if (s.getItem() instanceof PartItem part && !m.isQuenched()) {
+                double crit = Thermal.hardensAbove(m);
+                if (!Double.isNaN(crit)) {
+                    float section = part.type() == null ? 0.5f : part.type().section;
+                    add.add(Component.literal(String.format(Locale.ROOT, "Steel: hardens if quenched from above %.0f C (crack risk in water about %.0f%%)", crit,
+                            100 * Thermal.crackRisk(m, "water", section))).withStyle(ChatFormatting.GRAY));
+                }
+            }
+            for (String flaw : m.properties().flaws()) add.add(Component.literal(capital(flaw)).withStyle(ChatFormatting.DARK_RED));
             Integer amount = s.get(AMOUNT.get());
             if (amount != null) add.add(Component.literal(CrucibleBlockEntity.ingots(amount) + " ingots of metal").withStyle(ChatFormatting.GRAY));
             if (s.getItem() instanceof PartItem p && p.type() != null || s.getItem() instanceof ForgedToolItem) {
@@ -224,18 +266,26 @@ public final class Forge {
                 add.add(Component.literal("Placeholder numbers until the balance pass").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
             }
         }
-        if (!ours) MetalSources.of(s).ifPresent(c -> add.add(Component.literal(String.format(Locale.ROOT, "Melts down to %s ingot%s of %s%s",
+        if (!ours) MetalSources.of(s).filter(c -> c.nuggets() > 0).ifPresent(c -> add.add(Component.literal(String.format(Locale.ROOT, "Melts down to %s ingot%s of %s%s",
                 CrucibleBlockEntity.ingots(c.nuggets()), c.nuggets() == 9 ? "" : "s", c.metal().describe(),
-                c.dross() > 0 ? ", with some dross" : "")).withStyle(ChatFormatting.GRAY)));
+                MetalSources.isRawOre(s) ? ". In a crucible most of the ore is lost as dross" : c.dross() > 0 ? ", with some dross" : "")).withStyle(ChatFormatting.GRAY)));
         if (s.is(HANDLE_ITEM.get())) add.add(Component.literal(s.getOrDefault(HANDLE.get(), "oak").replace('_', ' ') + " wood").withStyle(ChatFormatting.GRAY));
         Heat h = s.get(HEAT.get());
         if (h != null && event.getContext().level() != null) {
             double c = h.at(event.getContext().level().getGameTime());
             if (c >= Heat.COLD) add.add(Component.literal(String.format(Locale.ROOT, "%s (%.0f C)", capital(Heat.describe(c)), c)).withStyle(ChatFormatting.GOLD));
         }
-        if (s.getItem() instanceof BlockItem bi && bi.getBlock() instanceof MouldBlock mb)
-            add.add(Component.literal(String.format(Locale.ROOT, "Holds %s ingot%s. Wears out after %d pours", CrucibleBlockEntity.ingots(mb.shape().nuggets),
-                    mb.shape().nuggets == 9 ? "" : "s", MouldBlockEntity.LIFE)).withStyle(ChatFormatting.GRAY));
+        if (s.getItem() instanceof BlockItem bi && bi.getBlock() instanceof MouldBlock mb) {
+            int left = MouldBlockEntity.LIFE - s.getOrDefault(POURS.get(), 0);
+            add.add(Component.literal(String.format(Locale.ROOT, "Holds %s ingot%s. Good for %d more pour%s", CrucibleBlockEntity.ingots(mb.shape().nuggets),
+                    mb.shape().nuggets == 9 ? "" : "s", left, left == 1 ? "" : "s")).withStyle(ChatFormatting.GRAY));
+        }
+        if (s.is(HEARTH_ITEM.get())) add.add(Component.literal("Burns charcoal or coal; light it with flint and steel. A crucible sits on top").withStyle(ChatFormatting.GRAY));
+        if (s.is(BELLOWS_ITEM.get())) add.add(Component.literal("Against a hearth: pump for steel heat. Against a crucible: blows carbon out of molten iron").withStyle(ChatFormatting.GRAY));
+        if (s.is(SHELF_ITEM.get())) add.add(Component.literal("Set it against a hearth: one place in the fire, one on the warm ledge for tempering").withStyle(ChatFormatting.GRAY));
+        if (s.is(CHARCOAL_PIECE.get()) || s.is(COAL_PIECE.get()) || s.is(net.minecraft.world.item.Items.CHARCOAL) || s.is(net.minecraft.world.item.Items.COAL))
+            add.add(Component.literal(s.is(COAL_PIECE.get()) || s.is(net.minecraft.world.item.Items.COAL)
+                    ? "In a crucible: carbon for steel, but coal brings sulfur" : "In a crucible: clean carbon for steel").withStyle(ChatFormatting.GRAY));
         if (s.is(CRUCIBLE_ITEM.get())) add.add(Component.literal("Holds 9 ingots. Set it on fire or lava; toss metal in").withStyle(ChatFormatting.GRAY));
         lines.addAll(Math.min(1, lines.size()), add);
     }

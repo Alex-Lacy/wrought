@@ -18,7 +18,13 @@ import io.netty.buffer.ByteBuf;
  * one pour is identical and stacks. {@code work} is how far it has been cold-hammered (0 to 1), {@code inclusions}
  * the volume fraction of slag or additives trapped in it.
  */
-public record Metal(Map<String, Double> composition, MetalLook.Finish finish, float work, int additiveRgb, float inclusions, int temperC, long seed) {
+public record Metal(Map<String, Double> composition, MetalLook.Finish finish, float work, int additiveRgb, float inclusions, int temperC, long seed,
+                    String quench, float section, String flaw) {
+    /** Flaws a quench can leave. A warped piece is trued by forging it hot again; a cracked one can only be remelted. */
+    public static final String WARPED = "warped", CRACKED = "cracked";
+    /** Default section thickness (inches) where the part type isn't known. */
+    public static final float SECTION = 0.15f;
+
     public static final Codec<MetalLook.Finish> FINISH_CODEC = Codec.STRING.xmap(
             s -> MetalLook.Finish.valueOf(s.toUpperCase(Locale.ROOT)), f -> f.name().toLowerCase(Locale.ROOT));
     public static final Codec<Metal> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -28,7 +34,10 @@ public record Metal(Map<String, Double> composition, MetalLook.Finish finish, fl
             Codec.INT.optionalFieldOf("additive_rgb", 0xF2F2F2).forGetter(Metal::additiveRgb),
             Codec.FLOAT.optionalFieldOf("additive_fraction", 0f).forGetter(Metal::inclusions),
             Codec.INT.optionalFieldOf("temper_c", 0).forGetter(Metal::temperC),
-            Codec.LONG.optionalFieldOf("seed", 0L).forGetter(Metal::seed)).apply(i, Metal::new));
+            Codec.LONG.optionalFieldOf("seed", 0L).forGetter(Metal::seed),
+            Codec.STRING.optionalFieldOf("quench", "").forGetter(Metal::quench),
+            Codec.FLOAT.optionalFieldOf("section", SECTION).forGetter(Metal::section),
+            Codec.STRING.optionalFieldOf("flaw", "").forGetter(Metal::flaw)).apply(i, Metal::new));
     public static final StreamCodec<ByteBuf, Metal> STREAM_CODEC = ByteBufCodecs.fromCodec(CODEC);
 
     public Metal {
@@ -37,7 +46,7 @@ public record Metal(Map<String, Double> composition, MetalLook.Finish finish, fl
 
     /** A plain cast metal of this composition. */
     public static Metal cast(Map<String, Double> composition, float inclusions) {
-        return new Metal(composition, MetalLook.Finish.CAST, 0, 0xF2F2F2, inclusions, 0, 0);
+        return new Metal(composition, MetalLook.Finish.CAST, 0, 0xF2F2F2, inclusions, 0, 0, "", SECTION, "");
     }
 
     public static Metal pure(String element) {
@@ -61,15 +70,46 @@ public record Metal(Map<String, Double> composition, MetalLook.Finish finish, fl
     }
 
     public Metal withWork(float w) {
-        return new Metal(composition, finish, Math.max(0, Math.min(1, w)), additiveRgb, inclusions, temperC, seed);
+        return new Metal(composition, finish, Math.max(0, Math.min(1, w)), additiveRgb, inclusions, temperC, seed, quench, section, flaw);
     }
 
     public Metal withInclusions(float f) {
-        return new Metal(composition, finish, work, additiveRgb, Math.max(0, f), temperC, seed);
+        return new Metal(composition, finish, work, additiveRgb, Math.max(0, f), temperC, seed, quench, section, flaw);
     }
 
     public Metal withFinish(MetalLook.Finish f) {
-        return new Metal(composition, f, work, additiveRgb, inclusions, temperC, seed);
+        return new Metal(composition, f, work, additiveRgb, inclusions, temperC, seed, quench, section, flaw);
+    }
+
+    public Metal withComposition(Map<String, Double> c) {
+        return new Metal(c, finish, work, additiveRgb, inclusions, temperC, seed, quench, section, flaw);
+    }
+
+    /** Quenched in this medium (a key of the model's quench severities), as a part this thick; clears any temper. */
+    public Metal quenched(String medium, float sectionIn) {
+        return new Metal(composition, MetalLook.Finish.QUENCHED, work, additiveRgb, inclusions, 0, seed, medium, sectionIn, flaw);
+    }
+
+    /** Heated past its critical temperature: the quench and its temper are gone. */
+    public Metal unquenched() {
+        return new Metal(composition, finish == MetalLook.Finish.QUENCHED ? MetalLook.Finish.FORGED : finish, work, additiveRgb, inclusions, 0, seed, "", section, flaw);
+    }
+
+    public Metal withTemper(int celsius) {
+        return new Metal(composition, finish, work, additiveRgb, inclusions, celsius, seed, quench, section, flaw);
+    }
+
+    public Metal withFlaw(String f) {
+        return new Metal(composition, finish, work, additiveRgb, inclusions, temperC, seed, quench, section, f);
+    }
+
+    public boolean isQuenched() {
+        return !quench.isEmpty();
+    }
+
+    /** Carbon, as a weight percent of the piece. */
+    public double carbonPct() {
+        return 100 * share("c");
     }
 
     /** The share of one element (0 to 1). */
@@ -82,9 +122,15 @@ public record Metal(Map<String, Double> composition, MetalLook.Finish finish, fl
         return composition.isEmpty() ? "fe" : composition.keySet().iterator().next();
     }
 
-    /** Simulated properties as cast (or annealed), with this piece's inclusions. */
+    /** Simulated properties with this piece's quench, temper and inclusions. */
     public Alloy.Properties properties() {
-        return Alloy.properties(composition, new Alloy.Treatment(null, Double.NaN, 0.15, inclusions));
+        return Alloy.properties(composition, new Alloy.Treatment(quench.isEmpty() ? null : quench,
+                quench.isEmpty() || temperC < 100 ? Double.NaN : temperC, section, inclusions));
+    }
+
+    /** Toughness index with this piece's flaws: a crack runs when it is struck, so a cracked piece is as good as broken. */
+    public double toughness() {
+        return properties().toughness() * (flaw.equals(CRACKED) ? 0.2 : 1);
     }
 
     /**
@@ -120,7 +166,7 @@ public record Metal(Map<String, Double> composition, MetalLook.Finish finish, fl
         for (var e : composition.entrySet()) {
             double pct = 100 * e.getValue();
             if (sb.length() > 0) sb.append(", ");
-            sb.append(pct >= 9.95 ? String.format(Locale.ROOT, "%.0f", pct) : String.format(Locale.ROOT, "%.1f", pct)).append("% ").append(elementName(e.getKey()));
+            sb.append(pct >= 9.95 ? String.format(Locale.ROOT, "%.0f", pct) : pct >= 1.995 ? String.format(Locale.ROOT, "%.1f", pct) : String.format(Locale.ROOT, "%.2f", pct)).append("% ").append(elementName(e.getKey()));
         }
         return sb.toString();
     }
@@ -130,6 +176,7 @@ public record Metal(Map<String, Double> composition, MetalLook.Finish finish, fl
         var it = composition.entrySet().iterator();
         if (!it.hasNext()) return "metal";
         var first = it.next();
+        if (first.getKey().equals("fe") && first.getValue() >= 0.9 && share("c") >= 0.0005) return share("c") > 0.021 ? "cast iron" : "steel";
         if (first.getValue() >= 0.97 || !it.hasNext()) return elementName(first.getKey());
         var second = it.next();
         return elementName(first.getKey()) + "-" + elementName(second.getKey()) + " alloy";

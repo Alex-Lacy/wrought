@@ -59,6 +59,10 @@ def items(lang):
         item_model(name, "minecraft:item/generated", "wrought:item/" + name)
         item_def(name, "wrought:item/" + name, [tint("metal", GREY_METAL)])
         lang["item.wrought." + name] = label
+    for name, label in (("charcoal_piece", "Charcoal piece"), ("coal_piece", "Coal piece")):
+        item_model(name, "minecraft:item/generated", "wrought:item/" + name)
+        write(os.path.join(ASSETS, "items", name + ".json"), {"model": {"type": "minecraft:model", "model": "wrought:item/" + name}})
+        lang["item.wrought." + name] = label
     item_model("handle", "minecraft:item/handheld", "wrought:item/handle")
     item_def("handle", "wrought:item/handle", [tint("handle", OAK)])
     lang["item.wrought.handle"] = "Handle"
@@ -145,6 +149,67 @@ def moulds(lang):
     lang["block.wrought.crucible"] = "Crucible"
 
 
+FACINGS = (("north", 0), ("east", 90), ("south", 180), ("west", 270))
+
+
+def block_item(name):
+    write(os.path.join(ASSETS, "items", name + ".json"), {"model": {"type": "minecraft:model", "model": "wrought:block/" + name}})
+
+
+def forge(lang):
+    """Hearth (a brick firebox: mouth on its front, coal bed on top), bellows (boards, leather, nozzle) and the shelf."""
+    bricks = "minecraft:block/bricks"
+    for lit in (False, True):
+        suffix = "_lit" if lit else ""
+        cube = {"from": [0, 0, 0], "to": [16, 16, 16], "faces": {
+            "north": face("#bricks", cull="north"), "east": face("#bricks", cull="east"), "south": face("#bricks", cull="south"),
+            "west": face("#bricks", cull="west"), "up": face("#bricks", cull="up"), "down": face("#bricks", cull="down")}}
+        mouth = {"from": [0, 0, -0.01], "to": [16, 16, -0.01], "faces": {"north": face("#mouth")}}
+        bed = {"from": [0, 16.01, 0], "to": [16, 16.01, 16], "faces": {"up": face("#bed")}}
+        if lit:
+            mouth["light_emission"] = 15
+            bed["light_emission"] = 15
+        write(os.path.join(ASSETS, "models/block/hearth%s.json" % suffix), {
+            "parent": "minecraft:block/block",
+            "textures": {"particle": bricks, "bricks": bricks, "mouth": "wrought:block/hearth_mouth" + suffix, "bed": "wrought:block/hearth_bed" + suffix},
+            "elements": [cube, mouth, bed]})
+    write(os.path.join(ASSETS, "blockstates/hearth.json"), {"variants": {
+        "facing=%s,lit=%s" % (f, str(lit).lower()): {"model": "wrought:block/hearth" + ("_lit" if lit else ""), "y": y}
+        for f, y in FACINGS for lit in (False, True)}})
+    block_item("hearth")
+    lang["block.wrought.hearth"] = "Forge hearth"
+
+    wood, leather, iron = "minecraft:block/spruce_planks", "minecraft:block/brown_wool", "minecraft:block/anvil"
+    for pressed in (False, True):
+        top = 6 if pressed else 10
+        write(os.path.join(ASSETS, "models/block/bellows%s.json" % ("_pressed" if pressed else "")), {
+            "parent": "minecraft:block/block",
+            "textures": {"particle": wood, "wood": wood, "leather": leather, "iron": iron},
+            "elements": [
+                box([1, 0, 1], [15, 2, 15], "#wood"),
+                box([2, 2, 2], [14, top, 14], "#leather", "nesw"),
+                box([1, top, 1], [15, top + 2, 15], "#wood"),
+                box([7, 0.5, 0], [9, 2.5, 1], "#iron", "new ud")]})
+    write(os.path.join(ASSETS, "blockstates/bellows.json"), {"variants": {
+        "facing=%s,pressed=%s" % (f, str(p).lower()): {"model": "wrought:block/bellows" + ("_pressed" if p else ""), "y": y}
+        for f, y in FACINGS for p in (False, True)}})
+    block_item("bellows")
+    lang["block.wrought.bellows"] = "Bellows"
+
+    side = [0, 8, 16, 16]
+    write(os.path.join(ASSETS, "models/block/forge_shelf.json"), {
+        "parent": "minecraft:block/block",
+        "textures": {"particle": bricks, "bricks": bricks, "top": "minecraft:block/smooth_stone"},
+        "elements": [{"from": [0, 0, 0], "to": [16, 8, 16], "faces": {
+            "north": face("#bricks", cull="north", uv=side), "east": face("#bricks", cull="east", uv=side),
+            "south": face("#bricks", cull="south", uv=side), "west": face("#bricks", cull="west", uv=side),
+            "up": face("#top"), "down": face("#bricks", cull="down")}}]})
+    write(os.path.join(ASSETS, "blockstates/forge_shelf.json"), {"variants": {
+        "facing=%s" % f: {"model": "wrought:block/forge_shelf", "y": y} for f, y in FACINGS}})
+    block_item("forge_shelf")
+    lang["block.wrought.forge_shelf"] = "Forge shelf"
+
+
 def recipes():
     r = os.path.join(DATA, "recipe")
     write(os.path.join(r, "crucible.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
@@ -164,17 +229,38 @@ def recipes():
         "type": "minecraft:crafting_shaped", "category": "equipment",
         "key": {"I": ["minecraft:copper_ingot", "minecraft:iron_ingot"], "S": "minecraft:stick"},
         "pattern": ["II", "IS", " S"], "result": {"id": "wrought:smithing_hammer"}})
+    write(os.path.join(r, "hearth.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
+                                           "key": {"#": "minecraft:brick", "C": ["minecraft:campfire", "minecraft:soul_campfire"]}, "pattern": ["###", "#C#", "###"],
+                                           "result": {"id": "wrought:hearth"}})
+    write(os.path.join(r, "bellows.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
+                                            "key": {"P": "#minecraft:planks", "L": "minecraft:leather", "N": ["minecraft:copper_ingot", "minecraft:iron_nugget"]},
+                                            "pattern": ["PPP", "LLN", "PPP"], "result": {"id": "wrought:bellows"}})
+    write(os.path.join(r, "forge_shelf.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
+                                                "key": {"#": "minecraft:brick"}, "pattern": ["###", "###"], "result": {"id": "wrought:forge_shelf"}})
+    for fuel in ("charcoal", "coal"):
+        write(os.path.join(r, "%s_piece.json" % fuel), {"type": "minecraft:crafting_shapeless", "category": "misc",
+                                                        "ingredients": ["minecraft:" + fuel], "result": {"id": "wrought:%s_piece" % fuel, "count": 9}})
+        write(os.path.join(r, "%s_from_pieces.json" % fuel), {"type": "minecraft:crafting_shaped", "category": "misc",
+                                                              "key": {"#": "wrought:%s_piece" % fuel}, "pattern": ["###", "###", "###"],
+                                                              "result": {"id": "minecraft:" + fuel}})
     for tool, head in TOOLS.items():
         write(os.path.join(r, "assemble_%s.json" % tool), {
             "type": "wrought:assembly", "base": "wrought:" + head, "result": "wrought:forged_" + tool, "tanged": tool in TANGED})
 
 
 def loot():
-    for b in ["crucible"] + [m + "_mould" for m in MOULDS]:
+    moulds = [m + "_mould" for m in MOULDS]
+    stone = ["crucible", "hearth", "forge_shelf"] + moulds
+    for b in stone + ["bellows"]:
+        entry = {"type": "minecraft:item", "name": "wrought:" + b}
+        if b in moulds:  # a mould keeps its wear when it is picked up
+            entry["modifier"] = {"type": "minecraft:copy_components", "source": "block_entity", "include": ["wrought:pours"]}
         write(os.path.join(DATA, "loot_table/blocks", b + ".json"), {
             "type": "minecraft:block", "random_sequence": "wrought:blocks/" + b,
-            "pools": [{"rolls": 1, "bonus_rolls": 0, "conditions": [{"condition": "minecraft:survives_explosion"}],
-                       "entries": [{"type": "minecraft:item", "name": "wrought:" + b}]}]})
+            "pools": [{"rolls": 1, "condition": {"type": "minecraft:survives_explosion"}, "entries": [entry]}]})
+    tags = os.path.join(ROOT, "src/main/resources/data/minecraft/tags/block/mineable")
+    write(os.path.join(tags, "pickaxe.json"), {"values": ["wrought:hihiiro_ore"] + ["wrought:" + b for b in stone]})
+    write(os.path.join(tags, "axe.json"), {"values": ["wrought:bellows"]})
 
 
 def main():
@@ -186,6 +272,7 @@ def main():
     items(lang)
     crucible()
     moulds(lang)
+    forge(lang)
     recipes()
     loot()
     write(path, dict(sorted(lang.items())))

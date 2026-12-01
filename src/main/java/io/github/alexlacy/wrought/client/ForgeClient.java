@@ -70,6 +70,13 @@ public final class ForgeClient {
             Metal m = stack.get(Forge.METAL.get());
             if (m == null) return fallback;
             int rgb = m.colour();
+            if (m.isQuenched()) {
+                // temper colours over hardened steel; dark quench scale until it is tempered
+                int film = io.github.alexlacy.wrought.look.MetalLook.temperColour(m.temperC());
+                var lab = io.github.alexlacy.wrought.look.MetalLook.lab(rgb);
+                rgb = io.github.alexlacy.wrought.look.MetalLook.rgb(film >= 0 ? lab.lerp(io.github.alexlacy.wrought.look.MetalLook.lab(film), 0.6)
+                        : lab.withL(lab.l() * 0.7));
+            }
             Heat h = stack.get(Forge.HEAT.get());
             if (h != null && level != null) rgb = Heat.tint(rgb, h.at(level.getGameTime()));
             return 0xFF000000 | rgb;

@@ -120,6 +120,23 @@ public class MouldBlockEntity extends BlockEntity {
     }
 
     @Override
+    protected void applyImplicitComponents(net.minecraft.core.component.DataComponentGetter components) {
+        super.applyImplicitComponents(components);
+        pours = components.getOrDefault(Forge.POURS.get(), 0);
+    }
+
+    @Override
+    protected void collectImplicitComponents(net.minecraft.core.component.DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        if (pours > 0) components.set(Forge.POURS.get(), pours);
+    }
+
+    @Override
+    public void removeComponentsFromTag(ValueOutput output) {
+        output.discard("pours");
+    }
+
+    @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         if (level != null && nuggets > 0)
             Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,

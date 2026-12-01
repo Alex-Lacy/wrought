@@ -11,6 +11,13 @@ public class ForgedToolItem extends Item {
         this.type = type;
     }
 
+    /** A tool hafted hot keeps cooling; once cold the heat goes. */
+    @Override
+    public void inventoryTick(net.minecraft.world.item.ItemStack stack, net.minecraft.server.level.ServerLevel level, net.minecraft.world.entity.Entity owner,
+                              net.minecraft.world.entity.@org.jspecify.annotations.Nullable EquipmentSlot slot) {
+        PartItem.dropHeatWhenCold(stack, level.getGameTime());
+    }
+
     public ToolType type() {
         return type;
     }
