@@ -146,7 +146,7 @@ public final class Abilities {
     // ----- the oodachi: a parry, and a draw cut -----
 
     /** Ticks a parry lasts, the ticks after a good one in which the next swing is a sure critical with more reach, and the wait after a miss. */
-    public static final int PARRY = 6, RIPOSTE = 20, PARRY_MISS = 20;
+    public static final int PARRY = 6, RIPOSTE = 20, PARRY_MISS = 100;
     /** Blocks ahead within which a parry cuts a projectile down. */
     public static final double PARRY_RANGE = 4;
     /** Extra reach of the riposte. */

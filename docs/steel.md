@@ -169,7 +169,7 @@ early and nothing happens.
 The **oodachi**'s right-click is a parry: for 0.3 s a melee blow or a projectile that reaches you is turned aside,
 and arrows and the like coming at you from ahead within 4 blocks are cut out of the air. A parry that meets
 something has no wait, and for one second your next swing reaches 1.5 blocks further and is a sure critical. A parry
-that meets nothing costs a one-second wait. Sneak and hold right-click to settle into a draw (you flash after one
+that meets nothing locks the parry out for five seconds. Sneak and hold right-click to settle into a draw (you flash after one
 second); letting go dashes you about three blocks and cuts everything along four blocks ahead for one and a half
 times your damage, then the blade rests six seconds.
 
