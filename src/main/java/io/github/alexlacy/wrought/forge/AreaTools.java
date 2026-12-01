@@ -106,6 +106,7 @@ public final class AreaTools {
                 }
                 level.levelEvent(2001, p, Block.getId(state));
                 level.setBlock(p, crop.getStateForAge(0), 3);
+                Additives.fertilize(level, p.immutable(), tool);
                 tool.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
                 reaped++;
             }

@@ -114,6 +114,50 @@ Vanilla controls, nothing to fit. Numbers are placeholders.
 - **Axes cleave** (axe, the combination axes, battleaxe). A heavier head keeps a shield down longer (5 s for a
   copper axe as in vanilla, 3 to 10 s) and adds a little damage (+1 for a copper axe, +0.5 to +2.5).
 
+## Additives
+
+An additive is dissolved into the metal, where an inlay is set into the finished head. Toss the item into a crucible
+or smelter (or feed it by hopper): each one is a nugget's worth, and it dissolves as soon as there is molten metal to
+take it. From then on it is part of the mix. It pours, dilutes and re-melts with the metal, and shows in the
+tooltip beside the elements.
+
+Effects scale with the additive's share of the metal: its **level** is 1 at one percent, about 3 at five and 5 at
+ten, with no cap. The price is toughness, since every additive counts as an inclusion and the first percent costs the
+most. Effects apply while the tool is in the main hand unless noted. All numbers are placeholders for the balance pass.
+
+| Additive | Effect per level |
+| --- | --- |
+| Echo shard | +1.5 damage to the warden |
+| Netherite scrap | Any amount: the tool won't burn in fire. At 10% or more it survives lava too |
+| Amethyst shard | Flavour text only |
+| Blaze powder or rod | +0.5 damage; fire hurts the holder 8% less (to 80%) |
+| Lapis lazuli | Fortune and looting: one level per two additive levels, to at most 3 |
+| Glowstone dust | The tool gives off light, 3 per level |
+| Redstone | Mines 8% faster |
+| Prismarine crystals | Mines 30% faster underwater |
+| Nautilus shell | 2% faster on foot, and swims more easily |
+| Armadillo or turtle scute, diamond | Unbreaking, one level each |
+| Ominous bottle | +1.5 damage to illagers |
+| Sculk vein | 2% lifesteal |
+| Emerald | Villagers ask 5% less (to 30%) while the tool is anywhere in your pack |
+| Gilded blackstone | Any amount: piglins (not brutes) leave the holder alone unless struck |
+| Crying obsidian | +1 damage, 5% slower swings, a little knockback |
+| Obsidian | +0.6 damage, 3% slower swings, a little knockback |
+| Nether quartz | +0.25 damage |
+| Flint | +0.4 damage |
+| Gunpowder | Volatile: 5% chance (to 50%) a hit sets off a small blast that breaks nothing and spares you. Costs twice the toughness |
+| Spider eye | +1.25 damage to arthropods |
+| Slime ball | Hits slow for a second per level and knock back 20% less |
+| Bone or bone meal | 10% chance a crop the tool replants (scythe, fertilizer charm) gets a pinch of bone meal |
+| Pointed dripstone | Ignores 3% of armour (to 60%) |
+| Phosphophyllite | Mends itself, slowly, wherever it is carried |
+| World essence, universal essence (Dark Torch) | A flux: the other additives cost 15% less toughness (to 75%), and it costs none itself |
+| Grove essence (Dark Torch) | Wood breaks 10% faster |
+| Terra essence (Dark Torch) | Soft materials break 10% faster |
+
+Two real metals act the same way by their share of the alloy: **silver** smites the undead (+6 for pure silver) and
+**gold** mends itself wherever it is carried (2 points a minute for pure gold).
+
 ## Inlays
 
 Inlays sit in the head and go with it onto the tool; effects follow the Wrought ideas sheet and work while the tool

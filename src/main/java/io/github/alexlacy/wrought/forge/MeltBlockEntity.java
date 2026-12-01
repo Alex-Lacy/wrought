@@ -197,6 +197,13 @@ public abstract class MeltBlockEntity extends BlockEntity {
         int melted = 0;
         for (var it = pieces.iterator(); it.hasNext(); ) {
             Piece p = it.next();
+            if (Additives.only(p.metal())) { // an additive has no melting point of its own: it dissolves once there is molten metal to take it
+                if (poolState() != PoolState.MOLTEN) continue;
+                it.remove();
+                meltIn(p);
+                melted++;
+                continue;
+            }
             double[] r = p.metal().meltingRange();
             if (!Double.isNaN(r[1]) && temperature >= r[1]) {
                 it.remove();

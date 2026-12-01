@@ -258,6 +258,14 @@ public final class Forge {
         gameBus.addListener(Gadgets::onStruck);
         gameBus.addListener(Gadgets::onItemTick);
         modBus.addListener(ToolKey::register);
+        gameBus.addListener(Additives::onDamage);
+        gameBus.addListener(Additives::onHit);
+        gameBus.addListener(Additives::onKnockback);
+        gameBus.addListener(Additives::onBreakSpeed);
+        gameBus.addListener(Additives::onEnchantmentLevel);
+        gameBus.addListener(Additives::onTarget);
+        gameBus.addListener(Additives::onPlayerTick);
+        gameBus.addListener(Additives::onMeetMerchant);
         gameBus.addListener(Gadgets::onServerTick);
         gameBus.addListener(Gadgets::onLogout);
         gameBus.addListener(Gadgets::onServerStopping);
@@ -383,7 +391,10 @@ public final class Forge {
                 add.add(Component.literal("Placeholder numbers until the balance pass").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
             }
         }
-        if (!ours) MetalSources.of(s).filter(c -> c.nuggets() > 0).ifPresent(c -> add.add(Component.literal(String.format(Locale.ROOT, "Melts down to %s ingot%s of %s%s",
+        if (m != null && ours) for (String line : Additives.describe(m)) add.add(Component.literal(line).withStyle(ChatFormatting.LIGHT_PURPLE));
+        Additives.Additive additive = Additives.from(s);
+        if (additive != null) add.add(Component.literal("Additive, in molten metal: " + additive.effect + ". Costs toughness").withStyle(ChatFormatting.DARK_PURPLE));
+        if (!ours && additive == null) MetalSources.of(s).filter(c -> c.nuggets() > 0).ifPresent(c -> add.add(Component.literal(String.format(Locale.ROOT, "Melts down to %s ingot%s of %s%s",
                 CrucibleBlockEntity.ingots(c.nuggets()), c.nuggets() == 9 ? "" : "s", c.metal().describe(),
                 MetalSources.isRawOre(s) ? " in a crucible, where most of the ore is lost as dross. A smelter gets it all" : c.dross() > 0 ? ", with some dross" : "")).withStyle(ChatFormatting.GRAY)));
         if (s.is(HANDLE_ITEM.get())) add.add(Component.literal(s.getOrDefault(HANDLE.get(), "oak").replace('_', ' ') + " wood").withStyle(ChatFormatting.GRAY));

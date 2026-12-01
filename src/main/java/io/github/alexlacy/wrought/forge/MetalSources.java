@@ -108,7 +108,7 @@ public final class MetalSources {
         if (item == Items.GOLD_BLOCK) return Optional.of(new Charge(Metal.pure("au"), 81, 0));
         if (item == Items.IRON_INGOT) return Optional.of(new Charge(Metal.pure("fe"), 9, 0));
         if (item == Items.IRON_NUGGET) return Optional.of(new Charge(Metal.pure("fe"), 1, 0));
-        return Optional.empty();
+        return Additives.charge(s); // anything else that dissolves: a nugget's worth of an additive
     }
 
     /**

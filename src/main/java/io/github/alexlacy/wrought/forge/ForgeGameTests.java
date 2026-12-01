@@ -42,6 +42,7 @@ public final class ForgeGameTests {
         add(event, env, "two_half_moulds_cast_the_biggest_shapes", ForgeGameTests::halves);
         add(event, env, "blades_sweep_spears_lunge_axes_cleave", ForgeGameTests::abilities);
         add(event, env, "inlays_act_on_a_hit", ForgeGameTests::inlayEffects);
+        add(event, env, "additives_dissolve_and_act", ForgeGameTests::additives);
     }
 
     /** Three copper ingots in a crucible, melted, poured into a pickaxe mould, lifted out hot, cooled and hafted. */
@@ -1236,6 +1237,104 @@ public final class ForgeGameTests {
         level.setBlock(centre.above(), Blocks.COPPER_ORE.defaultBlockState(), 3);
         check(helper, Inlays.hearsOre(level, centre), "ore within three blocks, a chime");
         level.setBlock(centre.above(), Blocks.AIR.defaultBlockState(), 3);
+        attacker.discard();
+        helper.succeed();
+    }
+
+    /** Additives go into molten metal, stay in the mix through a re-melt, cost toughness and give their effects by amount. */
+    static void additives(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var registries = level.registryAccess();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
+        level.setBlock(at, Forge.CRUCIBLE.get().defaultBlockState(), 3);
+        var crucible = (CrucibleBlockEntity) level.getBlockEntity(at);
+        var lapis = MetalSources.of(new ItemStack(Items.LAPIS_LAZULI));
+        check(helper, lapis.isPresent() && lapis.get().nuggets() == 1 && Additives.only(lapis.get().metal()) && Additives.from(new ItemStack(Items.LAPIS_LAZULI)) == Additives.Additive.LAPIS,
+                "a piece of lapis is a nugget of additive");
+        check(helper, crucible.accept(lapis.get()), "it goes in the pot");
+        crucible.temperature = 1150;
+        for (int i = 0; i < 5; i++) CrucibleBlockEntity.serverTick(level, at, level.getBlockState(at), crucible);
+        check(helper, crucible.poolNuggets() == 0 && crucible.solidNuggets() == 1, "with no molten metal it just sits there");
+        for (int i = 0; i < 3; i++) crucible.accept(MetalSources.of(new ItemStack(Items.COPPER_INGOT)).get());
+        crucible.temperature = 1150;
+        for (int i = 0; i < 15; i++) CrucibleBlockEntity.serverTick(level, at, level.getBlockState(at), crucible); // the pot works every fifth tick: the copper melts, then takes the lapis
+        Metal mixed = crucible.poolMetal();
+        check(helper, crucible.poolNuggets() == 28 && crucible.solidNuggets() == 0 && Math.abs(Additives.share(mixed, Additives.Additive.LAPIS) - 1 / 28.0) < 0.001,
+                "it dissolves into molten copper: " + mixed.describe() + " pool " + crucible.poolNuggets() + " solid " + crucible.solidNuggets() + " " + crucible.poolState() + " " + crucible.temperature);
+        Metal copper = Metal.pure("cu");
+        check(helper, mixed.toughness() < 0.8 * copper.toughness() && mixed.toughness() > 0.5 * copper.toughness() && mixed.main().equals("cu") && mixed.shortName().equals("copper")
+                && mixed.colour() == copper.colour() && mixed.describe().contains("lapis lazuli"), "it costs toughness and is still copper: " + mixed.toughness() + " " + mixed.shortName());
+        check(helper, Math.abs(mixed.meltingRange()[1] - copper.meltingRange()[1]) < 1, "and melts as copper does");
+        // remelting a casting keeps it
+        level.setBlock(at, Blocks.AIR.defaultBlockState(), 3);
+        ItemStack ingot = new ItemStack(Forge.ALLOY_INGOT.get());
+        ingot.set(Forge.METAL.get(), mixed);
+        check(helper, Additives.from(ingot) == null && Additives.share(MetalSources.of(ingot).get().metal(), Additives.Additive.LAPIS) > 0.03, "a remelted ingot keeps its additive");
+
+        // amounts: one percent is level 1, and the levels grow a little slower than the share
+        check(helper, Math.abs(Additives.level(0.01) - 1) < 1e-9 && Additives.level(0.05) > 3 && Additives.level(0.05) < 3.2 && Additives.level(0) == 0, "levels: " + Additives.level(0.05));
+        java.util.function.BiFunction<String, Double, Metal> with = (key, share) -> {
+            java.util.Map<String, Double> mix = new java.util.LinkedHashMap<>(java.util.Map.of("fe", 0.992 * (1 - share), "c", 0.008 * (1 - share)));
+            if (share > 0) mix.put(key, share);
+            return Metal.cast(mix, 0).quenched("water", ToolType.SWORD.section).withTemper(230);
+        };
+        Metal plainSteel = with.apply("fe", 0.0);
+        java.util.function.Function<Metal, ItemStack> blade = metal -> {
+            ItemStack s = new ItemStack(Forge.TOOLS.get(ToolType.SWORD).get());
+            Forge.finishTool(s, ToolType.SWORD, metal, "oak", registries);
+            return s;
+        };
+        ItemStack plain = blade.apply(plainSteel);
+        var enchantments = registries.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        var fortune = enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.FORTUNE);
+        var unbreaking = enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING);
+        check(helper, blade.apply(with.apply(Additives.Additive.LAPIS.key, 0.01)).getEnchantmentLevel(fortune) == 0 && blade.apply(with.apply(Additives.Additive.LAPIS.key, 0.03)).getEnchantmentLevel(fortune) == 1
+                && blade.apply(with.apply(Additives.Additive.LAPIS.key, 0.5)).getEnchantmentLevel(fortune) == Additives.FORTUNE_MAX, "lapis: fortune by amount, capped");
+        check(helper, blade.apply(with.apply(Additives.Additive.DIAMOND.key, 0.02)).getEnchantmentLevel(unbreaking) == 2 && plain.getEnchantmentLevel(unbreaking) == 0, "diamond: unbreaking");
+        var attack = net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE;
+        ItemStack heavy = blade.apply(with.apply(Additives.Additive.CRYING_OBSIDIAN.key, 0.02));
+        check(helper, attribute(heavy, attack) > attribute(plain, attack) + 1 && attribute(heavy, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED)
+                < attribute(plain, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED), "crying obsidian: harder, slower blows");
+        var resist = net.minecraft.core.component.DataComponents.DAMAGE_RESISTANT;
+        ItemStack scrap = blade.apply(with.apply(Additives.Additive.NETHERITE_SCRAP.key, 0.02)), moreScrap = blade.apply(with.apply(Additives.Additive.NETHERITE_SCRAP.key, 0.12));
+        check(helper, scrap.get(resist).isResistantTo(level.damageSources().inFire()) && !scrap.get(resist).isResistantTo(level.damageSources().lava())
+                && moreScrap.get(resist).isResistantTo(level.damageSources().lava()) && !plain.has(resist), "netherite scrap: fireproof, and with enough lavaproof");
+        check(helper, Additives.inclusions(java.util.Map.of("fe", 0.9, Additives.Additive.GUNPOWDER.key, 0.05)) == 0.1
+                && Additives.inclusions(java.util.Map.of("fe", 0.9, Additives.Additive.LAPIS.key, 0.05, Additives.Additive.WORLD_ESSENCE.key, 0.01)) < 0.05,
+                "gunpowder costs double; world essence is a flux");
+        check(helper, Additives.glow(with.apply(Additives.Additive.GLOWSTONE.key, 0.02)) >= 4 && Additives.glow(plainSteel) == 0, "glowstone glows by amount");
+        check(helper, Additives.smite(Metal.pure("ag")) == Additives.SMITE && Additives.smite(plainSteel) == 0 && Additives.mendPerMinute(Metal.pure("au")) == Additives.GOLD_MEND_PER_MINUTE,
+                "silver smites and gold mends, by their share of the metal");
+
+        // on a hit
+        var attacker = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.HUSK, new BlockPos(1, 1, 2));
+        java.util.function.Function<ItemStack, Float> hitSpider = tool -> {
+            attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, tool);
+            var spider = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.SPIDER, new BlockPos(1, 1, 0));
+            spider.hurtServer(level, level.damageSources().mobAttack(attacker), 2);
+            float hurt = spider.getMaxHealth() - spider.getHealth();
+            spider.discard();
+            return hurt;
+        };
+        float base = hitSpider.apply(plain), baned = hitSpider.apply(blade.apply(with.apply(Additives.Additive.SPIDER_EYE.key, 0.01)));
+        check(helper, Math.abs(baned - base - Additives.ARTHROPOD) < 0.01, "spider eye: bane of arthropods, " + base + " to " + baned);
+        ItemStack silver = blade.apply(Metal.cast(java.util.Map.of("ag", 1.0), 0));
+        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, silver);
+        var zombie = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 1, 0));
+        zombie.hurtServer(level, level.damageSources().mobAttack(attacker), 2);
+        check(helper, zombie.getMaxHealth() - zombie.getHealth() > 2 + 0.5 * Additives.SMITE, "a silver blade smites the undead: " + (zombie.getMaxHealth() - zombie.getHealth()));
+        zombie.discard();
+        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, blade.apply(with.apply(Additives.Additive.SLIME.key, 0.02)));
+        var pig = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.PIG, new BlockPos(1, 1, 0));
+        pig.hurtServer(level, level.damageSources().mobAttack(attacker), 1);
+        check(helper, pig.hasEffect(net.minecraft.world.effect.MobEffects.SLOWNESS), "slime in the metal slows what it hits");
+        pig.discard();
+        // a worn golden tool mends in the pack
+        ItemStack golden = blade.apply(Metal.pure("au"));
+        golden.setDamageValue(golden.getMaxDamage() - 1);
+        int worn = golden.getDamageValue();
+        for (int i = 0; i < 600; i++) Additives.mend(golden, level);
+        check(helper, golden.getDamageValue() < worn - 5 && golden.getDamageValue() > worn - 60, "gold mends itself slowly: " + (worn - golden.getDamageValue()) + " in ten minutes");
         attacker.discard();
         helper.succeed();
     }

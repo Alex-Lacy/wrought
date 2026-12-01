@@ -99,9 +99,10 @@ public final class MetalLook {
      */
     public static int alloyColour(Map<String, Double> composition) {
         double total = 0, l = 0, a = 0, b = 0, wsum = 0;
-        for (var e : composition.entrySet()) total += e.getValue();
+        for (var e : composition.entrySet()) if (!e.getKey().startsWith("add_")) total += e.getValue(); // additives show in the grain, not the base colour
         if (total <= 0) return ELEMENT.get("fe");
         for (var e : composition.entrySet()) {
+            if (e.getKey().startsWith("add_")) continue;
             double share = e.getValue() / total;
             Lab c = lab(ELEMENT.getOrDefault(e.getKey(), ELEMENT.get("fe")));
             double w = share * STRENGTH.getOrDefault(e.getKey(), 1.0);

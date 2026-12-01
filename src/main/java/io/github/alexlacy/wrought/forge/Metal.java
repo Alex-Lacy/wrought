@@ -119,13 +119,14 @@ public record Metal(Map<String, Double> composition, MetalLook.Finish finish, fl
 
     /** The main element, by weight. */
     public String main() {
-        return composition.isEmpty() ? "fe" : composition.keySet().iterator().next();
+        for (String k : composition.keySet()) if (!Additives.isKey(k)) return k;
+        return "fe";
     }
 
     /** Simulated properties with this piece's quench, temper and inclusions. */
     public Alloy.Properties properties() {
         return Alloy.properties(composition, new Alloy.Treatment(quench.isEmpty() ? null : quench,
-                quench.isEmpty() || temperC < 100 ? Double.NaN : temperC, section, inclusions));
+                quench.isEmpty() || temperC < 100 ? Double.NaN : temperC, section, inclusions + Additives.inclusions(composition)));
     }
 
     /** Toughness index with this piece's flaws: a crack runs when it is struck, so a cracked piece is as good as broken. */
@@ -157,7 +158,8 @@ public record Metal(Map<String, Double> composition, MetalLook.Finish finish, fl
             Map.entry("si", "silicon"), Map.entry("cr", "chromium"), Map.entry("co", "cobalt"), Map.entry("hihiirokane", "hihiirokane"));
 
     public static String elementName(String el) {
-        return NAMES.getOrDefault(el, el);
+        Additives.Additive additive = Additives.byKey(el);
+        return additive != null ? additive.label : NAMES.getOrDefault(el, el);
     }
 
     /** "70% copper, 30% gold", largest first; shares under 10% get one decimal. */
@@ -173,7 +175,7 @@ public record Metal(Map<String, Double> composition, MetalLook.Finish finish, fl
 
     /** A short name for the mix: the main metal, or "copper-gold alloy" for a real mix. */
     public String shortName() {
-        var it = composition.entrySet().iterator();
+        var it = composition.entrySet().stream().filter(e -> !Additives.isKey(e.getKey())).iterator(); // named for its metals, not what is dissolved in it
         if (!it.hasNext()) return "metal";
         var first = it.next();
         if (first.getKey().equals("fe") && first.getValue() >= 0.9 && share("c") >= 0.0005) return share("c") > 0.021 ? "cast iron" : "steel";

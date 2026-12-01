@@ -51,6 +51,8 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
     }
 
     /** What an obsidian-inlaid tool shrugs off as an item: fire, lava and explosions. */
+    public static final TagKey<net.minecraft.world.damagesource.DamageType> FIRE_NOT_LAVA = TagKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE,
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "fire_not_lava"));
     public static final TagKey<net.minecraft.world.damagesource.DamageType> FIRE_AND_EXPLOSIONS = TagKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE,
             net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "fire_and_explosions"));
 
@@ -184,6 +186,26 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         if (Inlays.count(stack, Inlays.Inlay.PRISMARINE_CRYSTALS) > 0) modifiers.add(Attributes.SUBMERGED_MINING_SPEED,
                 new AttributeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "inlay_prismarine_crystals"), 4, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL),
                 EquipmentSlotGroup.MAINHAND);
+        // additives that are plain bonuses: heavier, harder blows; a quicker step
+        Metal metal = stack.get(Forge.METAL.get());
+        if (metal != null) {
+            var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "additives");
+            double quartz = Additives.level(metal, Additives.Additive.QUARTZ), flintIn = Additives.level(metal, Additives.Additive.FLINT),
+                    obsidian = Additives.level(metal, Additives.Additive.OBSIDIAN), crying = Additives.level(metal, Additives.Additive.CRYING_OBSIDIAN),
+                    nautilus = Additives.level(metal, Additives.Additive.NAUTILUS), prismarine = Additives.level(metal, Additives.Additive.PRISMARINE);
+            double damage = Additives.QUARTZ * quartz + Additives.FLINT * flintIn + Additives.OBSIDIAN * obsidian + Additives.CRYING * crying;
+            double slow = Math.min(0.8, Additives.OBSIDIAN_SLOW * obsidian + Additives.CRYING_SLOW * crying);
+            if (damage > 0) modifiers.add(Attributes.ATTACK_DAMAGE, new AttributeModifier(id, damage, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
+            if (slow > 0) modifiers.add(Attributes.ATTACK_SPEED, new AttributeModifier(id, -slow, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL), EquipmentSlotGroup.MAINHAND);
+            if (obsidian + crying > 0) modifiers.add(Attributes.ATTACK_KNOCKBACK, new AttributeModifier(id, Additives.KNOCKBACK * (obsidian + crying), AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND);
+            if (nautilus > 0) {
+                modifiers.add(Attributes.MOVEMENT_SPEED, new AttributeModifier(id, Additives.MOVE * nautilus, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL), EquipmentSlotGroup.MAINHAND);
+                modifiers.add(Attributes.WATER_MOVEMENT_EFFICIENCY, new AttributeModifier(id, Math.min(1, Additives.SWIM * nautilus), AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
+            }
+            if (prismarine > 0) modifiers.add(Attributes.SUBMERGED_MINING_SPEED, new AttributeModifier(id, Additives.SUBMERGED * prismarine, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL),
+                    EquipmentSlotGroup.MAINHAND);
+        }
         // the Pleiades that are plain bonuses: Maia's quickness, Taygeta's luck, Atlas standing fast
         if (Inlays.count(stack, Inlays.Inlay.MAIA) > 0) {
             modifiers.add(Attributes.MOVEMENT_SPEED, new AttributeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "inlay_maia"),
@@ -198,8 +220,12 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         stack.set(DataComponents.ATTRIBUTE_MODIFIERS, modifiers.build());
         if (registries == null) return;
         var damage = registries.lookupOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE);
+        // what the tool itself survives: an obsidian inlay, fire, lava and explosions; a nether wood handle or enough
+        // netherite scrap in the metal, fire and lava; any netherite scrap at all, fire
+        double scrap = Additives.share(metal, Additives.Additive.NETHERITE_SCRAP);
         if (Inlays.count(stack, Inlays.Inlay.OBSIDIAN) > 0) stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(damage.getOrThrow(FIRE_AND_EXPLOSIONS)));
-        else if (wood.equals("crimson") || wood.equals("warped")) stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(damage.getOrThrow(DamageTypeTags.IS_FIRE)));
+        else if (wood.equals("crimson") || wood.equals("warped") || scrap >= Additives.LAVAPROOF) stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(damage.getOrThrow(DamageTypeTags.IS_FIRE)));
+        else if (scrap > 0) stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(damage.getOrThrow(FIRE_NOT_LAVA)));
         else stack.remove(DataComponents.DAMAGE_RESISTANT);
     }
 }

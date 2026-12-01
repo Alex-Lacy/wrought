@@ -131,10 +131,11 @@ public final class Gadgets {
     /** Where each holder's light block stands. */
     private static final Map<UUID, GlobalPos> LIGHTS = new ConcurrentHashMap<>();
 
-    private static boolean glowing(Player player) {
-        if (!player.isAlive() || player.isSpectator() || !(player.getMainHandItem().getItem() instanceof ForgedToolItem)) return false;
-        for (Inlays.Inlay i : Inlays.of(player.getMainHandItem())) if (i.glows()) return true;
-        return false;
+    /** How bright the tool in the player's main hand is: a glow gem's light, or the fainter glow of glowstone in the metal. */
+    private static int glow(Player player) {
+        if (!player.isAlive() || player.isSpectator() || !(player.getMainHandItem().getItem() instanceof ForgedToolItem)) return 0;
+        for (Inlays.Inlay i : Inlays.of(player.getMainHandItem())) if (i.glows()) return GLOW;
+        return Additives.glow(player.getMainHandItem().get(Forge.METAL.get()));
     }
 
     /**
@@ -144,14 +145,15 @@ public final class Gadgets {
      */
     static void carryLight(ServerPlayer player) {
         GlobalPos was = LIGHTS.get(player.getUUID());
-        GlobalPos now = glowing(player) ? GlobalPos.of(player.level().dimension(), BlockPos.containing(player.getEyePosition())) : null;
+        int glow = glow(player);
+        GlobalPos now = glow > 0 ? GlobalPos.of(player.level().dimension(), BlockPos.containing(player.getEyePosition())) : null;
         if (was != null && was.equals(now)) return;
         if (was != null) {
             douse(player.level().getServer().getLevel(was.dimension()), was.pos());
             LIGHTS.remove(player.getUUID());
         }
         if (now == null || !player.level().getBlockState(now.pos()).isAir()) return;
-        player.level().setBlock(now.pos(), Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, GLOW), 3);
+        player.level().setBlock(now.pos(), Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, glow), 3);
         LIGHTS.put(player.getUUID(), now);
     }
 
@@ -208,6 +210,10 @@ public final class Gadgets {
      * block it breaks blocks as TNT does, with the miner as the explosion's source so claims can judge it.
      */
     static void burst(LivingEntity by, Vec3 at, boolean breaksBlocks) {
+        burst(by, at, BLAST, breaksBlocks);
+    }
+
+    static void burst(LivingEntity by, Vec3 at, float size, boolean breaksBlocks) {
         if (!(by.level() instanceof ServerLevel level) || BURSTING.get()) return;
         BURSTING.set(true);
         try {
@@ -216,7 +222,7 @@ public final class Gadgets {
                 public boolean shouldDamageEntity(net.minecraft.world.level.Explosion explosion, net.minecraft.world.entity.Entity entity) {
                     return entity != by && !(entity instanceof net.minecraft.world.entity.item.ItemEntity);
                 }
-            }, at.x, at.y, at.z, BLAST, false, breaksBlocks ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE);
+            }, at.x, at.y, at.z, size, false, breaksBlocks ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE);
         } finally {
             BURSTING.set(false);
         }
@@ -409,6 +415,7 @@ public final class Gadgets {
             s.shrink(1);
             if (s.isEmpty()) event.getDrops().remove(drop);
             level.setBlock(pos, young, 3);
+            Additives.fertilize(level, pos, event.getTool());
             return;
         }
     }
