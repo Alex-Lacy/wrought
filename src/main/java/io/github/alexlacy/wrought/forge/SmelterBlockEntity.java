@@ -47,8 +47,8 @@ public class SmelterBlockEntity extends MeltBlockEntity {
     public static final int FUEL_LAYER = 16;
     /** Temperature at full blast by shaft height (C). */
     private static final double[] FULL_BLAST = {0, 1100, 1200, 1300, 1400, 1550};
-    /** Nuggets through the open tap per quarter second. */
-    private static final int FLOW = 3;
+    /** Nuggets through an open tap per quarter second: fast enough to fill a big mould before the first of it sets. */
+    private static final int FLOW = 6;
 
     int height;
     /** Which side of this block the rest of the shaft stands on (clockwise or anticlockwise of its facing), once found. */

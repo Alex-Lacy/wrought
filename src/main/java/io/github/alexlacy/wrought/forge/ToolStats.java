@@ -50,6 +50,9 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         }
     }
 
+    /** Degrees to each side a greatshield covers (a vanilla shield: 90). */
+    public static final float GREATSHIELD_ARC = 120;
+
     /** Below this toughness the metal chips and shatters: still a tool, but a poor one. */
     public static final double BRITTLE = 0.3;
 
@@ -112,7 +115,6 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         return Math.max(lo, Math.min(hi, v));
     }
 
-    /** Writes the stats onto a tool stack (keeps its damage). */
     /** These stats with the piece's inlays counted in: a diamond lifts the mining level a step and adds a flat 250 uses. */
     public ToolStats withInlays(ItemStack piece) {
         int diamonds = Inlays.count(piece, Inlays.Inlay.DIAMOND);
@@ -121,6 +123,7 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         return new ToolStats(up, edgeHv, toughness, density, durability + 250 * diamonds, miningSpeed, attackBonus, attackSpeedBonus, brittle);
     }
 
+    /** Writes the stats onto a tool stack (keeps its damage). */
     public void apply(ItemStack stack, ToolType type, String wood, net.minecraft.core.HolderLookup.Provider registries) {
         stack.set(DataComponents.MAX_DAMAGE, durability);
         // weight: a head of twice the metal digs and swings slower and hits harder, whatever it is shaped like
@@ -144,6 +147,21 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         if (type.reach > 0) {
             var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "reach");
             modifiers.add(Attributes.ENTITY_INTERACTION_RANGE, new AttributeModifier(id, type.reach, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
+        }
+        if (type.blade()) modifiers.add(Attributes.SWEEPING_DAMAGE_RATIO, new AttributeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "sweep"),
+                Abilities.sweep(edgeHv), AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
+        if (type.axe()) stack.set(DataComponents.WEAPON, new net.minecraft.world.item.component.Weapon(2, Abilities.shieldBreak(density, type)));
+        if (type == ToolType.GREATSHIELD) {
+            // a wall of metal: it covers more than a shield does, comes up slower and weighs on whoever carries it;
+            // brittle metal lets part of every blow through
+            java.util.Optional<net.minecraft.core.HolderSet<net.minecraft.world.damagesource.DamageType>> bypass = registries == null ? java.util.Optional.empty()
+                    : java.util.Optional.of(registries.lookupOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE).getOrThrow(DamageTypeTags.BYPASSES_SHIELD));
+            stack.set(DataComponents.BLOCKS_ATTACKS, new net.minecraft.world.item.component.BlocksAttacks(0.4f, 1f,
+                    List.of(new net.minecraft.world.item.component.BlocksAttacks.DamageReduction(GREATSHIELD_ARC, java.util.Optional.empty(), 0f, brittle ? 0.6f : 1f)),
+                    new net.minecraft.world.item.component.BlocksAttacks.ItemDamageFunction(3f, 1f, 1f), bypass,
+                    java.util.Optional.of(net.minecraft.sounds.SoundEvents.SHIELD_BLOCK), java.util.Optional.of(net.minecraft.sounds.SoundEvents.SHIELD_BREAK)));
+            modifiers.add(Attributes.MOVEMENT_SPEED, new AttributeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "greatshield"),
+                    -Math.min(0.3, 0.12 * density / 8.9), AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL), EquipmentSlotGroup.HAND);
         }
         if (Inlays.count(stack, Inlays.Inlay.ECHO_SHARD) > 0) modifiers.add(Attributes.SNEAKING_SPEED,
                 new AttributeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "inlay_echo_shard"), 0.45, AttributeModifier.Operation.ADD_VALUE),

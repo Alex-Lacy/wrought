@@ -5,7 +5,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
-/** What a mould casts: an ingot (1 ingot) or a head or blade (3, 6 or 9 ingots by tier). */
+/**
+ * What a mould casts: an ingot (1 ingot) or a head or blade (3, 6, 9 or 18 ingots by tier). The 18-ingot shapes are too
+ * big for one block of sandstone: their mould is a left and a right half set side by side (see {@link MouldBlock}).
+ */
 public enum MouldShape {
     INGOT(null, 9),
     PICKAXE(ToolType.PICKAXE, 27),
@@ -24,7 +27,13 @@ public enum MouldShape {
     SCYTHE(ToolType.SCYTHE, 54),
     SLEDGEHAMMER(ToolType.SLEDGEHAMMER, 81),
     GREATSWORD(ToolType.GREATSWORD, 81),
-    NAGINATA(ToolType.NAGINATA, 81);
+    NAGINATA(ToolType.NAGINATA, 81),
+    ULTRA_GREATSWORD(ToolType.ULTRA_GREATSWORD, 162),
+    OODACHI(ToolType.OODACHI, 162),
+    GREATSHIELD(ToolType.GREATSHIELD, 162);
+
+    /** The most one block of mould holds. */
+    public static final int BLOCK = 81;
 
     public final @Nullable ToolType tool;
     public final int nuggets;
@@ -32,6 +41,11 @@ public enum MouldShape {
     MouldShape(@Nullable ToolType tool, int nuggets) {
         this.tool = tool;
         this.nuggets = nuggets;
+    }
+
+    /** Cast in two halves. */
+    public boolean halved() {
+        return nuggets > BLOCK;
     }
 
     public String id() {

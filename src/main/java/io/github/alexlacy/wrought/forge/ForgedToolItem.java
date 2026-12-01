@@ -18,6 +18,13 @@ public class ForgedToolItem extends Item {
         PartItem.dropHeatWhenCold(stack, level.getGameTime());
     }
 
+    /** Every forged blade sweeps, whatever tags it carries. */
+    @Override
+    public boolean canPerformAction(net.minecraft.world.item.ItemInstance stack, net.neoforged.neoforge.common.ItemAbility ability) {
+        if (ability == net.neoforged.neoforge.common.ItemAbilities.SWORD_SWEEP) return type.blade();
+        return super.canPerformAction(stack, ability);
+    }
+
     public ToolType type() {
         return type;
     }

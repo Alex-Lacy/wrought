@@ -38,6 +38,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * A sandstone mould, carved on the stonecutter: a low block with the shape's cavity on top. The crucible pours into
  * it; an empty hand reads it, or lifts the casting out once it has set.
+ *
+ * <p>The biggest shapes are carved as a left and a right half. Set side by side, facing the same way, they are one
+ * mould: one cavity, one pool of metal, whichever half is poured into. A half on its own still takes metal, but only
+ * ever gives a cake.
  */
 public class MouldBlock extends BaseEntityBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -54,16 +58,30 @@ public class MouldBlock extends BaseEntityBlock {
         }
     }
 
-    private final MouldShape shape;
+    /** A whole mould, or which half of a two-block one. */
+    public enum Side { WHOLE, LEFT, RIGHT }
 
-    public MouldBlock(MouldShape shape, Properties properties) {
+    private final MouldShape shape;
+    private final Side side;
+
+    public MouldBlock(MouldShape shape, Side side, Properties properties) {
         super(properties);
         this.shape = shape;
+        this.side = side;
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(CONTENT, Content.EMPTY).setValue(HEAT, 0));
     }
 
     public MouldShape shape() {
         return shape;
+    }
+
+    public Side side() {
+        return side;
+    }
+
+    /** Where this half's other half belongs: the right half sits to the right of the left, seen along their facing. */
+    static BlockPos partnerPos(BlockPos pos, Direction facing, Side side) {
+        return pos.relative(side == Side.LEFT ? facing.getClockWise() : facing.getCounterClockWise());
     }
 
 
@@ -74,6 +92,13 @@ public class MouldBlock extends BaseEntityBlock {
 
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext ctx) {
+        if (side != Side.WHOLE) // set next to its other half, a half turns to match it
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockState there = ctx.getLevel().getBlockState(ctx.getClickedPos().relative(d));
+                if (there.getBlock() instanceof MouldBlock other && other.shape == shape && other.side != side && other.side != Side.WHOLE
+                        && partnerPos(ctx.getClickedPos(), there.getValue(FACING), side).equals(ctx.getClickedPos().relative(d)))
+                    return defaultBlockState().setValue(FACING, there.getValue(FACING));
+            }
         return defaultBlockState().setValue(FACING, ctx.getHorizontalDirection());
     }
 
@@ -104,19 +129,23 @@ public class MouldBlock extends BaseEntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!(level.getBlockEntity(pos) instanceof MouldBlockEntity be)) return InteractionResult.PASS;
+        if (!(level.getBlockEntity(pos) instanceof MouldBlockEntity clicked)) return InteractionResult.PASS;
         if (level.isClientSide()) return InteractionResult.SUCCESS;
+        MouldBlockEntity be = clicked.master();
         if (be.nuggets == 0 || be.molten()) {
             Forge.say(player, be.status(), false);
             return InteractionResult.SUCCESS;
         }
+        MouldBlockEntity other = be.partner();
         ItemStack casting = be.takeCasting();
         Forge.give(player, casting);
         level.playSound(null, pos, SoundEvents.STONE_BREAK, SoundSource.BLOCKS, 0.6f, 1.3f);
-        if (be.pours >= MouldBlockEntity.LIFE) {
-            level.destroyBlock(pos, false);
+        for (MouldBlockEntity worn : other == null ? java.util.List.of(be) : java.util.List.of(be, other)) {
+            if (worn.pours < MouldBlockEntity.LIFE) continue;
+            BlockPos at = worn.getBlockPos();
+            level.destroyBlock(at, false);
             ((ServerLevel) level).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SANDSTONE.defaultBlockState()),
-                    pos.getX() + 0.5, pos.getY() + 0.2, pos.getZ() + 0.5, 20, 0.3, 0.1, 0.3, 0.1);
+                    at.getX() + 0.5, at.getY() + 0.2, at.getZ() + 0.5, 20, 0.3, 0.1, 0.3, 0.1);
             Forge.say(player, Component.literal("The mould cracks: it has given all its pours"), true);
         }
         return InteractionResult.SUCCESS;

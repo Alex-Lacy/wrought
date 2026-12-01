@@ -39,6 +39,8 @@ public final class ForgeGameTests {
         add(event, env, "smelter_runs_ore_to_cast_iron", ForgeGameTests::smelter);
         add(event, env, "small_crucible_carries_its_melt", ForgeGameTests::smallCrucible);
         add(event, env, "bigger_heads_dig_more_and_hit_harder", ForgeGameTests::tiers);
+        add(event, env, "two_half_moulds_cast_the_biggest_shapes", ForgeGameTests::halves);
+        add(event, env, "blades_sweep_spears_lunge_axes_cleave", ForgeGameTests::abilities);
     }
 
     /** Three copper ingots in a crucible, melted, poured into a pickaxe mould, lifted out hot, cooled and hafted. */
@@ -644,6 +646,137 @@ public final class ForgeGameTests {
         check(helper, hills.composition().getOrDefault("mn", 0.0) > 0, "windswept hills iron carries manganese");
         var plain = MetalSources.signature(Items.RAW_COPPER, Biomes.PLAINS);
         check(helper, plain == null, "plains copper has no signature (it melts as pure copper)");
+        helper.succeed();
+    }
+
+    /** Tier 4: a mould of two halves is one cavity; a half alone gives a cake; metal poured onto set metal leaves a cold shut. */
+    static void halves(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos leftAt = helper.absolutePos(new BlockPos(1, 1, 1)), rightAt = leftAt.relative(Direction.NORTH.getClockWise());
+        var leftBlock = Forge.MOULDS.get(MouldShape.ULTRA_GREATSWORD).get();
+        var rightBlock = Forge.MOULD_RIGHTS.get(MouldShape.ULTRA_GREATSWORD).get();
+        level.setBlock(rightAt, rightBlock.defaultBlockState(), 3);
+        var right = (MouldBlockEntity) level.getBlockEntity(rightAt);
+        check(helper, right.partner() == null && right.capacity() == 81 && right.master() == right, "a half on its own holds half");
+        right.receive(java.util.Map.of("cu", 1.0), 40, 1150, 0);
+        level.setBlock(leftAt, leftBlock.defaultBlockState(), 3);
+        var left = (MouldBlockEntity) level.getBlockEntity(leftAt);
+        check(helper, left.partner() == right && right.master() == left && left.capacity() == 162, "side by side the halves are one mould");
+        for (int i = 0; i < 5; i++) MouldBlockEntity.serverTick(level, rightAt, level.getBlockState(rightAt), right);
+        check(helper, right.nuggets == 0 && left.nuggets == 40, "what one half held runs into the shared cavity: " + left.nuggets);
+        check(helper, right.space() == 122, "either half answers for the whole");
+        right.receive(java.util.Map.of("cu", 1.0), 122, 1150, 0);
+        check(helper, left.nuggets == 162 && left.inclusions < 0.01, "poured while still molten, the metal fuses clean: " + left.inclusions);
+        for (int i = 0; i < 5; i++) MouldBlockEntity.serverTick(level, leftAt, level.getBlockState(leftAt), left);
+        check(helper, level.getBlockState(rightAt).getValue(MouldBlock.CONTENT) == MouldBlock.Content.MOLTEN, "both halves show the metal");
+        check(helper, MouldBlockEntity.coolingTicks(162) > 3 * MouldBlockEntity.coolingTicks(27), "a big casting holds its heat longer");
+        left.temperature = 500;
+        ItemStack blade = right.master().takeCasting();
+        check(helper, blade.is(Forge.HEADS.get(ToolType.ULTRA_GREATSWORD).get()), "eighteen ingots cast an ultra greatsword blade");
+        check(helper, left.pours == 1 && right.pours == 1 && level.getBlockState(rightAt).getValue(MouldBlock.CONTENT) == MouldBlock.Content.EMPTY, "and both halves wear");
+
+        // a cold shut: half now, half after the first has set
+        left.receive(java.util.Map.of("cu", 1.0), 81, 1150, 0);
+        left.temperature = 600;
+        left.receive(java.util.Map.of("cu", 1.0), 81, 1150, 0);
+        check(helper, left.inclusions > 0.05, "metal poured onto set metal leaves a seam: " + left.inclusions);
+        left.temperature = 500;
+        Metal seamed = left.takeCasting().get(Forge.METAL.get());
+        check(helper, seamed != null && seamed.toughness() < Metal.cast(java.util.Map.of("cu", 1.0), 0).toughness(), "and a weaker blade");
+
+        // the left half taken away with metal in the cavity: no shape, and no metal from nowhere
+        right.receive(java.util.Map.of("cu", 1.0), 100, 1150, 0);
+        level.removeBlock(rightAt, false);
+        check(helper, left.nuggets == 100 && left.space() == 0, "without its other half the mould takes no more");
+        left.temperature = 500;
+        ItemStack cake = left.takeCasting();
+        check(helper, cake.is(Forge.METAL_CAKE.get()), "and gives a cake, not a blade");
+
+        var registries = level.registryAccess();
+        Metal steel = Metal.cast(java.util.Map.of("fe", 0.992, "c", 0.008), 0).quenched("water", ToolType.OODACHI.section).withTemper(230);
+        ItemStack ultra = new ItemStack(Forge.TOOLS.get(ToolType.ULTRA_GREATSWORD).get()), great = new ItemStack(Forge.TOOLS.get(ToolType.GREATSWORD).get());
+        Forge.finishTool(ultra, ToolType.ULTRA_GREATSWORD, steel, "oak", registries);
+        Forge.finishTool(great, ToolType.GREATSWORD, steel, "oak", registries);
+        var attack = net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE;
+        var speed = net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED;
+        check(helper, attribute(ultra, attack) > attribute(great, attack) && attribute(ultra, speed) < attribute(great, speed)
+                && 4 + attribute(ultra, speed) > 0.4, "an ultra greatsword hits harder and swings slower, but still swings: " + attribute(ultra, attack) + ", " + (4 + attribute(ultra, speed)));
+        ItemStack oodachi = new ItemStack(Forge.TOOLS.get(ToolType.OODACHI).get());
+        Forge.finishTool(oodachi, ToolType.OODACHI, steel, "oak", registries);
+        check(helper, attribute(oodachi, net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE) == 2.0 && Inlays.slots(ToolType.OODACHI) == 4,
+                "an oodachi reaches two blocks further and takes four inlays");
+        ItemStack shield = new ItemStack(Forge.TOOLS.get(ToolType.GREATSHIELD).get());
+        Forge.finishTool(shield, ToolType.GREATSHIELD, steel, "oak", registries);
+        var blocks = shield.get(net.minecraft.core.component.DataComponents.BLOCKS_ATTACKS);
+        check(helper, blocks != null && blocks.damageReductions().get(0).horizontalBlockingAngle() == ToolStats.GREATSHIELD_ARC
+                && attribute(shield, net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) < 0, "a greatshield blocks a wide arc and slows its bearer");
+        helper.succeed();
+    }
+
+    /** Innate abilities: every blade sweeps (more with a harder edge), a spear's jab lunges (further when light), an axe cleaves (more when heavy). */
+    static void abilities(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var registries = level.registryAccess();
+        Metal copper = Metal.cast(java.util.Map.of("cu", 1.0), 0);
+        Metal gold = Metal.cast(java.util.Map.of("au", 1.0), 0);
+        Metal steel = Metal.cast(java.util.Map.of("fe", 0.992, "c", 0.008), 0).quenched("water", ToolType.SWORD.section).withTemper(230);
+        var sweep = net.minecraft.world.entity.ai.attributes.Attributes.SWEEPING_DAMAGE_RATIO;
+        ItemStack soft = new ItemStack(Forge.TOOLS.get(ToolType.SWORD).get()), hard = new ItemStack(Forge.TOOLS.get(ToolType.SWORD).get());
+        Forge.finishTool(soft, ToolType.SWORD, copper, "oak", registries);
+        Forge.finishTool(hard, ToolType.SWORD, steel, "oak", registries);
+        check(helper, soft.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SWORD_SWEEP), "a forged sword sweeps");
+        check(helper, attribute(soft, sweep) >= 0.2 && attribute(hard, sweep) > attribute(soft, sweep) && attribute(hard, sweep) <= 0.75,
+                "and a harder edge carries more of the blow round: " + attribute(soft, sweep) + ", " + attribute(hard, sweep));
+        ItemStack pick = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get());
+        Forge.finishTool(pick, ToolType.PICKAXE, steel, "oak", registries);
+        check(helper, !pick.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SWORD_SWEEP) && attribute(pick, sweep) == 0, "a pickaxe doesn't");
+
+        ItemStack axe = new ItemStack(Forge.TOOLS.get(ToolType.AXE).get()), heavy = new ItemStack(Forge.TOOLS.get(ToolType.BATTLEAXE).get());
+        Forge.finishTool(axe, ToolType.AXE, copper, "oak", registries);
+        Forge.finishTool(heavy, ToolType.BATTLEAXE, gold, "oak", registries);
+        var light = axe.get(net.minecraft.core.component.DataComponents.WEAPON);
+        var big = heavy.get(net.minecraft.core.component.DataComponents.WEAPON);
+        check(helper, light != null && big != null && Math.abs(light.disableBlockingForSeconds() - 5) < 0.3 && big.disableBlockingForSeconds() > 8,
+                "a copper axe downs a shield as vanilla's does, a gold battleaxe for longer");
+        check(helper, Abilities.cleave(gold.properties().density(), ToolType.BATTLEAXE) > Abilities.cleave(copper.properties().density(), ToolType.AXE), "and bites through more armour");
+        var dummy = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 1, 1));
+        var attacker = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 1, 2));
+        dummy.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+        dummy.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+        dummy.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+        dummy.setHealth(dummy.getMaxHealth());
+        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, pick);
+        dummy.hurtServer(level, level.damageSources().mobAttack(attacker), 8);
+        float plain = dummy.getMaxHealth() - dummy.getHealth();
+        var second = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 1, 0));
+        for (var slot : java.util.List.of(net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.LEGS))
+            second.setItemSlot(slot, dummy.getItemBySlot(slot).copy());
+        second.setHealth(second.getMaxHealth());
+        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, heavy);
+        second.hurtServer(level, level.damageSources().mobAttack(attacker), 8);
+        float cleft = second.getMaxHealth() - second.getHealth();
+        second.discard();
+        check(helper, plain > 0 && cleft > plain, "the same blow through the same armour: " + plain + " with a pickaxe, " + cleft + " with a heavy axe");
+
+        // the lunge runs after a jab, through the mixin
+        ItemStack spear = new ItemStack(Forge.TOOLS.get(ToolType.SPEAR).get()), goldSpear = new ItemStack(Forge.TOOLS.get(ToolType.SPEAR).get());
+        Forge.finishTool(spear, ToolType.SPEAR, steel, "oak", registries);
+        Forge.finishTool(goldSpear, ToolType.SPEAR, gold, "oak", registries);
+        attacker.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, spear);
+        attacker.postPiercingAttack();
+        double far = attacker.getDeltaMovement().horizontalDistance();
+        attacker.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, goldSpear);
+        attacker.postPiercingAttack();
+        double near = attacker.getDeltaMovement().horizontalDistance();
+        attacker.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, hard);
+        attacker.postPiercingAttack();
+        check(helper, far > 0.4 && near > 0.1 && near < far, "a steel spear's jab carries further than a gold one's: " + far + ", " + near);
+        check(helper, attacker.getDeltaMovement().horizontalDistance() == 0, "a sword doesn't lunge");
+        dummy.discard();
+        attacker.discard();
         helper.succeed();
     }
 }

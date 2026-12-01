@@ -8,6 +8,9 @@ description='''
 Wrought, a forging mod. Early preview: forged tools and heads in many metals, finishes, tempers and handle woods (no forging yet), plus prototypes of hihiirokane under the bedrock and antarcticite that melts outside the cold.
 '''
 
+[[mixins]]
+config="wrought.mixins.json"
+
 [[dependencies.${mod_id}]]
     modId="neoforge"
     type="required"

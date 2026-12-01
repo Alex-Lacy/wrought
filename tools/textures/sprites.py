@@ -384,13 +384,71 @@ NAGINATA = grid("""
 15|................|
 """)
 
+ULTRA_GREATSWORD = grid("""
+0 |...........KKKKK|
+1 |..........K4432K|
+2 |.........K44332K|
+3 |........K44332K.|
+4 |.......K44332K..|
+5 |......K44332K...|
+6 |.KK..K44332K....|
+7 |.K3KK44332K.....|
+8 |..K344332K......|
+9 |...K33332K......|
+10|...K3222KK......|
+11|....K22K33K.....|
+12|...K.KKK33K.....|
+13|........KKK.....|
+14|KK..............|
+15|K2K.............|
+""")
+
+OODACHI = grid("""
+0 |.............KKK|
+1 |............K44K|
+2 |...........K443K|
+3 |..........K432K.|
+4 |.........K432K..|
+5 |........K432K...|
+6 |.......K432K....|
+7 |......K432K.....|
+8 |.....K432K......|
+9 |....K432K.......|
+10|..KK432K........|
+11|..K322K.........|
+12|...KKK..........|
+13|................|
+14|................|
+15|KK..............|
+""")
+
+GREATSHIELD = grid("""
+0 |................|
+1 |..KKKKKKKKKKKK..|
+2 |.K444444333332K.|
+3 |.K443333333322K.|
+4 |.K433333333222K.|
+5 |.K433334433222K.|
+6 |.K433344443222K.|
+7 |.K433344443222K.|
+8 |.K433334432221K.|
+9 |.K433333322221K.|
+10|.K333333222221K.|
+11|..K3333222221K..|
+12|..K3332222211K..|
+13|...K32222211K...|
+14|....KK2211KK....|
+15|......KKKK......|
+""")
+
 TOOLS = {
     "pickaxe": (PICKAXE, 9), "axe": (AXE, 9), "shovel": (SHOVEL, 9), "hoe": (HOE, 9), "spear": (SPEAR, 9),
     "sword": (SWORD, 3), "katana": (KATANA, 4), "dagger": (DAGGER, 2),
     "shovel_pickaxe": (SHOVEL_PICKAXE, 9), "pickaxe_axe": (PICKAXE_AXE, 9), "shovel_axe": (SHOVEL_AXE, 9), "shovel_hoe": (SHOVEL_HOE, 9),
     "battleaxe": (BATTLEAXE, 9), "scythe": (SCYTHE, 9), "sledgehammer": (SLEDGEHAMMER, 9), "greatsword": (GREATSWORD, 2), "naginata": (NAGINATA, 10),
+    "ultra_greatsword": (ULTRA_GREATSWORD, 2), "oodachi": (OODACHI, 2), "greatshield": (GREATSHIELD, 0),
 }
-TANGED_GRIP_START = {"sword": (2, 13), "katana": (2, 14), "dagger": (3, 13), "greatsword": (1, 13)}
+TANGED_GRIP_START = {"sword": (2, 13), "katana": (2, 14), "dagger": (3, 13), "greatsword": (1, 13), "ultra_greatsword": (1, 13), "oodachi": (0, 14)}
 
 
 def tool_rows(name):
@@ -536,8 +594,60 @@ def cavity_png(path, rows):
     write_png(path, 16, 16, raw)
 
 
+# ----- two-block moulds: a 32 by 16 cavity across the left and right halves -----
+
+def wide(inside):
+    """32x16 rows from a silhouette test: outlined in 'K', shaded lighter towards the top."""
+    cell = [[inside(x + 0.5, y + 0.5) for x in range(32)] for y in range(16)]
+    rows = []
+    for y in range(16):
+        row = ""
+        for x in range(32):
+            if not cell[y][x]:
+                row += "."
+            elif any(not (0 <= x + dx < 32 and 0 <= y + dy < 16 and cell[y + dy][x + dx]) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                row += "K"
+            else:
+                above = sum(1 for yy in range(y) if cell[yy][x])
+                below = sum(1 for yy in range(y + 1, 16) if cell[yy][x])
+                row += "4321"[min(3, 4 * above // max(1, above + below + 1))]
+        rows.append(row)
+    return rows
+
+
+def _ultra_greatsword(x, y):
+    dy = abs(y - 8)
+    if x < 1:
+        return False
+    if x < 7:
+        return dy < 1.5          # tang
+    if x < 9:
+        return dy < 6            # guard
+    return dy < min(3.5, (31.5 - x) * 0.55)
+
+
+def _oodachi(x, y):
+    dy = abs(y - (6.5 + 3 * ((x - 16) / 16) ** 2))   # a long shallow curve
+    if x < 1:
+        return False
+    if x < 8:
+        return dy < 1.2
+    if x < 9.5:
+        return dy < 3
+    return dy < min(2.4, (31.5 - x) * 0.5)
+
+
+def _greatshield(x, y):
+    return abs((x - 16) / 13.5) ** 4 + abs((y - 8) / 7.2) ** 4 <= 1
+
+
+WIDE_MOULDS = {"ultra_greatsword": wide(_ultra_greatsword), "oodachi": wide(_oodachi), "greatshield": wide(_greatshield)}
+
 # mould shape id -> grid of what it casts
-MOULDS = {"ingot": INGOT, **{name: rows for name, (rows, _) in TOOLS.items()}}
+MOULDS = {"ingot": INGOT, **{name: rows for name, (rows, _) in TOOLS.items() if name not in WIDE_MOULDS}}
+for _name, _rows in WIDE_MOULDS.items():
+    MOULDS[_name + "_left"] = [r[:16] for r in _rows]
+    MOULDS[_name + "_right"] = [r[16:] for r in _rows]
 
 
 # ----- coloured sprites (not tinted) -----

@@ -1,0 +1,6 @@
+{
+  "type": "wrought:assembly",
+  "base": "wrought:greatshield_plate",
+  "result": "wrought:forged_greatshield",
+  "tanged": false
+}

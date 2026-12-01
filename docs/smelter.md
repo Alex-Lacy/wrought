@@ -42,7 +42,7 @@ there is a way out. A space of more than about 600 air blocks counts as the open
    slag tap: the slag runs out onto the ground in front and the tap plugs itself when it is gone. The pieces that
    carried metal off give it back when they are charged again.
 5. Then put a crucible or a mould in front and sneak-use the lower half to open the metal tap. The metal runs out at
-   twelve nuggets a second. The tap plugs itself when what is in front is full; sneak-use again to plug it by hand.
+   twenty-four nuggets a second. The tap plugs itself when what is in front is full; sneak-use again to plug it by hand.
 
 Consequences rather than refusals:
 

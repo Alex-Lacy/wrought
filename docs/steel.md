@@ -69,6 +69,7 @@ burst, cast iron gives short dull red sparks, and other metals give none. It cos
 | 1 | 3 | pickaxe, axe, shovel, hoe, spear, sword, katana, dagger | 2 |
 | 2 | 6 | shovel-pickaxe, pickaxe-axe, shovel-axe, shovel-hoe, battleaxe, scythe | 2 |
 | 3 | 9 | sledgehammer, greatsword, naginata | 3 |
+| 4 | 18 | ultra greatsword, oodachi, greatshield | 4 |
 
 Each has its own sandstone mould on the stonecutter; a tier 3 mould takes a whole block crucible. The type only sets
 the shape; the metal sets how good it is. Weight does the rest: a head of twice the metal digs about 16% slower,
@@ -84,7 +85,34 @@ swings slower, and adds about 40% to the metal's damage bonus.
 - **Greatsword** reaches a block further, the **naginata** a block and a half, the scythe half a block. The great
   weapons are held larger than vanilla tools (1.25x to 1.6x), which I haven't been able to check in the client.
 
-Sweep, cleave and lunge abilities are not in yet, and neither is tier 4 (18 ingots, two-block moulds).
+### Tier 4: moulds of two halves
+
+An 18-ingot shape is too big for one block of sandstone. The stonecutter carves a left half and a right half; set
+them side by side (a half placed next to its other half turns to match it) and they are one mould with one cavity,
+whichever half you pour into.
+
+- It holds two block crucibles' worth. The metal has to arrive before the first of it sets, or the casting carries a
+  **cold shut**, a seam that costs toughness. So set a crucible at each half and tip both, or run it from a
+  smelter's tap with the metal well above its melting point (a taller stack). Big castings hold their heat longer
+  than small ones, which gives a few seconds between two pours.
+- A half on its own still takes metal, half as much, and only ever gives a cake. Nothing is refused and nothing is
+  lost: break a half and the metal stays in the other, or drops as a cake.
+- **Ultra greatsword**: reach +1.5, the heaviest hitter and the slowest swing. **Oodachi**: reach +2, lighter and
+  faster. Both take two handles. **Greatshield**: a plate and one handle; it blocks like a shield over a wider arc
+  (120 degrees to each side against 90), comes up a little slower, and slows whoever carries it in either hand, more
+  the denser the metal. Brittle metal lets part of every blocked blow through. It is a flat sprite for now.
+
+### Abilities from the shape
+
+Vanilla controls, nothing to fit. Numbers are placeholders.
+
+- **Blades sweep** (sword, katana, greatsword, ultra greatsword, oodachi). The share of the blow the sweep carries
+  runs from 20% for soft copper to 75% (Sweeping Edge III) at a hardness of 600 HV.
+- **Spears lunge**. A jab throws you forward as vanilla's Lunge does, with the same rules (it tires you; not while
+  hungry, riding, gliding or in water). A head as heavy as three ingots of copper gives Lunge I; lighter heads go
+  further (up to 1.8 times), heavier ones less (gold about half).
+- **Axes cleave** (axe, the combination axes, battleaxe). A heavier head keeps a shield down longer (5 s for a
+  copper axe as in vanilla, 3 to 10 s) and ignores part of the target's armour (15% for a copper axe, 5 to 40%).
 
 ## Inlays
 
@@ -101,4 +129,6 @@ out, and they are lost. Tooltips show the inlays and the free slots.
 
 `forge/Thermal.java` (soaking and quenching rules, Minecraft-free), `HearthBlock*`, `BellowsBlock`, `ShelfBlock*`,
 `Quenching.java` (pieces tossed in water), the chemistry step in `CrucibleBlockEntity`, and the steel tests in
-`ForgeGameTests`.
+`ForgeGameTests`. Two-half moulds are in `MouldBlock*`, the innate abilities in `Abilities.java`
+(the spear's lunge is hooked with the mod's one mixin, `mixin/LivingEntityMixin`, because vanilla has no event after
+a jab).

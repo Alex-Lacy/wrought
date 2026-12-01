@@ -92,14 +92,35 @@ public final class Forge {
     public static final DeferredItem<BlockItem> SMALL_CRUCIBLE_ITEM = ITEMS.registerSimpleBlockItem(SMALL_CRUCIBLE);
     public static final Map<MouldShape, DeferredBlock<MouldBlock>> MOULDS = new EnumMap<>(MouldShape.class);
     public static final Map<MouldShape, DeferredItem<BlockItem>> MOULD_ITEMS = new EnumMap<>(MouldShape.class);
+    /** The right halves of the two-block moulds; their left halves are in {@link #MOULDS}. */
+    public static final Map<MouldShape, DeferredBlock<MouldBlock>> MOULD_RIGHTS = new EnumMap<>(MouldShape.class);
+    public static final Map<MouldShape, DeferredItem<BlockItem>> MOULD_RIGHT_ITEMS = new EnumMap<>(MouldShape.class);
 
     static {
         for (MouldShape s : MouldShape.values()) {
-            var block = BLOCKS.registerBlock(s.id() + "_mould", p -> new MouldBlock(s, p),
-                    p -> p.strength(0.8f).sound(SoundType.STONE).mapColor(MapColor.SAND).noOcclusion().lightLevel(st -> st.getValue(MouldBlock.HEAT) * 2));
+            var block = mould(s, s.halved() ? MouldBlock.Side.LEFT : MouldBlock.Side.WHOLE);
             MOULDS.put(s, block);
             MOULD_ITEMS.put(s, ITEMS.registerSimpleBlockItem(block));
+            if (s.halved()) {
+                var right = mould(s, MouldBlock.Side.RIGHT);
+                MOULD_RIGHTS.put(s, right);
+                MOULD_RIGHT_ITEMS.put(s, ITEMS.registerSimpleBlockItem(right));
+            }
         }
+    }
+
+    private static DeferredBlock<MouldBlock> mould(MouldShape s, MouldBlock.Side side) {
+        String id = s.id() + (side == MouldBlock.Side.WHOLE ? "" : "_" + side.name().toLowerCase(Locale.ROOT)) + "_mould";
+        return BLOCKS.registerBlock(id, p -> new MouldBlock(s, side, p),
+                p -> p.strength(0.8f).sound(SoundType.STONE).mapColor(MapColor.SAND).noOcclusion().lightLevel(st -> st.getValue(MouldBlock.HEAT) * 2));
+    }
+
+    /** Every mould block, halves included. */
+    public static java.util.List<net.minecraft.world.level.block.Block> mouldBlocks() {
+        java.util.List<net.minecraft.world.level.block.Block> out = new java.util.ArrayList<>();
+        for (var b : MOULDS.values()) out.add(b.get());
+        for (var b : MOULD_RIGHTS.values()) out.add(b.get());
+        return out;
     }
 
     public static final DeferredBlock<HearthBlock> HEARTH = BLOCKS.registerBlock("hearth", HearthBlock::new,
@@ -129,7 +150,7 @@ public final class Forge {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CrucibleBlockEntity>> CRUCIBLE_BE = BLOCK_ENTITIES.register("crucible",
             () -> new BlockEntityType<>(CrucibleBlockEntity::new, CRUCIBLE.get(), SMALL_CRUCIBLE.get()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MouldBlockEntity>> MOULD_BE = BLOCK_ENTITIES.register("mould",
-            () -> new BlockEntityType<>(MouldBlockEntity::new, MOULDS.values().stream().map(DeferredBlock::get).toArray(net.minecraft.world.level.block.Block[]::new)));
+            () -> new BlockEntityType<>(MouldBlockEntity::new, mouldBlocks().toArray(net.minecraft.world.level.block.Block[]::new)));
 
     // ----- items -----
 
@@ -155,7 +176,8 @@ public final class Forge {
                 case SHOVEL, SHOVEL_PICKAXE -> p.shovel(ToolMaterial.IRON, t.attack, t.speed);
                 case HOE, SHOVEL_HOE, SCYTHE -> p.hoe(ToolMaterial.IRON, t.attack, t.speed);
                 case SPEAR -> p.spear(ToolMaterial.IRON, 0.95F, 0.95F, 0.6F, 2.5F, 11.0F, 6.75F, 5.1F, 11.25F, 4.6F);
-                case SWORD, KATANA, DAGGER, BATTLEAXE, GREATSWORD, NAGINATA -> p.sword(ToolMaterial.IRON, t.attack, t.speed);
+                case SWORD, KATANA, DAGGER, BATTLEAXE, GREATSWORD, NAGINATA, ULTRA_GREATSWORD, OODACHI -> p.sword(ToolMaterial.IRON, t.attack, t.speed);
+                case GREATSHIELD -> p.durability(336).component(DataComponents.BREAK_SOUND, net.minecraft.sounds.SoundEvents.SHIELD_BREAK);
             }));
         }
     }
@@ -179,6 +201,7 @@ public final class Forge {
         gameBus.addListener(SparkTest::onRightClickBlock);
         gameBus.addListener(Inlays::onAnvilUpdate);
         gameBus.addListener(Inlays::onDamage);
+        gameBus.addListener(Abilities::onDamage);
         gameBus.addListener(net.neoforged.bus.api.EventPriority.LOW, AreaTools::onBreak);
         gameBus.addListener(Inlays::onGrindstone);
         gameBus.addListener(Forge::tooltip);
@@ -312,6 +335,8 @@ public final class Forge {
             int left = MouldBlockEntity.LIFE - s.getOrDefault(POURS.get(), 0);
             add.add(Component.literal(String.format(Locale.ROOT, "Holds %s ingot%s. Good for %d more pour%s", CrucibleBlockEntity.ingots(mb.shape().nuggets),
                     mb.shape().nuggets == 9 ? "" : "s", left, left == 1 ? "" : "s")).withStyle(ChatFormatting.GRAY));
+            if (mb.side() != MouldBlock.Side.WHOLE) add.add(Component.literal("Half a mould: set the " + (mb.side() == MouldBlock.Side.LEFT ? "right" : "left")
+                    + " half beside it. It holds two crucibles' worth: pour both at once, or run it hot from a smelter's tap").withStyle(ChatFormatting.GRAY));
         }
         if (s.is(HEARTH_ITEM.get())) add.add(Component.literal("Burns charcoal or coal; light it with flint and steel. A crucible sits on top").withStyle(ChatFormatting.GRAY));
         if (s.is(BELLOWS_ITEM.get())) add.add(Component.literal("Against a hearth: pump for steel heat. Against a crucible: blows carbon out of molten iron").withStyle(ChatFormatting.GRAY));

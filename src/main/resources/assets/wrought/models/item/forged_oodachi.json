@@ -1,0 +1,77 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "wrought:item/tool/oodachi_handle",
+    "layer1": "wrought:item/tool/oodachi_head"
+  },
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        55
+      ],
+      "translation": [
+        0,
+        10.6,
+        1.05
+      ],
+      "scale": [
+        1.785,
+        1.785,
+        1.785
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        -55
+      ],
+      "translation": [
+        0,
+        10.6,
+        1.05
+      ],
+      "scale": [
+        1.785,
+        1.785,
+        1.785
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        25
+      ],
+      "translation": [
+        1.13,
+        5.95,
+        1.13
+      ],
+      "scale": [
+        1.428,
+        1.428,
+        1.428
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        -25
+      ],
+      "translation": [
+        1.13,
+        5.95,
+        1.13
+      ],
+      "scale": [
+        1.428,
+        1.428,
+        1.428
+      ]
+    }
+  }
+}

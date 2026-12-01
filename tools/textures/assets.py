@@ -16,11 +16,22 @@ TOOLS = {"pickaxe": "pickaxe_head", "axe": "axe_head", "shovel": "shovel_head", 
          "sword": "sword_blade", "katana": "katana_blade", "dagger": "dagger_blade",
          "shovel_pickaxe": "shovel_pickaxe_head", "pickaxe_axe": "pickaxe_axe_head", "shovel_axe": "shovel_axe_head",
          "shovel_hoe": "shovel_hoe_head", "battleaxe": "battleaxe_head", "scythe": "scythe_blade",
-         "sledgehammer": "sledgehammer_head", "greatsword": "greatsword_blade", "naginata": "naginata_blade"}
-TANGED = {"sword", "katana", "dagger", "greatsword"}
+         "sledgehammer": "sledgehammer_head", "greatsword": "greatsword_blade", "naginata": "naginata_blade",
+         "ultra_greatsword": "ultra_greatsword_blade", "oodachi": "oodachi_blade", "greatshield": "greatshield_plate"}
+TANGED = {"sword", "katana", "dagger", "greatsword", "ultra_greatsword", "oodachi"}
+# cast in a mould of two halves
+HALVED = {"ultra_greatsword", "oodachi", "greatshield"}
 # how much bigger than a vanilla tool the great weapons are held
-BIG = {"battleaxe": 1.25, "scythe": 1.3, "sledgehammer": 1.35, "greatsword": 1.6, "naginata": 1.6}
-MOULDS = ["ingot"] + list(TOOLS)
+BIG = {"battleaxe": 1.25, "scythe": 1.3, "sledgehammer": 1.35, "greatsword": 1.6, "naginata": 1.6,
+       "ultra_greatsword": 2.0, "oodachi": 2.1}
+MOULDS = ["ingot"] + [t for t in TOOLS if t not in HALVED] + [t + side for t in TOOLS if t in HALVED for side in ("_left", "_right")]
+
+
+def mould_label(m):
+    for side in ("_left", "_right"):
+        if m.endswith(side) and m[:-len(side)] in HALVED:
+            return cap(TOOLS[m[:-len(side)]].replace("_", " ")) + " mould, %s half" % side[1:]
+    return ("Ingot" if m == "ingot" else cap(TOOLS[m].replace("_", " "))) + " mould"
 WOODS = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "bamboo", "crimson",
          "warped", "poplar"]
 
@@ -67,7 +78,10 @@ def items(lang):
                 "firstperson_righthand": {"rotation": [0, -90, 25], "translation": [1.13, round(3.2 + 2.5 * (k - 1), 2), 1.13], "scale": [round(0.68 * k, 3)] * 3},
                 "firstperson_lefthand": {"rotation": [0, 90, -25], "translation": [1.13, round(3.2 + 2.5 * (k - 1), 2), 1.13], "scale": [round(0.68 * k, 3)] * 3}}
             write(path, model)
-        item_def("forged_" + tool, "wrought:item/forged_" + tool, [tint("handle", OAK), tint("metal", GREY_METAL)])
+        if tool == "greatshield":
+            shield(tool)
+        else:
+            item_def("forged_" + tool, "wrought:item/forged_" + tool, [tint("handle", OAK), tint("metal", GREY_METAL)])
         lang["item.wrought." + head] = cap(head.replace("_", " "))
         lang["item.wrought.forged_" + tool] = "Forged " + tool
     for name, label in (("alloy_ingot", "Alloy ingot"), ("metal_cake", "Metal cake"), ("slag", "Slag")):
@@ -84,6 +98,31 @@ def items(lang):
     item_model("smithing_hammer", "minecraft:item/handheld", "wrought:item/smithing_hammer_handle", "wrought:item/smithing_hammer_head")
     item_def("smithing_hammer", "wrought:item/smithing_hammer", [tint("handle", OAK), tint("metal", GREY_METAL)])
     lang["item.wrought.smithing_hammer"] = "Smithing hammer"
+
+
+def shield(tool):
+    """A shield is carried flat to the front, and brought up and across while it blocks (the item is a flat sprite for now)."""
+    path = os.path.join(ASSETS, "models/item", "forged_%s.json" % tool)
+    model = json.load(open(path))
+    model["parent"] = "minecraft:item/generated"
+    model["display"] = {
+        "thirdperson_righthand": {"rotation": [0, 90, 0], "translation": [2, 2, 1], "scale": [1.5, 1.5, 1.5]},
+        "thirdperson_lefthand": {"rotation": [0, 90, 0], "translation": [2, 2, 1], "scale": [1.5, 1.5, 1.5]},
+        "firstperson_righthand": {"rotation": [0, -90, 10], "translation": [1.13, 1.2, 1.13], "scale": [1.1, 1.1, 1.1]},
+        "firstperson_lefthand": {"rotation": [0, 90, -10], "translation": [1.13, 1.2, 1.13], "scale": [1.1, 1.1, 1.1]}}
+    write(path, model)
+    blocking = dict(model)
+    blocking["display"] = {
+        "thirdperson_righthand": {"rotation": [0, 90, 0], "translation": [-4, 4, 3], "scale": [1.6, 1.6, 1.6]},
+        "thirdperson_lefthand": {"rotation": [0, 90, 0], "translation": [-4, 4, 3], "scale": [1.6, 1.6, 1.6]},
+        "firstperson_righthand": {"rotation": [0, -90, 0], "translation": [-5, 2.5, -1], "scale": [1.3, 1.3, 1.3]},
+        "firstperson_lefthand": {"rotation": [0, 90, 0], "translation": [-5, 2.5, -1], "scale": [1.3, 1.3, 1.3]}}
+    write(os.path.join(ASSETS, "models/item", "forged_%s_blocking.json" % tool), blocking)
+    tints = [tint("handle", OAK), tint("metal", GREY_METAL)]
+    write(os.path.join(ASSETS, "items", "forged_%s.json" % tool), {"model": {
+        "type": "minecraft:condition", "property": "minecraft:using_item",
+        "on_false": {"type": "minecraft:model", "model": "wrought:item/forged_" + tool, "tints": tints},
+        "on_true": {"type": "minecraft:model", "model": "wrought:item/forged_%s_blocking" % tool, "tints": tints}}})
 
 
 def face(tex, tintindex=None, cull=None, uv=None):
@@ -190,7 +229,7 @@ def moulds(lang):
             parts.append({"when": {"facing": f, "content": "molten|set"}, "apply": {"model": "wrought:block/%s_fill" % name, "y": y}})
         write(os.path.join(ASSETS, "blockstates", name + ".json"), {"multipart": parts})
         write(os.path.join(ASSETS, "items", name + ".json"), {"model": {"type": "minecraft:model", "model": "wrought:block/" + name}})
-        lang["block.wrought." + name] = ("Ingot" if m == "ingot" else cap(TOOLS[m].replace("_", " "))) + " mould"
+        lang["block.wrought." + name] = mould_label(m)
     lang["block.wrought.crucible"] = "Crucible"
 
 

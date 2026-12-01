@@ -27,7 +27,11 @@ public final class Showcase {
         List<ItemStack> out = new ArrayList<>();
         out.add(new ItemStack(Forge.CRUCIBLE_ITEM.get()));
         out.add(new ItemStack(Forge.SMALL_CRUCIBLE_ITEM.get()));
-        for (var m : Forge.MOULD_ITEMS.values()) out.add(new ItemStack(m.get()));
+        for (var e : Forge.MOULD_ITEMS.entrySet()) {
+            out.add(new ItemStack(e.getValue().get()));
+            var right = Forge.MOULD_RIGHT_ITEMS.get(e.getKey());
+            if (right != null) out.add(new ItemStack(right.get()));
+        }
         out.add(new ItemStack(Forge.HEARTH_ITEM.get()));
         out.add(new ItemStack(Forge.BELLOWS_ITEM.get()));
         out.add(new ItemStack(Forge.SHELF_ITEM.get()));

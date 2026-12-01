@@ -51,8 +51,7 @@ public final class ForgeClient {
     @SubscribeEvent
     public static void blockTints(RegisterColorHandlersEvent.BlockTintSources event) {
         event.register(List.of(new PoolTint()), Forge.CRUCIBLE.get(), Forge.SMALL_CRUCIBLE.get());
-        event.register(List.of(new PoolTint()), Forge.MOULDS.values().stream().map(b -> (net.minecraft.world.level.block.Block) b.get())
-                .toArray(net.minecraft.world.level.block.Block[]::new));
+        event.register(List.of(new PoolTint()), Forge.mouldBlocks().toArray(net.minecraft.world.level.block.Block[]::new));
     }
 
     /** A piece's colour: "metal" (alloy colour plus glow) or "handle" (wood). */

@@ -23,6 +23,12 @@
     "wrought:scythe_mould",
     "wrought:sledgehammer_mould",
     "wrought:greatsword_mould",
-    "wrought:naginata_mould"
+    "wrought:naginata_mould",
+    "wrought:ultra_greatsword_left_mould",
+    "wrought:ultra_greatsword_right_mould",
+    "wrought:oodachi_left_mould",
+    "wrought:oodachi_right_mould",
+    "wrought:greatshield_left_mould",
+    "wrought:greatshield_right_mould"
   ]
 }
