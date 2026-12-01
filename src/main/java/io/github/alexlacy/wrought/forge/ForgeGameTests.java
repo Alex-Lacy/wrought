@@ -387,6 +387,20 @@ public final class ForgeGameTests {
         check(helper, inlaid.getMaxDamage() == gemmed.durability(), "and the tool has them: " + inlaid.getMaxDamage());
         check(helper, Math.abs(attribute(inlaid, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)
                 - attribute(pick, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) - 1) < 1e-4, "nether quartz adds a point of damage");
+
+        // set at the anvil (tool left, inlay right), chipped out at the grindstone
+        Player smith = helper.makeMockPlayer(GameType.SURVIVAL);
+        var set = new net.neoforged.neoforge.event.AnvilUpdateEvent(pick.copy(), new ItemStack(Items.DIAMOND, 3), null, ItemStack.EMPTY, 0, 0, smith);
+        Inlays.onAnvilUpdate(set);
+        check(helper, Inlays.count(set.getOutput(), Inlays.Inlay.DIAMOND) == 1 && set.getMaterialCost() == 1 && set.getXpCost() == 1
+                && set.getOutput().getMaxDamage() == pick.getMaxDamage() + 250, "the anvil sets one diamond into a plain pickaxe for one level");
+        var full = new net.neoforged.neoforge.event.AnvilUpdateEvent(inlaid.copy(), new ItemStack(Items.ECHO_SHARD), null, ItemStack.EMPTY, 0, 0, smith);
+        Inlays.onAnvilUpdate(full);
+        check(helper, full.isCanceled(), "a head with no free slot takes no more");
+        var strip = new net.neoforged.neoforge.event.GrindstoneEvent.OnPlaceItem(inlaid.copy(), ItemStack.EMPTY, -1);
+        Inlays.onGrindstone(strip);
+        check(helper, !strip.getOutput().isEmpty() && Inlays.of(strip.getOutput()).isEmpty() && strip.getOutput().getMaxDamage() == pick.getMaxDamage(),
+                "the grindstone chips the inlays out and the tool is plain again");
         helper.succeed();
     }
 

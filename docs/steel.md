@@ -81,8 +81,11 @@ abilities are not in yet, and neither is tier 4 (18 ingots, two-block moulds).
 
 Inlays sit in the head and go with it onto the tool. Four work so far: **echo shard** (swift sneak), **nether
 quartz** (+1 damage), **prismarine crystals** (digs underwater as fast as on land) and **diamond** (one mining level
-higher and a flat 250 uses). How an inlay is set into a head is not decided yet, so for now inlaid examples are in
-the creative tab (a pickaxe, a sword and a greatsword) and tooltips show the inlays and free slots.
+higher and a flat 250 uses).
+
+Set one at a vanilla anvil: the finished tool on the left, the inlay on the right. It fills the next free slot, uses
+one item and costs one level. A vanilla grindstone chips all of a tool's inlays out, and they are lost. Tooltips show
+the inlays and the free slots. The same inlay can go in more than one slot for now.
 
 ## Where things are
 

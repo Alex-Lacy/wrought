@@ -177,6 +177,8 @@ public final class Forge {
         gameBus.addListener(MetalSources::onBlockDrops);
         gameBus.addListener(AnvilWork::onRightClickBlock);
         gameBus.addListener(SparkTest::onRightClickBlock);
+        gameBus.addListener(Inlays::onAnvilUpdate);
+        gameBus.addListener(Inlays::onGrindstone);
         gameBus.addListener(Forge::tooltip);
         gameBus.addListener(Quenching::onEntityTick);
         modBus.addListener(Forge::defaultComponents);
