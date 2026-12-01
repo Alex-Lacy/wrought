@@ -1,0 +1,100 @@
+package io.github.alexlacy.wrought.client;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.github.alexlacy.wrought.Wrought;
+import io.github.alexlacy.wrought.forge.CrucibleBlock;
+import io.github.alexlacy.wrought.forge.CrucibleBlockEntity;
+import io.github.alexlacy.wrought.forge.Forge;
+import io.github.alexlacy.wrought.forge.Heat;
+import io.github.alexlacy.wrought.forge.Metal;
+import io.github.alexlacy.wrought.forge.MouldBlockEntity;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.color.block.BlockTintSource;
+import net.minecraft.client.color.item.ItemTintSource;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Client colours. Item models tint their greyscale layers with the {@code wrought:metal} tint source: channel "metal"
+ * is the piece's alloy colour with its heat glow over it (worked out every frame from the heat component, so a hot
+ * piece visibly cools in the hand), channel "handle" the handle's wood. The crucible's molten pool and a mould's
+ * casting are tinted the same way from their block entities.
+ */
+@EventBusSubscriber(modid = Wrought.MODID, value = Dist.CLIENT)
+public final class ForgeClient {
+    private ForgeClient() {}
+
+    /** Handle wood colours (a mid tone of each wood's planks). */
+    public static final Map<String, Integer> WOOD = Map.ofEntries(
+            Map.entry("oak", 0xB8945F), Map.entry("spruce", 0x7A5A34), Map.entry("birch", 0xD7CB8D), Map.entry("jungle", 0xB88764),
+            Map.entry("acacia", 0xBA6337), Map.entry("dark_oak", 0x4F3220), Map.entry("mangrove", 0x773934), Map.entry("cherry", 0xE3B3AD),
+            Map.entry("pale_oak", 0xE8DCD5), Map.entry("bamboo", 0xD9C56A), Map.entry("crimson", 0x7E3A56), Map.entry("warped", 0x3A8E8C),
+            Map.entry("poplar", 0xC9B98E));
+
+    @SubscribeEvent
+    public static void itemTints(RegisterColorHandlersEvent.ItemTintSources event) {
+        event.register(Wrought.id("metal"), MetalTint.CODEC);
+    }
+
+    @SubscribeEvent
+    public static void blockTints(RegisterColorHandlersEvent.BlockTintSources event) {
+        event.register(List.of(new PoolTint()), Forge.CRUCIBLE.get());
+        event.register(List.of(new PoolTint()), Forge.MOULDS.values().stream().map(b -> (net.minecraft.world.level.block.Block) b.get())
+                .toArray(net.minecraft.world.level.block.Block[]::new));
+    }
+
+    /** A piece's colour: "metal" (alloy colour plus glow) or "handle" (wood). */
+    public record MetalTint(String channel, int fallback) implements ItemTintSource {
+        public static final MapCodec<MetalTint> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+                Codec.STRING.fieldOf("channel").forGetter(MetalTint::channel),
+                Codec.INT.optionalFieldOf("default", -1).forGetter(MetalTint::fallback)).apply(i, MetalTint::new));
+
+        @Override
+        public int calculate(ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity owner) {
+            if (channel.equals("handle")) {
+                String wood = stack.get(Forge.HANDLE.get());
+                return wood == null ? fallback : 0xFF000000 | WOOD.getOrDefault(wood, 0xB8945F);
+            }
+            Metal m = stack.get(Forge.METAL.get());
+            if (m == null) return fallback;
+            int rgb = m.colour();
+            Heat h = stack.get(Forge.HEAT.get());
+            if (h != null && level != null) rgb = Heat.tint(rgb, h.at(level.getGameTime()));
+            return 0xFF000000 | rgb;
+        }
+
+        @Override
+        public MapCodec<MetalTint> type() {
+            return CODEC;
+        }
+    }
+
+    /** The crucible's pool or a mould's casting: metal colour with its glow. */
+    static final class PoolTint implements BlockTintSource {
+        @Override
+        public int color(BlockState state) {
+            return 0xFF8A8A8A;
+        }
+
+        @Override
+        public int colorInWorld(BlockState state, BlockAndTintGetter level, BlockPos pos) {
+            var be = level.getBlockEntity(pos);
+            if (be instanceof CrucibleBlockEntity c) return 0xFF000000 | Heat.tint(c.clientColour(), c.temperature());
+            if (be instanceof MouldBlockEntity m) return 0xFF000000 | Heat.tint(m.colour(), m.temperature());
+            return color(state);
+        }
+
+    }
+}

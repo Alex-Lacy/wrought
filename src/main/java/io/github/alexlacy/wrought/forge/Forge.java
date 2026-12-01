@@ -1,0 +1,228 @@
+package io.github.alexlacy.wrought.forge;
+
+import com.mojang.serialization.Codec;
+import io.github.alexlacy.wrought.Wrought;
+import io.github.alexlacy.wrought.look.MetalLook;
+import io.github.alexlacy.wrought.spike.Spikes;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ToolMaterial;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.material.MapColor;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The first playable loop: melt copper, gold and silver in a block crucible over a fire or lava, pour into sandstone
+ * moulds, cold-hammer the casting on the anvil, and fit handles at the smithing table. Everything this registers.
+ */
+public final class Forge {
+    private Forge() {}
+
+    public static final DeferredRegister.Blocks BLOCKS = Spikes.BLOCKS;
+    public static final DeferredRegister.Items ITEMS = Spikes.ITEMS;
+    public static final DeferredRegister<DataComponentType<?>> COMPONENTS = Spikes.COMPONENTS;
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Wrought.MODID);
+    public static final DeferredRegister<RecipeSerializer<?>> SERIALIZERS = DeferredRegister.create(Registries.RECIPE_SERIALIZER, Wrought.MODID);
+    public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Wrought.MODID);
+
+    // ----- components -----
+
+    /** What a piece is made of and how it was worked. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Metal>> METAL = COMPONENTS.register("metal",
+            () -> new DataComponentType.Builder<Metal>().persistent(Metal.CODEC).networkSynchronized(Metal.STREAM_CODEC).build());
+    /** How hot a piece is, while it is hot. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Heat>> HEAT = COMPONENTS.register("heat",
+            () -> new DataComponentType.Builder<Heat>().persistent(Heat.CODEC).networkSynchronized(Heat.STREAM_CODEC).build());
+    /** A handle's (or tool's handle's) wood. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> HANDLE = COMPONENTS.register("handle",
+            () -> new DataComponentType.Builder<String>().persistent(Codec.STRING).networkSynchronized(ByteBufCodecs.STRING_UTF8).build());
+    /** Nuggets of metal in a cake. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> AMOUNT = COMPONENTS.register("amount",
+            () -> new DataComponentType.Builder<Integer>().persistent(Codec.intRange(1, 1000)).networkSynchronized(ByteBufCodecs.VAR_INT).build());
+    /** The biome raw ore was mined in, when it carries that biome's signature. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> ORIGIN = COMPONENTS.register("origin",
+            () -> new DataComponentType.Builder<String>().persistent(Codec.STRING).networkSynchronized(ByteBufCodecs.STRING_UTF8).build());
+
+    // ----- blocks -----
+
+    public static final DeferredBlock<CrucibleBlock> CRUCIBLE = BLOCKS.registerBlock("crucible", CrucibleBlock::new,
+            p -> p.strength(1.5f, 6f).sound(SoundType.DECORATED_POT).mapColor(MapColor.TERRACOTTA_ORANGE).noOcclusion()
+                    .lightLevel(s -> s.getValue(CrucibleBlock.HEAT) * 2));
+    public static final DeferredItem<BlockItem> CRUCIBLE_ITEM = ITEMS.registerSimpleBlockItem(CRUCIBLE);
+    public static final Map<MouldShape, DeferredBlock<MouldBlock>> MOULDS = new EnumMap<>(MouldShape.class);
+    public static final Map<MouldShape, DeferredItem<BlockItem>> MOULD_ITEMS = new EnumMap<>(MouldShape.class);
+
+    static {
+        for (MouldShape s : MouldShape.values()) {
+            var block = BLOCKS.registerBlock(s.id() + "_mould", p -> new MouldBlock(s, p),
+                    p -> p.strength(0.8f).sound(SoundType.STONE).mapColor(MapColor.SAND).noOcclusion().lightLevel(st -> st.getValue(MouldBlock.HEAT) * 2));
+            MOULDS.put(s, block);
+            MOULD_ITEMS.put(s, ITEMS.registerSimpleBlockItem(block));
+        }
+    }
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CrucibleBlockEntity>> CRUCIBLE_BE = BLOCK_ENTITIES.register("crucible",
+            () -> new BlockEntityType<>(CrucibleBlockEntity::new, CRUCIBLE.get()));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MouldBlockEntity>> MOULD_BE = BLOCK_ENTITIES.register("mould",
+            () -> new BlockEntityType<>(MouldBlockEntity::new, MOULDS.values().stream().map(DeferredBlock::get).toArray(net.minecraft.world.level.block.Block[]::new)));
+
+    // ----- items -----
+
+    public static final DeferredItem<PartItem> ALLOY_INGOT = ITEMS.registerItem("alloy_ingot", p -> new PartItem(null, p));
+    public static final DeferredItem<PartItem> METAL_CAKE = ITEMS.registerItem("metal_cake", p -> new PartItem(null, p), p -> p.stacksTo(16));
+    public static final DeferredItem<PartItem> SLAG = ITEMS.registerItem("slag", p -> new PartItem(null, p));
+    public static final DeferredItem<Item> HANDLE_ITEM = ITEMS.registerItem("handle", Item::new);
+    public static final DeferredItem<Item> HAMMER = ITEMS.registerItem("smithing_hammer", Item::new, p -> p.durability(250));
+    public static final Map<ToolType, DeferredItem<PartItem>> HEADS = new EnumMap<>(ToolType.class);
+    public static final Map<ToolType, DeferredItem<ForgedToolItem>> TOOLS = new EnumMap<>(ToolType.class);
+
+    static {
+        for (ToolType t : ToolType.values()) {
+            HEADS.put(t, ITEMS.registerItem(t.part, p -> new PartItem(t, p), p -> p.stacksTo(16)));
+            TOOLS.put(t, ITEMS.registerItem("forged_" + t.name, p -> new ForgedToolItem(t, p), p -> switch (t) {
+                case PICKAXE -> p.pickaxe(ToolMaterial.IRON, t.attack, t.speed);
+                case AXE -> p.axe(ToolMaterial.IRON, t.attack, t.speed);
+                case SHOVEL -> p.shovel(ToolMaterial.IRON, t.attack, t.speed);
+                case HOE -> p.hoe(ToolMaterial.IRON, t.attack, t.speed);
+                case SPEAR -> p.spear(ToolMaterial.IRON, 0.95F, 0.95F, 0.6F, 2.5F, 11.0F, 6.75F, 5.1F, 11.25F, 4.6F);
+                case SWORD, KATANA, DAGGER -> p.sword(ToolMaterial.IRON, t.attack, t.speed);
+            }));
+        }
+    }
+
+    // ----- recipes and tab -----
+
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<AssemblyRecipe>> ASSEMBLY = SERIALIZERS.register("assembly", () -> AssemblyRecipe.SERIALIZER);
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("wrought", () -> CreativeModeTab.builder()
+            .title(Component.translatable("itemGroup.wrought"))
+            .icon(() -> new ItemStack(CRUCIBLE_ITEM.get()))
+            .displayItems((params, out) -> out.acceptAll(Showcase.all(params.holders())))
+            .build());
+
+    public static void register(IEventBus modBus, IEventBus gameBus) {
+        BLOCK_ENTITIES.register(modBus);
+        SERIALIZERS.register(modBus);
+        TABS.register(modBus);
+        gameBus.addListener(MetalSources::onBlockDrops);
+        gameBus.addListener(AnvilWork::onRightClickBlock);
+        gameBus.addListener(Forge::tooltip);
+    }
+
+    // ----- helpers -----
+
+    /** A cake of metal (a short pour or the contents of a broken crucible). */
+    public static ItemStack cake(Metal m, int nuggets, double celsius, long now) {
+        ItemStack s = new ItemStack(METAL_CAKE.get());
+        s.set(METAL.get(), m);
+        s.set(AMOUNT.get(), nuggets);
+        name(s, m, "cake");
+        if (celsius >= Heat.COLD) s.set(HEAT.get(), new Heat((float) celsius, now));
+        return s;
+    }
+
+    /** Names a piece by its metal: "Copper-gold alloy pickaxe head". */
+    public static void name(ItemStack s, Metal m, String noun) {
+        s.set(DataComponents.ITEM_NAME, Component.literal(capital(m.shortName() + " " + noun.replace('_', ' '))));
+    }
+
+    public static ItemStack handle(String wood) {
+        ItemStack s = new ItemStack(HANDLE_ITEM.get());
+        s.set(HANDLE.get(), wood);
+        s.set(DataComponents.ITEM_NAME, Component.literal(capital(wood.replace('_', ' ')) + " handle"));
+        return s;
+    }
+
+    /** Puts metal, handle and stats on a tool stack. */
+    public static void finishTool(ItemStack tool, ToolType type, Metal m, String wood, HolderLookup.@Nullable Provider registries) {
+        tool.set(METAL.get(), m);
+        tool.set(HANDLE.get(), wood);
+        name(tool, m, type.name);
+        tool.remove(HEAT.get());
+        if (registries == null) {
+            var server = ServerLifecycleHooks.getCurrentServer();
+            if (server != null) registries = server.registryAccess();
+        }
+        ToolStats stats = ToolStats.of(m, wood);
+        if (registries != null) stats.apply(tool, type, wood, registries);
+        else stats.apply(tool, type, "oak", null);
+    }
+
+    /** A line over the hotbar. */
+    public static void say(net.minecraft.world.entity.player.Player player, Component message, boolean overlay) {
+        player.sendOverlayMessage(message);
+    }
+
+    /** Into the inventory, or dropped at the player's feet. */
+    public static void give(net.minecraft.world.entity.player.Player player, ItemStack stack) {
+        if (!player.getInventory().add(stack)) player.drop(stack, false, net.minecraft.util.Prediction.SERVER_ONLY);
+    }
+
+    // ----- tooltips -----
+
+    static void tooltip(ItemTooltipEvent event) {
+        ItemStack s = event.getItemStack();
+        List<Component> lines = event.getToolTip();
+        List<Component> add = new ArrayList<>();
+        String note = MetalSources.note(s);
+        if (note != null) add.add(Component.literal(note).withStyle(ChatFormatting.GRAY));
+        Metal m = s.get(METAL.get());
+        boolean ours = s.getItem() instanceof PartItem || s.getItem() instanceof ForgedToolItem;
+        if (m != null && ours) {
+            add.add(Component.literal(m.describe()).withStyle(ChatFormatting.GRAY));
+            String how = m.finish() == MetalLook.Finish.FORGED ? "Hot-forged" : "Cast";
+            if (m.work() > 0) how += String.format(Locale.ROOT, ", cold-hammered %.0f%%", m.work() * 100);
+            if (m.inclusions() > 0.001f) how += String.format(Locale.ROOT, ", %.1f%% inclusions", m.inclusions() * 100);
+            add.add(Component.literal(how).withStyle(ChatFormatting.GRAY));
+            Integer amount = s.get(AMOUNT.get());
+            if (amount != null) add.add(Component.literal(CrucibleBlockEntity.ingots(amount) + " ingots of metal").withStyle(ChatFormatting.GRAY));
+            if (s.getItem() instanceof PartItem p && p.type() != null || s.getItem() instanceof ForgedToolItem) {
+                String wood = s.getOrDefault(HANDLE.get(), "oak");
+                ToolStats st = ToolStats.of(m, wood);
+                String head = s.getItem() instanceof ForgedToolItem ? "" : "As a tool: ";
+                add.add(Component.literal(String.format(Locale.ROOT, "%sedge %.0f HV, toughness %.2f: mines like %s, %d uses%s", head, st.edgeHv(),
+                        st.toughness(), st.level().label, st.durability(), st.brittle() ? ", brittle (chips)" : "")).withStyle(ChatFormatting.DARK_GRAY));
+                if (s.getItem() instanceof ForgedToolItem) add.add(Component.literal("Handle: " + wood.replace('_', ' ')).withStyle(ChatFormatting.GRAY));
+                add.add(Component.literal("Placeholder numbers until the balance pass").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+            }
+        }
+        if (s.is(HANDLE_ITEM.get())) add.add(Component.literal(s.getOrDefault(HANDLE.get(), "oak").replace('_', ' ') + " wood").withStyle(ChatFormatting.GRAY));
+        Heat h = s.get(HEAT.get());
+        if (h != null && event.getContext().level() != null) {
+            double c = h.at(event.getContext().level().getGameTime());
+            if (c >= Heat.COLD) add.add(Component.literal(String.format(Locale.ROOT, "%s (%.0f C)", capital(Heat.describe(c)), c)).withStyle(ChatFormatting.GOLD));
+        }
+        if (s.getItem() instanceof BlockItem bi && bi.getBlock() instanceof MouldBlock mb)
+            add.add(Component.literal(String.format(Locale.ROOT, "Holds %s ingot%s. Wears out after %d pours", CrucibleBlockEntity.ingots(mb.shape().nuggets),
+                    mb.shape().nuggets == 9 ? "" : "s", MouldBlockEntity.LIFE)).withStyle(ChatFormatting.GRAY));
+        if (s.is(CRUCIBLE_ITEM.get())) add.add(Component.literal("Holds 9 ingots. Set it on fire or lava; toss metal in").withStyle(ChatFormatting.GRAY));
+        lines.addAll(Math.min(1, lines.size()), add);
+    }
+
+    static String capital(String s) {
+        return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+}

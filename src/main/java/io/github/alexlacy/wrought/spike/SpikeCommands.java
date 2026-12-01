@@ -1,11 +1,8 @@
 package io.github.alexlacy.wrought.spike;
 
-import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import io.github.alexlacy.wrought.Wrought;
-import io.github.alexlacy.wrought.look.MetalLook;
 import java.util.Map;
 import java.util.TreeMap;
 import net.minecraft.commands.CommandSourceStack;
@@ -20,7 +17,6 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * /wrought look <alloy> <finish> <additive %> <temper C>: a metal sample with that look.
  * /wrought floor <radius>: what lies below the bedrock floor in the chunks around you (or spawn, from the console).
  */
 public final class SpikeCommands {
@@ -29,34 +25,7 @@ public final class SpikeCommands {
     static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("wrought")
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                .then(Commands.literal("look").then(Commands.argument("alloy", StringArgumentType.word())
-                        .suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(LookSpike.ALLOYS.keySet(), b))
-                        .then(Commands.argument("finish", StringArgumentType.word())
-                                .suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(new String[] {"cast", "forged", "quenched"}, b))
-                                .then(Commands.argument("additivePercent", FloatArgumentType.floatArg(0, 20))
-                                        .then(Commands.argument("temperC", IntegerArgumentType.integer(0, 400)).executes(SpikeCommands::look))))))
                 .then(Commands.literal("floor").then(Commands.argument("radius", IntegerArgumentType.integer(0, 8)).executes(SpikeCommands::floor))));
-    }
-
-    private static int look(CommandContext<CommandSourceStack> c) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        String alloy = StringArgumentType.getString(c, "alloy");
-        Map<String, Double> comp = LookSpike.ALLOYS.get(alloy);
-        if (comp == null) {
-            c.getSource().sendFailure(Component.literal("Alloys: " + String.join(", ", LookSpike.ALLOYS.keySet())));
-            return 0;
-        }
-        MetalLook.Finish finish;
-        try {
-            finish = MetalLook.Finish.valueOf(StringArgumentType.getString(c, "finish").toUpperCase(java.util.Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            c.getSource().sendFailure(Component.literal("Finishes: cast, forged, quenched"));
-            return 0;
-        }
-        var player = c.getSource().getPlayerOrException();
-        var metal = new LookSpike.Metal(comp, finish, 0xF2F2F2, FloatArgumentType.getFloat(c, "additivePercent") / 100f,
-                IntegerArgumentType.getInteger(c, "temperC"), player.getRandom().nextLong());
-        player.getInventory().add(LookSpike.sample(alloy, metal));
-        return 1;
     }
 
     /** Counts every block below the bedrock floor (blocks under the lowest bedrock of each column) in the chunks around. */

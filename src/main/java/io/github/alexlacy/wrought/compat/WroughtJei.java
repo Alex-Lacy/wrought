@@ -1,8 +1,7 @@
 package io.github.alexlacy.wrought.compat;
 
 import io.github.alexlacy.wrought.Wrought;
-import io.github.alexlacy.wrought.spike.Spikes;
-import io.github.alexlacy.wrought.tool.ForgedTools;
+import io.github.alexlacy.wrought.forge.Forge;
 import java.util.List;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
@@ -14,8 +13,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * JEI (loaded only when JEI is installed): forged tools and heads are one item each, told apart by what they're made
- * of, so JEI lists every metal and handle the creative tab shows instead of folding them into one entry.
+ * JEI (loaded only when JEI is installed): heads, tools, ingots and handles are one item each, told apart by their
+ * metal or wood, so JEI lists each metal and wood the creative tab shows instead of folding them into one entry.
  */
 @JeiPlugin
 public final class WroughtJei implements IModPlugin {
@@ -26,18 +25,20 @@ public final class WroughtJei implements IModPlugin {
 
     @Override
     public void registerItemSubtypes(ISubtypeRegistration registration) {
-        for (ForgedTools.Type t : ForgedTools.Type.values()) {
-            registration.registerSubtypeInterpreter(VanillaTypes.ITEM_STACK, t.tool(), MADE_OF);
-            registration.registerSubtypeInterpreter(VanillaTypes.ITEM_STACK, t.head(), MADE_OF);
-        }
+        for (var t : Forge.TOOLS.values()) registration.registerSubtypeInterpreter(VanillaTypes.ITEM_STACK, t.get(), MADE_OF);
+        for (var h : Forge.HEADS.values()) registration.registerSubtypeInterpreter(VanillaTypes.ITEM_STACK, h.get(), MADE_OF);
+        registration.registerSubtypeInterpreter(VanillaTypes.ITEM_STACK, Forge.ALLOY_INGOT.get(), MADE_OF);
+        registration.registerSubtypeInterpreter(VanillaTypes.ITEM_STACK, Forge.HANDLE_ITEM.get(), MADE_OF);
     }
 
-    /** The metal and handle wood, as the subtype (any difference in either is a different entry). */
+    /** The metal (composition and working) and handle wood. */
     private static final ISubtypeInterpreter<ItemStack> MADE_OF = new ISubtypeInterpreter<>() {
         @Override
         public Object getSubtypeData(ItemStack stack, UidContext context) {
-            var metal = stack.get(Spikes.METAL.get());
-            return metal == null ? null : List.of(metal, String.valueOf(stack.get(ForgedTools.HANDLE.get())), String.valueOf(stack.get(net.minecraft.core.component.DataComponents.ITEM_NAME)));
+            var metal = stack.get(Forge.METAL.get());
+            String wood = stack.get(Forge.HANDLE.get());
+            if (metal == null && wood == null) return null;
+            return List.of(metal == null ? "" : metal.composition() + "|" + metal.work() + "|" + metal.finish(), String.valueOf(wood));
         }
     };
 }

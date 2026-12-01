@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:item/handheld",
-  "textures": {
-    "layer0": "wrought:item/part/sword_blade_forged",
-    "layer1": "wrought:item/part/sword_blade_grain_1",
-    "layer2": "wrought:item/part/sword_blade_temper"
-  }
-}

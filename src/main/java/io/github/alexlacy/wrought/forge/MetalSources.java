@@ -1,0 +1,111 @@
+package io.github.alexlacy.wrought.forge;
+
+import java.util.Map;
+import java.util.Optional;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.biome.Biome;
+import net.neoforged.neoforge.event.level.BlockDropsEvent;
+
+/**
+ * What a crucible gets from each item tossed in: metal (in nuggets, 9 to the ingot) and dross (rock and slag that
+ * floats as a crust). Vanilla ingots and nuggets are pure. Raw ore carries its biome's trace signature, applied when it
+ * is mined (the vanilla furnace still turns it into a plain ingot, so the signature only matters in a crucible).
+ */
+public final class MetalSources {
+    private MetalSources() {}
+
+    /** One thing in a crucible: its metal, how much (nuggets) and how much dross comes with it. */
+    public record Charge(Metal metal, int nuggets, int dross) {}
+
+    /** Raw copper and gold signatures by biome (design doc, "Ore signatures by location"). */
+    record Signature(Map<String, Double> composition, int dross, String note) {}
+
+    private static final Map<String, Signature> COPPER = Map.of(
+            "stony_peaks", new Signature(Map.of("cu", 0.975, "as", 0.025), 2, "arsenic, which hardens it (arsenical bronze)"),
+            "mangrove_swamp", new Signature(Map.of("cu", 0.96, "fe", 0.02, "s", 0.02), 4, "sulfur and iron, and a lot of dross"));
+    private static final Map<String, Signature> GOLD = Map.of(
+            "jagged_peaks", new Signature(Map.of("au", 0.75, "ag", 0.25), 2, "a lot of silver: pale, soft, close to electrum"),
+            "wooded_badlands", new Signature(Map.of("au", 0.92, "cu", 0.08), 2, "copper: red gold, harder than pure gold"));
+    static final Signature PLAIN_COPPER = new Signature(Map.of("cu", 1.0), 2, "");
+    static final Signature PLAIN_GOLD = new Signature(Map.of("au", 0.9, "ag", 0.1), 2, "");
+
+    /** The signature a raw ore item mined in this biome carries, or null for none (plain ore). */
+    static Signature signature(Item raw, ResourceKey<Biome> biome) {
+        String b = biome.identifier().getNamespace().equals("minecraft") ? biome.identifier().getPath() : "";
+        if (raw == Items.RAW_COPPER) return COPPER.get(b);
+        if (raw == Items.RAW_GOLD) return GOLD.get(b);
+        return null;
+    }
+
+    /** Tags raw copper and gold with the signature of the biome they were mined in. */
+    public static void onBlockDrops(BlockDropsEvent event) {
+        ServerLevel level = event.getLevel();
+        BlockPos pos = event.getPos();
+        var biome = level.getBiome(pos).unwrapKey().orElse(null);
+        if (biome == null) return;
+        for (var drop : event.getDrops()) {
+            ItemStack s = drop.getItem();
+            Signature sig = signature(s.getItem(), biome);
+            if (sig != null && !s.has(Forge.METAL.get())) {
+                s.set(Forge.METAL.get(), Metal.cast(sig.composition(), 0));
+                s.set(Forge.ORIGIN.get(), biome.identifier().getPath());
+            }
+        }
+    }
+
+    /** What one of this item gives a crucible, if it is metal at all. */
+    public static Optional<Charge> of(ItemStack s) {
+        if (s.isEmpty()) return Optional.empty();
+        Item item = s.getItem();
+        Metal m = s.get(Forge.METAL.get());
+        if (item == Forge.ALLOY_INGOT.get() && m != null) return Optional.of(new Charge(m, 9, 0));
+        if (item == Forge.METAL_CAKE.get() && m != null) return Optional.of(new Charge(m, Math.max(1, s.getOrDefault(Forge.AMOUNT.get(), 9)), 0));
+        if (item == Forge.SLAG.get()) return Optional.of(new Charge(m != null ? m : Metal.pure("cu"), 1, 1));
+        if (item instanceof PartItem part && m != null && part.type() != null) return Optional.of(new Charge(m, part.type().nuggets(), 0));
+        // Salvage: a forged tool gives back its head's metal, less what is lost reworking it.
+        if (item instanceof ForgedToolItem tool && m != null) return Optional.of(new Charge(m, tool.type().nuggets() - 3, 1));
+        if (item == Items.RAW_COPPER) return Optional.of(raw(s, m, PLAIN_COPPER, 9));
+        if (item == Items.RAW_GOLD) return Optional.of(raw(s, m, PLAIN_GOLD, 9));
+        if (item == Items.RAW_COPPER_BLOCK) return Optional.of(raw(s, m, PLAIN_COPPER, 81));
+        if (item == Items.RAW_GOLD_BLOCK) return Optional.of(raw(s, m, PLAIN_GOLD, 81));
+        if (item == Items.RAW_IRON) return Optional.of(new Charge(Metal.pure("fe"), 9, 2));
+        if (item == Items.COPPER_INGOT) return Optional.of(new Charge(Metal.pure("cu"), 9, 0));
+        if (item == Items.COPPER_NUGGET) return Optional.of(new Charge(Metal.pure("cu"), 1, 0));
+        if (item == Items.COPPER_BLOCK.weathering().unaffected()) return Optional.of(new Charge(Metal.pure("cu"), 81, 0));
+        if (item == Items.GOLD_INGOT) return Optional.of(new Charge(Metal.pure("au"), 9, 0));
+        if (item == Items.GOLD_NUGGET) return Optional.of(new Charge(Metal.pure("au"), 1, 0));
+        if (item == Items.GOLD_BLOCK) return Optional.of(new Charge(Metal.pure("au"), 81, 0));
+        if (item == Items.IRON_INGOT) return Optional.of(new Charge(Metal.pure("fe"), 9, 0));
+        if (item == Items.IRON_NUGGET) return Optional.of(new Charge(Metal.pure("fe"), 1, 0));
+        return Optional.empty();
+    }
+
+    private static Charge raw(ItemStack s, Metal tagged, Signature plain, int nuggets) {
+        Metal m = tagged != null ? tagged : Metal.cast(plain.composition(), 0);
+        Signature sig = signatureOf(s);
+        int dross = (sig != null ? sig : plain).dross();
+        return new Charge(m, nuggets, dross * nuggets / 9);
+    }
+
+    private static Signature signatureOf(ItemStack s) {
+        String origin = s.get(Forge.ORIGIN.get());
+        if (origin == null) return null;
+        Item item = s.getItem();
+        return (item == Items.RAW_COPPER || item == Items.RAW_COPPER_BLOCK ? COPPER : GOLD).get(origin);
+    }
+
+    /** The tooltip note for a signed raw ore ("Mined in stony peaks: carries arsenic, ..."), or null. */
+    public static String note(ItemStack s) {
+        String origin = s.get(Forge.ORIGIN.get());
+        if (origin == null) return null;
+        Signature sig = signatureOf(s);
+        return sig == null ? null : "Mined in " + origin.replace('_', ' ') + ": carries " + sig.note();
+    }
+
+}

@@ -27,13 +27,6 @@ public final class Spikes {
     public static final DeferredRegister<DataComponentType<?>> COMPONENTS = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, Wrought.MODID);
     public static final DeferredRegister<MapCodec<? extends Feature>> FEATURE_TYPES = DeferredRegister.create(Registries.FEATURE_TYPE, Wrought.MODID);
 
-    // ----- spike 1: generated metal looks -----
-
-    /** What a metal part is made of and how it was worked; its look is derived from this (see LookSpike). */
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<LookSpike.Metal>> METAL = COMPONENTS.register("metal",
-            () -> new DataComponentType.Builder<LookSpike.Metal>().persistent(LookSpike.Metal.CODEC).build());
-    public static final DeferredItem<Item> METAL_SAMPLE = ITEMS.registerItem("metal_sample", Item::new, p -> p.stacksTo(1));
-
     // ----- spike 2: hihiirokane under a lowered floor -----
 
     public static final DeferredBlock<Block> HIHIIRO_ORE = BLOCKS.registerBlock("hihiiro_ore", Block::new,

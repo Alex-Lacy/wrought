@@ -21,7 +21,7 @@ public class Wrought {
 
     public Wrought(IEventBus modBus, ModContainer container) {
         Spikes.register(modBus, NeoForge.EVENT_BUS);
-        io.github.alexlacy.wrought.tool.ForgedTools.register(modBus);
+        io.github.alexlacy.wrought.forge.Forge.register(modBus, NeoForge.EVENT_BUS);
     }
 
     public static Identifier id(String path) {
