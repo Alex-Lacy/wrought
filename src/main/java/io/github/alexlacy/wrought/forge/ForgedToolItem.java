@@ -35,14 +35,14 @@ public class ForgedToolItem extends Item {
         boolean main = hand == net.minecraft.world.InteractionHand.MAIN_HAND;
         if (type == ToolType.OODACHI && main) {
             if (player.isShiftKeyDown()) {
-                Abilities.startUse(player);
+                Abilities.startUse(player, Abilities.DRAW_CUT);
                 player.startUsingItem(hand);
                 return net.minecraft.world.InteractionResult.CONSUME;
             }
             Abilities.parry(player, player.getItemInHand(hand));
             return net.minecraft.world.InteractionResult.CONSUME; // the server swings the arm, and only if the parry isn't locked out
         }
-        if ((type == ToolType.ULTRA_GREATSWORD && main) || type == ToolType.GREATSHIELD) Abilities.startUse(player);
+        if ((type == ToolType.ULTRA_GREATSWORD && main) || type == ToolType.GREATSHIELD) Abilities.startUse(player, type == ToolType.GREATSHIELD ? null : Abilities.HEAVY_BLOW);
         return super.use(level, player, hand);
     }
 

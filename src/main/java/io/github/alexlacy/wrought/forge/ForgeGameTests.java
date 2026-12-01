@@ -822,12 +822,12 @@ public final class ForgeGameTests {
         knight.setPos(dummy.getX(), dummy.getY(), dummy.getZ() + 2);
         knight.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, dummy.getEyePosition());
         knight.setShiftKeyDown(false);
-        Abilities.startUse(knight);
+        Abilities.startUse(knight, Abilities.HEAVY_BLOW);
         knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
         check(helper, !Abilities.charging(knight), "standing, right-click is the guard");
         knight.stopUsingItem();
         knight.setShiftKeyDown(true);
-        Abilities.startUse(knight);
+        Abilities.startUse(knight, Abilities.HEAVY_BLOW);
         knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
         check(helper, Abilities.charging(knight), "sneaking, it winds up");
         Abilities.useTick(knight, ToolType.ULTRA_GREATSWORD, Abilities.CHARGE);
@@ -835,10 +835,12 @@ public final class ForgeGameTests {
         dummy.setHealth(dummy.getMaxHealth());
         Abilities.release(ultra, knight, Abilities.CHARGE - 5);
         check(helper, dummy.getHealth() == dummy.getMaxHealth(), "let go early, nothing happens");
-        Abilities.startUse(knight);
+        Abilities.startUse(knight, Abilities.HEAVY_BLOW);
         Abilities.release(ultra, knight, Abilities.CHARGE + 5);
-        check(helper, dummy.getHealth() < dummy.getMaxHealth() && knight.getCooldowns().isOnCooldown(ultra) && !Abilities.charging(knight),
-                "a full charge lands a heavy blow: " + (dummy.getMaxHealth() - dummy.getHealth()));
+        check(helper, dummy.getHealth() < dummy.getMaxHealth() && Abilities.resting(knight, Abilities.HEAVY_BLOW) && !knight.getCooldowns().isOnCooldown(ultra) && !Abilities.charging(knight),
+                "a full charge lands a heavy blow, and only the heavy blow rests: " + (dummy.getMaxHealth() - dummy.getHealth()));
+        Abilities.startUse(knight, Abilities.HEAVY_BLOW);
+        check(helper, !Abilities.charging(knight), "while it rests, sneaking is only the guard");
         knight.stopUsingItem();
         knight.removeAllEffects();
 
@@ -882,14 +884,14 @@ public final class ForgeGameTests {
                 "a parry that meets nothing locks out the parry alone");
         dummy.setHealth(dummy.getMaxHealth());
         knight.setShiftKeyDown(true);
-        Abilities.startUse(knight);
+        Abilities.startUse(knight, Abilities.DRAW_CUT);
         knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
         check(helper, knight.isUsingItem(), "sneaking, the oodachi is held at the draw");
         Abilities.drawCut(oodachi, knight, Abilities.DRAW - 1);
         check(helper, dummy.getHealth() == dummy.getMaxHealth(), "let go before it settles, nothing");
-        Abilities.startUse(knight);
+        Abilities.startUse(knight, Abilities.DRAW_CUT);
         Abilities.drawCut(oodachi, knight, Abilities.DRAW);
-        check(helper, dummy.getHealth() < dummy.getMaxHealth() && knight.getCooldowns().isOnCooldown(oodachi) && knight.getDeltaMovement().horizontalDistance() > 1,
+        check(helper, dummy.getHealth() < dummy.getMaxHealth() && Abilities.resting(knight, Abilities.DRAW_CUT) && !knight.getCooldowns().isOnCooldown(oodachi) && knight.getDeltaMovement().horizontalDistance() > 1,
                 "the draw cut dashes and cuts what is in the line: " + (dummy.getMaxHealth() - dummy.getHealth()));
         knight.stopUsingItem();
         knight.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
@@ -900,7 +902,7 @@ public final class ForgeGameTests {
         knight.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, wall);
         var behind = level.damageSources().mobAttack(attacker);
         knight.setShiftKeyDown(false);
-        Abilities.startUse(knight);
+        Abilities.startUse(knight, null);
         knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
         Abilities.useTick(knight, ToolType.GREATSHIELD, 1);
         var loose = new net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent(knight, new net.neoforged.neoforge.common.damagesource.DamageContainer(behind, 6), 0f, true);
@@ -909,7 +911,7 @@ public final class ForgeGameTests {
                 "held up standing, a greatshield is a shield: it moves, and a blow outside its arc gets through");
         knight.stopUsingItem();
         knight.setShiftKeyDown(true);
-        Abilities.startUse(knight);
+        Abilities.startUse(knight, null);
         knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
         Abilities.useTick(knight, ToolType.GREATSHIELD, 1);
         var firm = new net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent(knight, new net.neoforged.neoforge.common.damagesource.DamageContainer(behind, 6), 0f, true);
@@ -1020,6 +1022,49 @@ public final class ForgeGameTests {
             armoured.discard();
         }
         check(helper, taken[0] > 0 && taken[1] > taken[0], "pointed dripstone gets more through armour: " + taken[0] + ", " + taken[1]);
+
+        // a totem inlay turns one death aside and cracks
+        ItemStack totem = sword.apply(new Inlays.Inlay[]{Inlays.Inlay.TOTEM_OF_UNDYING});
+        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, totem);
+        attacker.hurtServer(level, level.damageSources().generic(), 1000);
+        check(helper, attacker.isAlive() && attacker.getHealth() == 1 && Inlays.of(totem).equals(java.util.List.of(Inlays.Inlay.CRACKED_TOTEM)),
+                "a totem inlay saves its holder and cracks: " + Inlays.of(totem));
+        check(helper, Inlays.from(new ItemStack(Items.TOTEM_OF_UNDYING)) == Inlays.Inlay.TOTEM_OF_UNDYING && Inlays.free(totem) == Inlays.slots(ToolType.GREATSWORD) - 1,
+                "a cracked totem holds its slot, and a fresh totem is never a cracked one");
+        attacker.removeAllEffects();
+        attacker.setHealth(attacker.getMaxHealth());
+
+        // lapis: two levels of fortune and looting
+        ItemStack lapis = sword.apply(new Inlays.Inlay[]{Inlays.Inlay.LAPIS_LAZULI});
+        var enchantments = registries.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        var fortune = enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.FORTUNE);
+        var looting = enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.LOOTING);
+        var sharpness = enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS);
+        check(helper, lapis.getEnchantmentLevel(fortune) == 2 && lapis.getEnchantmentLevel(looting) == 2 && lapis.getEnchantmentLevel(sharpness) == 0
+                && plain.getEnchantmentLevel(fortune) == 0, "lapis adds fortune and looting, and nothing else");
+
+        // nacre lifts what it hits, some of the time
+        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, sword.apply(new Inlays.Inlay[]{Inlays.Inlay.SHULKER_SHELL}));
+        boolean lifted = false;
+        for (int i = 0; i < 60 && !lifted; i++) {
+            var struck = victim.get();
+            struck.hurtServer(level, level.damageSources().mobAttack(attacker), 1);
+            lifted = struck.hasEffect(net.minecraft.world.effect.MobEffects.LEVITATION);
+            struck.discard();
+        }
+        check(helper, lifted, "nacre levitates what it hits now and then");
+
+        // crying obsidian: the tool stays with a dead player and passes to the new one
+        Player mourner = helper.makeMockPlayer(GameType.SURVIVAL), reborn = helper.makeMockPlayer(GameType.SURVIVAL);
+        ItemStack crying = sword.apply(new Inlays.Inlay[]{Inlays.Inlay.CRYING_OBSIDIAN});
+        var drops = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>();
+        drops.add(new net.minecraft.world.entity.item.ItemEntity(level, 0, 0, 0, crying));
+        drops.add(new net.minecraft.world.entity.item.ItemEntity(level, 0, 0, 0, plain.copy()));
+        Inlays.onPlayerDrops(new net.neoforged.neoforge.event.entity.living.LivingDropsEvent(mourner, level.damageSources().generic(), drops, false));
+        check(helper, drops.size() == 1 && Inlays.count(mourner.getInventory().getItem(0), Inlays.Inlay.CRYING_OBSIDIAN) == 1, "a crying obsidian tool doesn't drop on death");
+        Inlays.onRespawn(new net.neoforged.neoforge.event.entity.player.PlayerEvent.Clone(reborn, mourner, true));
+        check(helper, Inlays.count(reborn.getInventory().getItem(0), Inlays.Inlay.CRYING_OBSIDIAN) == 1 && mourner.getInventory().getItem(0).isEmpty(),
+                "and comes back with its owner");
 
         // amethyst hears ore, but not coal or stone
         BlockPos centre = helper.absolutePos(new BlockPos(1, 2, 1));

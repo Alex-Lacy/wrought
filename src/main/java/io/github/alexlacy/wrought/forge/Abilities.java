@@ -88,9 +88,35 @@ public final class Abilities {
         }
     }
 
-    /** The start of a right-click hold: sneaking picks the weapon's second move (heavy blow, draw cut, planted shield) over its first (guard). */
-    public static void startUse(Player player) {
-        if (player.isShiftKeyDown()) CHARGING.add(player);
+    /**
+     * When each move may be used again, per wielder. Every move keeps its own clock: none of them uses the item
+     * cooldown, which would also hold back plain swings and the weapon's other moves.
+     */
+    private static final java.util.Map<LivingEntity, java.util.Map<String, Long>> RESTS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    public static final String HEAVY_BLOW = "heavy_blow", DRAW_CUT = "draw_cut", PARRY_MOVE = "parry";
+
+    private static void rest(LivingEntity entity, String move, int ticks) {
+        RESTS.computeIfAbsent(entity, e -> new java.util.concurrent.ConcurrentHashMap<>()).put(move, entity.level().getGameTime() + ticks);
+    }
+
+    private static void rested(LivingEntity entity, String move) {
+        var rests = RESTS.get(entity);
+        if (rests != null) rests.remove(move);
+    }
+
+    /** Whether this move is still waiting after its last use. */
+    public static boolean resting(LivingEntity entity, String move) {
+        var rests = RESTS.get(entity);
+        Long until = rests == null ? null : rests.get(move);
+        return until != null && entity.level().getGameTime() < until;
+    }
+
+    /**
+     * The start of a right-click hold: sneaking picks the weapon's second move (heavy blow, draw cut, planted shield)
+     * over its first (guard), unless that move is still resting.
+     */
+    public static void startUse(Player player, String move) {
+        if (player.isShiftKeyDown() && (move == null || !resting(player, move))) CHARGING.add(player);
         else CHARGING.remove(player);
     }
 
@@ -156,8 +182,6 @@ public final class Abilities {
     public static final double DRAW_LENGTH = 4, DRAW_DAMAGE = 1.5;
     private static final net.minecraft.resources.Identifier RIPOSTE_ID = net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "riposte");
     private static final java.util.Map<LivingEntity, Long> PARRYING = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-    /** When a missed parry may be tried again. Its own clock, not the item cooldown, so the draw cut and plain swings stay free. */
-    private static final java.util.Map<LivingEntity, Long> PARRY_LOCKED = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
     private static final java.util.Map<LivingEntity, Long> RIPOSTING = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     private static boolean holdsOodachi(LivingEntity entity) {
@@ -169,14 +193,13 @@ public final class Abilities {
         CHARGING.remove(player);
         if (!(player.level() instanceof net.minecraft.server.level.ServerLevel level) || parryLocked(player)) return;
         PARRYING.put(player, level.getGameTime() + PARRY);
-        PARRY_LOCKED.put(player, level.getGameTime() + PARRY_MISS);
+        rest(player, PARRY_MOVE, PARRY_MISS);
         player.swing(net.minecraft.world.InteractionHand.MAIN_HAND, stack.getAttackAnimation(), true);
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_WEAK, player.getSoundSource(), 0.8f, 1.6f);
     }
 
     public static boolean parryLocked(LivingEntity entity) {
-        Long until = PARRY_LOCKED.get(entity);
-        return until != null && entity.level().getGameTime() < until;
+        return resting(entity, PARRY_MOVE);
     }
 
     public static boolean parrying(LivingEntity entity) {
@@ -194,7 +217,7 @@ public final class Abilities {
         if (!(entity.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
         PARRYING.remove(entity);
         RIPOSTING.put(entity, level.getGameTime() + RIPOSTE);
-        PARRY_LOCKED.remove(entity);
+        rested(entity, PARRY_MOVE);
         var reach = entity.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE);
         if (reach != null) reach.addOrUpdateTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(RIPOSTE_ID, RIPOSTE_REACH,
                 net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
@@ -285,7 +308,7 @@ public final class Abilities {
             player.syncVelocity = false;
         }
         if (cut > 0) stack.hurtAndBreak(cut, player, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
-        player.getCooldowns().addCooldown(stack, DRAW_REST);
+        rest(player, DRAW_CUT, DRAW_REST);
     }
 
     /** Lifting a planted shield. */
@@ -319,7 +342,7 @@ public final class Abilities {
         var block = level.clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, player));
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, player.getSoundSource(), 1f, 0.6f);
         if (hit == null || block.getLocation().distanceToSqr(from) < hit.getLocation().distanceToSqr(from)) { // nothing there, or a wall first
-            player.getCooldowns().addCooldown(stack, RECOVERY);
+            rest(player, HEAVY_BLOW, RECOVERY);
             return;
         }
         var damage = player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
@@ -334,7 +357,7 @@ public final class Abilities {
             if (damage != null) damage.removeModifier(HEAVY_ID);
             if (knockback != null) knockback.removeModifier(HEAVY_ID);
         }
-        player.getCooldowns().addCooldown(stack, RECOVERY); // after the blow: a weapon on cooldown can't attack
+        rest(player, HEAVY_BLOW, RECOVERY);
     }
 
     /**

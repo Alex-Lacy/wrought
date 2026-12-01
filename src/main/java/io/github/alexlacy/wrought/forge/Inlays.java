@@ -56,6 +56,20 @@ public final class Inlays {
         ENDER_PEARL("ender pearl", "what it hits blinks away", Style.GEM, 0x0D3D35, 0x2FD1A9, Items.ENDER_PEARL),
         /** The weapon is sticky and holds on: its hits knock nothing back. */
         SLIME_BALL("slime ball", "hits deal no knockback", Style.GEM, 0x7DCB5F, 0xB5F09A, Items.SLIME_BALL),
+        /** In the main hand it saves its holder from dying, as a totem does, and cracks. */
+        TOTEM_OF_UNDYING("totem of undying", "saves you from death once, then cracks", Style.GEM, 0xF2C94C, 0x3FBF5F, Items.TOTEM_OF_UNDYING),
+        /** A spent totem: it does nothing until it is punched out. It shows as a totem, but {@link #from} never makes one (the whole totem comes first). */
+        CRACKED_TOTEM("cracked totem", "spent; punch it out", Style.GEM, 0xF2C94C, 0x3FBF5F, Items.TOTEM_OF_UNDYING),
+        /** Water breathing while held. */
+        HEART_OF_THE_SEA("heart of the sea", "water breathing", Style.GEM, 0x2A6FDB, 0xF4D35E, Items.HEART_OF_THE_SEA),
+        /** Nacre: a chance that a hit lifts its target off the ground. */
+        SHULKER_SHELL("nacre", "hits may levitate", Style.STRIP, 0x9B6FB5, 0xE0B8E8, Items.SHULKER_SHELL),
+        /** A flat two levels of fortune and looting. */
+        LAPIS_LAZULI("lapis lazuli", "fortune and looting +2", Style.STRIP, 0x1F3FBF, 0xE8C547, Items.LAPIS_LAZULI),
+        /** Piglin brutes leave the holder alone unless struck. */
+        GILDED_BLACKSTONE("gilded blackstone", "piglin brutes leave you be", Style.STRIP, 0x2A2528, 0xE3B23C, Items.GILDED_BLACKSTONE),
+        /** The tool stays with its owner through death. */
+        CRYING_OBSIDIAN("crying obsidian", "kept when you die", Style.STRIP, 0x1B0F2E, 0xA23BFF, Items.CRYING_OBSIDIAN),
         /** Subaru: takes a head slot and opens two floating slots, which orbit the head like stars. Several may be set, one per head slot. */
         NETHER_STAR("nether star", "Subaru: two floating slots", Style.GEM, 0xFFFFFF, 0xE8F0FF, Items.NETHER_STAR);
 
@@ -104,7 +118,7 @@ public final class Inlays {
     }
 
     /** What is in each position: head slots 0 to 3, then the two floating slots of the star in head slot 0, of slot 1, and so on. Null where empty. */
-    public static Inlay[] positions(ItemStack piece) {
+    public static Inlay[] positions(net.minecraft.core.component.DataComponentGetter piece) {
         Inlay[] out = new Inlay[POSITIONS];
         List<String> ids = piece.getOrDefault(Forge.INLAYS.get(), List.<String>of());
         for (int p = 0; p < Math.min(ids.size(), POSITIONS); p++)
@@ -125,13 +139,13 @@ public final class Inlays {
     }
 
     /** The inlays set in a head or tool. */
-    public static List<Inlay> of(ItemStack piece) {
+    public static List<Inlay> of(net.minecraft.core.component.DataComponentGetter piece) {
         List<Inlay> out = new ArrayList<>();
         for (Inlay i : positions(piece)) if (i != null) out.add(i);
         return out;
     }
 
-    public static int count(ItemStack piece, Inlay inlay) {
+    public static int count(net.minecraft.core.component.DataComponentGetter piece, Inlay inlay) {
         return (int) of(piece).stream().filter(i -> i == inlay).count();
     }
 
@@ -267,6 +281,8 @@ public final class Inlays {
         if (inlays.contains(Inlay.BLAZE_ROD)) target.igniteForSeconds(4);
         if (inlays.contains(Inlay.SCULK_CATALYST) && attacker.isAlive()) attacker.heal(LIFESTEAL * event.getHealthDamage());
         if (inlays.contains(Inlay.ENDER_PEARL) && target.isAlive()) blink(target);
+        if (inlays.contains(Inlay.SHULKER_SHELL) && target.getRandom().nextFloat() < LEVITATE_CHANCE)
+            target.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.LEVITATION, 40, 0), attacker);
     }
 
     /** Throws the target somewhere within eight blocks, as a chorus fruit would. Bosses stay put. */
@@ -281,6 +297,69 @@ public final class Inlays {
             if (!target.randomTeleport(x, y, z, true, net.minecraft.tags.BlockTags.CONSUMABLE_DOES_NOT_TELEPORT_TO)) continue;
             level.playSound(null, x0, y0, z0, net.minecraft.sounds.SoundEvents.ENDERMAN_TELEPORT, target.getSoundSource(), 0.8f, 1.2f);
             return;
+        }
+    }
+
+    /** Chance nacre lifts what it hits, for two seconds. */
+    public static final float LEVITATE_CHANCE = 0.2f;
+    /** Levels of fortune and looting lapis adds. */
+    public static final int LAPIS_LEVELS = 2;
+
+    /**
+     * A totem inlay in the main hand turns a death aside as a held totem would, and cracks. Vanilla's own totems are
+     * spent first (they are checked before the death is announced), and what a totem can't stop, this can't either.
+     */
+    public static void onFatal(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
+        LivingEntity dying = event.getEntity();
+        ItemStack held = dying.getMainHandItem();
+        if (dying.level().isClientSide() || !(held.getItem() instanceof ForgedToolItem)) return;
+        if (event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
+        Inlay[] now = positions(held);
+        for (int p = 0; p < POSITIONS; p++) {
+            if (now[p] != Inlay.TOTEM_OF_UNDYING) continue;
+            now[p] = Inlay.CRACKED_TOTEM;
+            store(held, now);
+            event.setCanceled(true);
+            dying.setHealth(1f);
+            net.minecraft.world.item.component.DeathProtection.TOTEM_OF_UNDYING.applyEffects(new ItemStack(Items.TOTEM_OF_UNDYING), dying);
+            dying.level().broadcastEntityEvent(dying, (byte) 35);
+            return;
+        }
+    }
+
+    /** Lapis: two more levels of fortune and looting, whatever the tool already has. */
+    public static void onEnchantmentLevel(net.neoforged.neoforge.event.enchanting.GetEnchantmentLevelEvent event) {
+        if (!event.getStack().has(Forge.INLAYS.get()) || count(event.getStack(), Inlay.LAPIS_LAZULI) == 0) return;
+        for (var key : List.of(net.minecraft.world.item.enchantment.Enchantments.FORTUNE, net.minecraft.world.item.enchantment.Enchantments.LOOTING))
+            if (event.isTargetting(key))
+                event.getHolder(key).ifPresent(h -> event.getEnchantments().set(h, event.getEnchantments().getLevel(h) + LAPIS_LEVELS));
+    }
+
+    /** Gilded blackstone: a piglin brute doesn't pick the holder as a target, unless the holder struck it. */
+    public static void onTarget(net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent event) {
+        LivingEntity target = event.getNewAboutToBeSetTarget();
+        if (target == null || !(event.getEntity() instanceof net.minecraft.world.entity.monster.piglin.PiglinBrute brute)) return;
+        if (brute.getLastHurtByMob() == target || count(target.getMainHandItem(), Inlay.GILDED_BLACKSTONE) == 0) return;
+        event.setCanceled(true);
+    }
+
+    /**
+     * Crying obsidian: a tool that would drop on its owner's death goes back into the dead player's inventory instead,
+     * and {@link #onRespawn} hands it to the new one. It rides the player's own save, so logging out dead loses nothing.
+     */
+    public static void onPlayerDrops(net.neoforged.neoforge.event.entity.living.LivingDropsEvent event) {
+        if (!(event.getEntity() instanceof net.minecraft.world.entity.player.Player player)) return;
+        event.getDrops().removeIf(drop -> count(drop.getItem(), Inlay.CRYING_OBSIDIAN) > 0 && player.getInventory().add(drop.getItem()));
+    }
+
+    public static void onRespawn(net.neoforged.neoforge.event.entity.player.PlayerEvent.Clone event) {
+        if (!event.isWasDeath()) return;
+        var old = event.getOriginal().getInventory();
+        for (int i = 0; i < old.getContainerSize(); i++) {
+            ItemStack kept = old.getItem(i);
+            if (count(kept, Inlay.CRYING_OBSIDIAN) == 0 || !event.getEntity().getInventory().getItem(i).isEmpty()) continue;
+            event.getEntity().getInventory().setItem(i, kept.copy());
+            old.setItem(i, ItemStack.EMPTY);
         }
     }
 
@@ -320,6 +399,8 @@ public final class Inlays {
     /** Amethyst: once a second, a tool held in the main hand chimes softly, for its holder alone, when ore is near. */
     public static void onPlayerTick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) || (player.tickCount + player.getId()) % 20 != 0) return;
+        if (count(player.getMainHandItem(), Inlay.HEART_OF_THE_SEA) > 0)
+            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WATER_BREATHING, 60, 0, true, false, true));
         if (count(player.getMainHandItem(), Inlay.AMETHYST_SHARD) == 0 || !hearsOre(player.level(), player.blockPosition().above())) return;
         player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(net.minecraft.core.Holder.direct(net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME),
                 net.minecraft.sounds.SoundSource.PLAYERS, player.getX(), player.getY(), player.getZ(), 0.6f, 0.8f + player.getRandom().nextFloat() * 0.6f, player.getRandom().nextLong()));

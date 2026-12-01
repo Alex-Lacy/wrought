@@ -222,6 +222,11 @@ public final class Forge {
         gameBus.addListener(Abilities::onCritical);
         gameBus.addListener(Abilities::onPlayerTick);
         gameBus.addListener(Inlays::onKnockback);
+        gameBus.addListener(net.neoforged.bus.api.EventPriority.LOW, Inlays::onFatal);
+        gameBus.addListener(Inlays::onEnchantmentLevel);
+        gameBus.addListener(Inlays::onTarget);
+        gameBus.addListener(net.neoforged.bus.api.EventPriority.HIGH, Inlays::onPlayerDrops);
+        gameBus.addListener(Inlays::onRespawn);
         gameBus.addListener(net.neoforged.bus.api.EventPriority.LOW, AreaTools::onBreak);
         gameBus.addListener(Forge::tooltip);
         gameBus.addListener(Quenching::onEntityTick);
