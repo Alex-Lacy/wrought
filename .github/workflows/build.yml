@@ -1,0 +1,55 @@
+name: Build
+# Prototype spikes: build, unit tests (with the metal-look preview sheet), in-game tests, and a real
+# NeoForge server that generates a world and reports what lies under the bedrock floor. Nothing is released.
+on:
+  push:
+    paths-ignore:
+      - 'tools/api-queries.txt'
+      - 'tools/inspect-api.sh'
+      - '.github/workflows/inspect.yml'
+      - 'docs/**'
+      - 'tools/alloysim/**'
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build and run unit tests
+        run: ./gradlew build
+
+      - name: Run in-game tests (headless game test server)
+        run: ./gradlew runGameTestServer
+
+      - name: Generate a world on a real NeoForge server and check the floor
+        run: |
+          NEO=$(grep '^neo_version=' gradle.properties | cut -d= -f2)
+          JAR=$(ls build/libs/wrought-*.jar | grep -v -e sources -e javadoc | head -1)
+          rm -rf prod-server && mkdir prod-server && cd prod-server
+          curl -fsSLo installer.jar "https://maven.neoforged.net/releases/net/neoforged/neoforge/$NEO/neoforge-$NEO-installer.jar"
+          java -jar installer.jar --install-server . > install.log 2>&1 || { tail -30 install.log; exit 1; }
+          mkdir -p mods && cp "../$JAR" mods/
+          echo 'eula=true' > eula.txt
+          printf 'online-mode=false\nmax-tick-time=-1\nlevel-seed=20261127\n' > server.properties
+          # Start, wait for the world, report the floor around spawn, then stop.
+          (sleep 1; while ! grep -q 'Done (' logs/latest.log 2>/dev/null; do sleep 2; done; echo 'wrought floor 3'; sleep 5; echo stop) | timeout 10m ./run.sh nogui > server.log 2>&1 || true
+          grep -E 'Loading [0-9]+ mods|\[wrought\]|wrought' server.log | head -40
+          if grep -qiE 'Exception in server tick|Failed to load datapacks|Error loading registry' server.log; then grep -iE -B2 -A30 'Exception|Error' server.log | head -120; exit 1; fi
+          grep -q 'Done (' server.log || { tail -80 server.log; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wrought-spikes
+          path: |
+            build/libs/*.jar
+            build/look-preview.png
+            prod-server/server.log

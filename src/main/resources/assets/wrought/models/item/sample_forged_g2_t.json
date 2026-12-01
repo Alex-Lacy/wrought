@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "wrought:item/sample_forged",
+    "layer1": "wrought:item/sample_grain_2",
+    "layer2": "wrought:item/sample_temper"
+  }
+}
