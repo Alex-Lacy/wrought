@@ -349,7 +349,7 @@ def setting_bench(lang):
     item_model("inlay_punch", "minecraft:item/handheld", "wrought:item/inlay_punch")
     write(os.path.join(ASSETS, "items", "inlay_punch.json"), {"model": {"type": "minecraft:model", "model": "wrought:item/inlay_punch"}})
     lang["item.wrought.inlay_punch"] = "Inlay punch"
-    for name, label in (("muted_shrieker", "Muted shrieker"), ("feather_charm", "Feather charm"), ("fertilizer_charm", "Fertilizer charm"),
+    for name, label in (("phosphophyllite", "Phosphophyllite"), ("antarcticite", "Antarcticite"), ("muted_shrieker", "Muted shrieker"), ("feather_charm", "Feather charm"), ("fertilizer_charm", "Fertilizer charm"),
                         ("gunpowder_injector", "Gunpowder injector")):
         item_model(name, "minecraft:item/generated", "wrought:item/" + name)
         write(os.path.join(ASSETS, "items", name + ".json"), {"model": {"type": "minecraft:model", "model": "wrought:item/" + name}})

@@ -100,6 +100,28 @@ public final class Inlays {
         GREEN_GLOW_GEM("green glow gem", "lights the way", Style.GEM, 0x5E7C16, 0xFFFFFF, "wrought:green_glow_gem"),
         RED_GLOW_GEM("red glow gem", "lights the way", Style.GEM, 0xB02E26, 0xFFFFFF, "wrought:red_glow_gem"),
         BLACK_GLOW_GEM("black glow gem", "lights the way", Style.GEM, 0x1D1D21, 0xFFFFFF, "wrought:black_glow_gem"),
+        /** Mending, as the enchantment. */
+        PHOSPHOPHYLLITE("phosphophyllite", "mending", Style.GEM, 0x7FE0B8, 0xCFF7E5, "wrought:phosphophyllite"),
+        /**
+         * In the cold: a large damage boost, faster mining, frost on a hit and frost walking. Anywhere warmer it is
+         * melted and does nothing, until it is back in the cold. In the Nether it boils out of the tool for good.
+         */
+        ANTARCTICITE("antarcticite", "in the cold: +4 damage, faster mining, frost; melted elsewhere", Style.GEM, 0xCFF3FF, 0x7FC8E8, "wrought:antarcticite"),
+        // The rest are made of Dark Torch's materials, and only exist beside it.
+        /** Blindness on a hit. */
+        DARKNESS_MATTER("darkness matter", "hits blind", Style.STRIP, 0x050508, 0x2B1E3F, "darktorch:darkness_matter"),
+        /** Faster through wood and leaves. */
+        GROVE_ESSENCE("grove essence", "cuts wood faster", Style.STRIP, 0x6B4A2B, 0x5FAE3D, "darktorch:grove_essence"),
+        /** Faster through anything a wooden tool could mine. */
+        TERRA_ESSENCE("terra essence", "digs soft materials faster", Style.STRIP, 0x7A5A3A, 0x9C9C9C, "darktorch:terra_essence"),
+        /** Mending, half again as strong as the enchantment. */
+        UNIVERSAL_ESSENCE("universal essence", "strong mending", Style.GEM, 0xFFFFFF, 0xFF66CC, "darktorch:universal_essence"),
+        /** Monsters close by catch fire; hits burn and deal fire damage. */
+        MICRO_SUN("micro sun", "burns monsters near you; fire aspect, +2 fire damage", Style.GEM, 0xFFF6C2, 0xFFB000, "darktorch:micro_sun"),
+        /** Darkness on a hit. */
+        SINGULARITY("singularity", "hits bring darkness", Style.GEM, 0x000000, 0x4B2A7A, "darktorch:darkness_singularity"),
+        /** A deeper darkness on a hit: nothing to be seen through it. */
+        CORRUPT_SINGULARITY("corrupt singularity", "hits bring absolute darkness", Style.GEM, 0x000000, 0x7A0F1F, "darktorch:corrupted_singularity"),
         /** Subaru: takes a head slot and opens two floating slots, which orbit the head like stars. Several may be set, one per head slot. */
         NETHER_STAR("nether star", "Subaru: two floating slots", Style.GEM, 0xFFFFFF, 0xE8F0FF, "minecraft:nether_star");
 
@@ -124,6 +146,11 @@ public final class Inlays {
         }
 
         /** The item shown for it (air if the mod that owns it isn't loaded). */
+        /** Whether its item exists here: an inlay of another mod's material is only there when that mod is. */
+        public boolean present() {
+            return net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(net.minecraft.resources.Identifier.parse(items[0]));
+        }
+
         public Item item() {
             return net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(items[0]));
         }
@@ -219,7 +246,7 @@ public final class Inlays {
      * (floating slots hold no stars); anything else goes in a tool only once, since most are one-off abilities.
      */
     public static boolean canSet(ItemStack piece, int position, Inlay inlay) {
-        if (!usable(piece, position) || positions(piece)[position] != null) return false;
+        if (!inlay.present() || !usable(piece, position) || positions(piece)[position] != null) return false;
         return inlay == Inlay.NETHER_STAR ? position < HEAD_SLOTS : count(piece, inlay) == 0;
     }
 
@@ -250,6 +277,14 @@ public final class Inlays {
         if (gone.contains(Inlay.GUNPOWDER_INJECTOR)) piece.remove(Forge.INJECTOR_USES.get());
         refresh(piece);
         return gone;
+    }
+
+    /** Puts an inlay in a position with no questions asked: for the tests, which run without the mods some inlays' items come from. */
+    static void force(ItemStack piece, int position, Inlay inlay) {
+        Inlay[] now = positions(piece);
+        now[position] = inlay;
+        store(piece, now);
+        refresh(piece);
     }
 
     /** Sets an inlay in the first position that takes it. */
@@ -284,6 +319,12 @@ public final class Inlays {
         if (inlays.isEmpty()) return;
         if (inlays.contains(Inlay.PRISMARINE_CRYSTALS) && event.getEntity().getType().builtInRegistryHolder().is(net.minecraft.tags.EntityTypeTags.SENSITIVE_TO_IMPALING))
             event.setAmount(event.getAmount() + IMPALING);
+        if (inlays.contains(Inlay.MICRO_SUN)) event.setAmount(event.getAmount() + SUN_DAMAGE);
+        if (inlays.contains(Inlay.ANTARCTICITE) && cold(event.getSource().getDirectEntity())) {
+            event.setAmount(event.getAmount() + FROZEN_DAMAGE);
+            LivingEntity struck = event.getEntity();
+            struck.setTicksFrozen(Math.min(struck.getTicksRequiredToFreeze() + 60, struck.getTicksFrozen() + 80));
+        }
         if (inlays.contains(Inlay.REDSTONE) && event.getEntity().getRandom().nextFloat() < OPEN_CHANCE) event.getContainer().setPostAttackInvulnerabilityTicks(0);
         if (inlays.contains(Inlay.SLIME_BALL)) GRABBED.put(event.getEntity(), event.getEntity().level().getGameTime());
         if (inlays.contains(Inlay.POINTED_DRIPSTONE))
@@ -319,7 +360,13 @@ public final class Inlays {
             target.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WITHER, 100, 0), attacker);
         if (inlays.contains(Inlay.SPIDER_EYE))
             target.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 80, 0), attacker);
-        if (inlays.contains(Inlay.BLAZE_ROD)) target.igniteForSeconds(4);
+        if (inlays.contains(Inlay.BLAZE_ROD) || inlays.contains(Inlay.MICRO_SUN)) target.igniteForSeconds(4);
+        if (inlays.contains(Inlay.DARKNESS_MATTER))
+            target.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.BLINDNESS, 80, 0), attacker);
+        if (inlays.contains(Inlay.SINGULARITY) || inlays.contains(Inlay.CORRUPT_SINGULARITY))
+            target.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DARKNESS, 120, 0), attacker);
+        if (inlays.contains(Inlay.CORRUPT_SINGULARITY))
+            target.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.BLINDNESS, 120, 0), attacker);
         if (inlays.contains(Inlay.SCULK_CATALYST) && attacker.isAlive()) attacker.heal(LIFESTEAL * event.getHealthDamage());
         if (inlays.contains(Inlay.ENDER_PEARL) && target.isAlive()) blink(target);
         if (inlays.contains(Inlay.GUNPOWDER_INJECTOR)) Gadgets.inject(attacker, target);
@@ -344,6 +391,72 @@ public final class Inlays {
 
     /** Chance a redstone-inlaid hit leaves its target open to the next blow at once, and that a block it breaks sets off a burst of haste. */
     public static final float OPEN_CHANCE = 0.25f, BURST_CHANCE = 0.08f;
+    /** Damage a micro sun adds, and antarcticite while frozen; how much faster antarcticite and the essences mine. */
+    public static final float SUN_DAMAGE = 2f, FROZEN_DAMAGE = 4f, FROZEN_SPEED = 1.5f, ESSENCE_SPEED = 1.6f;
+    /** How far a micro sun sets monsters alight, in blocks. */
+    public static final double SUN_RANGE = 3;
+    /** Durability a universal essence mends per point of experience on top of mending's two. */
+    public static final int EXTRA_MENDING = 1;
+
+    /** Whether antarcticite is frozen where this entity stands: cold biomes, high mountain air and the End. */
+    public static boolean cold(net.minecraft.world.entity.Entity holder) {
+        if (holder == null || !(holder.level() instanceof net.minecraft.server.level.ServerLevel level)) return false;
+        if (level.dimension() == net.minecraft.world.level.Level.END) return true;
+        return io.github.alexlacy.wrought.spike.Antarcticite.climate(level, holder.blockPosition()) == io.github.alexlacy.wrought.spike.Antarcticite.Climate.COLD;
+    }
+
+    /** Antarcticite in a tool boils out in the Nether, wherever the tool is carried. Returns whether it did. */
+    public static boolean boilOut(ItemStack tool, net.minecraft.world.entity.Entity owner) {
+        if (owner.level().dimension() != net.minecraft.world.level.Level.NETHER || !tool.has(Forge.INLAYS.get())) return false;
+        Inlay[] now = positions(tool);
+        boolean boiled = false;
+        for (int p = 0; p < POSITIONS; p++) if (now[p] == Inlay.ANTARCTICITE) boiled |= !remove(tool, p).isEmpty();
+        if (boiled && owner.level() instanceof net.minecraft.server.level.ServerLevel level) {
+            level.playSound(null, owner.getX(), owner.getY(), owner.getZ(), net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH, net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.6f);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, owner.getX(), owner.getY() + 0.5, owner.getZ(), 8, 0.2, 0.2, 0.2, 0.02);
+        }
+        return boiled;
+    }
+
+    /** Mining speed: the essences on what they favour, and frozen antarcticite on everything. */
+    public static void onBreakSpeed(net.neoforged.neoforge.event.entity.player.PlayerEvent.BreakSpeed event) {
+        ItemStack held = event.getEntity().getMainHandItem();
+        if (!(held.getItem() instanceof ForgedToolItem) || !held.has(Forge.INLAYS.get())) return;
+        List<Inlay> inlays = of(held);
+        var state = event.getState();
+        float speed = event.getNewSpeed();
+        if (inlays.contains(Inlay.GROVE_ESSENCE) && (state.is(net.minecraft.tags.BlockTags.LOGS) || state.is(net.minecraft.tags.BlockTags.PLANKS)
+                || state.is(net.minecraft.tags.BlockTags.LEAVES) || state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE))) speed *= ESSENCE_SPEED;
+        if (inlays.contains(Inlay.TERRA_ESSENCE) && !state.is(net.minecraft.tags.BlockTags.NEEDS_STONE_TOOL) && !state.is(net.minecraft.tags.BlockTags.NEEDS_IRON_TOOL)
+                && !state.is(net.minecraft.tags.BlockTags.NEEDS_DIAMOND_TOOL)) speed *= ESSENCE_SPEED;
+        if (inlays.contains(Inlay.ANTARCTICITE) && coldForClient(event.getEntity())) speed *= FROZEN_SPEED;
+        event.setNewSpeed(speed);
+    }
+
+    /** Break speed is worked out on both sides, so the cold has to be judged on the client too. */
+    private static boolean coldForClient(net.minecraft.world.entity.player.Player player) {
+        var level = player.level();
+        if (level.dimension() == net.minecraft.world.level.Level.END) return true;
+        if (level.dimension() == net.minecraft.world.level.Level.NETHER) return false;
+        return player.getBlockY() > io.github.alexlacy.wrought.spike.Antarcticite.COLD_ABOVE_Y || level.getBiome(player.blockPosition()).is(io.github.alexlacy.wrought.spike.Antarcticite.COLD);
+    }
+
+    /** Phosphophyllite and universal essence: mending. */
+    public static void onMending(net.neoforged.neoforge.event.enchanting.GetEnchantmentLevelEvent event) {
+        var key = net.minecraft.world.item.enchantment.Enchantments.MENDING;
+        if (!event.isTargetting(key) || !event.getStack().has(Forge.INLAYS.get())) return;
+        List<Inlay> inlays = of(event.getStack());
+        if (!inlays.contains(Inlay.PHOSPHOPHYLLITE) && !inlays.contains(Inlay.UNIVERSAL_ESSENCE)) return;
+        event.getHolder(key).ifPresent(h -> event.getEnchantments().set(h, Math.max(1, event.getEnchantments().getLevel(h))));
+    }
+
+    /** Universal essence: each point of experience picked up mends the held tool a little more, on top of mending, without being spent. */
+    public static void onPickupXp(net.neoforged.neoforge.event.entity.player.PlayerXpEvent.PickupXp event) {
+        ItemStack held = event.getEntity().getMainHandItem();
+        if (event.getEntity().level().isClientSide() || !(held.getItem() instanceof ForgedToolItem) || !held.isDamaged() || count(held, Inlay.UNIVERSAL_ESSENCE) == 0) return;
+        held.setDamageValue(Math.max(0, held.getDamageValue() - EXTRA_MENDING * event.getOrb().getValue()));
+    }
+
     /** Chance nacre lifts what it hits, for two seconds. */
     public static final float LEVITATE_CHANCE = 0.2f;
     /** Levels of fortune and looting lapis adds. */
@@ -461,6 +574,9 @@ public final class Inlays {
         List<Inlay> held = player.getMainHandItem().getItem() instanceof ForgedToolItem ? of(player.getMainHandItem()) : List.of();
         if (held.isEmpty()) return;
         Gadgets.everySecond(player, held);
+        if (held.contains(Inlay.MICRO_SUN))
+            for (LivingEntity near : player.level().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(SUN_RANGE),
+                    e -> e instanceof net.minecraft.world.entity.monster.Enemy && e.isAlive() && !e.fireImmune())) near.igniteForSeconds(3);
         if (held.contains(Inlay.HEART_OF_THE_SEA))
             player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WATER_BREATHING, 60, 0, true, false, true));
         if (!held.contains(Inlay.AMETHYST_SHARD) || !hearsOre(player.level(), player.blockPosition().above())) return;

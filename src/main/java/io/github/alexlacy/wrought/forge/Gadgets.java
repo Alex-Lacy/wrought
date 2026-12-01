@@ -110,7 +110,10 @@ public final class Gadgets {
                 if (--c.left <= 0) it.remove();
             }
         }
-        if (event.getServer().getTickCount() % 2 == 0) for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) carryLight(player);
+        if (event.getServer().getTickCount() % 2 == 0) for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
+            carryLight(player);
+            frostWalk(player);
+        }
     }
 
     /** Pending bursts, for the tests. */
@@ -168,6 +171,68 @@ public final class Gadgets {
         synchronized (CHARGES) {
             CHARGES.clear();
         }
+    }
+
+    // ----- frozen antarcticite walks on water -----
+
+    /** How far around the holder's feet water freezes. */
+    public static final int FROST_REACH = 2;
+
+    /** As Frost Walker: still water under and around a holder on the ground turns to frosted ice, which melts again by itself. */
+    static void frostWalk(Player player) {
+        if (!player.onGround() || !(player.getMainHandItem().getItem() instanceof ForgedToolItem)
+                || Inlays.count(player.getMainHandItem(), Inlays.Inlay.ANTARCTICITE) == 0 || !Inlays.cold(player)) return;
+        Level level = player.level();
+        BlockState ice = Blocks.FROSTED_ICE.defaultBlockState();
+        BlockPos feet = player.blockPosition();
+        for (BlockPos at : BlockPos.betweenClosed(feet.offset(-FROST_REACH, -1, -FROST_REACH), feet.offset(FROST_REACH, -1, FROST_REACH))) {
+            if (!at.closerToCenterThan(player.position(), FROST_REACH + 0.5) || !level.getBlockState(at.above()).isAir()) continue;
+            BlockState water = level.getBlockState(at);
+            if (!water.is(Blocks.WATER) || !water.getFluidState().isSource() || !ice.canSurvive(level, at)
+                    || !level.isUnobstructed(ice, at, net.minecraft.world.phys.shapes.CollisionContext.empty())) continue;
+            level.setBlockAndUpdate(at, ice);
+            level.scheduleTick(at, Blocks.FROSTED_ICE, net.minecraft.util.Mth.nextInt(player.getRandom(), 60, 120));
+        }
+    }
+
+    // ----- phosphophyllite and antarcticite, found -----
+
+    /** Chance slag composted yields a layer, and a phosphophyllite crystal; chance ice broken in the cold holds antarcticite. */
+    public static final float SLAG_COMPOST = 0.3f, PHOS_CHANCE = 0.01f;
+    public static final float ICE_CHANCE = 0.01f, PACKED_ICE_CHANCE = 0.02f, BLUE_ICE_CHANCE = 0.05f;
+
+    /**
+     * Slag goes in a composter like any scrap (its phosphate is what bone meal is made of), and very rarely a crystal of
+     * phosphophyllite turns up in it.
+     */
+    public static void onUseComposter(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        ItemStack held = event.getItemStack();
+        BlockState state = event.getLevel().getBlockState(event.getPos());
+        if (!held.is(Forge.SLAG.get()) || !state.is(Blocks.COMPOSTER) || state.getValue(net.minecraft.world.level.block.ComposterBlock.LEVEL) >= 7) return;
+        event.setCanceled(true);
+        event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        Player player = event.getEntity();
+        if (!player.isCreative()) held.shrink(1);
+        BlockPos pos = event.getPos();
+        boolean layer = level.getRandom().nextFloat() < SLAG_COMPOST;
+        if (layer) {
+            BlockState next = state.setValue(net.minecraft.world.level.block.ComposterBlock.LEVEL, state.getValue(net.minecraft.world.level.block.ComposterBlock.LEVEL) + 1);
+            level.setBlock(pos, next, 3);
+            if (next.getValue(net.minecraft.world.level.block.ComposterBlock.LEVEL) == 7) level.scheduleTick(pos, next.getBlock(), 20);
+        }
+        level.levelEvent(net.minecraft.world.level.block.LevelEvent.COMPOSTER_FILL, pos, layer ? 1 : 0);
+        if (level.getRandom().nextFloat() < PHOS_CHANCE)
+            net.minecraft.world.level.block.Block.popResource(level, pos.above(), new ItemStack(Forge.PHOSPHOPHYLLITE.get()));
+    }
+
+    /** Ice broken by hand in the cold now and then holds a crystal of antarcticite: the bluer the ice, the likelier. */
+    public static void onIceDrops(net.neoforged.neoforge.event.level.BlockDropsEvent event) {
+        BlockState state = event.getState();
+        float chance = state.is(Blocks.BLUE_ICE) ? BLUE_ICE_CHANCE : state.is(Blocks.PACKED_ICE) ? PACKED_ICE_CHANCE : state.is(Blocks.ICE) ? ICE_CHANCE : 0;
+        if (chance == 0 || !(event.getBreaker() instanceof Player player) || !Inlays.cold(player) || event.getLevel().getRandom().nextFloat() >= chance) return;
+        BlockPos pos = event.getPos();
+        event.getDrops().add(new net.minecraft.world.entity.item.ItemEntity(event.getLevel(), pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, new ItemStack(Forge.ANTARCTICITE.get())));
     }
 
     // ----- shrieker and ominous bottle -----

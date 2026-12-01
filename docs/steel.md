@@ -149,6 +149,15 @@ is in the main hand. These work so far (numbers are placeholders for the balance
 | Fertilizer charm (4 planks around bone meal) | Crops it cuts are replanted with one of their own seeds |
 | Gunpowder injector (flint over 2 iron ingots) | A hit spends up to 5 gunpowder from your pack; two seconds on the target bursts once for each (radius 3, TNT is 4; breaks blocks as TNT does, with you as the source). Lasts 5 to 50 hits, rolled when set, then breaks |
 | Glow gem (glowstone dust + stained glass, 16 colours) | The tool lights your way (light 12). The colour shows in the visual pass |
+| Phosphophyllite | Mending. Found very rarely (1%) when slag is put in a composter, which takes slag as scrap (30% a layer) |
+| Antarcticite | In cold biomes, above y 160 and in the End: +4 damage, mining half again as fast, frost on a hit and frost walking. Melted and idle anywhere warmer. Boils out of the tool for good in the Nether, wherever it is carried. Found in ice broken by hand in the cold (1% ice, 2% packed, 5% blue) |
+| Darkness matter (Dark Torch) | Hits blind for 4 s |
+| Grove essence (Dark Torch) | Wood, leaves and anything an axe mines break 60% faster |
+| Terra essence (Dark Torch) | Anything that needs no stone tool or better breaks 60% faster |
+| Universal essence (Dark Torch) | Mending, plus one more point mended per point of experience picked up |
+| Micro sun (Dark Torch) | Monsters within 3 blocks catch fire; fire aspect; +2 damage |
+| Singularity (Dark Torch) | Hits bring darkness for 6 s. Stand-in: Dark Torch has no darkness that can be put on a creature yet |
+| Corrupt singularity (Dark Torch) | Darkness and blindness for 6 s. Same stand-in |
 | Nether star (Subaru) | Opens two floating slots (see below) |
 | Amethyst shard | Chimes softly, for the holder only, while ore or crystal is within 3 blocks (not coal or redstone). The glow is left for the visual pass |
 

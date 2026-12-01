@@ -176,6 +176,10 @@ public final class Forge {
     /** Knocks one inlay out at the setting bench, destroying it. */
     public static final DeferredItem<Item> PUNCH = ITEMS.registerItem("inlay_punch", Item::new, p -> p.durability(64));
     /** Inlay pieces that are made, not found (see {@link Inlays}). */
+    /** A mint-green phosphate crystal, very rare: found now and then when slag is composted. */
+    public static final DeferredItem<Item> PHOSPHOPHYLLITE = ITEMS.registerItem("phosphophyllite", Item::new);
+    /** A salt crystal that only stays solid in the cold: found in ice. */
+    public static final DeferredItem<Item> ANTARCTICITE = ITEMS.registerItem("antarcticite", Item::new);
     public static final DeferredItem<Item> MUTED_SHRIEKER = ITEMS.registerItem("muted_shrieker", Item::new);
     public static final DeferredItem<Item> FEATHER_CHARM = ITEMS.registerItem("feather_charm", Item::new);
     public static final DeferredItem<Item> FERTILIZER_CHARM = ITEMS.registerItem("fertilizer_charm", Item::new);
@@ -239,6 +243,11 @@ public final class Forge {
         gameBus.addListener(Inlays::onRespawn);
         gameBus.addListener(Inlays::onSilkTouch);
         gameBus.addListener(Inlays::onBreak);
+        gameBus.addListener(Inlays::onBreakSpeed);
+        gameBus.addListener(Inlays::onMending);
+        gameBus.addListener(Inlays::onPickupXp);
+        gameBus.addListener(Gadgets::onUseComposter);
+        gameBus.addListener(Gadgets::onIceDrops);
         gameBus.addListener(Gadgets::onServerTick);
         gameBus.addListener(Gadgets::onLogout);
         gameBus.addListener(Gadgets::onServerStopping);

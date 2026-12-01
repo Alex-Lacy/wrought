@@ -1133,6 +1133,38 @@ public final class ForgeGameTests {
         check(helper, Inlays.Inlay.RED_GLOW_GEM.glows() && !Inlays.Inlay.REDSTONE.glows() && Inlays.from(new ItemStack(Forge.GLOW_GEMS.get(net.minecraft.world.item.DyeColor.RED).get())) == Inlays.Inlay.RED_GLOW_GEM,
                 "a glow gem of each colour is its own inlay");
 
+        // Dark Torch's materials are inlays only beside Dark Torch; their effects are checked by forcing them in
+        boolean darkTorch = net.neoforged.fml.ModList.get().isLoaded("darktorch");
+        check(helper, Inlays.Inlay.DARKNESS_MATTER.present() == darkTorch && Inlays.fit(plain.copy(), Inlays.Inlay.MICRO_SUN) == darkTorch && Inlays.Inlay.PHOSPHOPHYLLITE.present(),
+                "another mod's inlay can only be set when its item exists");
+        ItemStack dark = plain.copy();
+        Inlays.force(dark, 0, Inlays.Inlay.DARKNESS_MATTER);
+        Inlays.force(dark, 1, Inlays.Inlay.MICRO_SUN);
+        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, dark);
+        var blinded = victim.get();
+        blinded.hurtServer(level, level.damageSources().mobAttack(attacker), 1);
+        check(helper, blinded.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS) && blinded.isOnFire()
+                && Math.abs(blinded.getMaxHealth() - blinded.getHealth() - 1 - Inlays.SUN_DAMAGE) < 0.01, "darkness matter blinds; a micro sun burns and adds fire damage");
+        blinded.discard();
+        ItemStack void_ = plain.copy();
+        Inlays.force(void_, 0, Inlays.Inlay.CORRUPT_SINGULARITY);
+        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, void_);
+        var benighted = victim.get();
+        benighted.hurtServer(level, level.damageSources().mobAttack(attacker), 1);
+        check(helper, benighted.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS) && benighted.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS), "a corrupt singularity brings darkness");
+        benighted.discard();
+
+        // phosphophyllite mends; antarcticite does nothing melted, and this isn't the cold
+        var mending = enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.MENDING);
+        check(helper, sword.apply(new Inlays.Inlay[]{Inlays.Inlay.PHOSPHOPHYLLITE}).getEnchantmentLevel(mending) == 1 && plain.getEnchantmentLevel(mending) == 0, "phosphophyllite is mending");
+        ItemStack icy = sword.apply(new Inlays.Inlay[]{Inlays.Inlay.ANTARCTICITE});
+        attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, icy);
+        var warm = victim.get();
+        warm.hurtServer(level, level.damageSources().mobAttack(attacker), 1);
+        check(helper, !Inlays.cold(attacker) && Math.abs(warm.getMaxHealth() - warm.getHealth() - 1) < 0.01 && warm.getTicksFrozen() == 0, "melted antarcticite adds nothing");
+        warm.discard();
+        check(helper, !Inlays.boilOut(icy, attacker) && Inlays.count(icy, Inlays.Inlay.ANTARCTICITE) == 1, "and it only boils out in the Nether");
+
         // amethyst hears ore, but not coal or stone
         BlockPos centre = helper.absolutePos(new BlockPos(1, 2, 1));
         check(helper, !Inlays.chimesAt(Blocks.COAL_ORE.defaultBlockState()) && !Inlays.chimesAt(Blocks.REDSTONE_ORE.defaultBlockState()) && !Inlays.chimesAt(Blocks.STONE.defaultBlockState())
