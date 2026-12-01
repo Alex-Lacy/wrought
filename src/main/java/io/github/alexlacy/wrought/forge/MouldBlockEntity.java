@@ -57,14 +57,9 @@ public class MouldBlockEntity extends BlockEntity {
         return nuggets > 0 && !(temperature < range()[0]);
     }
 
-    /** Why the crucible can't pour in here now, or null. */
-    String refusal(double crucibleTemperature) {
-        if (space() <= 0) return "The mould is full";
-        if (nuggets > 0 && !molten()) return "The metal in the mould has set: lift it out first (a second pour won't fuse to it)";
-        return null;
-    }
-
+    /** Takes a pour. Onto metal that has already set, the new pour doesn't fully fuse: a cold shut, a weak seam. */
     void receive(Map<String, Double> comp, int n, double celsius, float incl) {
+        if (nuggets > 0 && !molten()) incl += 0.15f;
         Map<String, Double> mix = new LinkedHashMap<>();
         for (var e : composition.entrySet()) mix.merge(e.getKey(), e.getValue() * nuggets, Double::sum);
         for (var e : comp.entrySet()) mix.merge(e.getKey(), e.getValue() * n, Double::sum);
@@ -96,6 +91,7 @@ public class MouldBlockEntity extends BlockEntity {
         temperature = Heat.AIR;
         range = null;
         pours++;
+        if (level != null) level.setBlock(worldPosition, getBlockState().setValue(MouldBlock.CONTENT, MouldBlock.Content.EMPTY).setValue(MouldBlock.HEAT, 0), 3);
         sync();
         return out;
     }

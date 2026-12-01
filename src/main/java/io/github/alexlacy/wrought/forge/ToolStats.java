@@ -76,14 +76,27 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         WOODS.put(name, new double[]{durability, speed});
     }
 
+    /**
+     * How badly a head at {@code celsius} chars the handle it is fitted to (0 to 1): wood starts to char around 150 C
+     * and is badly burnt by 600 C. Nether woods don't burn. Each point of scorch costs durability.
+     */
+    public static float scorch(String wood, double celsius) {
+        if (wood.equals("crimson") || wood.equals("warped")) return 0;
+        return (float) clamp((celsius - 150) / 450, 0, 1);
+    }
+
     public static ToolStats of(Metal metal, String wood) {
+        return of(metal, wood, 0);
+    }
+
+    public static ToolStats of(Metal metal, String wood, float scorch) {
         var p = metal.properties();
         double hv = metal.edgeHv(), tough = p.toughness(), dens = p.density();
         Level level = Level.WOOD;
         for (Level l : Level.values()) if (hv >= l.hv && tough >= l.toughness) level = l;
         boolean brittle = tough < BRITTLE;
         double[] w = WOODS.getOrDefault(wood, WOODS.get("oak"));
-        double dur = (30 + 1500 * Math.pow(Math.max(tough, 0), 1.5) * Math.pow(Math.max(hv, 0) / 600, 1.4)) * w[0] * (brittle ? 0.25 : 1);
+        double dur = (30 + 1500 * Math.pow(Math.max(tough, 0), 1.5) * Math.pow(Math.max(hv, 0) / 600, 1.4)) * w[0] * (brittle ? 0.25 : 1) * (1 - 0.6 * scorch);
         double speed = (2 + 6 * Math.pow(clamp((hv - 20) / 530, 0, 1.2), 0.7)) * Math.pow(8.9 / dens, 0.3);
         double attack = 3 * Math.pow(clamp(hv / 550, 0, 1.3), 0.7) + Math.max(-0.5, 0.15 * (dens - 8.9));
         double attackSpeed = -0.04 * (dens - 8.9) + w[1];

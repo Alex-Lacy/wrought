@@ -33,10 +33,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
  * sneak-use holding a smithing hammer to strike it; sneak-use with an empty hand to take it back. Otherwise the anvil
  * opens its normal menu.
  *
- * <p>Copper, gold and silver alloys are hammered cold: each blow work-hardens the piece towards its fully hammered
- * hardness (the simulator's cold-worked value). Hammered hot (above about half its melting point, in kelvin), the
- * metal anneals instead: it becomes "forged" and loses any cold work, so copper is always cold-hammered last.
- * The ring of each blow rises in pitch as the piece hardens. Iron and steel come in the next milestone.
+ * <p>Any metal can be struck at any heat; what a blow does follows from how hot the piece is against its own melting
+ * point (see {@link #blow}). The ring of each blow rises in pitch as the piece hardens.
  */
 public final class AnvilWork {
     private AnvilWork() {}
@@ -150,23 +148,42 @@ public final class AnvilWork {
     /** What one blow does. */
     record Result(Metal metal, String message) {}
 
-    /** One hammer blow on a piece at temperature t (C). Minecraft-free, so it can be checked directly. */
+    /**
+     * One hammer blow on a piece at temperature t (C). Minecraft-free, so it can be checked directly. Nothing is
+     * refused; the outcome follows from the temperature relative to the metal's own solidus, in kelvin (the
+     * homologous temperature, theta):
+     * <ul>
+     *   <li>cold (theta under 0.3): the blow work-hardens fully;</li>
+     *   <li>warm (0.3 to 0.5): the metal recovers as it is struck, so a blow hardens less and less;</li>
+     *   <li>hot (from 0.35 up): existing cold work anneals away, all of it by 0.5;</li>
+     *   <li>hot (from 0.4 up): the blow consolidates the casting, closing porosity and breaking up inclusions.</li>
+     * </ul>
+     * So hot forging first and cold hammering last gives the best piece; hammering only hot wastes the hardening.
+     */
     static Result blow(Metal m, double t, int ingots) {
         double solidusK = m.meltingRange()[0] + 273.15;
         if (Double.isNaN(solidusK)) solidusK = 1300;
-        double hotK = 0.5 * solidusK, coldK = 0.35 * solidusK, tK = t + 273.15;
-        if (m.share("fe") > 0.5)
-            return new Result(m, "Iron and steel are worked at the forge, which comes next");
-        if (tK >= hotK) {
-            Metal next = m.withFinish(MetalLook.Finish.FORGED).withWork(0);
-            return new Result(next, String.format(Locale.ROOT, "Hot-forged at %.0f C: the metal stays soft (annealed). Hammer it cold to harden it", t));
-        }
-        if (tK > coldK) return new Result(m, String.format(Locale.ROOT, "Too warm to work-harden (%.0f C): let it cool", t));
+        double theta = (t + 273.15) / solidusK;
+        double harden = clamp((0.5 - theta) / 0.2);   // 1 cold, 0 at theta 0.5
+        double anneal = clamp((theta - 0.35) / 0.15); // 0 cold, 1 at theta 0.5
+        double forge = clamp((theta - 0.4) / 0.2);    // consolidation, full by theta 0.6
         float step = 1f / (BLOWS_PER_INGOT * Math.max(1, ingots));
-        Metal next = m.withWork(m.work() + step);
+        float work = (float) (m.work() * (1 - anneal) + step * harden);
+        Metal next = m.withWork(work);
+        if (forge > 0) {
+            next = next.withFinish(MetalLook.Finish.FORGED).withInclusions((float) (m.inclusions() * (1 - 0.15 * forge)));
+        }
         double hv = next.edgeHv();
-        String msg = next.work() >= 1 ? String.format(Locale.ROOT, "Fully hammered: %.0f HV. More blows do nothing", hv)
-                : String.format(Locale.ROOT, "Cold-hammered %.0f%%: %.0f HV", next.work() * 100, hv);
+        String msg;
+        if (forge > 0 && harden == 0) msg = String.format(Locale.ROOT, "Hot-forged at %.0f C: flaws %.1f%%, but the metal stays soft. Finish it cold to harden it",
+                t, next.inclusions() * 100);
+        else if (harden < 1) msg = String.format(Locale.ROOT, "Warm (%.0f C): the blow only partly hardens it. %.0f HV", t, hv);
+        else if (next.work() >= 1) msg = String.format(Locale.ROOT, "Fully hammered: %.0f HV. More blows do nothing", hv);
+        else msg = String.format(Locale.ROOT, "Cold-hammered %.0f%%: %.0f HV", next.work() * 100, hv);
         return new Result(next, msg);
+    }
+
+    private static double clamp(double v) {
+        return Math.max(0, Math.min(1, v));
     }
 }

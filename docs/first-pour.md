@@ -13,17 +13,22 @@ The first playable loop. Iron and steel come next (milestone 2). All numbers are
    little metal). Copper (1085 C) needs lava; gold (1064 C) too; most copper-gold and gold-silver mixes melt lower.
 3. **Moulds.** Cut sandstone or red sandstone on the stonecutter: an ingot mould and eight head moulds (pickaxe,
    axe, shovel, hoe, spear, sword, katana, dagger; 3 ingots each). Put one in front of the crucible's spout (the
-   same level or one down) and sneak-use the crucible with an empty hand to pour once the pool is fully molten.
-   A mould wears out after 16 pours.
+   same level or one down) and sneak-use the crucible with an empty hand to pour. A pool that is still mushy (between
+   its solidus and liquidus) pours, but the casting comes out porous; pouring onto metal that has already set in the
+   mould leaves a cold shut. Both show as more inclusions, which cost toughness. A mould wears out after 16 pours.
 4. **Casting.** When the metal has set, an empty hand lifts it out. It comes out hot and glows; it cools in a
    minute or so. A part-filled mould gives a cake, which remelts.
 5. **Anvil.** Sneak-use a vanilla anvil holding a piece to set it there; sneak-use with the smithing hammer to strike;
-   sneak-use with an empty hand to take it back. Cold blows work-harden it (9 blows for a 3-ingot head); a blow
-   above about half its melting point (in kelvin) anneals it instead. Cast copper mines like wood; fully hammered
+   sneak-use with an empty hand to take it back. Any metal, any heat; what a blow does depends on the piece's
+   temperature against its own melting point (in kelvin). Cold blows work-harden it (9 blows for a 3-ingot head);
+   warm blows harden less; hot blows anneal away any hardening but close up the casting's flaws. So hot-forge first,
+   finish cold; hammering only hot wastes the hardening. Cast copper mines like wood; fully hammered
    copper like stone; hammered arsenical copper like copper; hammered red gold (75/25 gold-copper) like iron.
 6. **Assembly.** Handles are crafted from planks and a stick (2 per craft, 13 woods; the wood changes durability and
    a little speed). At the smithing table: head plus one handle for hafted tools; for swords, katanas and daggers a
-   handle in the template slot and one in the addition slot, the same wood. The head must be cold.
+   handle in the template slot and one in the addition slot, the same wood. A head still hot from the mould can be
+   fitted, but it chars the handle (from about 150 C; badly by 600 C), which costs durability. Crimson and warped
+   handles don't char.
 
 ## Where things are
 

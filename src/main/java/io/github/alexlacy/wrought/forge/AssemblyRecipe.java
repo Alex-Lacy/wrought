@@ -27,8 +27,9 @@ import net.minecraft.world.level.Level;
 
 /**
  * Assembly at the smithing table: a head plus one wooden handle (hafted tools), or a blade between two handles, the
- * scales (tanged blades: one handle in the template slot and one in the addition slot, the same wood). The head must
- * be cold; the tool takes the head's metal and the handle's wood, and its stats are worked out from them.
+ * scales (tanged blades: one handle in the template slot and one in the addition slot, the same wood). The tool takes
+ * the head's metal and the handle's wood, and its stats are worked out from them. A head that is still hot can be
+ * hafted, but it chars the handle (see {@link ToolStats#scorch}).
  */
 public class AssemblyRecipe extends SimpleSmithingRecipe {
     public static final MapCodec<AssemblyRecipe> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
@@ -64,9 +65,7 @@ public class AssemblyRecipe extends SimpleSmithingRecipe {
         if (!base.test(in.base()) || !in.addition().is(Forge.HANDLE_ITEM.get())) return false;
         if (tanged ? !in.template().is(Forge.HANDLE_ITEM.get()) : !in.template().isEmpty()) return false;
         if (tanged && !Objects.equals(in.template().get(Forge.HANDLE.get()), in.addition().get(Forge.HANDLE.get()))) return false;
-        if (!in.base().has(Forge.METAL.get())) return false;
-        Heat h = in.base().get(Forge.HEAT.get());
-        return h == null || h.at(level.getGameTime()) < Heat.COLD;
+        return in.base().has(Forge.METAL.get());
     }
 
     @Override
@@ -74,7 +73,20 @@ public class AssemblyRecipe extends SimpleSmithingRecipe {
         ItemStack tool = new ItemStack(result);
         Metal m = in.base().get(Forge.METAL.get());
         String wood = in.addition().getOrDefault(Forge.HANDLE.get(), "oak");
-        if (m != null && tool.getItem() instanceof ForgedToolItem t) Forge.finishTool(tool, t.type(), m, wood, null);
+        if (m != null && tool.getItem() instanceof ForgedToolItem t) {
+            Heat h = in.base().get(Forge.HEAT.get());
+            Forge.finishTool(tool, t.type(), m, wood, null);
+            if (h != null) {
+                // a head still hot from the mould goes on, but chars the wood it touches; it keeps cooling on the tool
+                double c = h.at(Forge.gameTime());
+                float scorch = ToolStats.scorch(wood, c);
+                if (scorch > 0) {
+                    tool.set(Forge.SCORCH.get(), scorch);
+                    Forge.finishTool(tool, t.type(), m, wood, null);
+                }
+                if (c >= Heat.COLD) tool.set(Forge.HEAT.get(), h);
+            }
+        }
         return tool;
     }
 

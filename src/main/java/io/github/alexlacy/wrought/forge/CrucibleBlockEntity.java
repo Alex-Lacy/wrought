@@ -43,7 +43,7 @@ import net.minecraft.world.phys.AABB;
  */
 public class CrucibleBlockEntity extends BlockEntity {
     public static final int CAPACITY = 81;
-    public static final int MAX_DROSS = 27;
+    public static final int MAX_DROSS = 81;
     /** Share of the dross-to-metal ratio that ends up in a casting as inclusions (by volume). */
     static final double DROSS_INCLUSION = 0.1;
 
@@ -109,7 +109,6 @@ public class CrucibleBlockEntity extends BlockEntity {
     /** Adds one item's worth if it is metal and fits. */
     public boolean accept(MetalSources.Charge c) {
         if (metalNuggets() + c.nuggets() > CAPACITY) return false;
-        if (dross >= MAX_DROSS && c.dross() > 0) return false;
         pieces.add(new Piece(c.metal(), c.nuggets()));
         dross = Math.min(MAX_DROSS, dross + c.dross());
         changed();

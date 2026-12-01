@@ -69,16 +69,31 @@ public final class ForgeGameTests {
         Heat heat = head.get(Forge.HEAT.get());
         check(helper, heat != null && heat.at(level.getGameTime()) > 600, "the casting comes out hot");
         check(helper, mould.pours == 1, "the mould has used one of its pours");
+        check(helper, level.getBlockState(mouldAt).getValue(MouldBlock.CONTENT) == MouldBlock.Content.EMPTY, "the mould shows empty once the casting is out");
+
+        // a second pour onto metal that has set is allowed, but leaves a weak seam (a cold shut)
+        mould.receive(java.util.Map.of("cu", 1.0), 9, 1150, 0);
+        mould.temperature = 500;
+        mould.receive(java.util.Map.of("cu", 1.0), 9, 1150, 0);
+        check(helper, mould.inclusions > 0.05f, "a pour onto set metal leaves a cold shut, got " + mould.inclusions);
+        mould.takeCasting();
 
         @SuppressWarnings("unchecked")
         var recipe = (RecipeHolder<AssemblyRecipe>) level.getServer().getRecipeManager()
                 .byKey(ResourceKey.create(Registries.RECIPE, Wrought.id("assemble_pickaxe"))).orElse(null);
         check(helper, recipe != null, "the pickaxe assembly recipe is loaded");
         var input = new SmithingRecipeInput(ItemStack.EMPTY, head, Forge.handle("dark_oak"));
-        check(helper, !recipe.value().matches(input, level), "a hot head can't take a handle");
+        check(helper, recipe.value().matches(input, level), "a hot head can be hafted");
+        ItemStack hotTool = recipe.value().assemble(input);
+        float scorch = hotTool.getOrDefault(Forge.SCORCH.get(), 0f);
+        check(helper, scorch > 0.5f, "a 700 C head chars a dark oak handle, got " + scorch);
+        check(helper, hotTool.has(Forge.HEAT.get()), "the tool keeps cooling from the head's heat");
         head.remove(Forge.HEAT.get());
-        check(helper, recipe.value().matches(input, level), "a cold head and a handle assemble");
         ItemStack tool = recipe.value().assemble(input);
+        check(helper, !tool.has(Forge.SCORCH.get()) && tool.getMaxDamage() > hotTool.getMaxDamage(), "a cold head leaves the handle sound, and lasts longer");
+        var crimson = new SmithingRecipeInput(ItemStack.EMPTY, head.copy(), Forge.handle("crimson"));
+        crimson.base().set(Forge.HEAT.get(), heat);
+        check(helper, !recipe.value().assemble(crimson).has(Forge.SCORCH.get()), "nether wood doesn't char");
         check(helper, tool.is(Forge.TOOLS.get(ToolType.PICKAXE).get()) && "dark_oak".equals(tool.get(Forge.HANDLE.get())), "a dark oak forged pickaxe");
         ToolStats stats = ToolStats.of(m, "dark_oak");
         check(helper, tool.getMaxDamage() == stats.durability(), "durability comes from the metal and wood: " + tool.getMaxDamage() + " vs " + stats.durability());
@@ -112,6 +127,12 @@ public final class ForgeGameTests {
                 "fully hammered copper mines at least like stone, got " + ToolStats.of(m, "oak").level() + " at " + hv + " HV");
         Metal hot = AnvilWork.blow(m, 800, 3).metal();
         check(helper, hot.work() == 0 && hot.finish() == MetalLook.Finish.FORGED, "a blow at 800 C anneals it");
+        Metal flawed = Metal.cast(java.util.Map.of("cu", 1.0), 0.1f);
+        check(helper, AnvilWork.blow(flawed, 800, 3).metal().inclusions() < 0.1f, "hot forging closes up a casting's flaws");
+        Metal warm = AnvilWork.blow(copper, 250, 3).metal();
+        check(helper, warm.work() > 0 && warm.work() < 1f / 9, "a warm blow hardens a little, got " + warm.work());
+        Metal iron = AnvilWork.blow(Metal.cast(java.util.Map.of("fe", 1.0), 0), Heat.AIR, 3).metal();
+        check(helper, iron.work() > 0, "iron can be cold-hammered too");
 
         BlockPos anvil = helper.absolutePos(new BlockPos(1, 1, 1));
         helper.getLevel().setBlock(anvil, Blocks.ANVIL.defaultBlockState(), 3);

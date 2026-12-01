@@ -107,7 +107,7 @@ public class MouldBlock extends BaseEntityBlock {
         if (!(level.getBlockEntity(pos) instanceof MouldBlockEntity be)) return InteractionResult.PASS;
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (be.nuggets == 0 || be.molten()) {
-            Forge.say(player, be.status(), true);
+            Forge.say(player, be.status(), false);
             return InteractionResult.SUCCESS;
         }
         ItemStack casting = be.takeCasting();

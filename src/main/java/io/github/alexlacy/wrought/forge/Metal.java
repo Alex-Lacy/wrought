@@ -64,6 +64,10 @@ public record Metal(Map<String, Double> composition, MetalLook.Finish finish, fl
         return new Metal(composition, finish, Math.max(0, Math.min(1, w)), additiveRgb, inclusions, temperC, seed);
     }
 
+    public Metal withInclusions(float f) {
+        return new Metal(composition, finish, work, additiveRgb, Math.max(0, f), temperC, seed);
+    }
+
     public Metal withFinish(MetalLook.Finish f) {
         return new Metal(composition, f, work, additiveRgb, inclusions, temperC, seed);
     }

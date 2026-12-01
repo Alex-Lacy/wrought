@@ -62,6 +62,9 @@ public final class Forge {
     /** Nuggets of metal in a cake. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> AMOUNT = COMPONENTS.register("amount",
             () -> new DataComponentType.Builder<Integer>().persistent(Codec.intRange(1, 1000)).networkSynchronized(ByteBufCodecs.VAR_INT).build());
+    /** How charred a tool's handle is, from fitting a hot head (0 to 1). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> SCORCH = COMPONENTS.register("scorch",
+            () -> new DataComponentType.Builder<Float>().persistent(Codec.floatRange(0, 1)).networkSynchronized(ByteBufCodecs.FLOAT).build());
     /** The biome raw ore was mined in, when it carries that biome's signature. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> ORIGIN = COMPONENTS.register("origin",
             () -> new DataComponentType.Builder<String>().persistent(Codec.STRING).networkSynchronized(ByteBufCodecs.STRING_UTF8).build());
@@ -162,18 +165,26 @@ public final class Forge {
         tool.set(HANDLE.get(), wood);
         name(tool, m, type.name);
         tool.remove(HEAT.get());
+        float scorch = tool.getOrDefault(SCORCH.get(), 0f);
         if (registries == null) {
             var server = ServerLifecycleHooks.getCurrentServer();
             if (server != null) registries = server.registryAccess();
         }
-        ToolStats stats = ToolStats.of(m, wood);
+        ToolStats stats = ToolStats.of(m, wood, scorch);
         if (registries != null) stats.apply(tool, type, wood, registries);
         else stats.apply(tool, type, "oak", null);
     }
 
-    /** A line over the hotbar. */
+    /** A short line over the hotbar, or (overlay false) a reading in chat, where long text wraps and stays. */
     public static void say(net.minecraft.world.entity.player.Player player, Component message, boolean overlay) {
-        player.sendOverlayMessage(message);
+        if (overlay) player.sendOverlayMessage(message);
+        else player.sendSystemMessage(message);
+    }
+
+    /** The overworld's game time, for heat worked out outside a level (recipes). */
+    public static long gameTime() {
+        var server = ServerLifecycleHooks.getCurrentServer();
+        return server == null ? 0 : server.overworld().getGameTime();
     }
 
     /** Into the inventory, or dropped at the player's feet. */
@@ -201,14 +212,21 @@ public final class Forge {
             if (amount != null) add.add(Component.literal(CrucibleBlockEntity.ingots(amount) + " ingots of metal").withStyle(ChatFormatting.GRAY));
             if (s.getItem() instanceof PartItem p && p.type() != null || s.getItem() instanceof ForgedToolItem) {
                 String wood = s.getOrDefault(HANDLE.get(), "oak");
-                ToolStats st = ToolStats.of(m, wood);
+                ToolStats st = ToolStats.of(m, wood, s.getOrDefault(SCORCH.get(), 0f));
                 String head = s.getItem() instanceof ForgedToolItem ? "" : "As a tool: ";
                 add.add(Component.literal(String.format(Locale.ROOT, "%sedge %.0f HV, toughness %.2f: mines like %s, %d uses%s", head, st.edgeHv(),
                         st.toughness(), st.level().label, st.durability(), st.brittle() ? ", brittle (chips)" : "")).withStyle(ChatFormatting.DARK_GRAY));
-                if (s.getItem() instanceof ForgedToolItem) add.add(Component.literal("Handle: " + wood.replace('_', ' ')).withStyle(ChatFormatting.GRAY));
+                if (s.getItem() instanceof ForgedToolItem) {
+                    float scorch = s.getOrDefault(SCORCH.get(), 0f);
+                    add.add(Component.literal("Handle: " + wood.replace('_', ' ') + (scorch > 0
+                            ? String.format(Locale.ROOT, ", scorched %.0f%% (fitted hot)", scorch * 100) : "")).withStyle(ChatFormatting.GRAY));
+                }
                 add.add(Component.literal("Placeholder numbers until the balance pass").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
             }
         }
+        if (!ours) MetalSources.of(s).ifPresent(c -> add.add(Component.literal(String.format(Locale.ROOT, "Melts down to %s ingot%s of %s%s",
+                CrucibleBlockEntity.ingots(c.nuggets()), c.nuggets() == 9 ? "" : "s", c.metal().describe(),
+                c.dross() > 0 ? ", with some dross" : "")).withStyle(ChatFormatting.GRAY)));
         if (s.is(HANDLE_ITEM.get())) add.add(Component.literal(s.getOrDefault(HANDLE.get(), "oak").replace('_', ' ') + " wood").withStyle(ChatFormatting.GRAY));
         Heat h = s.get(HEAT.get());
         if (h != null && event.getContext().level() != null) {

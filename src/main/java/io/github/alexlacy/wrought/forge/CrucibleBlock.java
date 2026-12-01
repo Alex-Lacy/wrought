@@ -111,8 +111,7 @@ public class CrucibleBlock extends BaseEntityBlock {
                 if (be.accept(charge.get())) {
                     if (!player.getAbilities().instabuild) stack.shrink(1);
                     level.playSound(null, pos, SoundEvents.STONE_HIT, SoundSource.BLOCKS, 0.5f, 1.4f);
-                } else Forge.say(player, Component.literal(be.dross >= CrucibleBlockEntity.MAX_DROSS
-                        ? "The dross crust is too thick: skim it with a shovel" : "That won't fit: a crucible holds 9 ingots"), true);
+                } else Forge.say(player, Component.literal("That won't fit: a crucible holds 9 ingots"), true);
             }
             return InteractionResult.SUCCESS;
         }
@@ -124,7 +123,7 @@ public class CrucibleBlock extends BaseEntityBlock {
         if (!(level.getBlockEntity(pos) instanceof CrucibleBlockEntity be)) return InteractionResult.PASS;
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (player.isShiftKeyDown()) pour((ServerLevel) level, pos, state, be, player);
-        else Forge.say(player, be.status(), true);
+        else Forge.say(player, be.status(), false);
         return InteractionResult.SUCCESS;
     }
 
@@ -159,11 +158,7 @@ public class CrucibleBlock extends BaseEntityBlock {
                 Forge.say(player, Component.literal("It has set into a cake: put it back on the heat"), true);
                 return;
             }
-            case MUSHY -> {
-                Forge.say(player, Component.literal(String.format(Locale.ROOT, "Still mushy: it pours once fully molten, at %.0f C", be.poolRange()[1])), true);
-                return;
-            }
-            case MOLTEN -> {
+            case MUSHY, MOLTEN -> {
             }
         }
         MouldBlockEntity mould = be.mouldInFront(state.getValue(FACING));
@@ -171,13 +166,16 @@ public class CrucibleBlock extends BaseEntityBlock {
             Forge.say(player, Component.literal("Nothing to pour into: set a mould in front of the spout"), true);
             return;
         }
-        String refusal = mould.refusal(be.temperature);
-        if (refusal != null) {
-            Forge.say(player, Component.literal(refusal), true);
+        if (mould.space() <= 0) {
+            Forge.say(player, Component.literal("The mould is full"), true);
             return;
         }
         int n = Math.min(be.poolNuggets(), mould.space());
-        float inclusions = be.pourInclusions();
+        // a mushy pour is sluggish: it laps and traps gas, so the casting comes out porous
+        double[] r = be.poolRange();
+        double mush = be.poolState() == CrucibleBlockEntity.PoolState.MUSHY ? Math.max(0, Math.min(1, (r[1] - be.temperature) / Math.max(1, r[1] - r[0]))) : 0;
+        float inclusions = (float) (be.pourInclusions() + 0.12 * mush);
+        if (mush > 0) Forge.say(player, Component.literal(String.format(Locale.ROOT, "Poured mushy (%.0f%% solid): the casting will be porous", mush * 100)), true);
         Metal poured = be.takePool(n);
         mould.receive(poured.composition(), n, be.temperature, inclusions);
         level.playSound(null, mould.getBlockPos(), SoundEvents.BUCKET_EMPTY_LAVA, SoundSource.BLOCKS, 0.8f, 1.2f);
