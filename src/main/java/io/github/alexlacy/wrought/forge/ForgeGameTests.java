@@ -333,7 +333,7 @@ public final class ForgeGameTests {
     }
 
     /** Things that used to make metal from nothing. */
-    /** A two-layer smelter: charged with ore and charcoal, lit, pumped, raked and tapped into a crucible; then tapped onto the ground. */
+    /** A two-layer smelter: charged with ore and charcoal, lit, pumped, slag tapped off, metal tapped into a crucible; then tapped onto the ground. */
     static void smelter(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
@@ -370,7 +370,9 @@ public final class ForgeGameTests {
         check(helper, be.poolMetal().carbonPct() > 3, "as cast iron: " + be.poolMetal().carbonPct());
         check(helper, level.getBlockState(at).getValue(SmelterBlock.LIT), "the block shows lit");
 
-        check(helper, be.rake() && be.dross == 0 && be.poolNuggets() == 79, "raking the slag takes two nuggets with it: " + be.poolNuggets());
+        be.setSlagTap(true);
+        for (int i = 0; i < 20 * 3; i++) SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
+        check(helper, be.dross == 0 && !be.slagOpen && be.poolNuggets() == 79, "the slag tap runs the slag off, two nuggets with it, and plugs itself: " + be.poolNuggets());
         int rich = 0;
         for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(crucibleAt).inflate(1)))
             if (e.getItem().is(Forge.SLAG.get()) && e.getItem().has(Forge.METAL.get())) rich += e.getItem().getCount();

@@ -206,6 +206,14 @@ public abstract class MeltBlockEntity extends BlockEntity {
      * carried metal off remembers it (and gives it back when remelted); the rest is barren rock.
      */
     List<ItemStack> skim() {
+        List<ItemStack> out = slagFrom(dross);
+        dross = 0;
+        changed();
+        return out;
+    }
+
+    /** The slag this much dross makes once it is out of the vessel (the dross itself is the caller's to remove). */
+    List<ItemStack> slagFrom(int dross) {
         List<ItemStack> out = new ArrayList<>();
         if (dross <= 0) return out;
         int slag = (dross + 2) / 3;
@@ -217,8 +225,6 @@ public abstract class MeltBlockEntity extends BlockEntity {
             out.add(rich);
         }
         if (slag > lost) out.add(new ItemStack(Forge.SLAG.get(), slag - lost));
-        dross = 0;
-        changed();
         return out;
     }
 

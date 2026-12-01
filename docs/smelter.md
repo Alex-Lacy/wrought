@@ -36,15 +36,15 @@ Leave the top open to the sky. A lit smelter with a roof over it fills the room 
 2. Light the base with flint and steel. On its own it idles at 700 to 900 C, which melts nothing useful.
 3. Set a bellows against the base (the side with the tuyere, or any free side) and pump. A taller shaft burns more
    fuel: five layers at full blast go through about seven charcoal a minute.
-4. Rake the slag out with a shovel on the base. It drops in front; the pieces that carried metal off give it back
-   when they are charged again.
-5. Put a crucible or a mould in front of the taps and sneak-use the base with an empty hand to open the tap. The
-   metal runs out at twelve nuggets a second. The tap plugs itself when what is in front is full; sneak-use again to
-   plug it by hand.
+4. The base has two taps, each with a clay plug. Sneak-use the upper half of the base with an empty hand to open the
+   slag tap: the slag runs out onto the ground in front and the tap plugs itself when it is gone. The pieces that
+   carried metal off give it back when they are charged again.
+5. Then put a crucible or a mould in front and sneak-use the lower half to open the metal tap. The metal runs out at
+   twelve nuggets a second. The tap plugs itself when what is in front is full; sneak-use again to plug it by hand.
 
 Consequences rather than refusals:
 
-- Tap with slag still in the shaft and some of it follows the metal (dross in the crucible, inclusions in a mould).
+- Tap the metal with slag still in the shaft and some of it follows the metal (dross in the crucible, inclusions in a mould).
 - Open the tap with nothing in front and the metal runs out on the ground as cakes.
 - Coal works as fuel, but about a third of its sulfur ends up in iron.
 

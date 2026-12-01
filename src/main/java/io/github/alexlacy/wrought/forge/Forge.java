@@ -294,7 +294,7 @@ public final class Forge {
         if (s.is(HEARTH_ITEM.get())) add.add(Component.literal("Burns charcoal or coal; light it with flint and steel. A crucible sits on top").withStyle(ChatFormatting.GRAY));
         if (s.is(BELLOWS_ITEM.get())) add.add(Component.literal("Against a hearth: pump for steel heat. Against a crucible: blows carbon out of molten iron").withStyle(ChatFormatting.GRAY));
         if (s.is(SHELF_ITEM.get())) add.add(Component.literal("Set it against a hearth: one place in the fire, one on the warm ledge for tempering").withStyle(ChatFormatting.GRAY));
-        if (s.is(SMELTER_ITEM.get())) add.add(Component.literal("One corner of a two-by-two shaft of fire bricks, up to five layers above the base. Charge it at the top, pump it, tap it").withStyle(ChatFormatting.GRAY));
+        if (s.is(SMELTER_ITEM.get())) add.add(Component.literal("One corner of a two-by-two shaft of fire bricks, up to five layers above the base. Charge it at the top, pump it, tap the slag, then the metal").withStyle(ChatFormatting.GRAY));
         if (s.is(FIRE_BRICKS_ITEM.get())) add.add(Component.literal("Builds a smelter's shaft: taller holds more and runs hotter").withStyle(ChatFormatting.GRAY));
         if (s.is(UNFIRED_FIRE_BRICK.get())) add.add(Component.literal("Fire it in a furnace").withStyle(ChatFormatting.GRAY));
         if (s.is(CHARCOAL_PIECE.get()) || s.is(COAL_PIECE.get()) || s.is(net.minecraft.world.item.Items.CHARCOAL) || s.is(net.minecraft.world.item.Items.COAL))

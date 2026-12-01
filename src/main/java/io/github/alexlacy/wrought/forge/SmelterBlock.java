@@ -30,23 +30,26 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The smelter's base block (see {@link SmelterBlockEntity}): the corner of the shaft that has the taps on its front.
- * Use ore, metal or fuel on it (or toss them in at the top) to charge it, flint and steel to light it, a shovel to rake
- * out the slag, an empty hand to read it, and sneak-use with an empty hand to open or plug the tap.
+ * Use ore, metal or fuel on it (or toss them in at the top) to charge it, flint and steel to light it, an empty hand to
+ * read it, and sneak-use with an empty hand to open or plug a tap: the slag tap aiming at its upper half, the metal tap
+ * at its lower half.
  */
 public class SmelterBlock extends BaseEntityBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
+    /** The upper (slag) tap; {@link #OPEN} is the lower (metal) tap. */
+    public static final BooleanProperty SLAG = BooleanProperty.create("slag");
     public static final IntegerProperty HEAT = IntegerProperty.create("heat", 0, 7);
 
     public SmelterBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(LIT, false).setValue(OPEN, false).setValue(HEAT, 0));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(LIT, false).setValue(OPEN, false).setValue(SLAG, false).setValue(HEAT, 0));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) {
-        b.add(FACING, LIT, OPEN, HEAT);
+        b.add(FACING, LIT, OPEN, SLAG, HEAT);
     }
 
     @Override
@@ -77,15 +80,6 @@ public class SmelterBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof SmelterBlockEntity be)) return InteractionResult.TRY_WITH_EMPTY_HAND;
-        if (stack.is(ItemTags.SHOVELS)) {
-            if (!level.isClientSide()) {
-                if (be.rake()) {
-                    stack.hurtAndBreak(1, player, hand.asEquipmentSlot());
-                    level.playSound(null, pos, SoundEvents.SHOVEL_FLATTEN.value(), SoundSource.BLOCKS, 0.8f, 0.7f);
-                } else Forge.say(player, Component.literal("No slag to rake out"), true);
-            }
-            return InteractionResult.SUCCESS;
-        }
         if (stack.is(ItemTags.CREEPER_IGNITERS)) {
             if (!level.isClientSide()) {
                 if (be.light()) {
@@ -105,7 +99,7 @@ public class SmelterBlock extends BaseEntityBlock {
                     if (!player.getAbilities().instabuild) stack.shrink(1);
                     level.playSound(null, pos, SoundEvents.STONE_HIT, SoundSource.BLOCKS, 0.5f, 1.0f);
                 } else Forge.say(player, Component.literal(be.height == 0 ? "There is no shaft to charge: build it up with fire bricks"
-                        : charge.get().carbon() > 0 ? "The shaft is full of fuel" : be.dross > 0 ? "The shaft is full: rake out the slag or tap the metal" : "The shaft is full"), true);
+                        : charge.get().carbon() > 0 ? "The shaft is full of fuel" : be.dross > 0 ? "The shaft is full: tap off the slag or the metal" : "The shaft is full"), true);
             }
             return InteractionResult.SUCCESS;
         }
@@ -116,7 +110,10 @@ public class SmelterBlock extends BaseEntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof SmelterBlockEntity be)) return InteractionResult.PASS;
         if (level.isClientSide()) return InteractionResult.SUCCESS;
-        if (player.isShiftKeyDown()) {
+        if (player.isShiftKeyDown() && hit.getLocation().y - pos.getY() > 0.5) {
+            if (!be.slagOpen && be.dross <= 0) Forge.say(player, Component.literal("No slag to tap off"), true);
+            else be.setSlagTap(!be.slagOpen);
+        } else if (player.isShiftKeyDown()) {
             be.setTap(!be.open);
             if (be.open && be.poolState() != MeltBlockEntity.PoolState.MOLTEN)
                 Forge.say(player, Component.literal(be.metalNuggets() == 0 ? "Tap open, but the smelter is empty" : "Tap open, but nothing runs: the charge isn't molten yet"), true);

@@ -1,6 +1,5 @@
 package io.github.alexlacy.wrought.forge;
 
-import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -35,8 +34,9 @@ import net.minecraft.world.phys.AABB;
  *       ore's sulfur off as fumes. With no open sky above the top the fumes gather and poison whoever is near.</li>
  *   <li>The metal sits in the fuel, so iron takes up all the carbon it can hold and runs out as cast iron, to be fined
  *       down to steel in a crucible.</li>
- *   <li>Rake the slag out with a shovel. Open the tap and the metal runs into the crucible or mould in front of it; what
- *       slag is left partly follows it. With nothing in front it runs out on the ground.</li>
+ *   <li>Two taps, each with a clay plug: the upper runs the slag off onto the ground, the lower runs the metal into the
+ *       crucible or mould in front of it. Slag not tapped off first partly follows the metal. With nothing in front the
+ *       metal runs out on the ground.</li>
  * </ul>
  */
 public class SmelterBlockEntity extends MeltBlockEntity {
@@ -56,6 +56,9 @@ public class SmelterBlockEntity extends MeltBlockEntity {
     boolean lit;
     double blast;
     boolean open;
+    /** The upper tap, and the slag that has run out of it since it was opened. */
+    boolean slagOpen;
+    private int slagRun;
     private int tick;
     private boolean dirty;
     /** Slag carried along by the running metal, and metal run out on the ground, not yet a whole piece. */
@@ -185,9 +188,10 @@ public class SmelterBlockEntity extends MeltBlockEntity {
         if (be.meltStep() > 0) level.playSound(null, pos, SoundEvents.LAVA_POP, SoundSource.BLOCKS, 0.6f, 0.8f);
         if (be.tick % 10 == 0 && be.height > 0) be.absorbTossed(sl);
         if (be.tick % 20 == 0) be.chemistry(level, pos);
+        if (be.slagOpen) be.runSlag(sl, state);
         if (be.open) be.run(sl, state);
         if (be.lit) be.effects(sl);
-        BlockState next = state.setValue(SmelterBlock.LIT, be.lit).setValue(SmelterBlock.OPEN, be.open).setValue(SmelterBlock.HEAT, Heat.level(be.temperature));
+        BlockState next = state.setValue(SmelterBlock.LIT, be.lit).setValue(SmelterBlock.OPEN, be.open).setValue(SmelterBlock.SLAG, be.slagOpen).setValue(SmelterBlock.HEAT, Heat.level(be.temperature));
         if (next != state) level.setBlock(pos, next, 3);
         if (be.dirty) {
             be.dirty = false;
@@ -282,13 +286,36 @@ public class SmelterBlockEntity extends MeltBlockEntity {
         changed();
     }
 
-    /** Rakes the slag out of the slag hole, onto the ground in front. */
-    boolean rake() {
-        if (dross <= 0 || level == null) return false;
+    /** Opens the slag tap or plugs it again. */
+    void setSlagTap(boolean nowOpen) {
+        if (slagOpen == nowOpen) return;
+        slagOpen = nowOpen;
+        if (!slagOpen) dropSlag();
+        if (level != null) level.playSound(null, worldPosition, slagOpen ? SoundEvents.DECORATED_POT_INSERT_FAIL : SoundEvents.MUD_PLACE, SoundSource.BLOCKS, 0.9f, slagOpen ? 0.9f : 1.1f);
+        changed();
+    }
+
+    /** The slag tap is open: slag runs out of it, and it is plugged again once the slag is gone. */
+    private void runSlag(ServerLevel level, BlockState state) {
+        int n = Math.min(FLOW, dross);
+        dross -= n;
+        slagRun += n;
+        if (n > 0) {
+            Direction facing = state.getValue(SmelterBlock.FACING);
+            level.sendParticles(ParticleTypes.FALLING_LAVA, worldPosition.getX() + 0.5 + 0.55 * facing.getStepX(), worldPosition.getY() + 0.75,
+                    worldPosition.getZ() + 0.5 + 0.55 * facing.getStepZ(), 2, 0.05, 0.02, 0.05, 0);
+            changed();
+        }
+        if (dross == 0) setSlagTap(false);
+    }
+
+    /** What has run out of the slag tap cools into slag on the ground in front. */
+    private void dropSlag() {
+        if (slagRun <= 0 || level == null) return;
         BlockPos front = worldPosition.relative(getBlockState().getValue(SmelterBlock.FACING));
-        List<ItemStack> slag = skim();
-        for (ItemStack s : slag) Containers.dropItemStack(level, front.getX() + 0.5, front.getY() + 0.2, front.getZ() + 0.5, s);
-        return true;
+        for (ItemStack s : slagFrom(slagRun)) Containers.dropItemStack(level, front.getX() + 0.5, front.getY() + 0.2, front.getZ() + 0.5, s);
+        level.playSound(null, front, SoundEvents.LAVA_EXTINGUISH, SoundSource.BLOCKS, 0.4f, 0.7f);
+        slagRun = 0;
     }
 
     /** Fire and smoke out of the top; fumes, where they can't get away. */
@@ -333,14 +360,17 @@ public class SmelterBlockEntity extends MeltBlockEntity {
             }).append(": ").append(poolMetal().describe());
         }
         if (!pieces.isEmpty()) sb.append(String.format(Locale.ROOT, ". %d piece%s not melted yet", pieces.size(), pieces.size() == 1 ? "" : "s"));
-        if (dross > 0) sb.append(String.format(Locale.ROOT, ". Slag: %d (rake it out with a shovel)", dross));
-        sb.append(open ? ". Tap open" : ". Tap plugged (sneak-use to open)");
+        if (dross > 0) sb.append(String.format(Locale.ROOT, ". Slag: %d (tap it off before the metal)", dross));
+        sb.append(slagOpen ? ". Slag tap open" : ". Slag tap plugged").append(open ? ", metal tap open" : ", metal tap plugged")
+                .append(" (sneak-use the upper or lower half to open or plug)");
         return Component.literal(sb.toString());
     }
 
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         if (level == null) return;
+        dropSlag();
+        finishSpill((ServerLevel) level, state);
         for (ItemStack s : contentsAsItems()) Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, s);
         if (!lit && carbon >= 1) Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                 new ItemStack(Items.CHARCOAL, (int) Math.min(64, Math.floor(carbon)))); // coal comes back coked, never the other way
@@ -352,6 +382,8 @@ public class SmelterBlockEntity extends MeltBlockEntity {
         height = in.getIntOr("height", 0);
         lit = in.getBooleanOr("lit", false);
         open = in.getBooleanOr("open", false);
+        slagOpen = in.getBooleanOr("slag_open", false);
+        slagRun = in.getIntOr("slag_run", 0);
         blast = in.read("blast", com.mojang.serialization.Codec.DOUBLE).orElse(0.0);
     }
 
@@ -361,6 +393,8 @@ public class SmelterBlockEntity extends MeltBlockEntity {
         out.putInt("height", height);
         out.putBoolean("lit", lit);
         out.putBoolean("open", open);
+        out.putBoolean("slag_open", slagOpen);
+        out.putInt("slag_run", slagRun);
         out.store("blast", com.mojang.serialization.Codec.DOUBLE, blast);
     }
 }

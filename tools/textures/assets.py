@@ -217,25 +217,26 @@ def smelter(lang):
     write(os.path.join(ASSETS, "blockstates/fire_bricks.json"), {"variants": {"": {"model": "wrought:block/fire_bricks"}}})
     block_item("fire_bricks")
     lang["block.wrought.fire_bricks"] = "Fire bricks"
-    for lit in (False, True):
-        for opened in (False, True):
-            suffix = ("_lit" if lit else "") + ("_open" if opened else "")
-            cube = {"from": [0, 0, 0], "to": [16, 16, 16], "faces": {d: face("#bricks", cull=d) for d in ("north", "east", "south", "west", "up", "down")}}
-            taps = {"from": [0, 0, -0.01], "to": [16, 16, -0.01], "faces": {"north": face("#taps")}}
-            east = {"from": [16.01, 0, 0], "to": [16.01, 16, 16], "faces": {"east": face("#tuyere")}}
-            west = {"from": [-0.01, 0, 0], "to": [-0.01, 16, 16], "faces": {"west": face("#tuyere")}}
-            if lit:
-                for e in (taps, east, west):
-                    e["light_emission"] = 15
-            write(os.path.join(ASSETS, "models/block/smelter%s.json" % suffix), {
-                "parent": "minecraft:block/block",
-                "textures": {"particle": fb, "bricks": fb, "taps": "wrought:block/smelter_taps" + suffix,
-                             "tuyere": "wrought:block/smelter_tuyere" + ("_lit" if lit else "")},
-                "elements": [cube, taps, east, west]})
+    def suffix(lit, slag, opened):
+        return ("_lit" if lit else "") + ("_slag" if slag else "") + ("_open" if opened else "")
+    states = [(lit, slag, opened) for lit in (False, True) for slag in (False, True) for opened in (False, True)]
+    for lit, slag, opened in states:
+        cube = {"from": [0, 0, 0], "to": [16, 16, 16], "faces": {d: face("#bricks", cull=d) for d in ("north", "east", "south", "west", "up", "down")}}
+        taps = {"from": [0, 0, -0.01], "to": [16, 16, -0.01], "faces": {"north": face("#taps")}}
+        east = {"from": [16.01, 0, 0], "to": [16.01, 16, 16], "faces": {"east": face("#tuyere")}}
+        west = {"from": [-0.01, 0, 0], "to": [-0.01, 16, 16], "faces": {"west": face("#tuyere")}}
+        if lit:
+            for e in (taps, east, west):
+                e["light_emission"] = 15
+        write(os.path.join(ASSETS, "models/block/smelter%s.json" % suffix(lit, slag, opened)), {
+            "parent": "minecraft:block/block",
+            "textures": {"particle": fb, "bricks": fb, "taps": "wrought:block/smelter_taps" + suffix(lit, slag, opened),
+                         "tuyere": "wrought:block/smelter_tuyere" + ("_lit" if lit else "")},
+            "elements": [cube, taps, east, west]})
     write(os.path.join(ASSETS, "blockstates/smelter.json"), {"variants": {
-        "facing=%s,lit=%s,open=%s" % (f, str(lit).lower(), str(o).lower()):
-            {"model": "wrought:block/smelter" + ("_lit" if lit else "") + ("_open" if o else ""), "y": y}
-        for f, y in FACINGS for lit in (False, True) for o in (False, True)}})
+        "facing=%s,lit=%s,open=%s,slag=%s" % (f, str(lit).lower(), str(opened).lower(), str(slag).lower()):
+            {"model": "wrought:block/smelter" + suffix(lit, slag, opened), "y": y}
+        for f, y in FACINGS for lit, slag, opened in states}})
     block_item("smelter")
     lang["block.wrought.smelter"] = "Smelter"
     for name, label in (("fire_brick", "Fire brick"), ("unfired_fire_brick", "Unfired fire brick")):

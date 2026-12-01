@@ -435,8 +435,8 @@ TAPS = grid("""
 0 |................|
 1 |................|
 2 |.....KKKKKK.....|
-3 |....K122221K....|
-4 |....K233332K....|
+3 |....KGHGGHGK....|
+4 |....KGGHGGGK....|
 5 |....KKKKKKKK....|
 6 |................|
 7 |................|
@@ -471,6 +471,8 @@ SMELTER_COLD = {"K": 0x3A3028, "1": 0x18151A, "2": 0x221E22, "3": 0x2E292C, "S":
 SMELTER_LIT = {"K": 0x3A1A10, "1": 0x8A2A0E, "2": 0xE0661A, "3": 0xFFC24A, "S": 0x6E6458, "L": 0x5A5248}
 PLUG_COLD, PLUG_LIT = {"T": 0x9AA0AC, "U": 0x868C98}, {"T": 0xB89484, "U": 0xA07C6E}
 RUN_COLD, RUN_LIT = {"T": 0x18151A, "U": 0x221E22, "L": 0x5A5248}, {"T": 0xFFD86A, "U": 0xFFF0B0, "L": 0xE0661A}
+SLAG_PLUG_COLD, SLAG_PLUG_LIT = {"G": 0x9AA0AC, "H": 0x868C98}, {"G": 0xB89484, "H": 0xA07C6E}
+SLAG_RUN_COLD, SLAG_RUN_LIT = {"G": 0x18151A, "H": 0x221E22}, {"G": 0xE0661A, "H": 0xFFC24A}
 
 BRICK_ITEM = grid("""
 0 |................|
@@ -575,10 +577,13 @@ def write_all():
     for name, rows in (("mouth", MOUTH), ("bed", BED)):
         png_rgb(os.path.join(block, "hearth_%s.png" % name), rows, HEARTH_COLD)
         png_rgb(os.path.join(block, "hearth_%s_lit.png" % name), rows, HEARTH_LIT)
-    for lit, base, plug, run in ((False, SMELTER_COLD, PLUG_COLD, RUN_COLD), (True, SMELTER_LIT, PLUG_LIT, RUN_LIT)):
+    for lit, base, plug, run, slag_plug, slag_run in ((False, SMELTER_COLD, PLUG_COLD, RUN_COLD, SLAG_PLUG_COLD, SLAG_RUN_COLD),
+                                                      (True, SMELTER_LIT, PLUG_LIT, RUN_LIT, SLAG_PLUG_LIT, SLAG_RUN_LIT)):
         suffix = "_lit" if lit else ""
-        png_rgb(os.path.join(block, "smelter_taps%s.png" % suffix), TAPS, {**base, **plug})
-        png_rgb(os.path.join(block, "smelter_taps%s_open.png" % suffix), TAPS, {**base, **run})
+        for slag in (False, True):
+            for opened in (False, True):
+                name = "smelter_taps%s%s%s.png" % (suffix, "_slag" if slag else "", "_open" if opened else "")
+                png_rgb(os.path.join(block, name), TAPS, {**base, **(run if opened else plug), **(slag_run if slag else slag_plug)})
         png_rgb(os.path.join(block, "smelter_tuyere%s.png" % suffix), TUYERE, base)
     fire_bricks_png(os.path.join(block, "fire_bricks.png"))
     png_rgb(os.path.join(item, "fire_brick.png"), BRICK_ITEM, FIRE_BRICK)
