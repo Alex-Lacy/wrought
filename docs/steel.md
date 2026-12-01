@@ -181,29 +181,37 @@ by weight.
 
 | | as cast HV | quenched HV | toughness | density | melts (C) | hardens above (C) |
 |---|---|---|---|---|---|---|
-| netherite | 420 | 1050 | 0.95 | 9.0 | 1350 to 1400 | 850 |
-| mithril | 380 | 900 | 1.0 | 4.2 | 1180 to 1230 | 700 |
-| hihiirokane | 480 | 1150 | 0.85 | 13.5 | 1450 to 1500 | 1000 |
+| netherite | 700 | 1050 | 0.9 | 9.0 | 1350 to 1400 | 850 |
+| mithril | 600 | 1000 | 1.15 | 4.2 | 1180 to 1230 | 700 |
+| hihiirokane | 750 | 1250 | 1.0 | 13.5 | 1450 to 1500 | 1000 |
 
 All three follow iron where carbon and process are concerned:
 
 - **Carbon is what hardens.** With under 0.05% carbon a quench does nothing. The response grows in a straight line
-  to the full quenched hardness at 0.8% carbon. Carbon also hardens the metal as cast, 20% at 0.8%.
-- **Too much carbon is cast metal.** Between 0.8 and 2.1% toughness falls by up to 40%. Past 2.1% only a quarter
-  of the toughness is left, a quench can't harden it and usually cracks it. Fine it back down with an air blast.
+  to the full quenched hardness: at 0.8% carbon for netherite, at 0.5% for mithril and hihiirokane. Carbon also
+  hardens the metal as cast, 20% at 0.8%.
+- **Too much carbon is cast metal.** Past a safe limit (0.6% for netherite, 1.2% for mithril and hihiirokane)
+  toughness falls by up to 40% on the way to 2.1%. Past 2.1% only a quarter of the toughness is left, a quench
+  can't harden it and usually cracks it. Fine it back down with an air blast.
+- **Mithril and hihiirokane are a cut above.** Their good window is 0.5 to 1.2% carbon against steel's narrow
+  band around 0.8%, so a smith who is roughly right gets full results.
 - **They get carbon the way iron does.** A molten pool that is more than half iron or advanced metal takes carbon
   from the fuel and loses it to blown air; a solid piece packed in charcoal carburises; a piece held above 900 C
   in open air decarburises. Each percent of carbon lowers the melting range by 70 C.
 - **Quench and temper.** Quench from above the critical temperature (as quenched, full response leaves 35% of the
   toughness), then temper. Toughness is all back 45% of the way from 150 C to critical, and hardness falls off
   slowly past that. Heating past critical again undoes the quench.
-- **Quench shock.** More forgiving than steel: no crack risk up to 0.6% carbon, then rising to
+- **Quench shock.** More forgiving than steel: no crack risk up to the safe limit, then rising to
   `0.5 * severity * sqrt(section)` at 2.1%, so high carbon wants oil, tallow or honey. Warp chance is
   `0.1 * severity * warpiness`.
 
-Tempered mithril steel is diamond level, light and fast. Tempered netherite steel and hihiirokane steel reach the
-netherite mining level (900 HV); hihiirokane hits hardest and swings slowest. A tool at least half hihiirokane or
-netherite survives fire and lava. A diamond inlay lifts tempered steel or mithril to netherite level too.
+Each also carries an attack edge beyond what hardness and weight give (netherite +1.2, mithril +1.8, hihiirokane
++1.2, by its share of the metal). Netherite is tuned against the vanilla netherite tool (2031 uses, speed 9, damage
+bonus 4): cast and left alone it is diamond level with about 1800 uses, speed 8.4 and +3.7; carburised, quenched
+and tempered around 470 C it is netherite level with about 2800 uses, speed 9.4 and +4.1. Tempered mithril steel
+and hihiirokane steel are netherite level with about 4100 uses: mithril is light and fast (speed 11.5, +4.1 and a
+quicker swing), hihiirokane hits hardest (+5.0) and swings slowest. A tool at least half hihiirokane or netherite
+survives fire and lava. A diamond inlay lifts tempered steel to netherite level too.
 
 **Netherite**: a netherite ingot melts as nine nuggets of netherite, a block as 81. It needs 1400 C. Netherite
 scrap is still an additive for other metals.
@@ -245,7 +253,7 @@ lodestone test, which the design doc still lists as proposals.
 **Woods** (shown on the handle and the tool): oak plain; dark oak durability x1.15, a little slower; bamboo
 durability x0.9, a little faster; birch finish spares 35%; cherry finish lasts 600 uses; jungle finish doesn't wear
 in rain or water; spruce stops freezing while held; mangrove +0.3 submerged mining speed; acacia +0.5 damage and
-+0.5 knockback; pale oak makes its holder silent to sculk and the warden; crimson and warped don't burn.
++0.5 knockback; pale oak makes its holder silent to sculk and the warden; crimson and warped don't burn; poplar has no perk yet.
 
 ## Antarcticite heads
 

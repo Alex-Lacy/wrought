@@ -113,7 +113,8 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         // vanilla iron (6), tempered steel about like diamond (8) but at iron level and with half diamond's life
         double speed = (2 + 4 * Math.pow(Math.max(hv, 0) / 181, 0.35)) * Math.pow(8.9 / dens, 0.3) * warp;
         // vanilla's material bonuses run copper 1, iron 2, diamond 3; a heavy head hits harder (and swings slower)
-        double attack = (2 * Math.pow(Math.max(hv, 0) / 400, 0.4) + clamp(0.15 * (dens - 8.9), -0.5, 1)) * warp;
+        // netherite (vanilla bonus 4), mithril and hihiirokane carry an edge of their own on top
+        double attack = (2 * Math.pow(Math.max(hv, 0) / 400, 0.4) + clamp(0.15 * (dens - 8.9), -0.5, 1) + Fantasy.edge(metal.composition())) * warp;
         double attackSpeed = -0.04 * (dens - 8.9) + w[1];
         return new ToolStats(level, hv, tough, dens, (int) Math.max(8, Math.round(dur)), (float) speed, (float) attack, (float) attackSpeed, brittle);
     }

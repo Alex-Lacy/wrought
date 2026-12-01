@@ -18,7 +18,7 @@ import net.minecraft.world.level.Level;
  */
 public class EggChainRecipe extends CustomRecipe {
     public static final MapCodec<EggChainRecipe> MAP_CODEC = MapCodec.unit(EggChainRecipe::new);
-    public static final StreamCodec<RegistryFriendlyByteBuf, EggChainRecipe> STREAM_CODEC = StreamCodec.unit(new EggChainRecipe());
+    public static final StreamCodec<RegistryFriendlyByteBuf, EggChainRecipe> STREAM_CODEC = StreamCodec.of((buf, recipe) -> {}, buf -> new EggChainRecipe());
     public static final RecipeSerializer<EggChainRecipe> SERIALIZER = new RecipeSerializer<>(MAP_CODEC, STREAM_CODEC);
 
     /** What nine of this make, or null if it isn't part of the chain. */

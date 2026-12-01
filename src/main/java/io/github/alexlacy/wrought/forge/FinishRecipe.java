@@ -13,7 +13,7 @@ import net.minecraft.world.level.Level;
 /** Rubbing tallow or honeycomb wax into a forged tool's handle: the tool comes back as it was, damage and all, with a fresh finish. */
 public class FinishRecipe extends CustomRecipe {
     public static final MapCodec<FinishRecipe> MAP_CODEC = MapCodec.unit(FinishRecipe::new);
-    public static final StreamCodec<RegistryFriendlyByteBuf, FinishRecipe> STREAM_CODEC = StreamCodec.unit(new FinishRecipe());
+    public static final StreamCodec<RegistryFriendlyByteBuf, FinishRecipe> STREAM_CODEC = StreamCodec.of((buf, recipe) -> {}, buf -> new FinishRecipe());
     public static final RecipeSerializer<FinishRecipe> SERIALIZER = new RecipeSerializer<>(MAP_CODEC, STREAM_CODEC);
 
     private static ItemStack tool(CraftingInput input) {

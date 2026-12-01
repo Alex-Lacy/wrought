@@ -5,36 +5,42 @@ between the two by weight. All numbers are first guesses for the balance pass.
 
 | | As cast HV | Quenched HV | Toughness | Density | Melts (C) | Hardens above (C) |
 |---|---|---|---|---|---|---|
-| Netherite | 420 | 1050 | 0.95 | 9.0 | 1350 to 1400 | 850 |
-| Mithril | 380 | 900 | 1.0 | 4.2 | 1180 to 1230 | 700 |
-| Hihiirokane | 480 | 1150 | 0.85 | 13.5 | 1450 to 1500 | 1000 |
+| Netherite | 700 | 1050 | 0.9 | 9.0 | 1350 to 1400 | 850 |
+| Mithril | 600 | 1000 | 1.15 | 4.2 | 1180 to 1230 | 700 |
+| Hihiirokane | 750 | 1250 | 1.0 | 13.5 | 1450 to 1500 | 1000 |
 | Antarcticite | 650 | no quench | 0.5 | 1.7 | 29 to 30 | never |
 
 ## They work like steel
 
 Netherite, mithril and hihiirokane all treat carbon the way iron does. Without carbon they are plain metal and no
 quench hardens them. Melt them over charcoal and they take carbon up; blow air through the melt and it burns out
-again. The table's quenched hardness needs 0.8% carbon, and half the carbon gives half the gain. Past 0.8% they
-get more brittle and start to crack in a hard quench, so use oil, tallow or honey. Past 2.1% it is cast metal:
-brittle, and a quench only cracks it. Straight from the quench they are glass-hard and brittle, so temper them.
+again. Netherite keeps steel's numbers: the table's quenched hardness needs 0.8% carbon, and past 0.6% it starts
+to get brittle and to crack in a hard quench, so use oil, tallow or honey. Mithril and hihiirokane are far more
+forgiving: full hardness from 0.5% carbon, and nothing goes wrong up to 1.2%. For all three, past 2.1% it is cast
+metal: brittle, and a quench only cracks it. Straight from the quench they are glass-hard and brittle, so temper
+them.
 
 ## Netherite
 
-Melt netherite ingots: nine nuggets each, and it needs 1400 C. With 0.8% carbon, quenched from above 850 C and
-tempered around 470 C, it holds about 925 HV: netherite level. A tool at least half netherite survives fire and
-lava.
+Melt netherite ingots: nine nuggets each, and it needs 1400 C. Cast and left alone it is already close to a
+vanilla netherite tool (diamond level, about 1800 uses). With 0.8% carbon, quenched from above 850 C and tempered
+around 470 C, it holds about 1020 HV and beats vanilla a little on every count: netherite level, about 2800 uses
+against 2031, mining speed 9.4 against 9, damage bonus 4.1 against 4. A tool at least half netherite survives fire
+and lava.
 
 ## Mithril
 
 Drop a dragon egg into a crucible or smelter with metal in it. The whole batch becomes mithril, whatever it was.
 Its carbon and anything else dissolved in it stay, so steel becomes mithril steel. Light and fast. Quench it from
-above 700 C and temper it: toughness is fully back by about 400 C, where it is still around 800 HV (diamond level).
+above 700 C and temper it: toughness is fully back by about 400 C, where it is still around 960 HV (netherite
+level, about 4100 uses, mining speed 11.5).
 
 ## Hihiirokane
 
 Smelted from raw hihiirokane, which comes from hihiiro ore under the bedrock floor (it needs a netherite-level
-tool). It needs 1500 C to pour: the tallest smelter, or a hearth at full blast. Heavy and hard. With 0.8% carbon,
-quenched from above 1000 C and tempered around 550 C, it holds about 1010 HV. A tool that is at least half
+tool). It needs 1500 C to pour: the tallest smelter, or a hearth at full blast. Heavy and hard. With 0.5% carbon
+or more, quenched from above 1000 C and tempered around 550 C, it holds about 1190 HV, lasts about 4100 uses and
+hits harder than anything else. A tool that is at least half
 hihiirokane survives fire and lava.
 
 ## Antarcticite
