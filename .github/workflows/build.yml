@@ -1,6 +1,7 @@
 name: Build
-# Prototype spikes: build, unit tests (with the metal-look preview sheet), in-game tests, and a real
-# NeoForge server that generates a world and reports what lies under the bedrock floor. Nothing is released.
+# Build, unit tests (with the metal-look and tool preview sheets), in-game tests, and a real NeoForge server that
+# generates a world and reports what lies under the bedrock floor. A push to main, or a manual run with release
+# ticked, publishes the jar as the next pre-release (v0.1.0-alpha.1, .2, ...).
 on:
   push:
     paths-ignore:
@@ -11,17 +12,53 @@ on:
       - 'tools/alloysim/**'
   pull_request:
   workflow_dispatch:
+    inputs:
+      release:
+        description: 'Publish this build as the next pre-release'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
       - uses: actions/setup-java@v4
         with:
           java-version: '25'
           distribution: 'temurin'
       - uses: gradle/actions/setup-gradle@v4
+
+      - name: Pick the version
+        # A release gets the next pre-release number for this version, or the plain version once release_type is
+        # empty. Tags are never reused.
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || inputs.release
+        run: |
+          BASE=$(grep '^mod_version=' gradle.properties | cut -d= -f2)
+          TYPE=$(grep '^release_type=' gradle.properties | cut -d= -f2)
+          MC=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)
+          if [ -n "$TYPE" ]; then
+            N=$(( $(git tag -l "v${BASE}-${TYPE}.*" | sed "s/^v${BASE}-${TYPE}\.//" | grep -E '^[0-9]+$' | sort -n | tail -1) + 1 ))
+            VERSION="${BASE}-${TYPE}.${N}"
+          else
+            VERSION="${BASE}"
+          fi
+          if git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null; then echo "v${VERSION} is already released; bump mod_version" >&2; exit 1; fi
+          echo "RELEASE_VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "MOD_VERSION_FULL=${VERSION}+mc${MC}" >> "$GITHUB_ENV"
+          echo "Releasing ${VERSION}+mc${MC}"
+
+      - name: Tool preview sheet
+        # Redraws the committed tool sprites and models (same output) and a preview of them tinted as in game.
+        run: |
+          javac -d /tmp/tt src/main/java/io/github/alexlacy/wrought/look/MetalLook.java tools/textures/ToolTextures.java
+          mkdir -p build && java -cp /tmp/tt ToolTextures build/tool-preview.png
 
       - name: Build and run unit tests
         run: ./gradlew build
@@ -52,4 +89,25 @@ jobs:
           path: |
             build/libs/*.jar
             build/look-preview.png
+            build/tool-preview.png
             prod-server/server.log
+
+      - name: Publish a downloadable build
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          JAR=$(ls build/libs/wrought-*.jar | grep -v -e sources -e javadoc | head -1)
+          TAG="v${RELEASE_VERSION}"
+          PREV=$(git tag --sort=-creatordate | grep -E '^v[0-9]' | grep -vx "$TAG" | head -1)
+          if [ -n "$PREV" ]; then RANGE="$PREV..$GITHUB_SHA"; else RANGE="-15 $GITHUB_SHA"; fi
+          CHANGES=$(git log --no-merges --pretty='- %s' $RANGE | grep -v -i '^- Inspect' | head -40)
+          PRE=$([ "$(grep '^release_type=' gradle.properties | cut -d= -f2)" != "" ] && echo --prerelease || true)
+          gh release create "$TAG" "$JAR" $PRE --target "$GITHUB_SHA" --title "Wrought ${RELEASE_VERSION}" \
+            --notes "## What's new${PREV:+ since $PREV}
+          $CHANGES
+
+          Built from ${GITHUB_SHA::7} (branch ${GITHUB_REF_NAME}). Unit tests and in-game tests passed, and the jar started a real NeoForge server.
+
+          Install: in a Minecraft 26.3 profile with NeoForge 26.3.0.118 (or newer 26.3.0.x), drop this jar into the mods folder. Look in the Wrought creative tab, or in JEI. Works alongside Dominion and Dark Torch. New worlds only (the overworld floor is 16 blocks deeper)."
+

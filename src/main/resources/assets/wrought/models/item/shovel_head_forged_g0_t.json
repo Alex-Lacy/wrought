@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "wrought:item/part/shovel_head_forged",
+    "layer1": "wrought:item/part/shovel_head_temper"
+  }
+}

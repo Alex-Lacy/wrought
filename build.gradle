@@ -31,6 +31,7 @@ sourceSets.main.resources {
 
 repositories {
     mavenCentral()
+    maven { url = 'https://maven.blamejared.com'; content { includeGroup 'mezz.jei' } }
 }
 
 base {
@@ -119,6 +120,9 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
+    // Optional: JEI lists every metal of a forged tool as its own entry. Compile-time only; Wrought runs without JEI.
+    compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
+    compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
 
 }
 

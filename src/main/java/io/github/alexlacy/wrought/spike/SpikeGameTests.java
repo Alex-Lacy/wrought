@@ -42,6 +42,7 @@ public final class SpikeGameTests {
         add(event, env, "metal_sample_carries_its_look", SpikeGameTests::sampleLook);
         add(event, env, "antarcticite_melts_and_refreezes", SpikeGameTests::antarcticite);
         add(event, env, "overworld_floor_is_lowered", SpikeGameTests::floor);
+        add(event, env, "forged_tools_mine_by_their_metal", SpikeGameTests::forgedTools);
     }
 
     private static void add(RegisterGameTestsEvent event, Holder<TestEnvironmentDefinition<?>> env, String name, Consumer<GameTestHelper> body) {
@@ -81,6 +82,28 @@ public final class SpikeGameTests {
         int minY = helper.getLevel().getMinY();
         Wrought.LOGGER.info("[wrought] game test level min y {}", minY);
         check(helper, minY == -80, "the overworld should reach down to y -80, got " + minY);
+        helper.succeed();
+    }
+
+    static void forgedTools(GameTestHelper helper) {
+        var P = io.github.alexlacy.wrought.tool.ForgedTools.PRESETS;
+        var pick = io.github.alexlacy.wrought.tool.ForgedTools.Type.PICKAXE;
+        ItemStack copper = io.github.alexlacy.wrought.tool.ForgedTools.tool(pick, P.get("copper"), "oak");
+        ItemStack steel = io.github.alexlacy.wrought.tool.ForgedTools.tool(pick, P.get("steel_straw"), "spruce");
+        ItemStack wootz = io.github.alexlacy.wrought.tool.ForgedTools.tool(pick, P.get("wootz"), "oak");
+        var diamondOre = net.minecraft.world.level.block.Blocks.DIAMOND_ORE.defaultBlockState();
+        var obsidian = net.minecraft.world.level.block.Blocks.OBSIDIAN.defaultBlockState();
+        check(helper, copper.isCorrectToolForDrops(net.minecraft.world.level.block.Blocks.IRON_ORE.defaultBlockState()), "a copper pick mines iron ore");
+        check(helper, !copper.isCorrectToolForDrops(diamondOre), "a copper pick can't mine diamond ore");
+        check(helper, steel.isCorrectToolForDrops(diamondOre) && !steel.isCorrectToolForDrops(obsidian), "a steel pick mines diamond ore but not obsidian");
+        check(helper, wootz.isCorrectToolForDrops(obsidian), "a crucible steel pick mines obsidian");
+        check(helper, steel.getMaxDamage() == P.get("steel_straw").durability(), "durability comes from the metal");
+        check(helper, steel.getDestroySpeed(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()) == P.get("steel_straw").speed(), "mining speed comes from the metal");
+        check(helper, steel.get(DataComponents.CUSTOM_MODEL_DATA).colors().size() == 4, "a tool's look has four colours (alloy, additive, temper, wood)");
+        var all = io.github.alexlacy.wrought.tool.ForgedTools.showcase();
+        check(helper, all.size() > 100, "the creative tab shows the whole spread, got " + all.size());
+        long distinct = all.stream().map(st -> java.util.List.of(st.getItem(), String.valueOf(st.get(Spikes.METAL.get())), String.valueOf(st.get(io.github.alexlacy.wrought.tool.ForgedTools.HANDLE.get())))).distinct().count();
+        check(helper, distinct == all.size(), "every showcase entry is a different tool (" + distinct + " of " + all.size() + ")");
         helper.succeed();
     }
 

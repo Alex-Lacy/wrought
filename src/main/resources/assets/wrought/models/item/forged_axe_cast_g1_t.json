@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "wrought:item/handle/axe",
+    "layer1": "wrought:item/part/axe_cast",
+    "layer2": "wrought:item/part/axe_grain_1",
+    "layer3": "wrought:item/part/axe_temper"
+  }
+}

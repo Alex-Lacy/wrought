@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "wrought:item/part/hoe_head_cast",
+    "layer1": "wrought:item/part/hoe_head_grain_3",
+    "layer2": "wrought:item/part/hoe_head_temper"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "wrought:item/handle/pickaxe",
+    "layer1": "wrought:item/part/pickaxe_forged",
+    "layer2": "wrought:item/part/pickaxe_grain_1"
+  }
+}

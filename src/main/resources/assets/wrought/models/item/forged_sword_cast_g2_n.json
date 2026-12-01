@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "wrought:item/handle/sword",
+    "layer1": "wrought:item/part/sword_cast",
+    "layer2": "wrought:item/part/sword_grain_2"
+  }
+}

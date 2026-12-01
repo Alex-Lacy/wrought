@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "wrought:item/handle/shovel",
+    "layer1": "wrought:item/part/shovel_cast",
+    "layer2": "wrought:item/part/shovel_grain_2",
+    "layer3": "wrought:item/part/shovel_temper"
+  }
+}

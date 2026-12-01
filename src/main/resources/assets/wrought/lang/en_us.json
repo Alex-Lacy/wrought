@@ -2,5 +2,16 @@
   "item.wrought.metal_sample": "Metal Sample",
   "item.wrought.antarcticite_blade": "Antarcticite Blade",
   "item.wrought.raw_hihiirokane": "Raw Hihiirokane",
-  "block.wrought.hihiiro_ore": "Hihiiro Ore"
+  "block.wrought.hihiiro_ore": "Hihiiro Ore",
+  "itemGroup.wrought": "Wrought",
+  "item.wrought.forged_pickaxe": "Forged Pickaxe",
+  "item.wrought.pickaxe_head": "Pickaxe Head",
+  "item.wrought.forged_axe": "Forged Axe",
+  "item.wrought.axe_head": "Axe Head",
+  "item.wrought.forged_shovel": "Forged Shovel",
+  "item.wrought.shovel_head": "Shovel Head",
+  "item.wrought.forged_hoe": "Forged Hoe",
+  "item.wrought.hoe_head": "Hoe Head",
+  "item.wrought.forged_sword": "Forged Sword",
+  "item.wrought.sword_blade": "Sword Blade"
 }

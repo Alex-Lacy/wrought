@@ -10,8 +10,9 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
 
 /**
- * Wrought, a forging mod. This build holds only feasibility spikes for its hardest parts (see docs/spikes.md):
- * generated metal looks, a floor lowered under the bedrock for hihiirokane, and antarcticite that melts.
+ * Wrought, a forging mod. This build holds a first look at forged tools and their heads (tool package; no forging
+ * yet) and the feasibility spikes for its hardest parts (see docs/spikes.md): generated metal looks, a floor lowered
+ * under the bedrock for hihiirokane, and antarcticite that melts.
  */
 @Mod(Wrought.MODID)
 public class Wrought {
@@ -20,6 +21,7 @@ public class Wrought {
 
     public Wrought(IEventBus modBus, ModContainer container) {
         Spikes.register(modBus, NeoForge.EVENT_BUS);
+        io.github.alexlacy.wrought.tool.ForgedTools.register(modBus);
     }
 
     public static Identifier id(String path) {
