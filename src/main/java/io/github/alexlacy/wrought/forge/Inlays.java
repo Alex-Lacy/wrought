@@ -125,7 +125,7 @@ public final class Inlays {
     /** Prismarine crystals: impaling, on a direct hit with the tool in the main hand. */
     public static void onDamage(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
         if (!(event.getSource().getDirectEntity() instanceof net.minecraft.world.entity.LivingEntity attacker)) return;
-        if (!event.getEntity().getType().is(net.minecraft.tags.EntityTypeTags.SENSITIVE_TO_IMPALING)) return;
+        if (!event.getEntity().getType().builtInRegistryHolder().is(net.minecraft.tags.EntityTypeTags.SENSITIVE_TO_IMPALING)) return;
         if (count(attacker.getMainHandItem(), Inlay.PRISMARINE_CRYSTALS) > 0) event.setAmount(event.getAmount() + IMPALING);
     }
 
