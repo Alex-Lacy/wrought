@@ -19,7 +19,7 @@ import net.minecraft.world.item.Items;
 public final class Inlays {
     private Inlays() {}
 
-    /** The sheet's "Sphere/strip" column: a strip along the edge or blade, or a set jewel. */
+    /** The sheet's "Gem/strip" column: a strip along the edge or blade, or a gem slot (a gem needn't be round). */
     public enum Style { STRIP, GEM }
 
     /** Head slots a tool can have at most, floating slots each star opens, and every position there is. */
