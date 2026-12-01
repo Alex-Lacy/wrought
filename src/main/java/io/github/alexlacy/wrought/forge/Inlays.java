@@ -20,7 +20,7 @@ public final class Inlays {
     private Inlays() {}
 
     /** The sheet's "Sphere/strip" column: a strip along the edge or blade, or a set jewel. */
-    public enum Style { STRIP, SPHERE }
+    public enum Style { STRIP, GEM }
 
     /** Head slots a tool can have at most, floating slots each star opens, and every position there is. */
     public static final int HEAD_SLOTS = 4, PER_STAR = 2, POSITIONS = HEAD_SLOTS + HEAD_SLOTS * PER_STAR;
@@ -35,11 +35,11 @@ public final class Inlays {
         /** One mining level higher, and a flat 250 uses that doesn't depend on the metal. */
         DIAMOND("diamond", "mines a level higher, +250 uses", Style.STRIP, 0x4AEDD9, 0xFFFFFF, Items.DIAMOND),
         /** A chance of wither on a hit. */
-        WITHER_ROSE("wither rose", "hits may wither", Style.SPHERE, 0x1A1A1A, 0x6B0F1A, Items.WITHER_ROSE),
+        WITHER_ROSE("wither rose", "hits may wither", Style.GEM, 0x1A1A1A, 0x6B0F1A, Items.WITHER_ROSE),
         /** Fire aspect. */
         BLAZE_ROD("blaze rod", "fire aspect", Style.STRIP, 0xFFB627, 0xFF6B1A, Items.BLAZE_ROD),
         /** Poison on a hit. */
-        SPIDER_EYE("spider eye", "hits poison", Style.SPHERE, 0xB2242E, 0xF05A64, Items.SPIDER_EYE, Items.FERMENTED_SPIDER_EYE),
+        SPIDER_EYE("spider eye", "hits poison", Style.GEM, 0xB2242E, 0xF05A64, Items.SPIDER_EYE, Items.FERMENTED_SPIDER_EYE),
         /** A moderate damage bonus (+2) at the cost of a fifth of the tool's life. */
         FLINT("flint", "+2 damage, wears a fifth faster", Style.STRIP, 0x3B3B3F, 0x6E6E73, Items.FLINT),
         /** Flat armour pierce, as Breach. */
@@ -47,19 +47,19 @@ public final class Inlays {
         /** The tool can't be destroyed by fire, lava or explosions. */
         OBSIDIAN("obsidian", "the tool survives fire, lava and explosions", Style.STRIP, 0x14101F, 0x4A3A6B, Items.OBSIDIAN),
         /** Monsters killed with it sometimes drop an emerald. */
-        EMERALD("emerald", "monsters may drop an emerald", Style.SPHERE, 0x17DD62, 0x0B8A3A, Items.EMERALD),
+        EMERALD("emerald", "monsters may drop an emerald", Style.GEM, 0x17DD62, 0x0B8A3A, Items.EMERALD),
         /** A little of each blow comes back as health, and a burst on a kill. */
-        SCULK_CATALYST("sculk catalyst", "lifesteal, more on a kill", Style.SPHERE, 0xE8E4D0, 0x18C9D8, Items.SCULK_CATALYST),
+        SCULK_CATALYST("sculk catalyst", "lifesteal, more on a kill", Style.GEM, 0xE8E4D0, 0x18C9D8, Items.SCULK_CATALYST),
         /** Chimes when ore or crystal is within three blocks. */
-        AMETHYST_SHARD("amethyst shard", "chimes near ore and crystal", Style.SPHERE, 0x9A5CC6, 0xD7B3F5, Items.AMETHYST_SHARD),
+        AMETHYST_SHARD("amethyst shard", "chimes near ore and crystal", Style.GEM, 0x9A5CC6, 0xD7B3F5, Items.AMETHYST_SHARD),
         /** Whatever it hits blinks away. */
-        ENDER_PEARL("ender pearl", "what it hits blinks away", Style.SPHERE, 0x0D3D35, 0x2FD1A9, Items.ENDER_PEARL),
+        ENDER_PEARL("ender pearl", "what it hits blinks away", Style.GEM, 0x0D3D35, 0x2FD1A9, Items.ENDER_PEARL),
         /** Subaru: takes a head slot and opens two floating slots, which orbit the head like stars. Several may be set, one per head slot. */
-        NETHER_STAR("nether star", "Subaru: two floating slots", Style.SPHERE, 0xFFFFFF, 0xE8F0FF, Items.NETHER_STAR);
+        NETHER_STAR("nether star", "Subaru: two floating slots", Style.GEM, 0xFFFFFF, 0xE8F0FF, Items.NETHER_STAR);
 
         public final String label, effect;
         /**
-         * How it shows on the tool, from the ideas sheet's Sphere/strip and Color columns: its shape in a head slot, its
+         * How it shows on the tool, from the ideas sheet's Gem/strip and Color columns: its shape in a head slot, its
          * main colour and its accent. In a floating slot every inlay is a glowing orb of its main colour. Nothing draws
          * these yet; they are here for the visual pass.
          */

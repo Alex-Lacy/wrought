@@ -154,7 +154,7 @@ uses) on the cursor: that one inlay is knocked out and destroyed. The anvil and 
 Several stars may be set, one per head slot (a tier 4 head can reach eight floating slots). Punching a star out
 destroys whatever floats under it too.
 
-Every inlay carries its look from the sheet (strip or sphere, colour and accent) and floating inlays are meant to
+Every inlay carries its look from the sheet (strip or gem, colour and accent) and floating inlays are meant to
 show as orbs of their colour; none of that is drawn yet. The bench block and its screen use stand-in art.
 
 ### Two-handed weapons
