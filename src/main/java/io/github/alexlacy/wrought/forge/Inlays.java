@@ -54,6 +54,8 @@ public final class Inlays {
         AMETHYST_SHARD("amethyst shard", "chimes near ore and crystal", Style.GEM, 0x9A5CC6, 0xD7B3F5, Items.AMETHYST_SHARD),
         /** Whatever it hits blinks away. */
         ENDER_PEARL("ender pearl", "what it hits blinks away", Style.GEM, 0x0D3D35, 0x2FD1A9, Items.ENDER_PEARL),
+        /** The weapon is sticky and holds on: its hits knock nothing back. */
+        SLIME_BALL("slime ball", "hits deal no knockback", Style.GEM, 0x7DCB5F, 0xB5F09A, Items.SLIME_BALL),
         /** Subaru: takes a head slot and opens two floating slots, which orbit the head like stars. Several may be set, one per head slot. */
         NETHER_STAR("nether star", "Subaru: two floating slots", Style.GEM, 0xFFFFFF, 0xE8F0FF, Items.NETHER_STAR);
 
@@ -228,8 +230,18 @@ public final class Inlays {
         if (inlays.isEmpty()) return;
         if (inlays.contains(Inlay.PRISMARINE_CRYSTALS) && event.getEntity().getType().builtInRegistryHolder().is(net.minecraft.tags.EntityTypeTags.SENSITIVE_TO_IMPALING))
             event.setAmount(event.getAmount() + IMPALING);
+        if (inlays.contains(Inlay.SLIME_BALL)) GRABBED.put(event.getEntity(), event.getEntity().level().getGameTime());
         if (inlays.contains(Inlay.POINTED_DRIPSTONE))
             event.addReductionModifier(net.neoforged.neoforge.common.damagesource.DamageContainer.Reduction.ARMOR, (container, reduction) -> reduction * (1 - PIERCE));
+    }
+
+    /** Who a slime-inlaid weapon struck, and on which tick: the knockback of that blow is dropped. */
+    private static final java.util.Map<LivingEntity, Long> GRABBED = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** Slime ball: the blow that just landed knocks nothing back. */
+    public static void onKnockback(net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent event) {
+        Long tick = GRABBED.get(event.getEntity());
+        if (tick != null && tick == event.getEntity().level().getGameTime()) event.setCanceled(true);
     }
 
     /** Share of the target's armour pointed dripstone ignores (Breach I). */

@@ -830,7 +830,7 @@ public final class ForgeGameTests {
         Abilities.startUse(knight);
         knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
         check(helper, Abilities.charging(knight), "sneaking, it winds up");
-        Abilities.useTick(knight, Abilities.CHARGE);
+        Abilities.useTick(knight, ToolType.ULTRA_GREATSWORD, Abilities.CHARGE);
         check(helper, knight.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING), "fully charged, the wielder flashes");
         dummy.setHealth(dummy.getMaxHealth());
         Abilities.release(ultra, knight, Abilities.CHARGE - 5);
@@ -840,6 +840,82 @@ public final class ForgeGameTests {
         check(helper, dummy.getHealth() < dummy.getMaxHealth() && knight.getCooldowns().isOnCooldown(ultra) && !Abilities.charging(knight),
                 "a full charge lands a heavy blow: " + (dummy.getMaxHealth() - dummy.getHealth()));
         knight.stopUsingItem();
+        knight.removeAllEffects();
+
+        // the oodachi: a parry turns a blow, and the next swing is a sure critical with more reach
+        ItemStack oodachi = new ItemStack(Forge.TOOLS.get(ToolType.OODACHI).get());
+        Forge.finishTool(oodachi, ToolType.OODACHI, steel, "oak", registries);
+        knight.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, oodachi);
+        knight.setShiftKeyDown(false);
+        var reach = knight.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE);
+        double reachBefore = reach.getValue();
+        float healthy = knight.getHealth();
+        Abilities.parry(knight, oodachi);
+        check(helper, Abilities.parrying(knight) && knight.getCooldowns().isOnCooldown(oodachi), "a parry is up for a moment, and costs a wait if it misses");
+        knight.hurtServer(level, level.damageSources().mobAttack(attacker), 6);
+        check(helper, knight.getHealth() == healthy && !Abilities.parrying(knight) && Abilities.riposting(knight) && !knight.getCooldowns().isOnCooldown(oodachi),
+                "a blow that meets it is turned aside, and there is no wait: " + knight.getHealth());
+        check(helper, Math.abs(reach.getValue() - reachBefore - Abilities.RIPOSTE_REACH) < 1e-6, "the riposte reaches further");
+        var crit = new net.neoforged.neoforge.event.entity.player.CriticalHitEvent(knight, dummy, 1f, false);
+        Abilities.onCritical(crit);
+        check(helper, crit.isCriticalHit() && crit.getDamageMultiplier() >= 1.5f && !Abilities.riposting(knight) && Math.abs(reach.getValue() - reachBefore) < 1e-6,
+                "and is a sure critical, once");
+        knight.hurtServer(level, level.damageSources().mobAttack(attacker), 6);
+        check(helper, knight.getHealth() < healthy, "with no parry up the blow lands");
+        knight.setHealth(healthy);
+        // an arrow flying in from ahead is cut down
+        var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(level, attacker, new ItemStack(Items.ARROW), null);
+        arrow.setPos(knight.getEyePosition().add(knight.getLookAngle().scale(2)));
+        arrow.setDeltaMovement(knight.getLookAngle().scale(-1.5));
+        level.addFreshEntity(arrow);
+        knight.getCooldowns().removeCooldown(knight.getCooldowns().getCooldownGroup(oodachi));
+        Abilities.parry(knight, oodachi);
+        Abilities.onPlayerTick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(knight));
+        check(helper, arrow.isRemoved() && Abilities.riposting(knight), "a parry cuts an arrow out of the air");
+        crit = new net.neoforged.neoforge.event.entity.player.CriticalHitEvent(knight, dummy, 1f, false);
+        Abilities.onCritical(crit);
+
+        // the draw cut: settle, let go, and everything in the line is cut
+        knight.getCooldowns().removeCooldown(knight.getCooldowns().getCooldownGroup(oodachi));
+        dummy.setHealth(dummy.getMaxHealth());
+        knight.setShiftKeyDown(true);
+        Abilities.startUse(knight);
+        knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        check(helper, knight.isUsingItem(), "sneaking, the oodachi is held at the draw");
+        Abilities.drawCut(oodachi, knight, Abilities.DRAW - 1);
+        check(helper, dummy.getHealth() == dummy.getMaxHealth(), "let go before it settles, nothing");
+        Abilities.startUse(knight);
+        Abilities.drawCut(oodachi, knight, Abilities.DRAW);
+        check(helper, dummy.getHealth() < dummy.getMaxHealth() && knight.getCooldowns().isOnCooldown(oodachi) && knight.getDeltaMovement().horizontalDistance() > 1,
+                "the draw cut dashes and cuts what is in the line: " + (dummy.getMaxHealth() - dummy.getHealth()));
+        knight.stopUsingItem();
+        knight.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+
+        // the greatshield planted: rooted, and it stops a blow from behind
+        ItemStack wall = new ItemStack(Forge.TOOLS.get(ToolType.GREATSHIELD).get());
+        Forge.finishTool(wall, ToolType.GREATSHIELD, steel, "oak", registries);
+        knight.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, wall);
+        var behind = level.damageSources().mobAttack(attacker);
+        knight.setShiftKeyDown(false);
+        Abilities.startUse(knight);
+        knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        Abilities.useTick(knight, ToolType.GREATSHIELD, 1);
+        var loose = new net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent(knight, new net.neoforged.neoforge.common.damagesource.DamageContainer(behind, 6), 0f, true);
+        Abilities.onShieldBlock(loose);
+        check(helper, !Abilities.planted(knight) && loose.getBlockedDamage() == 0 && knight.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) > 0,
+                "held up standing, a greatshield is a shield: it moves, and a blow outside its arc gets through");
+        knight.stopUsingItem();
+        knight.setShiftKeyDown(true);
+        Abilities.startUse(knight);
+        knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        Abilities.useTick(knight, ToolType.GREATSHIELD, 1);
+        var firm = new net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent(knight, new net.neoforged.neoforge.common.damagesource.DamageContainer(behind, 6), 0f, true);
+        Abilities.onShieldBlock(firm);
+        check(helper, Abilities.planted(knight) && firm.getBlocked() && firm.getBlockedDamage() == 6 && knight.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) == 0,
+                "planted, it stops a blow from any side and its bearer can't move");
+        knight.stopUsingItem();
+        Abilities.onPlayerTick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(knight));
+        check(helper, knight.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) > 0, "lifted, they move again");
 
         // the lunge runs after a jab, through the mixin
         ItemStack spear = new ItemStack(Forge.TOOLS.get(ToolType.SPEAR).get()), goldSpear = new ItemStack(Forge.TOOLS.get(ToolType.SPEAR).get());
@@ -915,6 +991,18 @@ public final class ForgeGameTests {
         blinker.hurtServer(level, level.damageSources().mobAttack(attacker), 1);
         check(helper, blinker.position().distanceTo(from) > 0.5, "an ender pearl throws what it hits away: " + blinker.position().distanceTo(from));
         blinker.discard();
+
+        // a slime ball's hits knock nothing back
+        double[] thrown = new double[2];
+        for (int i = 0; i < 2; i++) {
+            var struck = victim.get();
+            struck.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            attacker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, i == 0 ? plain : sword.apply(new Inlays.Inlay[]{Inlays.Inlay.SLIME_BALL}));
+            struck.hurtServer(level, level.damageSources().mobAttack(attacker), 2);
+            thrown[i] = struck.getDeltaMovement().horizontalDistance();
+            struck.discard();
+        }
+        check(helper, thrown[0] > 0.1 && thrown[1] == 0, "a slime ball's hits hold the target where it is: " + thrown[0] + ", " + thrown[1]);
 
         // dripstone bites through armour
         float[] taken = new float[2];

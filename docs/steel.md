@@ -117,7 +117,7 @@ Vanilla controls, nothing to fit. Numbers are placeholders.
 ## Inlays
 
 Inlays sit in the head and go with it onto the tool; effects follow the Wrought ideas sheet and work while the tool
-is in the main hand. Fifteen work so far:
+is in the main hand. Sixteen work so far:
 
 | Inlay | Effect |
 | --- | --- |
@@ -134,6 +134,7 @@ is in the main hand. Fifteen work so far:
 | Ender pearl | Whatever it hits blinks up to 8 blocks away (not bosses) |
 | Emerald | A monster killed by a player with it has a 5% chance to drop an emerald |
 | Obsidian | The tool, as an item, survives fire, lava and explosions |
+| Slime ball | Its hits deal no knockback (the weapon holds on to the target) |
 | Nether star (Subaru) | Opens two floating slots (see below) |
 | Amethyst shard | Chimes softly, for the holder only, while ore or crystal is within 3 blocks (not coal or redstone). The glow is left for the visual pass |
 
@@ -163,7 +164,17 @@ The **ultra greatsword** and **oodachi** take both hands: with one in the main h
 used. The ultra greatsword's right-click raises it as a guard that blocks like a shield (it wears the sword).
 Sneak and hold right-click to wind up a heavy blow: after a second and a half you flash, and letting go strikes
 what is in reach ahead for double damage with extra knockback, then the sword rests a second and a half. Let go
-early and nothing happens. The oodachi and greatshield abilities are not decided yet.
+early and nothing happens.
+
+The **oodachi**'s right-click is a parry: for 0.3 s a melee blow or a projectile that reaches you is turned aside,
+and arrows and the like coming at you from ahead within 4 blocks are cut out of the air. A parry that meets
+something has no wait, and for one second your next swing reaches 1.5 blocks further and is a sure critical. A parry
+that meets nothing costs a one-second wait. Sneak and hold right-click to settle into a draw (you flash after one
+second); letting go dashes you about three blocks and cuts everything along four blocks ahead for one and a half
+times your damage, then the blade rests six seconds.
+
+The **greatshield**'s right-click blocks as before. Sneaking, it is planted: you can't move or jump and can't be
+knocked back, and it stops blows and shots from every side.
 
 ## Where things are
 

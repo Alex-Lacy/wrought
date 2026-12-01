@@ -88,24 +88,213 @@ public final class Abilities {
         }
     }
 
-    /** Right-click with an ultra greatsword raises it as a guard; sneaking, it winds up a heavy blow instead. */
+    /** The start of a right-click hold: sneaking picks the weapon's second move (heavy blow, draw cut, planted shield) over its first (guard). */
     public static void startUse(Player player) {
         if (player.isShiftKeyDown()) CHARGING.add(player);
         else CHARGING.remove(player);
     }
 
+    /** Holding the sneak right-click of this type: the ultra greatsword's wind-up, the oodachi's draw, the greatshield planted. */
+    private static boolean sneakUsing(LivingEntity entity, ToolType type) {
+        return CHARGING.contains(entity) && entity.isUsingItem() && entity.getUseItem().getItem() instanceof ForgedToolItem tool && tool.type() == type;
+    }
+
     public static boolean charging(LivingEntity entity) {
-        return CHARGING.contains(entity) && entity.isUsingItem() && entity.getUseItem().getItem() instanceof ForgedToolItem tool && tool.type() == ToolType.ULTRA_GREATSWORD;
+        return sneakUsing(entity, ToolType.ULTRA_GREATSWORD);
     }
 
-    /** A blade wound back for a heavy blow guards nothing. */
+    /** A greatshield planted on the ground: its bearer can't move, and it stops blows from every side. */
+    public static boolean planted(LivingEntity entity) {
+        return sneakUsing(entity, ToolType.GREATSHIELD);
+    }
+
+    /** A blade wound back for a heavy blow guards nothing; a planted greatshield guards all round. */
     public static void onShieldBlock(net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent event) {
-        if (charging(event.getEntity())) event.setBlocked(false);
+        LivingEntity entity = event.getEntity();
+        if (charging(entity)) event.setBlocked(false);
+        if (!planted(entity) || !event.getOriginalBlock()) return;
+        var blocks = entity.getUseItem().get(net.minecraft.core.component.DataComponents.BLOCKS_ATTACKS);
+        float stops = blocks == null || blocks.damageReductions().isEmpty() ? 1 : blocks.damageReductions().get(0).factor();
+        event.setBlocked(true);
+        event.setBlockedDamage(Math.max(event.getBlockedDamage(), event.getDamageContainer().getNewDamage() * stops));
     }
 
-    /** The moment the charge is full: the wielder flashes. */
-    public static void useTick(LivingEntity user, int used) {
-        if (used != CHARGE || !charging(user) || !(user.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+    private static final net.minecraft.resources.Identifier PLANT_ID = net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "planted");
+
+    private static void root(LivingEntity entity, boolean rooted) {
+        var total = net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL;
+        var add = net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE;
+        var speed = entity.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        var jump = entity.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH);
+        var firm = entity.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE);
+        if (rooted) {
+            if (speed != null) speed.addOrUpdateTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(PLANT_ID, -1, total));
+            if (jump != null) jump.addOrUpdateTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(PLANT_ID, -1, total));
+            if (firm != null) firm.addOrUpdateTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(PLANT_ID, 1, add));
+        } else {
+            if (speed != null) speed.removeModifier(PLANT_ID);
+            if (jump != null) jump.removeModifier(PLANT_ID);
+            if (firm != null) firm.removeModifier(PLANT_ID);
+        }
+    }
+
+    private static boolean rooted(LivingEntity entity) {
+        var speed = entity.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        return speed != null && speed.hasModifier(PLANT_ID);
+    }
+
+    // ----- the oodachi: a parry, and a draw cut -----
+
+    /** Ticks a parry lasts, the ticks after a good one in which the next swing is a sure critical with more reach, and the wait after a miss. */
+    public static final int PARRY = 6, RIPOSTE = 20, PARRY_MISS = 20;
+    /** Blocks ahead within which a parry cuts a projectile down. */
+    public static final double PARRY_RANGE = 4;
+    /** Extra reach of the riposte. */
+    public static final double RIPOSTE_REACH = 1.5;
+    /** Ticks to settle into the draw, blocks the cut carries, its damage against a normal blow, and the wait after. */
+    public static final int DRAW = 20, DRAW_REST = 120;
+    public static final double DRAW_LENGTH = 4, DRAW_DAMAGE = 1.5;
+    private static final net.minecraft.resources.Identifier RIPOSTE_ID = net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "riposte");
+    private static final java.util.Map<LivingEntity, Long> PARRYING = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private static final java.util.Map<LivingEntity, Long> RIPOSTING = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    private static boolean holdsOodachi(LivingEntity entity) {
+        return entity.getMainHandItem().getItem() instanceof ForgedToolItem tool && tool.type() == ToolType.OODACHI;
+    }
+
+    /** Right-click: the blade comes up for a moment. Missing costs a short wait before the next try. */
+    public static void parry(Player player, ItemStack stack) {
+        CHARGING.remove(player);
+        if (!(player.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        PARRYING.put(player, level.getGameTime() + PARRY);
+        player.getCooldowns().addCooldown(stack, PARRY_MISS);
+        player.swing(net.minecraft.world.InteractionHand.MAIN_HAND, stack.getAttackAnimation(), true);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_WEAK, player.getSoundSource(), 0.8f, 1.6f);
+    }
+
+    public static boolean parrying(LivingEntity entity) {
+        Long until = PARRYING.get(entity);
+        return until != null && entity.level().getGameTime() <= until && holdsOodachi(entity);
+    }
+
+    public static boolean riposting(LivingEntity entity) {
+        Long until = RIPOSTING.get(entity);
+        return until != null && entity.level().getGameTime() <= until && holdsOodachi(entity);
+    }
+
+    /** A parry that met something: no wait, and for a second the next swing reaches further and is a sure critical. */
+    private static void parried(LivingEntity entity) {
+        if (!(entity.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        PARRYING.remove(entity);
+        RIPOSTING.put(entity, level.getGameTime() + RIPOSTE);
+        if (entity instanceof Player player) player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(player.getMainHandItem()));
+        var reach = entity.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE);
+        if (reach != null) reach.addOrUpdateTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(RIPOSTE_ID, RIPOSTE_REACH,
+                net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
+        level.playSound(null, entity.getX(), entity.getY(), entity.getZ(), SoundEvents.TRIDENT_HIT_GROUND, entity.getSoundSource(), 1f, 1.5f);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, entity.getX(), entity.getY(1.0), entity.getZ(), 10, 0.3, 0.3, 0.3, 0.2);
+    }
+
+    private static void endRiposte(LivingEntity entity) {
+        RIPOSTING.remove(entity);
+        var reach = entity.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE);
+        if (reach != null) reach.removeModifier(RIPOSTE_ID);
+    }
+
+    /** A blow or a shot that lands during the parry is turned aside. */
+    public static void onParry(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
+        LivingEntity entity = event.getEntity();
+        var direct = event.getSource().getDirectEntity();
+        if (direct == null || direct == entity || !parrying(entity)) return;
+        if (!(direct instanceof LivingEntity) && !(direct instanceof net.minecraft.world.entity.projectile.Projectile)) return;
+        event.setCanceled(true);
+        parried(entity);
+    }
+
+    /** The riposte: a sure critical, once. */
+    public static void onCritical(net.neoforged.neoforge.event.entity.player.CriticalHitEvent event) {
+        Player player = event.getEntity();
+        if (player.level().isClientSide() || !riposting(player)) return;
+        event.setCriticalHit(true);
+        event.setDamageMultiplier(Math.max(event.getDamageMultiplier(), 1.5f));
+        endRiposte(player);
+    }
+
+    /** Each tick: a parry cuts down what flies at its wielder from ahead; a spent riposte and a lifted shield let go. */
+    public static void onPlayerTick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post event) {
+        Player player = event.getEntity();
+        if (!(player.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        if (RIPOSTING.containsKey(player) && !riposting(player)) endRiposte(player);
+        if (rooted(player) && !planted(player)) root(player, false);
+        if (!PARRYING.containsKey(player)) return;
+        if (!parrying(player)) {
+            PARRYING.remove(player);
+            return;
+        }
+        Vec3 eye = player.getEyePosition(), look = player.getLookAngle();
+        for (var shot : level.getEntitiesOfClass(net.minecraft.world.entity.projectile.Projectile.class, player.getBoundingBox().inflate(PARRY_RANGE),
+                p -> p.getOwner() != player && p.getDeltaMovement().lengthSqr() > 0.01)) {
+            Vec3 to = shot.position().subtract(eye);
+            if (to.length() > PARRY_RANGE || to.normalize().dot(look) < 0.3 || shot.getDeltaMovement().dot(to) > 0) continue; // behind, or flying away
+            for (int i = 1; i <= 3; i++) {
+                Vec3 at = eye.add(to.scale(i / 3.0));
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.SWEEP_ATTACK, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+            }
+            level.playSound(null, shot.getX(), shot.getY(), shot.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, player.getSoundSource(), 0.8f, 1.4f);
+            shot.discard();
+            parried(player);
+        }
+    }
+
+    /**
+     * The draw cut, on letting go of a settled draw: a dash of about three blocks and a cut through everything along
+     * {@link #DRAW_LENGTH} blocks ahead, then a long rest. Each target goes through the usual attack checks.
+     */
+    public static void drawCut(ItemStack stack, LivingEntity user, int used) {
+        boolean drawn = CHARGING.remove(user) && used >= DRAW;
+        if (!drawn || !(user instanceof Player player) || !(user.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        Vec3 look = player.getLookAngle();
+        Vec3 dir = new Vec3(look.x, 0, look.z);
+        if (dir.lengthSqr() < 1e-6) return;
+        dir = dir.normalize();
+        Vec3 line = dir.scale(DRAW_LENGTH);
+        float damage = (float) (player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) * DRAW_DAMAGE);
+        int cut = 0;
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().expandTowards(line).inflate(0.75, 0.25, 0.75),
+                e -> e != player && e.isAlive() && e.isPickable() && !player.isAlliedTo(e) && player.hasLineOfSight(e))) {
+            if (target instanceof Player other && !player.canHarmPlayer(other)) continue;
+            if (!net.neoforged.neoforge.common.CommonHooks.onPlayerAttackTarget(player, target)) continue;
+            if (target.hurtServer(level, level.damageSources().playerAttack(player), damage)) cut++;
+        }
+        for (int i = 0; i <= 4; i++) {
+            Vec3 at = player.position().add(line.scale(i / 4.0)).add(0, player.getBbHeight() * 0.6, 0);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.SWEEP_ATTACK, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+        }
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, player.getSoundSource(), 1f, 0.8f);
+        player.swing(net.minecraft.world.InteractionHand.MAIN_HAND, stack.getAttackAnimation(), true);
+        player.setDeltaMovement(dir.scale(1.5).add(0, 0.1, 0));
+        if (player instanceof ServerPlayer sp) {
+            sp.connection.send(new ClientboundSetEntityMotionPacket(player));
+            player.syncVelocity = false;
+        }
+        if (cut > 0) stack.hurtAndBreak(cut, player, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+        player.getCooldowns().addCooldown(stack, DRAW_REST);
+    }
+
+    /** Lifting a planted shield. */
+    public static void lift(LivingEntity user) {
+        CHARGING.remove(user);
+        root(user, false);
+    }
+
+    /** While held: a planted shield roots its bearer; a full charge or a settled draw flashes. */
+    public static void useTick(LivingEntity user, ToolType type, int used) {
+        if (type == ToolType.GREATSHIELD) {
+            if (!user.level().isClientSide() && planted(user) && !rooted(user)) root(user, true);
+            return;
+        }
+        if (type == ToolType.OODACHI ? used != DRAW || !sneakUsing(user, ToolType.OODACHI) : used != CHARGE || !charging(user)) return;
+        if (!(user.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
         user.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.GLOWING, 8, 0, false, false, false));
         level.playSound(null, user.getX(), user.getY(), user.getZ(), SoundEvents.TRIDENT_RETURN, user.getSoundSource(), 0.9f, 0.6f);
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.ENCHANTED_HIT, user.getX(), user.getY(1.0), user.getZ(), 12, 0.3, 0.4, 0.3, 0.1);

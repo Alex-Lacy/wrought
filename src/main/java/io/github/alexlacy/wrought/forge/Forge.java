@@ -218,6 +218,10 @@ public final class Forge {
         gameBus.addListener(Abilities::onUseBlock);
         gameBus.addListener(Abilities::onUseEntity);
         gameBus.addListener(Abilities::onShieldBlock);
+        gameBus.addListener(net.neoforged.bus.api.EventPriority.HIGH, Abilities::onParry);
+        gameBus.addListener(Abilities::onCritical);
+        gameBus.addListener(Abilities::onPlayerTick);
+        gameBus.addListener(Inlays::onKnockback);
         gameBus.addListener(net.neoforged.bus.api.EventPriority.LOW, AreaTools::onBreak);
         gameBus.addListener(Forge::tooltip);
         gameBus.addListener(Quenching::onEntityTick);

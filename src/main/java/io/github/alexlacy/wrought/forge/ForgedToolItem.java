@@ -25,21 +25,43 @@ public class ForgedToolItem extends Item {
         return super.canPerformAction(stack, ability);
     }
 
-    /** The ultra greatsword's right-click: a guard, or sneaking, the wind-up of a heavy blow (see {@link Abilities}). */
+    /**
+     * Right-click moves of the biggest pieces (see {@link Abilities}): the ultra greatsword guards, or sneaking winds
+     * up a heavy blow; the oodachi parries, or sneaking settles into a draw cut; the greatshield blocks, or sneaking is
+     * planted.
+     */
     @Override
     public net.minecraft.world.InteractionResult use(net.minecraft.world.level.Level level, net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand) {
-        if (type == ToolType.ULTRA_GREATSWORD && hand == net.minecraft.world.InteractionHand.MAIN_HAND) Abilities.startUse(player);
+        boolean main = hand == net.minecraft.world.InteractionHand.MAIN_HAND;
+        if (type == ToolType.OODACHI && main) {
+            if (player.isShiftKeyDown()) {
+                Abilities.startUse(player);
+                player.startUsingItem(hand);
+                return net.minecraft.world.InteractionResult.CONSUME;
+            }
+            Abilities.parry(player, player.getItemInHand(hand));
+            return net.minecraft.world.InteractionResult.SUCCESS;
+        }
+        if ((type == ToolType.ULTRA_GREATSWORD && main) || type == ToolType.GREATSHIELD) Abilities.startUse(player);
         return super.use(level, player, hand);
     }
 
     @Override
+    public int getUseDuration(net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.LivingEntity user) {
+        return type == ToolType.OODACHI ? 72000 : super.getUseDuration(stack, user);
+    }
+
+    @Override
     public void onUseTick(net.minecraft.world.level.Level level, net.minecraft.world.entity.LivingEntity user, net.minecraft.world.item.ItemStack stack, int ticksRemaining) {
-        if (type == ToolType.ULTRA_GREATSWORD) Abilities.useTick(user, getUseDuration(stack, user) - ticksRemaining);
+        if (type.ingots >= 18) Abilities.useTick(user, type, getUseDuration(stack, user) - ticksRemaining);
     }
 
     @Override
     public boolean releaseUsing(net.minecraft.world.item.ItemStack stack, net.minecraft.world.level.Level level, net.minecraft.world.entity.LivingEntity user, int remainingTime) {
-        if (type == ToolType.ULTRA_GREATSWORD) Abilities.release(stack, user, getUseDuration(stack, user) - remainingTime);
+        int used = getUseDuration(stack, user) - remainingTime;
+        if (type == ToolType.ULTRA_GREATSWORD) Abilities.release(stack, user, used);
+        if (type == ToolType.OODACHI) Abilities.drawCut(stack, user, used);
+        if (type == ToolType.GREATSHIELD) Abilities.lift(user);
         return super.releaseUsing(stack, level, user, remainingTime);
     }
 
