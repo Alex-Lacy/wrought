@@ -233,7 +233,7 @@ public final class ForgedTools {
         s.set(DataComponents.LORE, lore(p, wood));
         s.set(DataComponents.MAX_DAMAGE, p.durability());
         if (type.mines != null) {
-            var blocks = BuiltInRegistries.acquireBootstrapRegistrationLookup(BuiltInRegistries.BLOCK);
+            var blocks = BuiltInRegistries.BLOCK;
             s.set(DataComponents.TOOL, new Tool(List.of(
                     Tool.Rule.deniesDrops(blocks.getOrThrow(p.tier().incorrect)),
                     Tool.Rule.minesAndDrops(blocks.getOrThrow(type.mines), p.speed())), 1f, 1, true));
