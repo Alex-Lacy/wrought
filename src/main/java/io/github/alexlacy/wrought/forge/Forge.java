@@ -68,6 +68,10 @@ public final class Forge {
     /** Pours a mould has taken, kept on the item so breaking and replacing it doesn't make it new. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> POURS = COMPONENTS.register("pours",
             () -> new DataComponentType.Builder<Integer>().persistent(Codec.intRange(0, 1000)).networkSynchronized(ByteBufCodecs.VAR_INT).build());
+    /** What a small crucible holds while it is an item. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<MeltBlockEntity.Contents>> CONTENTS = COMPONENTS.register("contents",
+            () -> new DataComponentType.Builder<MeltBlockEntity.Contents>().persistent(MeltBlockEntity.Contents.CODEC)
+                    .networkSynchronized(ByteBufCodecs.fromCodec(MeltBlockEntity.Contents.CODEC)).build());
     /** The biome raw ore was mined in, when it carries that biome's signature. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> ORIGIN = COMPONENTS.register("origin",
             () -> new DataComponentType.Builder<String>().persistent(Codec.STRING).networkSynchronized(ByteBufCodecs.STRING_UTF8).build());
@@ -78,6 +82,10 @@ public final class Forge {
             p -> p.strength(1.5f, 6f).sound(SoundType.DECORATED_POT).mapColor(MapColor.TERRACOTTA_ORANGE).noOcclusion()
                     .lightLevel(s -> s.getValue(CrucibleBlock.HEAT) * 2));
     public static final DeferredItem<BlockItem> CRUCIBLE_ITEM = ITEMS.registerSimpleBlockItem(CRUCIBLE);
+    public static final DeferredBlock<SmallCrucibleBlock> SMALL_CRUCIBLE = BLOCKS.registerBlock("small_crucible", SmallCrucibleBlock::new,
+            p -> p.strength(0.1f, 6f).sound(SoundType.DECORATED_POT).mapColor(MapColor.TERRACOTTA_ORANGE).noOcclusion()
+                    .lightLevel(s -> s.getValue(CrucibleBlock.HEAT) * 2));
+    public static final DeferredItem<BlockItem> SMALL_CRUCIBLE_ITEM = ITEMS.registerSimpleBlockItem(SMALL_CRUCIBLE);
     public static final Map<MouldShape, DeferredBlock<MouldBlock>> MOULDS = new EnumMap<>(MouldShape.class);
     public static final Map<MouldShape, DeferredItem<BlockItem>> MOULD_ITEMS = new EnumMap<>(MouldShape.class);
 
@@ -115,7 +123,7 @@ public final class Forge {
             () -> new BlockEntityType<>(ShelfBlockEntity::new, SHELF.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CrucibleBlockEntity>> CRUCIBLE_BE = BLOCK_ENTITIES.register("crucible",
-            () -> new BlockEntityType<>(CrucibleBlockEntity::new, CRUCIBLE.get()));
+            () -> new BlockEntityType<>(CrucibleBlockEntity::new, CRUCIBLE.get(), SMALL_CRUCIBLE.get()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MouldBlockEntity>> MOULD_BE = BLOCK_ENTITIES.register("mould",
             () -> new BlockEntityType<>(MouldBlockEntity::new, MOULDS.values().stream().map(DeferredBlock::get).toArray(net.minecraft.world.level.block.Block[]::new)));
 
@@ -164,6 +172,7 @@ public final class Forge {
         TABS.register(modBus);
         gameBus.addListener(MetalSources::onBlockDrops);
         gameBus.addListener(AnvilWork::onRightClickBlock);
+        gameBus.addListener(SparkTest::onRightClickBlock);
         gameBus.addListener(Forge::tooltip);
         gameBus.addListener(Quenching::onEntityTick);
         modBus.addListener(Forge::defaultComponents);
@@ -300,6 +309,17 @@ public final class Forge {
         if (s.is(CHARCOAL_PIECE.get()) || s.is(COAL_PIECE.get()) || s.is(net.minecraft.world.item.Items.CHARCOAL) || s.is(net.minecraft.world.item.Items.COAL))
             add.add(Component.literal(s.is(COAL_PIECE.get()) || s.is(net.minecraft.world.item.Items.COAL)
                     ? "In a crucible: carbon for steel, but coal brings sulfur" : "In a crucible: clean carbon for steel").withStyle(ChatFormatting.GRAY));
+        if (s.is(SMALL_CRUCIBLE_ITEM.get())) {
+            MeltBlockEntity.Contents c = s.get(CONTENTS.get());
+            if (c == null) add.add(Component.literal("Holds 2 ingots, for precise mixes. Keeps its contents when picked up").withStyle(ChatFormatting.GRAY));
+            else {
+                double now = event.getContext().level() == null ? c.celsius()
+                        : Heat.cool(c.celsius(), Math.max(0, event.getContext().level().getGameTime() - c.since()), 20 * MeltBlockEntity.coolingSeconds(c.nuggets()));
+                add.add(Component.literal(String.format(Locale.ROOT, "Holds %s ingot%s of metal", CrucibleBlockEntity.ingots(c.nuggets()), c.nuggets() == 9 ? "" : "s")
+                        + (c.pool().isEmpty() ? "" : ": " + Metal.cast(c.pool(), c.inclusions()).describe())).withStyle(ChatFormatting.GRAY));
+                if (now >= Heat.COLD) add.add(Component.literal(String.format(Locale.ROOT, "%s (%.0f C)", capital(Heat.describe(now)), now)).withStyle(ChatFormatting.GOLD));
+            }
+        }
         if (s.is(CRUCIBLE_ITEM.get())) add.add(Component.literal("Holds 9 ingots. Set it on fire or lava; toss metal in").withStyle(ChatFormatting.GRAY));
         lines.addAll(Math.min(1, lines.size()), add);
     }

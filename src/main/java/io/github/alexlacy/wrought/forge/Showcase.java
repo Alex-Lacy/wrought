@@ -26,6 +26,7 @@ public final class Showcase {
     public static List<ItemStack> all(HolderLookup.Provider registries) {
         List<ItemStack> out = new ArrayList<>();
         out.add(new ItemStack(Forge.CRUCIBLE_ITEM.get()));
+        out.add(new ItemStack(Forge.SMALL_CRUCIBLE_ITEM.get()));
         for (var m : Forge.MOULD_ITEMS.values()) out.add(new ItemStack(m.get()));
         out.add(new ItemStack(Forge.HEARTH_ITEM.get()));
         out.add(new ItemStack(Forge.BELLOWS_ITEM.get()));

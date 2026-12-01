@@ -57,8 +57,9 @@ below pure iron's 1,538 C. It always leaves the smelter as cast iron, saturated 
 a hearth and blow it with a bellows to fine it down to steel (see [steel.md](steel.md)), or cast it as it is: hard,
 brittle, and it cracks under the hammer.
 
-A crucible now holds its heat longer the fuller it is (25 s empty, about two minutes full), so tapped metal can be
-poured before it sets. Standing the crucible on a lit hearth in front of the taps keeps it molten.
+A crucible off the heat stays pourable for a while (about 20 s for a small one, 30 s for a full block crucible, more
+if the metal went in well above its melting point), so tapped metal can be poured before it sets. Standing the
+crucible on a lit hearth in front of the taps keeps it molten.
 
 ## Hopper feed
 

@@ -121,6 +121,36 @@ def crucible():
     write(os.path.join(ASSETS, "items/crucible.json"), {"model": {"type": "minecraft:model", "model": "wrought:block/crucible"}})
 
 
+def small_crucible(lang):
+    """The small crucible: 8 wide, 8 tall, walls 1 thick, with a line inside at the one-ingot level."""
+    tex = {"particle": "minecraft:block/terracotta", "wall": "minecraft:block/terracotta", "inside": "minecraft:block/brown_terracotta",
+           "line": "minecraft:block/black_terracotta"}
+    els = [
+        box([4, 0, 4], [12, 1, 12], "#wall", cull_bottom=True),
+        box([4, 1, 4], [12, 8, 5], {"north": "#wall", "south": "#inside", "east": "#wall", "west": "#wall", "up": "#wall", "down": "#wall"}),
+        box([4, 1, 11], [12, 8, 12], {"north": "#inside", "south": "#wall", "east": "#wall", "west": "#wall", "up": "#wall", "down": "#wall"}),
+        box([4, 1, 5], [5, 8, 11], {"north": "#wall", "south": "#wall", "east": "#inside", "west": "#wall", "up": "#wall", "down": "#wall"}),
+        box([11, 1, 5], [12, 8, 11], {"north": "#wall", "south": "#wall", "east": "#wall", "west": "#inside", "up": "#wall", "down": "#wall"}),
+        box([7, 7, 3], [9, 8, 4], "#wall", "nesw ud"),  # spout
+        {"from": [5, 1.01, 5], "to": [11, 1.01, 11], "faces": {"up": face("#inside")}},
+        {"from": [5, 4, 10.99], "to": [11, 4.4, 10.99], "faces": {"north": face("#line")}},  # the one-ingot line
+        {"from": [5, 4, 5.01], "to": [11, 4.4, 5.01], "faces": {"south": face("#line")}},
+    ]
+    write(os.path.join(ASSETS, "models/block/small_crucible.json"), {"parent": "minecraft:block/block", "ambientocclusion": False,
+                                                                     "textures": tex, "elements": els})
+    parts = [{"when": {"facing": f}, "apply": {"model": "wrought:block/small_crucible", "y": y}} for f, y in FACINGS]
+    for content, texture in (("molten", "wrought:block/molten"), ("solid", "wrought:block/solid_metal")):
+        for fill in (1, 2):
+            write(os.path.join(ASSETS, "models/block/small_crucible_%s_%d.json" % (content, fill)), {
+                "textures": {"particle": texture, "pool": texture},
+                "elements": [{"from": [5, 1, 5], "to": [11, 1 + 3 * fill, 11], "faces": {"up": face("#pool", 0)}}]})
+            parts.append({"when": {"content": content, "fill": "0|1" if fill == 1 else "2"},
+                          "apply": {"model": "wrought:block/small_crucible_%s_%d" % (content, fill)}})
+    write(os.path.join(ASSETS, "blockstates/small_crucible.json"), {"multipart": parts})
+    block_item("small_crucible")
+    lang["block.wrought.small_crucible"] = "Small crucible"
+
+
 def moulds(lang):
     """A 6-high sandstone block with the cavity drawn on top; the casting is a tinted overlay of the same silhouette."""
     for m in MOULDS:
@@ -250,6 +280,9 @@ def recipes():
     write(os.path.join(r, "crucible.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
                                              "key": {"#": "minecraft:brick"}, "pattern": ["# #", "# #", "###"],
                                              "result": {"id": "wrought:crucible"}})
+    write(os.path.join(r, "small_crucible.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
+                                                   "key": {"#": "minecraft:brick"}, "pattern": ["# #", " # "],
+                                                   "result": {"id": "wrought:small_crucible"}})
     for m in MOULDS:
         for stone in ("sandstone", "red_sandstone"):
             write(os.path.join(r, "%s_mould_from_%s.json" % (m, stone)), {
@@ -296,8 +329,10 @@ def recipes():
 def loot():
     moulds = [m + "_mould" for m in MOULDS]
     stone = ["crucible", "hearth", "forge_shelf", "fire_bricks", "smelter"] + moulds
-    for b in stone + ["bellows"]:
+    for b in stone + ["bellows", "small_crucible"]:
         entry = {"type": "minecraft:item", "name": "wrought:" + b}
+        if b == "small_crucible":  # it is carried with whatever is in it
+            entry["modifier"] = {"type": "minecraft:copy_components", "source": "block_entity", "include": ["wrought:contents"]}
         if b in moulds:  # a mould keeps its wear when it is picked up
             entry["modifier"] = {"type": "minecraft:copy_components", "source": "block_entity", "include": ["wrought:pours"]}
         write(os.path.join(DATA, "loot_table/blocks", b + ".json"), {
@@ -316,6 +351,7 @@ def main():
             del lang[k]
     items(lang)
     crucible()
+    small_crucible(lang)
     moulds(lang)
     forge(lang)
     smelter(lang)

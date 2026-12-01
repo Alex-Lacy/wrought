@@ -52,6 +52,16 @@ Mining level comes from edge hardness with a toughness floor: stone 90 HV, coppe
 For reference vanilla iron is 250 uses at speed 6 and diamond 1,561 at speed 8. Plain carbon steel stops short of
 diamond level (700 HV) on purpose: that is left for alloyed and crucible steels.
 
+## Small crucible and spark test
+
+The **small crucible** (three bricks in a V) holds two ingots, with a line inside at one. It works like the block
+crucible but heats faster, breaks at a touch, and keeps its contents on the item: fill it anywhere, carry it to the
+hearth, carry it hot to the mould, set it down facing the mould and sneak-use to pour. What is in it keeps cooling
+while you carry it (about 20 seconds before it sets), and reheating melts it again.
+
+**Spark test:** sneak-use a piece on a vanilla grindstone. Iron throws long plain streaks, more carbon makes them
+burst, cast iron gives short dull red sparks, and other metals give none. It costs nothing and tells you the band.
+
 ## Where things are
 
 `forge/Thermal.java` (soaking and quenching rules, Minecraft-free), `HearthBlock*`, `BellowsBlock`, `ShelfBlock*`,

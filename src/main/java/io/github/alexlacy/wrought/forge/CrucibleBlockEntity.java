@@ -29,7 +29,7 @@ import net.minecraft.world.phys.AABB;
  * casting as inclusions.
  *
  * <p>Heat: the crucible's temperature moves towards its heat source's (fire about 800 C, lava about 1,120 C, a forge
- * hearth up to 1,600 C) with a time constant of 15 s heating and 25 s cooling (longer the fuller it is).
+ * hearth up to 1,600 C) with a time constant of 15 s heating (8 s for the small one) and a few minutes cooling, longer the fuller it is.
  */
 public class CrucibleBlockEntity extends MeltBlockEntity {
     public static final int CAPACITY = 81;
@@ -40,9 +40,28 @@ public class CrucibleBlockEntity extends MeltBlockEntity {
         super(Forge.CRUCIBLE_BE.get(), pos, state);
     }
 
+    /** The small crucible: two ingots, and it keeps its contents when it is picked up. */
+    public boolean small() {
+        return getBlockState().getBlock() instanceof SmallCrucibleBlock;
+    }
+
     @Override
     public int capacity() {
-        return CAPACITY;
+        return small() ? SmallCrucibleBlock.CAPACITY : CAPACITY;
+    }
+
+    @Override
+    protected void applyImplicitComponents(net.minecraft.core.component.DataComponentGetter components) {
+        super.applyImplicitComponents(components);
+        Contents c = components.get(Forge.CONTENTS.get());
+        if (c != null) restore(c, Forge.gameTime());
+    }
+
+    @Override
+    protected void collectImplicitComponents(net.minecraft.core.component.DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        Contents c = small() ? contents(Forge.gameTime()) : null;
+        if (c != null) components.set(Forge.CONTENTS.get(), c);
     }
 
     /** The temperature the heat source under the crucible drives it towards (C). */
@@ -64,8 +83,7 @@ public class CrucibleBlockEntity extends MeltBlockEntity {
     public static void serverTick(Level level, BlockPos pos, BlockState state, CrucibleBlockEntity be) {
         if (++be.tick % 5 != 0) return;
         double target = sourceTemperature(level, pos.below());
-        // a fuller pot holds its heat longer (25 s empty, about two minutes full)
-        double tau = (target > be.temperature ? 15 : 25 + 1.2 * be.metalNuggets()) * 20 / 5.0; // in 5-tick steps
+        double tau = (target > be.temperature ? (be.small() ? 8 : 15) : coolingSeconds(be.metalNuggets())) * 20 / 5.0; // in 5-tick steps
         be.temperature = target + (be.temperature - target) * Math.exp(-1 / tau);
         // melt what is hot enough
         if (be.meltStep() > 0) level.playSound(null, pos, SoundEvents.LAVA_POP, SoundSource.BLOCKS, 0.6f, 0.9f + level.getRandom().nextFloat() * 0.2f);
@@ -115,10 +133,10 @@ public class CrucibleBlockEntity extends MeltBlockEntity {
 
     public Component status() {
         StringBuilder sb = new StringBuilder();
-        sb.append(String.format(Locale.ROOT, "Crucible, %.0f C (%s): ", temperature, Heat.describe(temperature)));
+        sb.append(String.format(Locale.ROOT, "%s, %.0f C (%s): ", small() ? "Small crucible" : "Crucible", temperature, Heat.describe(temperature)));
         int metal = metalNuggets();
         if (metal == 0) sb.append("empty");
-        else sb.append(String.format(Locale.ROOT, "%s of 9 ingots", ingots(metal)));
+        else sb.append(String.format(Locale.ROOT, "%s of %d ingots", ingots(metal), capacity() / 9));
         if (poolNuggets() > 0) {
             Metal m = poolMetal();
             double[] r = poolRange();
@@ -149,6 +167,7 @@ public class CrucibleBlockEntity extends MeltBlockEntity {
 
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (small()) return; // its contents go with it, on the item
         if (level != null) for (ItemStack s : contentsAsItems()) Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, s);
     }
 

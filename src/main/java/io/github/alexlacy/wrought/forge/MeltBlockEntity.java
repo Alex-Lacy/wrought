@@ -48,6 +48,54 @@ public abstract class MeltBlockEntity extends BlockEntity {
                 Codec.INT.fieldOf("nuggets").forGetter(Piece::nuggets)).apply(i, Piece::new));
     }
 
+    /** A vessel's whole contents with their heat at a moment, kept on the item of a vessel that is carried full (the small crucible). */
+    public record Contents(List<Piece> pieces, Map<String, Double> pool, int dross, double carbon, double carbonSulfur, float inclusions, float celsius, long since) {
+        public static final Codec<Contents> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.list(Piece.CODEC).optionalFieldOf("pieces", List.of()).forGetter(Contents::pieces),
+                Codec.unboundedMap(Codec.STRING, Codec.DOUBLE).optionalFieldOf("pool", Map.of()).forGetter(Contents::pool),
+                Codec.INT.optionalFieldOf("dross", 0).forGetter(Contents::dross),
+                Codec.DOUBLE.optionalFieldOf("carbon", 0.0).forGetter(Contents::carbon),
+                Codec.DOUBLE.optionalFieldOf("carbon_sulfur", 0.0).forGetter(Contents::carbonSulfur),
+                Codec.FLOAT.optionalFieldOf("inclusions", 0f).forGetter(Contents::inclusions),
+                Codec.FLOAT.optionalFieldOf("celsius", (float) Heat.AIR).forGetter(Contents::celsius),
+                Codec.LONG.optionalFieldOf("since", 0L).forGetter(Contents::since)).apply(i, Contents::new));
+
+        /** Nuggets of metal, melted or not. */
+        public int nuggets() {
+            double t = 0;
+            for (double v : pool.values()) t += v;
+            return (int) Math.round(t) + pieces.stream().mapToInt(Piece::nuggets).sum();
+        }
+    }
+
+    /**
+     * Cooling time constant of a vessel off the heat, in seconds: a fuller pot holds its heat longer. Set so that metal
+     * a little over its melting point stays pourable for about 20 s in a small crucible and 30 s in a full block one.
+     */
+    static double coolingSeconds(int nuggets) {
+        return 150 + 1.5 * nuggets;
+    }
+
+    /** Everything inside as it is now, or null if there is nothing. */
+    Contents contents(long now) {
+        if (metalNuggets() == 0 && dross == 0 && carbon <= 0) return null;
+        return new Contents(List.copyOf(pieces), Map.copyOf(pool), dross, carbon, carbonSulfur, poolInclusions, (float) temperature, now);
+    }
+
+    /** Puts carried contents back in, cooled by however long they were carried. */
+    void restore(Contents c, long now) {
+        pieces.clear();
+        pieces.addAll(c.pieces());
+        pool.clear();
+        pool.putAll(c.pool());
+        dross = c.dross();
+        carbon = c.carbon();
+        carbonSulfur = c.carbonSulfur();
+        poolInclusions = c.inclusions();
+        temperature = Heat.cool(c.celsius(), Math.max(0, now - c.since()), 20 * coolingSeconds(c.nuggets()));
+        range = null;
+    }
+
     final List<Piece> pieces = new ArrayList<>();
     /** Molten (or frozen) pool: element to amount in nuggets. */
     final Map<String, Double> pool = new LinkedHashMap<>();

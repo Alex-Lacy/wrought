@@ -37,6 +37,7 @@ public final class ForgeGameTests {
         add(event, env, "hot_steel_tossed_in_water_is_quenched", ForgeGameTests::quenchInWorld);
         add(event, env, "no_free_metal", ForgeGameTests::exploits);
         add(event, env, "smelter_runs_ore_to_cast_iron", ForgeGameTests::smelter);
+        add(event, env, "small_crucible_carries_its_melt", ForgeGameTests::smallCrucible);
     }
 
     /** Three copper ingots in a crucible, melted, poured into a pickaxe mould, lifted out hot, cooled and hafted. */
@@ -339,6 +340,41 @@ public final class ForgeGameTests {
     }
 
     /** Things that used to make metal from nothing. */
+    /** The small crucible: two ingots, and what is in it goes with it when it is picked up, cooling on the way. */
+    static void smallCrucible(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
+        level.setBlock(at, Forge.SMALL_CRUCIBLE.get().defaultBlockState(), 3);
+        var be = (CrucibleBlockEntity) level.getBlockEntity(at);
+        check(helper, be.small() && be.capacity() == 18, "it holds two ingots");
+        check(helper, be.collectComponents().get(Forge.CONTENTS.get()) == null, "empty, it is a plain item");
+        check(helper, be.accept(MetalSources.of(new ItemStack(Items.COPPER_INGOT)).orElseThrow()) && be.accept(MetalSources.of(new ItemStack(Items.GOLD_INGOT)).orElseThrow())
+                && !be.accept(MetalSources.of(new ItemStack(Items.COPPER_NUGGET)).orElseThrow()), "two ingots fill it");
+        hold(helper, be, 1150, 5);
+        check(helper, be.poolNuggets() == 18 && be.poolState() == MeltBlockEntity.PoolState.MOLTEN, "they melt together: " + be.status().getString());
+        ItemStack carried = new ItemStack(Forge.SMALL_CRUCIBLE_ITEM.get());
+        carried.applyComponents(be.collectComponents());
+        MeltBlockEntity.Contents c = carried.get(Forge.CONTENTS.get());
+        check(helper, c != null && c.nuggets() == 18 && c.celsius() > 1100, "picked up, the item holds the melt");
+        level.removeBlock(at, false);
+        check(helper, level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(1)).stream()
+                .noneMatch(e -> e.getItem().is(Forge.METAL_CAKE.get())), "and breaking it spills nothing, so the metal isn't doubled");
+
+        BlockPos to = helper.absolutePos(new BlockPos(0, 1, 0));
+        level.setBlock(to, Forge.SMALL_CRUCIBLE.get().defaultBlockState(), 3);
+        var placed = (CrucibleBlockEntity) level.getBlockEntity(to);
+        placed.applyComponentsFromItemStack(carried);
+        check(helper, placed.poolNuggets() == 18 && placed.temperature() > 1100 && placed.poolMetal().share("au") > 0.45, "set down again at once, it is still molten: " + placed.temperature());
+        check(helper, SparkTest.read(Metal.pure("cu")).startsWith("No sparks") && SparkTest.read(Metal.cast(java.util.Map.of("fe", 0.992, "c", 0.008), 0)).contains("high-carbon")
+                && SparkTest.read(Metal.cast(java.util.Map.of("fe", 0.96, "c", 0.04), 0)).contains("cast iron"), "the spark test tells copper, steel and cast iron apart");
+        // a minute in the hand and it has set
+        ItemStack later = carried.copy();
+        later.set(Forge.CONTENTS.get(), new MeltBlockEntity.Contents(c.pieces(), c.pool(), c.dross(), c.carbon(), c.carbonSulfur(), c.inclusions(), c.celsius(), c.since() - 20 * 60));
+        placed.applyComponentsFromItemStack(later);
+        check(helper, placed.poolNuggets() == 18 && placed.poolState() == MeltBlockEntity.PoolState.FROZEN, "carried for a minute, it has set: " + placed.temperature());
+        helper.succeed();
+    }
+
     /** A two-layer smelter: charged with ore and charcoal, lit, pumped, slag tapped off, metal tapped into a crucible; then tapped onto the ground. */
     static void smelter(GameTestHelper helper) {
         var level = helper.getLevel();

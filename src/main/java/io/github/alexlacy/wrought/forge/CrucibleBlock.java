@@ -84,7 +84,7 @@ public class CrucibleBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
         return SHAPE;
     }
 
@@ -112,7 +112,7 @@ public class CrucibleBlock extends BaseEntityBlock {
                     if (!player.getAbilities().instabuild) stack.shrink(1);
                     level.playSound(null, pos, SoundEvents.STONE_HIT, SoundSource.BLOCKS, 0.5f, 1.4f);
                 } else Forge.say(player, Component.literal(be.dross > 0 ? "That won't fit: metal and dross share the pot. Skim it with a shovel"
-                        : "That won't fit: a crucible holds 9 ingots"), true);
+                        : "That won't fit: it holds " + be.capacity() / 9 + " ingots"), true);
             }
             return InteractionResult.SUCCESS;
         }
