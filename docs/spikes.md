@@ -18,18 +18,36 @@ real NeoForge 26.3 server that generates a world and reports what lies under the
 
 `build/look-preview.png` (unit test output) shows 8 alloys by 9 treatments on two placeholder shapes.
 
-**In game** (`spike/LookSpike.java`, `assets/wrought/items/metal_sample.json`): the server writes the look into
-vanilla's `custom_model_data` component (two floats, a flag, three colours), and a plain vanilla item model reads it:
-finish picks a shading layer, grain level picks one of three grain overlays, the flag adds a temper film, and three
-`custom_model_data` tints colour the layers. No client code at all. `/wrought look <alloy> <finish> <additive%> <temperC>`
-gives a sample.
+**In game** (`client/MetalModels.java`, `assets/wrought/items/metal_sample.json`): a part carries a `wrought:metal`
+component (composition, finish, additive, temper, seed), synced to clients. Wrought registers a numeric item model
+property `wrought:metal` (field `finish`, `grain` or `tempered`) and a tint source `wrought:metal` (channel `alloy`,
+`additive` or `temper`). The item model picks a shading layer by finish, a grain overlay by grain level, adds the
+temper film when tempered, and tints the layers. `/wrought look <alloy> <finish> <additive%> <temperC>` gives a sample.
+(The first version used vanilla's `custom_model_data` instead; dropped because other mods and datapacks use it too.)
 
-Trade-off: per-pixel OKLab composing (the preview) looks better than multiplying greyscale layers by tints (in game),
-and grain shapes are limited to the prepared overlays. If that's not good enough, the next step is generating the
-layer sprites at resource load (a custom atlas sprite source) from the same MetalLook code: still finite sprites,
-still tinted for continuous colours.
+### Will it hold up across shaders and other tools? (AL's question)
 
-To check by eye in a client: tint quality on the greyscale layers, and whether stacked layers z-fight in first person.
+- **Shaders (Iris, Oculus and similar):** the result is ordinary baked item quads with per-vertex tint, built by
+  vanilla's own item model system: the same path as leather armour, potions and spawn eggs. No custom renderer,
+  no runtime textures, no render pipeline of our own. That is the most shader-safe way an item can be drawn; the
+  risky routes (special model renderers, dynamic textures, custom render types) are deliberately avoided.
+- **Where shaders can still differ:** PBR shader packs look for `_n` / `_s` companion textures per sprite. Our
+  greyscale layers would need their own (generated alongside, from the same shapes), or they render flat but correct.
+  Glowing metal (heat colour) must not rely on a custom emissive shader; use vanilla's emissive item layers or the
+  PBR `_s` emission channel.
+- **Layering:** the layers are one model's `layer0..2` (as leather armour does), not stacked separate models, so
+  there is no z-fighting in first person.
+- **Our other mods' tools (Dark Torch blades and the like):** any item can use the look by carrying `wrought:metal`
+  and pointing its item model at the property and tint, so it works the same for every tool we make. Only the
+  greyscale shape layers are per-tool art.
+- **Tools from mods we don't control:** their item models are theirs. Giving them Wrought looks would need either a
+  resource pack replacing their item definitions, or a model wrapper at load, which is fragile. Recommend: Wrought
+  looks only on Wrought-made parts.
+- **Sodium and other renderers:** items aren't chunk meshes, so Sodium leaves them to vanilla. Still worth one look
+  in a client with Sodium and Iris installed before locking the approach.
+- **Limits:** grain shapes come from the prepared overlays (three densities per part shape); colours are continuous.
+  If per-pixel looks (as in the preview sheet) are wanted later, generate the layer sprites into the item atlas at
+  resource load from the same `MetalLook` code: still baked sprites plus tints, so still shader-safe.
 
 ## 2. Lowering the overworld floor by 16 for hihiirokane
 
@@ -56,4 +74,6 @@ and the blade does no damage); about 4 cold seconds refreezes it. In the Nether 
 5 damage and frosts its target. "Cold" is the biome tag `wrought:antarcticite_stays_frozen` (snowy and icy biomes)
 or above y 160. Components change only when the state changes, so a piece at rest sends no updates.
 
-Not covered yet: pieces in chests, on armour stands or in item frames (they don't tick); the inlay version.
+Pieces in chests and frames don't melt (AL: only players use tools). A blade wielded by a fake player (a Create
+deployer) works only where the deployer stands in the cold, since its inventory doesn't tick. Not covered yet: the
+inlay version.

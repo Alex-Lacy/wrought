@@ -7,7 +7,6 @@ import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInstance;
@@ -53,11 +52,10 @@ public final class SpikeGameTests {
     static void sampleLook(GameTestHelper helper) {
         var metal = new LookSpike.Metal(Map.of("cu", 0.88, "sn", 0.12), MetalLook.Finish.FORGED, 0xF2F2F2, 0.03f, 0, 1L);
         ItemStack s = LookSpike.sample("bronze", metal);
-        var cmd = s.get(DataComponents.CUSTOM_MODEL_DATA);
-        check(helper, cmd != null, "the sample should carry custom model data");
-        check(helper, cmd.colors().get(0) == MetalLook.alloyColour(metal.composition()), "colour 0 is the alloy colour");
-        check(helper, cmd.floats().get(1) == MetalLook.Finish.FORGED.ordinal(), "float 1 is the finish");
-        check(helper, cmd.floats().get(0) > 0.3f && cmd.floats().get(0) < 0.9f, "3% additive is a middling grain level, got " + cmd.floats().get(0));
+        var look = LookSpike.look(s.get(Spikes.METAL.get()));
+        check(helper, look.alloyRgb() == MetalLook.alloyColour(metal.composition()), "the alloy colour comes from the composition");
+        check(helper, !look.tempered(), "an untempered part shows no temper film");
+        check(helper, look.grain() > 0.3f && look.grain() < 0.9f, "3% additive is a middling grain level, got " + look.grain());
         check(helper, s.get(Spikes.METAL.get()).equals(metal), "the metal component round-trips");
         helper.succeed();
     }

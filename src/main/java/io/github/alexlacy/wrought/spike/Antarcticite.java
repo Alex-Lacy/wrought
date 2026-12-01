@@ -90,7 +90,10 @@ public final class Antarcticite {
         if (!(event.getSource().getEntity() instanceof LivingEntity attacker) || event.getSource().getDirectEntity() != attacker) return;
         ItemStack held = attacker.getMainHandItem();
         if (!(held.getItem() instanceof AntarcticiteItem)) return;
-        if (slushy(held)) {
+        // Blocks that wield tools through a fake player (a Create deployer and the like) don't tick its inventory, so
+        // the blade's state would freeze in place: there it works only while the deployer itself stands in the cold.
+        boolean fake = attacker instanceof net.neoforged.neoforge.common.util.FakePlayer;
+        if (slushy(held) || (fake && attacker.level() instanceof ServerLevel sl && climate(sl, attacker.blockPosition()) != Climate.COLD)) {
             event.setCanceled(true);
             return;
         }

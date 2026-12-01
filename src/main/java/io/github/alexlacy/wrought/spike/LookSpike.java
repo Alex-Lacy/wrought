@@ -9,14 +9,12 @@ import java.util.Map;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomModelData;
 
 /**
- * Spike 1: a part's look generated from what it is. The server derives the look from the part's
- * {@link Metal} component and writes it into vanilla's custom_model_data component (colours and two numbers),
- * which vanilla item models can read without any client code: the finish picks the shading layer, the grain
- * level picks one of three grain overlays, and three tints colour the layers (alloy, additive, temper film).
- * See assets/wrought/items/metal_sample.json.
+ * Spike 1: a part's look generated from what it is. The part carries a {@link Metal} component (synced to
+ * clients); the client's wrought:metal model property picks the finish's shading layer, one of three grain
+ * overlays and the temper film, and the wrought:metal tint source colours them (alloy, additive, temper).
+ * See client/MetalModels and assets/wrought/items/metal_sample.json.
  */
 public final class LookSpike {
     private LookSpike() {}
@@ -47,21 +45,32 @@ public final class LookSpike {
         ALLOYS.put("hihiirokane", Map.of("hihiirokane", 1.0));
     }
 
-    /** The custom_model_data that shows this metal: floats [grain level, finish], flags [tempered], colours [alloy, additive, temper]. */
-    public static CustomModelData modelData(Metal m) {
+    /** What the client draws for a metal: grain level 0..1, whether a temper film shows, and the three colours. */
+    public record Look(float grain, boolean tempered, int alloyRgb, int additiveRgb, int temperRgb) {}
+
+    /** Looks are worked out once per distinct metal and kept (the tint is asked every frame). */
+    private static final java.util.Map<Metal, Look> LOOKS = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<Metal, Look> e) {
+            return size() > 512;
+        }
+    });
+
+    public static Look look(Metal m) {
+        Look cached = LOOKS.get(m);
+        if (cached != null) return cached;
         int temper = MetalLook.temperColour(m.temperC());
         boolean tempered = temper >= 0 && m.finish() != MetalLook.Finish.QUENCHED;
-        return new CustomModelData(
-                List.of((float) MetalLook.patternLevel(m.additiveFraction()), (float) m.finish().ordinal()),
-                List.of(tempered), List.of(),
-                List.of(MetalLook.alloyColour(m.composition()), m.additiveRgb(), tempered ? temper : 0xFFFFFF));
+        Look look = new Look((float) MetalLook.patternLevel(m.additiveFraction()), tempered,
+                MetalLook.alloyColour(m.composition()), m.additiveRgb(), tempered ? temper : 0xFFFFFF);
+        LOOKS.put(m, look);
+        return look;
     }
 
     /** A sample item showing this metal. */
     public static ItemStack sample(String alloyName, Metal m) {
         ItemStack s = new ItemStack(Spikes.METAL_SAMPLE.get());
         s.set(Spikes.METAL.get(), m);
-        s.set(DataComponents.CUSTOM_MODEL_DATA, modelData(m));
         s.set(DataComponents.CUSTOM_NAME, Component.literal(alloyName.replace('_', ' ') + ", " + m.finish().name().toLowerCase(java.util.Locale.ROOT)
                 + (m.additiveFraction() > 0 ? String.format(", %.1f%% additive", m.additiveFraction() * 100) : "")
                 + (m.temperC() >= 200 ? ", tempered at " + m.temperC() + " C" : "")));

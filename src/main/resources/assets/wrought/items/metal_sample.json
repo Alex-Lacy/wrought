@@ -1,56 +1,61 @@
 {
   "model": {
     "type": "minecraft:range_dispatch",
-    "property": "minecraft:custom_model_data",
-    "index": 1,
+    "property": "wrought:metal",
+    "field": "finish",
     "entries": [
       {
         "threshold": 0.5,
         "model": {
           "type": "minecraft:range_dispatch",
-          "property": "minecraft:custom_model_data",
-          "index": 0,
+          "property": "wrought:metal",
+          "field": "grain",
           "entries": [
             {
               "threshold": 0.01,
               "model": {
-                "type": "minecraft:condition",
-                "property": "minecraft:custom_model_data",
-                "index": 0,
-                "on_true": {
-                  "type": "minecraft:model",
-                  "model": "wrought:item/sample_forged_g1_t",
-                  "tints": [
-                    {
-                      "type": "minecraft:custom_model_data",
-                      "index": 0,
-                      "default": 11120049
-                    },
-                    {
-                      "type": "minecraft:custom_model_data",
-                      "index": 1,
-                      "default": 15921906
-                    },
-                    {
-                      "type": "minecraft:custom_model_data",
-                      "index": 2,
-                      "default": 16777215
+                "type": "minecraft:range_dispatch",
+                "property": "wrought:metal",
+                "field": "tempered",
+                "entries": [
+                  {
+                    "threshold": 0.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "wrought:item/sample_forged_g1_t",
+                      "tints": [
+                        {
+                          "type": "wrought:metal",
+                          "channel": "alloy",
+                          "default": -5658703
+                        },
+                        {
+                          "type": "wrought:metal",
+                          "channel": "additive",
+                          "default": -855310
+                        },
+                        {
+                          "type": "wrought:metal",
+                          "channel": "temper",
+                          "default": -1
+                        }
+                      ]
                     }
-                  ]
-                },
-                "on_false": {
+                  }
+                ],
+                "fallback": {
                   "type": "minecraft:model",
                   "model": "wrought:item/sample_forged_g1_n",
                   "tints": [
                     {
-                      "type": "minecraft:custom_model_data",
-                      "index": 0,
-                      "default": 11120049
+                      "type": "wrought:metal",
+                      "channel": "alloy",
+                      "default": -5658703
                     },
                     {
-                      "type": "minecraft:custom_model_data",
-                      "index": 1,
-                      "default": 15921906
+                      "type": "wrought:metal",
+                      "channel": "additive",
+                      "default": -855310
                     }
                   ]
                 }
@@ -59,43 +64,48 @@
             {
               "threshold": 0.4,
               "model": {
-                "type": "minecraft:condition",
-                "property": "minecraft:custom_model_data",
-                "index": 0,
-                "on_true": {
-                  "type": "minecraft:model",
-                  "model": "wrought:item/sample_forged_g2_t",
-                  "tints": [
-                    {
-                      "type": "minecraft:custom_model_data",
-                      "index": 0,
-                      "default": 11120049
-                    },
-                    {
-                      "type": "minecraft:custom_model_data",
-                      "index": 1,
-                      "default": 15921906
-                    },
-                    {
-                      "type": "minecraft:custom_model_data",
-                      "index": 2,
-                      "default": 16777215
+                "type": "minecraft:range_dispatch",
+                "property": "wrought:metal",
+                "field": "tempered",
+                "entries": [
+                  {
+                    "threshold": 0.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "wrought:item/sample_forged_g2_t",
+                      "tints": [
+                        {
+                          "type": "wrought:metal",
+                          "channel": "alloy",
+                          "default": -5658703
+                        },
+                        {
+                          "type": "wrought:metal",
+                          "channel": "additive",
+                          "default": -855310
+                        },
+                        {
+                          "type": "wrought:metal",
+                          "channel": "temper",
+                          "default": -1
+                        }
+                      ]
                     }
-                  ]
-                },
-                "on_false": {
+                  }
+                ],
+                "fallback": {
                   "type": "minecraft:model",
                   "model": "wrought:item/sample_forged_g2_n",
                   "tints": [
                     {
-                      "type": "minecraft:custom_model_data",
-                      "index": 0,
-                      "default": 11120049
+                      "type": "wrought:metal",
+                      "channel": "alloy",
+                      "default": -5658703
                     },
                     {
-                      "type": "minecraft:custom_model_data",
-                      "index": 1,
-                      "default": 15921906
+                      "type": "wrought:metal",
+                      "channel": "additive",
+                      "default": -855310
                     }
                   ]
                 }
@@ -104,43 +114,48 @@
             {
               "threshold": 0.75,
               "model": {
-                "type": "minecraft:condition",
-                "property": "minecraft:custom_model_data",
-                "index": 0,
-                "on_true": {
-                  "type": "minecraft:model",
-                  "model": "wrought:item/sample_forged_g3_t",
-                  "tints": [
-                    {
-                      "type": "minecraft:custom_model_data",
-                      "index": 0,
-                      "default": 11120049
-                    },
-                    {
-                      "type": "minecraft:custom_model_data",
-                      "index": 1,
-                      "default": 15921906
-                    },
-                    {
-                      "type": "minecraft:custom_model_data",
-                      "index": 2,
-                      "default": 16777215
+                "type": "minecraft:range_dispatch",
+                "property": "wrought:metal",
+                "field": "tempered",
+                "entries": [
+                  {
+                    "threshold": 0.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "wrought:item/sample_forged_g3_t",
+                      "tints": [
+                        {
+                          "type": "wrought:metal",
+                          "channel": "alloy",
+                          "default": -5658703
+                        },
+                        {
+                          "type": "wrought:metal",
+                          "channel": "additive",
+                          "default": -855310
+                        },
+                        {
+                          "type": "wrought:metal",
+                          "channel": "temper",
+                          "default": -1
+                        }
+                      ]
                     }
-                  ]
-                },
-                "on_false": {
+                  }
+                ],
+                "fallback": {
                   "type": "minecraft:model",
                   "model": "wrought:item/sample_forged_g3_n",
                   "tints": [
                     {
-                      "type": "minecraft:custom_model_data",
-                      "index": 0,
-                      "default": 11120049
+                      "type": "wrought:metal",
+                      "channel": "alloy",
+                      "default": -5658703
                     },
                     {
-                      "type": "minecraft:custom_model_data",
-                      "index": 1,
-                      "default": 15921906
+                      "type": "wrought:metal",
+                      "channel": "additive",
+                      "default": -855310
                     }
                   ]
                 }
@@ -148,33 +163,38 @@
             }
           ],
           "fallback": {
-            "type": "minecraft:condition",
-            "property": "minecraft:custom_model_data",
-            "index": 0,
-            "on_true": {
-              "type": "minecraft:model",
-              "model": "wrought:item/sample_forged_g0_t",
-              "tints": [
-                {
-                  "type": "minecraft:custom_model_data",
-                  "index": 0,
-                  "default": 11120049
-                },
-                {
-                  "type": "minecraft:custom_model_data",
-                  "index": 2,
-                  "default": 16777215
+            "type": "minecraft:range_dispatch",
+            "property": "wrought:metal",
+            "field": "tempered",
+            "entries": [
+              {
+                "threshold": 0.5,
+                "model": {
+                  "type": "minecraft:model",
+                  "model": "wrought:item/sample_forged_g0_t",
+                  "tints": [
+                    {
+                      "type": "wrought:metal",
+                      "channel": "alloy",
+                      "default": -5658703
+                    },
+                    {
+                      "type": "wrought:metal",
+                      "channel": "temper",
+                      "default": -1
+                    }
+                  ]
                 }
-              ]
-            },
-            "on_false": {
+              }
+            ],
+            "fallback": {
               "type": "minecraft:model",
               "model": "wrought:item/sample_forged_g0_n",
               "tints": [
                 {
-                  "type": "minecraft:custom_model_data",
-                  "index": 0,
-                  "default": 11120049
+                  "type": "wrought:metal",
+                  "channel": "alloy",
+                  "default": -5658703
                 }
               ]
             }
@@ -185,49 +205,54 @@
         "threshold": 1.5,
         "model": {
           "type": "minecraft:range_dispatch",
-          "property": "minecraft:custom_model_data",
-          "index": 0,
+          "property": "wrought:metal",
+          "field": "grain",
           "entries": [
             {
               "threshold": 0.01,
               "model": {
-                "type": "minecraft:condition",
-                "property": "minecraft:custom_model_data",
-                "index": 0,
-                "on_true": {
-                  "type": "minecraft:model",
-                  "model": "wrought:item/sample_quenched_g1_t",
-                  "tints": [
-                    {
-                      "type": "minecraft:custom_model_data",
-                      "index": 0,
-                      "default": 11120049
-                    },
-                    {
-                      "type": "minecraft:custom_model_data",
-                      "index": 1,
-                      "default": 15921906
-                    },
-                    {
-                      "type": "minecraft:custom_model_data",
-                      "index": 2,
-                      "default": 16777215
+                "type": "minecraft:range_dispatch",
+                "property": "wrought:metal",
+                "field": "tempered",
+                "entries": [
+                  {
+                    "threshold": 0.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "wrought:item/sample_quenched_g1_t",
+                      "tints": [
+                        {
+                          "type": "wrought:metal",
+                          "channel": "alloy",
+                          "default": -5658703
+                        },
+                        {
+                          "type": "wrought:metal",
+                          "channel": "additive",
+                          "default": -855310
+                        },
+                        {
+                          "type": "wrought:metal",
+                          "channel": "temper",
+                          "default": -1
+                        }
+                      ]
                     }
-                  ]
-                },
-                "on_false": {
+                  }
+                ],
+                "fallback": {
                   "type": "minecraft:model",
                   "model": "wrought:item/sample_quenched_g1_n",
                   "tints": [
                     {
-                      "type": "minecraft:custom_model_data",
-                      "index": 0,
-                      "default": 11120049
+                      "type": "wrought:metal",
+                      "channel": "alloy",
+                      "default": -5658703
                     },
                     {
-                      "type": "minecraft:custom_model_data",
-                      "index": 1,
-                      "default": 15921906
+                      "type": "wrought:metal",
+                      "channel": "additive",
+                      "default": -855310
                     }
                   ]
                 }
@@ -236,43 +261,48 @@
             {
               "threshold": 0.4,
               "model": {
-                "type": "minecraft:condition",
-                "property": "minecraft:custom_model_data",
-                "index": 0,
-                "on_true": {
-                  "type": "minecraft:model",
-                  "model": "wrought:item/sample_quenched_g2_t",
-                  "tints": [
-                    {
-                      "type": "minecraft:custom_model_data",
-                      "index": 0,
-                      "default": 11120049
-                    },
-                    {
-                      "type": "minecraft:custom_model_data",
-                      "index": 1,
-                      "default": 15921906
-                    },
-                    {
-                      "type": "minecraft:custom_model_data",
-                      "index": 2,
-                      "default": 16777215
+                "type": "minecraft:range_dispatch",
+                "property": "wrought:metal",
+                "field": "tempered",
+                "entries": [
+                  {
+                    "threshold": 0.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "wrought:item/sample_quenched_g2_t",
+                      "tints": [
+                        {
+                          "type": "wrought:metal",
+                          "channel": "alloy",
+                          "default": -5658703
+                        },
+                        {
+                          "type": "wrought:metal",
+                          "channel": "additive",
+                          "default": -855310
+                        },
+                        {
+                          "type": "wrought:metal",
+                          "channel": "temper",
+                          "default": -1
+                        }
+                      ]
                     }
-                  ]
-                },
-                "on_false": {
+                  }
+                ],
+                "fallback": {
                   "type": "minecraft:model",
                   "model": "wrought:item/sample_quenched_g2_n",
                   "tints": [
                     {
-                      "type": "minecraft:custom_model_data",
-                      "index": 0,
-                      "default": 11120049
+                      "type": "wrought:metal",
+                      "channel": "alloy",
+                      "default": -5658703
                     },
                     {
-                      "type": "minecraft:custom_model_data",
-                      "index": 1,
-                      "default": 15921906
+                      "type": "wrought:metal",
+                      "channel": "additive",
+                      "default": -855310
                     }
                   ]
                 }
@@ -281,43 +311,48 @@
             {
               "threshold": 0.75,
               "model": {
-                "type": "minecraft:condition",
-                "property": "minecraft:custom_model_data",
-                "index": 0,
-                "on_true": {
-                  "type": "minecraft:model",
-                  "model": "wrought:item/sample_quenched_g3_t",
-                  "tints": [
-                    {
-                      "type": "minecraft:custom_model_data",
-                      "index": 0,
-                      "default": 11120049
-                    },
-                    {
-                      "type": "minecraft:custom_model_data",
-                      "index": 1,
-                      "default": 15921906
-                    },
-                    {
-                      "type": "minecraft:custom_model_data",
-                      "index": 2,
-                      "default": 16777215
+                "type": "minecraft:range_dispatch",
+                "property": "wrought:metal",
+                "field": "tempered",
+                "entries": [
+                  {
+                    "threshold": 0.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "wrought:item/sample_quenched_g3_t",
+                      "tints": [
+                        {
+                          "type": "wrought:metal",
+                          "channel": "alloy",
+                          "default": -5658703
+                        },
+                        {
+                          "type": "wrought:metal",
+                          "channel": "additive",
+                          "default": -855310
+                        },
+                        {
+                          "type": "wrought:metal",
+                          "channel": "temper",
+                          "default": -1
+                        }
+                      ]
                     }
-                  ]
-                },
-                "on_false": {
+                  }
+                ],
+                "fallback": {
                   "type": "minecraft:model",
                   "model": "wrought:item/sample_quenched_g3_n",
                   "tints": [
                     {
-                      "type": "minecraft:custom_model_data",
-                      "index": 0,
-                      "default": 11120049
+                      "type": "wrought:metal",
+                      "channel": "alloy",
+                      "default": -5658703
                     },
                     {
-                      "type": "minecraft:custom_model_data",
-                      "index": 1,
-                      "default": 15921906
+                      "type": "wrought:metal",
+                      "channel": "additive",
+                      "default": -855310
                     }
                   ]
                 }
@@ -325,33 +360,38 @@
             }
           ],
           "fallback": {
-            "type": "minecraft:condition",
-            "property": "minecraft:custom_model_data",
-            "index": 0,
-            "on_true": {
-              "type": "minecraft:model",
-              "model": "wrought:item/sample_quenched_g0_t",
-              "tints": [
-                {
-                  "type": "minecraft:custom_model_data",
-                  "index": 0,
-                  "default": 11120049
-                },
-                {
-                  "type": "minecraft:custom_model_data",
-                  "index": 2,
-                  "default": 16777215
+            "type": "minecraft:range_dispatch",
+            "property": "wrought:metal",
+            "field": "tempered",
+            "entries": [
+              {
+                "threshold": 0.5,
+                "model": {
+                  "type": "minecraft:model",
+                  "model": "wrought:item/sample_quenched_g0_t",
+                  "tints": [
+                    {
+                      "type": "wrought:metal",
+                      "channel": "alloy",
+                      "default": -5658703
+                    },
+                    {
+                      "type": "wrought:metal",
+                      "channel": "temper",
+                      "default": -1
+                    }
+                  ]
                 }
-              ]
-            },
-            "on_false": {
+              }
+            ],
+            "fallback": {
               "type": "minecraft:model",
               "model": "wrought:item/sample_quenched_g0_n",
               "tints": [
                 {
-                  "type": "minecraft:custom_model_data",
-                  "index": 0,
-                  "default": 11120049
+                  "type": "wrought:metal",
+                  "channel": "alloy",
+                  "default": -5658703
                 }
               ]
             }
@@ -361,49 +401,54 @@
     ],
     "fallback": {
       "type": "minecraft:range_dispatch",
-      "property": "minecraft:custom_model_data",
-      "index": 0,
+      "property": "wrought:metal",
+      "field": "grain",
       "entries": [
         {
           "threshold": 0.01,
           "model": {
-            "type": "minecraft:condition",
-            "property": "minecraft:custom_model_data",
-            "index": 0,
-            "on_true": {
-              "type": "minecraft:model",
-              "model": "wrought:item/sample_cast_g1_t",
-              "tints": [
-                {
-                  "type": "minecraft:custom_model_data",
-                  "index": 0,
-                  "default": 11120049
-                },
-                {
-                  "type": "minecraft:custom_model_data",
-                  "index": 1,
-                  "default": 15921906
-                },
-                {
-                  "type": "minecraft:custom_model_data",
-                  "index": 2,
-                  "default": 16777215
+            "type": "minecraft:range_dispatch",
+            "property": "wrought:metal",
+            "field": "tempered",
+            "entries": [
+              {
+                "threshold": 0.5,
+                "model": {
+                  "type": "minecraft:model",
+                  "model": "wrought:item/sample_cast_g1_t",
+                  "tints": [
+                    {
+                      "type": "wrought:metal",
+                      "channel": "alloy",
+                      "default": -5658703
+                    },
+                    {
+                      "type": "wrought:metal",
+                      "channel": "additive",
+                      "default": -855310
+                    },
+                    {
+                      "type": "wrought:metal",
+                      "channel": "temper",
+                      "default": -1
+                    }
+                  ]
                 }
-              ]
-            },
-            "on_false": {
+              }
+            ],
+            "fallback": {
               "type": "minecraft:model",
               "model": "wrought:item/sample_cast_g1_n",
               "tints": [
                 {
-                  "type": "minecraft:custom_model_data",
-                  "index": 0,
-                  "default": 11120049
+                  "type": "wrought:metal",
+                  "channel": "alloy",
+                  "default": -5658703
                 },
                 {
-                  "type": "minecraft:custom_model_data",
-                  "index": 1,
-                  "default": 15921906
+                  "type": "wrought:metal",
+                  "channel": "additive",
+                  "default": -855310
                 }
               ]
             }
@@ -412,43 +457,48 @@
         {
           "threshold": 0.4,
           "model": {
-            "type": "minecraft:condition",
-            "property": "minecraft:custom_model_data",
-            "index": 0,
-            "on_true": {
-              "type": "minecraft:model",
-              "model": "wrought:item/sample_cast_g2_t",
-              "tints": [
-                {
-                  "type": "minecraft:custom_model_data",
-                  "index": 0,
-                  "default": 11120049
-                },
-                {
-                  "type": "minecraft:custom_model_data",
-                  "index": 1,
-                  "default": 15921906
-                },
-                {
-                  "type": "minecraft:custom_model_data",
-                  "index": 2,
-                  "default": 16777215
+            "type": "minecraft:range_dispatch",
+            "property": "wrought:metal",
+            "field": "tempered",
+            "entries": [
+              {
+                "threshold": 0.5,
+                "model": {
+                  "type": "minecraft:model",
+                  "model": "wrought:item/sample_cast_g2_t",
+                  "tints": [
+                    {
+                      "type": "wrought:metal",
+                      "channel": "alloy",
+                      "default": -5658703
+                    },
+                    {
+                      "type": "wrought:metal",
+                      "channel": "additive",
+                      "default": -855310
+                    },
+                    {
+                      "type": "wrought:metal",
+                      "channel": "temper",
+                      "default": -1
+                    }
+                  ]
                 }
-              ]
-            },
-            "on_false": {
+              }
+            ],
+            "fallback": {
               "type": "minecraft:model",
               "model": "wrought:item/sample_cast_g2_n",
               "tints": [
                 {
-                  "type": "minecraft:custom_model_data",
-                  "index": 0,
-                  "default": 11120049
+                  "type": "wrought:metal",
+                  "channel": "alloy",
+                  "default": -5658703
                 },
                 {
-                  "type": "minecraft:custom_model_data",
-                  "index": 1,
-                  "default": 15921906
+                  "type": "wrought:metal",
+                  "channel": "additive",
+                  "default": -855310
                 }
               ]
             }
@@ -457,43 +507,48 @@
         {
           "threshold": 0.75,
           "model": {
-            "type": "minecraft:condition",
-            "property": "minecraft:custom_model_data",
-            "index": 0,
-            "on_true": {
-              "type": "minecraft:model",
-              "model": "wrought:item/sample_cast_g3_t",
-              "tints": [
-                {
-                  "type": "minecraft:custom_model_data",
-                  "index": 0,
-                  "default": 11120049
-                },
-                {
-                  "type": "minecraft:custom_model_data",
-                  "index": 1,
-                  "default": 15921906
-                },
-                {
-                  "type": "minecraft:custom_model_data",
-                  "index": 2,
-                  "default": 16777215
+            "type": "minecraft:range_dispatch",
+            "property": "wrought:metal",
+            "field": "tempered",
+            "entries": [
+              {
+                "threshold": 0.5,
+                "model": {
+                  "type": "minecraft:model",
+                  "model": "wrought:item/sample_cast_g3_t",
+                  "tints": [
+                    {
+                      "type": "wrought:metal",
+                      "channel": "alloy",
+                      "default": -5658703
+                    },
+                    {
+                      "type": "wrought:metal",
+                      "channel": "additive",
+                      "default": -855310
+                    },
+                    {
+                      "type": "wrought:metal",
+                      "channel": "temper",
+                      "default": -1
+                    }
+                  ]
                 }
-              ]
-            },
-            "on_false": {
+              }
+            ],
+            "fallback": {
               "type": "minecraft:model",
               "model": "wrought:item/sample_cast_g3_n",
               "tints": [
                 {
-                  "type": "minecraft:custom_model_data",
-                  "index": 0,
-                  "default": 11120049
+                  "type": "wrought:metal",
+                  "channel": "alloy",
+                  "default": -5658703
                 },
                 {
-                  "type": "minecraft:custom_model_data",
-                  "index": 1,
-                  "default": 15921906
+                  "type": "wrought:metal",
+                  "channel": "additive",
+                  "default": -855310
                 }
               ]
             }
@@ -501,33 +556,38 @@
         }
       ],
       "fallback": {
-        "type": "minecraft:condition",
-        "property": "minecraft:custom_model_data",
-        "index": 0,
-        "on_true": {
-          "type": "minecraft:model",
-          "model": "wrought:item/sample_cast_g0_t",
-          "tints": [
-            {
-              "type": "minecraft:custom_model_data",
-              "index": 0,
-              "default": 11120049
-            },
-            {
-              "type": "minecraft:custom_model_data",
-              "index": 2,
-              "default": 16777215
+        "type": "minecraft:range_dispatch",
+        "property": "wrought:metal",
+        "field": "tempered",
+        "entries": [
+          {
+            "threshold": 0.5,
+            "model": {
+              "type": "minecraft:model",
+              "model": "wrought:item/sample_cast_g0_t",
+              "tints": [
+                {
+                  "type": "wrought:metal",
+                  "channel": "alloy",
+                  "default": -5658703
+                },
+                {
+                  "type": "wrought:metal",
+                  "channel": "temper",
+                  "default": -1
+                }
+              ]
             }
-          ]
-        },
-        "on_false": {
+          }
+        ],
+        "fallback": {
           "type": "minecraft:model",
           "model": "wrought:item/sample_cast_g0_n",
           "tints": [
             {
-              "type": "minecraft:custom_model_data",
-              "index": 0,
-              "default": 11120049
+              "type": "wrought:metal",
+              "channel": "alloy",
+              "default": -5658703
             }
           ]
         }
