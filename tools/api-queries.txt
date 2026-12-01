@@ -1,6 +1,9 @@
-datagrep:^data/minecraft/worldgen/[a-z_]+/ore_diamond
-data:data/minecraft/worldgen/feature/ore_diamond_small.json
-net/minecraft/world/level/levelgen/feature/FeatureTypes
-grep:net/minecraft/core/registries/Registries:FEATURE
-code:net/minecraft/world/level/levelgen/feature/NoOpFeature
-grep:net/minecraft/world/level/levelgen/placement/PlacedFeature:(Feature|place)
+net/minecraft/client/color/item/ItemTintSource
+net/minecraft/client/color/item/CustomModelDataSource
+net/neoforged/neoforge/client/event/RegisterColorHandlersEvent$ItemTintSources
+find:RangeSelectItemModelProperty
+find:Register
+net/minecraft/client/renderer/item/properties/numeric/RangeSelectItemModelProperty
+net/minecraft/client/renderer/item/properties/numeric/CustomModelDataProperty
+net/minecraft/client/renderer/item/properties/conditional/ConditionalItemModelProperty
+find:ItemModelProperty
