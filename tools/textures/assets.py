@@ -373,7 +373,7 @@ def setting_bench(lang):
     lang["block.wrought.tallow_cauldron"] = "Cauldron of tallow"
     lang["block.wrought.antarcticite_crystal"] = "Antarcticite crystals"
     write(os.path.join(ASSETS, "models/block/antarcticite_crystal.json"), {"parent": "minecraft:block/cross", "render_type": "minecraft:cutout",
-                                                                         "textures": {"cross": "wrought:item/antarcticite"}})
+                                                                         "textures": {"cross": "wrought:block/antarcticite_crystal"}})
     write(os.path.join(ASSETS, "blockstates/antarcticite_crystal.json"), {"variants": {"": {"model": "wrought:block/antarcticite_crystal"}}})
     write(os.path.join(DATA, "loot_table/blocks/antarcticite_crystal.json"), {"type": "minecraft:block", "pools": [
         {"rolls": 1, "entries": [{"type": "minecraft:item", "name": "wrought:antarcticite"}]}]})

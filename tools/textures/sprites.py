@@ -884,6 +884,7 @@ def write_all():
     png_rgb(os.path.join(item, "spent_cement.png"), LUMP, {"K": 0x5E564A, "1": 0x8C8270, "2": 0xB5AA94, "3": 0xD6D2C8, "4": 0xF2F2F2})
     png_rgb(os.path.join(item, "touchstone.png"), LUMP, {"K": 0x0C0C10, "1": 0x1E1E26, "2": 0x2C2C36, "3": 0x2C2C36, "4": 0xE8C95A})
     png_rgb(os.path.join(item, "tallow.png"), LUMP, {"K": 0x9A8A5E, "1": 0xD2C596, "2": 0xE8DDB4, "3": 0xF4ECCC, "4": 0xFFFBEA})
+    png_rgb(os.path.join(block, "antarcticite_crystal.png"), CLUSTER, {"K": 0x4A8FB0, "1": 0x7FC8E8, "2": 0xA9DEF3, "3": 0xCFF3FF, "4": 0xFFFFFF})
     png_rgb(os.path.join(block, "tallow.png"), SOLID, {"K": 0xD2C596, "1": 0xE0D4A8, "2": 0xE8DDB4, "3": 0xF0E6C2, "4": 0xF4ECCC})
     png_rgb(os.path.join(item, "return_to_nothing.png"), [r.replace("k", "2").replace("a", "3").replace("b", "4").replace("c", "3") for r in tool_rows("sword")],
             {"K": 0xB8C0CC, "1": 0xD8DEE6, "2": 0xE9EDF2, "3": 0xF6F8FA, "4": 0xFFFFFF})
@@ -1014,6 +1015,26 @@ CRYSTAL = grid("""
 13|.....KKK....K...|
 14|................|
 15|................|
+""")
+
+# antarcticite growing from the ice: three spires rooted on the bottom edge (a cross model in the world)
+CLUSTER = grid("""
+0 |................|
+1 |.......KK.......|
+2 |......K43K......|
+3 |......K432K.....|
+4 |.....K4332K.....|
+5 |.....K4322K..K..|
+6 |..K..K3322K.K3K.|
+7 |.K4K.K3321K.K32K|
+8 |.K43KK3221KK432K|
+9 |K432KK3221KK322K|
+10|K432K33211K3321K|
+11|K3321K3211K3221K|
+12|K3221K3211K3211K|
+13|K3211K2211K2211K|
+14|K2211K2111K2111K|
+15|K2111K2111K2111K|
 """)
 
 CLAY = {"K": 0x4A2A1C, "1": 0x8A4A32, "2": 0xB0603F, "3": 0xC97A55}

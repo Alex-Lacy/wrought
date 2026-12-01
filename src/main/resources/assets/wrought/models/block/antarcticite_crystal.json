@@ -2,6 +2,6 @@
   "parent": "minecraft:block/cross",
   "render_type": "minecraft:cutout",
   "textures": {
-    "cross": "wrought:item/antarcticite"
+    "cross": "wrought:block/antarcticite_crystal"
   }
 }
