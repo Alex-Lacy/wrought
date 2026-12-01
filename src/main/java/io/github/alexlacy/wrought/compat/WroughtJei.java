@@ -34,14 +34,10 @@ public final class WroughtJei implements IModPlugin {
 
     /** The metal and handle wood, as the subtype (any difference in either is a different entry). */
     private static final ISubtypeInterpreter<ItemStack> MADE_OF = new ISubtypeInterpreter<>() {
+        @Override
         public Object getSubtypeData(ItemStack stack, UidContext context) {
             var metal = stack.get(Spikes.METAL.get());
             return metal == null ? null : List.of(metal, String.valueOf(stack.get(ForgedTools.HANDLE.get())), String.valueOf(stack.get(net.minecraft.core.component.DataComponents.ITEM_NAME)));
-        }
-
-        public String getLegacyStringSubtypeInfo(ItemStack stack, UidContext context) {
-            Object o = getSubtypeData(stack, context);
-            return o == null ? "" : o.toString();
         }
     };
 }
