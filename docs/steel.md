@@ -54,7 +54,7 @@ diamond level (700 HV) on purpose: that is left for alloyed and crucible steels.
 
 ## Small crucible and spark test
 
-The **small crucible** (three bricks in a V) holds two ingots, with a line inside at one. It works like the block
+The **small crucible** (three bricks in a V) holds three ingots (the smallest tool head), with lines inside at one and two. It works like the block
 crucible but heats faster, breaks at a touch, and keeps its contents on the item: fill it anywhere, carry it to the
 hearth, carry it hot to the mould, set it down facing the mould and sneak-use to pour. What is in it keeps cooling
 while you carry it (about 20 seconds before it sets), and reheating melts it again.
@@ -370,17 +370,19 @@ show as orbs of their colour; none of that is drawn yet. The bench block and its
 
 The **ultra greatsword** and **oodachi** take both hands: with one in the main hand, nothing in the off hand can be
 used. The ultra greatsword's right-click raises it as a guard that blocks like a shield (it wears the sword).
-Sneak and hold right-click to wind up a heavy blow: after a second and a half you flash, and letting go strikes
-what is in reach ahead for double damage with extra knockback, then the heavy blow rests a second and a half. Let go
-early and nothing happens.
+Hold right-click and crouch to wind up a heavy blow, then left-click: it strikes what is in reach ahead for double
+damage with extra knockback, then the heavy blow rests a second and a half. The wind-up takes a second and a half
+(you flash when it is done); click sooner and the blow goes the moment it is ready. Let go of right-click without
+clicking and nothing happens.
 
 The **oodachi**'s and the **naginata**'s right-click is a parry: for 0.3 s a melee blow or a projectile that reaches
 you is turned aside. A parried blow is answered at once with a counter for your full attack damage, and arrows and
 the like coming at you from ahead within 4 blocks are sent back at whoever shot them. A parry that meets
 something has no wait, and for one second your next swing reaches 1.5 blocks further and is a sure critical. A parry
 that meets nothing locks the parry out for five seconds; swings and the draw cut are not held back. Sneak and hold right-click to settle into a draw (you flash after one
-second); letting go dashes you about three blocks and cuts everything along four blocks ahead for one and a half
-times your damage, then the draw cut rests six seconds.
+second), then left-click: you dash about three blocks and cut everything along four blocks ahead for one and a half
+times your damage, then the draw cut rests six seconds. Click before the draw has settled and the cut goes the
+moment it has; let go without clicking and nothing happens.
 
 Each move keeps its own wait. None of them holds back plain swings or the weapon's other moves.
 

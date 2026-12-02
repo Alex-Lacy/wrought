@@ -41,7 +41,7 @@ public class CrucibleBlockEntity extends MeltBlockEntity {
         super(Forge.CRUCIBLE_BE.get(), pos, state);
     }
 
-    /** The small crucible: two ingots, and it keeps its contents when it is picked up. */
+    /** The small crucible: three ingots, and it keeps its contents when it is picked up. */
     public boolean small() {
         return getBlockState().getBlock() instanceof SmallCrucibleBlock;
     }

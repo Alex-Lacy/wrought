@@ -527,22 +527,23 @@ public final class ForgeGameTests {
         return total;
     }
 
-    /** The small crucible: two ingots, and what is in it goes with it when it is picked up, cooling on the way. */
+    /** The small crucible: three ingots, and what is in it goes with it when it is picked up, cooling on the way. */
     static void smallCrucible(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
         level.setBlock(at, Forge.SMALL_CRUCIBLE.get().defaultBlockState(), 3);
         var be = (CrucibleBlockEntity) level.getBlockEntity(at);
-        check(helper, be.small() && be.capacity() == 18, "it holds two ingots");
+        check(helper, be.small() && be.capacity() == 27, "it holds three ingots");
         check(helper, be.collectComponents().get(Forge.CONTENTS.get()) == null, "empty, it is a plain item");
         check(helper, be.accept(MetalSources.of(new ItemStack(Items.COPPER_INGOT)).orElseThrow()) && be.accept(MetalSources.of(new ItemStack(Items.GOLD_INGOT)).orElseThrow())
-                && !be.accept(MetalSources.of(new ItemStack(Items.COPPER_NUGGET)).orElseThrow()), "two ingots fill it");
+                && be.accept(MetalSources.of(new ItemStack(Items.GOLD_INGOT)).orElseThrow())
+                && !be.accept(MetalSources.of(new ItemStack(Items.COPPER_NUGGET)).orElseThrow()), "three ingots fill it");
         hold(helper, be, 1150, 5);
-        check(helper, be.poolNuggets() == 18 && be.poolState() == MeltBlockEntity.PoolState.MOLTEN, "they melt together: " + be.status().getString());
+        check(helper, be.poolNuggets() == 27 && be.poolState() == MeltBlockEntity.PoolState.MOLTEN, "they melt together: " + be.status().getString());
         ItemStack carried = new ItemStack(Forge.SMALL_CRUCIBLE_ITEM.get());
         carried.applyComponents(be.collectComponents());
         MeltBlockEntity.Contents c = carried.get(Forge.CONTENTS.get());
-        check(helper, c != null && c.nuggets() == 18 && c.celsius() > 1100, "picked up, the item holds the melt");
+        check(helper, c != null && c.nuggets() == 27 && c.celsius() > 1100, "picked up, the item holds the melt");
         level.removeBlock(at, false);
         check(helper, level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(1)).stream()
                 .noneMatch(e -> e.getItem().is(Forge.METAL_CAKE.get())), "and breaking it spills nothing, so the metal isn't doubled");
@@ -551,14 +552,14 @@ public final class ForgeGameTests {
         level.setBlock(to, Forge.SMALL_CRUCIBLE.get().defaultBlockState(), 3);
         var placed = (CrucibleBlockEntity) level.getBlockEntity(to);
         placed.applyComponentsFromItemStack(carried);
-        check(helper, placed.poolNuggets() == 18 && placed.temperature() > 1100 && placed.poolMetal().share("au") > 0.45, "set down again at once, it is still molten: " + placed.temperature());
+        check(helper, placed.poolNuggets() == 27 && placed.temperature() > 1100 && placed.poolMetal().share("au") > 0.45, "set down again at once, it is still molten: " + placed.temperature());
         check(helper, SparkTest.read(Metal.pure("cu")).startsWith("No sparks") && SparkTest.read(Metal.cast(java.util.Map.of("fe", 0.992, "c", 0.008), 0)).contains("high-carbon")
                 && SparkTest.read(Metal.cast(java.util.Map.of("fe", 0.96, "c", 0.04), 0)).contains("cast iron"), "the spark test tells copper, steel and cast iron apart");
         // a minute in the hand and it has set
         ItemStack later = carried.copy();
         later.set(Forge.CONTENTS.get(), new MeltBlockEntity.Contents(c.pieces(), c.pool(), c.dross(), c.carbon(), c.carbonSulfur(), c.inclusions(), c.celsius(), c.since() - 20 * 60));
         placed.applyComponentsFromItemStack(later);
-        check(helper, placed.poolNuggets() == 18 && placed.poolState() == MeltBlockEntity.PoolState.FROZEN, "carried for a minute, it has set: " + placed.temperature());
+        check(helper, placed.poolNuggets() == 27 && placed.poolState() == MeltBlockEntity.PoolState.FROZEN, "carried for a minute, it has set: " + placed.temperature());
         helper.succeed();
     }
 
@@ -1009,6 +1010,38 @@ public final class ForgeGameTests {
         dummy.setPos(stood.x, stood.y + 30, stood.z);
         Abilities.release(ultra, knight, 6 + Abilities.CHARGE);
         check(helper, fresh.getHealth() < fresh.getMaxHealth(), "held long enough from the crouch, the heavy blow lands");
+        // the attack button is what looses it: block and crouch held, then strike
+        Abilities.rest(knight, Abilities.HEAVY_BLOW, 0);
+        knight.stopUsingItem();
+        fresh.discard();
+        fresh = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 1, 0));
+        fresh.setPos(stood.x, stood.y, stood.z);
+        check(helper, !Abilities.strike(knight), "with nothing held up, the attack button is a plain swing");
+        knight.setShiftKeyDown(false);
+        Abilities.startUse(knight, Abilities.HEAVY_BLOW);
+        knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        check(helper, !Abilities.strike(knight), "standing in the guard, it does nothing");
+        knight.setShiftKeyDown(true);
+        check(helper, Abilities.strike(knight) && fresh.getHealth() == fresh.getMaxHealth() && knight.isUsingItem(), "struck before the wind-up is done, the blow waits");
+        Abilities.useTick(knight, ToolType.ULTRA_GREATSWORD, Abilities.CHARGE - 1);
+        check(helper, fresh.getHealth() == fresh.getMaxHealth(), "and still waits a tick short");
+        Abilities.useTick(knight, ToolType.ULTRA_GREATSWORD, Abilities.CHARGE);
+        check(helper, fresh.getHealth() < fresh.getMaxHealth() && !knight.isUsingItem() && Abilities.resting(knight, Abilities.HEAVY_BLOW),
+                "and goes the moment it is ready, ending the guard");
+        Abilities.rest(knight, Abilities.HEAVY_BLOW, 0);
+        fresh.discard();
+        fresh = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 1, 0));
+        fresh.setPos(stood.x, stood.y, stood.z);
+        Abilities.startUse(knight, Abilities.HEAVY_BLOW);
+        knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        Abilities.strike(knight);
+        Abilities.letGo(knight);
+        knight.stopUsingItem();
+        knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        Abilities.useTick(knight, ToolType.ULTRA_GREATSWORD, Abilities.CHARGE);
+        check(helper, fresh.getHealth() == fresh.getMaxHealth(), "letting go of the block calls a waiting blow off");
+        Abilities.rest(knight, Abilities.HEAVY_BLOW, 0);
+        knight.stopUsingItem();
         fresh.discard();
         dummy.setPos(stood.x, stood.y, stood.z);
         Abilities.rest(knight, Abilities.HEAVY_BLOW, 0);
@@ -1080,6 +1113,18 @@ public final class ForgeGameTests {
         check(helper, dummy.getHealth() < dummy.getMaxHealth() && Abilities.resting(knight, Abilities.DRAW_CUT) && !knight.getCooldowns().isOnCooldown(oodachi) && knight.getDeltaMovement().horizontalDistance() > 1,
                 "the draw cut dashes and cuts what is in the line: " + (dummy.getMaxHealth() - dummy.getHealth()));
         knight.stopUsingItem();
+        knight.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        Abilities.rest(knight, Abilities.DRAW_CUT, 0);
+        var inLine = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 1, 0)); // the first is still reeling
+        inLine.setPos(dummy.getX(), dummy.getY(), dummy.getZ());
+        Abilities.startUse(knight, Abilities.DRAW_CUT);
+        knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        check(helper, Abilities.strike(knight) && inLine.getHealth() == inLine.getMaxHealth(), "struck before the draw settles, the cut waits");
+        Abilities.useTick(knight, ToolType.OODACHI, Abilities.DRAW);
+        check(helper, inLine.getHealth() < inLine.getMaxHealth() && !knight.isUsingItem() && Abilities.resting(knight, Abilities.DRAW_CUT),
+                "and goes when it has: " + inLine.getHealth() + " " + knight.isUsingItem() + " " + Abilities.resting(knight, Abilities.DRAW_CUT));
+        inLine.discard();
+        Abilities.rest(knight, Abilities.DRAW_CUT, 0);
         knight.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
 
         // the greatshield planted: rooted, and it stops a blow from behind

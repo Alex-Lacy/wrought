@@ -56,6 +56,15 @@
     },
     {
       "when": {
+        "content": "molten",
+        "fill": "3"
+      },
+      "apply": {
+        "model": "wrought:block/small_crucible_molten_3"
+      }
+    },
+    {
+      "when": {
         "content": "solid",
         "fill": "0|1"
       },
@@ -70,6 +79,15 @@
       },
       "apply": {
         "model": "wrought:block/small_crucible_solid_2"
+      }
+    },
+    {
+      "when": {
+        "content": "solid",
+        "fill": "3"
+      },
+      "apply": {
+        "model": "wrought:block/small_crucible_solid_3"
       }
     }
   ]
