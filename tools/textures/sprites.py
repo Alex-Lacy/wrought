@@ -509,16 +509,16 @@ INGOT = grid("""
 1 |................|
 2 |................|
 3 |................|
-4 |................|
-5 |......KKKKKK....|
-6 |....KK444433K...|
-7 |...K44433332K...|
-8 |..K4333322211K..|
-9 |..K3322221111K..|
-10|...KK22211KKK...|
-11|.....KKKKK......|
-12|................|
-13|................|
+4 |.........KKKK...|
+5 |......KKK4444K..|
+6 |...KKK4444333K..|
+7 |.KK44443333222K.|
+8 |K4443333222KK1K.|
+9 |K33332222KK111K.|
+10|K222222KK1111K..|
+11|.KK22KK1111KK...|
+12|...KK1111KK.....|
+13|.....KKKK.......|
 14|................|
 15|................|
 """)
@@ -528,15 +528,15 @@ CAKE = grid("""
 1 |................|
 2 |................|
 3 |................|
-4 |.....KKKKKK.....|
-5 |...KK443332KK...|
-6 |..K4433332221K..|
-7 |..K4333222211K..|
-8 |.K33322221111K..|
-9 |.K32222211111K..|
-10|..K221111111K...|
-11|...KK11111KK....|
-12|.....KKKKK......|
+4 |....KKKKKKKK....|
+5 |..KK44444333KK..|
+6 |.K444433333322K.|
+7 |.K433333333222K.|
+8 |.K233333322221K.|
+9 |.K122222222111K.|
+10|.K111222211111K.|
+11|..KK11111111KK..|
+12|....KKKKKKKK....|
 13|................|
 14|................|
 15|................|
@@ -546,16 +546,16 @@ SLAG = grid("""
 0 |................|
 1 |................|
 2 |................|
-3 |................|
-4 |......KKK.......|
-5 |....KK322K.KK...|
-6 |...K32221KK21K..|
-7 |...K221111211K..|
-8 |..K3211K11111K..|
-9 |..K2111K1K111K..|
-10|...K111111K1K...|
-11|....KK1111KK....|
-12|......KKKK......|
+3 |........KK......|
+4 |...KK..K21K.....|
+5 |..K21KK2111K.K..|
+6 |.K2111K1K111K1K.|
+7 |.K11K1111K1111K.|
+8 |..K111K.K1111K..|
+9 |.K2111KK11K11K..|
+10|.K111111111K1K..|
+11|..KK1K1111KKK...|
+12|....K.KKKK......|
 13|................|
 14|................|
 15|................|
@@ -611,20 +611,29 @@ MOLTEN = noise(7, "2344")   # bright, tinted by the metal colour and its glow
 SOLID = noise(11, "1223")   # a set cake: duller
 
 # A mould's cavity: the part's silhouette sunk into the sandstone (its outline the cavity wall, in shadow).
-CAVITY = {"K": 0x8A7448, "1": 0xA48D5C, "2": 0xA48D5C, "3": 0xA48D5C, "4": 0xA48D5C}
+# A mould's cavity is a recess pressed into the sand: its wall is in shadow along the top and left, catches the light
+# along the bottom and right, and the floor between is darker than the sand around it.
+CAVITY = {"shadow": 0x5A4A2C, "floor": 0x8C784C, "lit": 0xBCA874}
 
 
 def cavity_png(path, rows):
+    inside = {(x, y) for y, r in enumerate(rows) for x, c in enumerate(r) if c in METAL}
     raw = b""
-    for r in rows:
+    for y, r in enumerate(rows):
         raw += b"\x00"
-        for c in r:
-            if c in CAVITY:
-                v = CAVITY[c]
-                raw += struct.pack(">BBBB", v >> 16 & 255, v >> 8 & 255, v & 255, 255)
-            else:
+        for x in range(len(r)):
+            if (x, y) not in inside:
                 raw += b"\x00\x00\x00\x00"
-    write_png(path, 16, 16, raw)
+                continue
+            v = CAVITY["shadow" if (x, y - 1) not in inside or (x - 1, y) not in inside
+                       else "lit" if (x, y + 1) not in inside or (x + 1, y) not in inside else "floor"]
+            raw += struct.pack(">BBBB", v >> 16 & 255, v >> 8 & 255, v & 255, 255)
+    write_png(path, len(rows[0]), len(rows), raw)
+
+
+def fill_rows(rows):
+    """The metal lying in a cavity: the part's own shading, its drawn outline softened to a meniscus against the sand."""
+    return [r.replace("K", "1") for r in rows]
 
 
 # ----- two-block moulds: a 32 by 16 cavity across the left and right halves -----
@@ -1035,7 +1044,7 @@ def write_all():
     png(os.path.join(block, "solid_metal.png"), SOLID, METAL)
     for name, rows in MOULDS.items():
         cavity_png(os.path.join(block, "mould", name + "_cavity.png"), rows)
-        png(os.path.join(block, "mould", name + "_fill.png"), rows, METAL)
+        png(os.path.join(block, "mould", name + "_fill.png"), fill_rows(rows), METAL)
 
 
 PUNCH = grid("""
@@ -1261,16 +1270,16 @@ GLOW_GEM = grid("""
 0 |................|
 1 |................|
 2 |................|
-3 |......KKKK......|
-4 |.....K3443K.....|
-5 |....K344443K....|
-6 |...K23444432K...|
-7 |...K23344332K...|
-8 |...K22333322K...|
-9 |...K12233221K...|
-10|....K122221K....|
-11|.....K1221K.....|
-12|......K11K......|
+3 |....KKKKKKKK....|
+4 |...K44443333K...|
+5 |..K4344333232K..|
+6 |.K433433332322K.|
+7 |.K222222222111K.|
+8 |..K3432232211K..|
+9 |...K34322321K...|
+10|....K343221K....|
+11|.....K3421K.....|
+12|......K31K......|
 13|.......KK.......|
 14|................|
 15|................|

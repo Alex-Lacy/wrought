@@ -89,7 +89,18 @@ def shield(out, before):
                  rows, os.path.join(out, "after-03-greatshield.png"))
 
 
+def materials(out, before):
+    rows = []
+    for name in ("alloy_ingot", "metal_cake", "slag", "white_glow_gem", "red_glow_gem", "smithing_hammer"):
+        ims = []
+        for t in ([before] if before else []) + [NOW]:
+            tree(t); ims += [item_icon(name, k=8, metal=(200, 138, 74)), item_icon(name, k=2, metal=(200, 138, 74))]
+        rows.append((name.replace("_", " "), ims))
+    tree(NOW)
+    return sheet("Materials", ("before, then " if before else "") + "after (large, hotbar size), shown in bronze", rows, os.path.join(out, "after-04-materials.png"))
+
+
 if __name__ == "__main__":
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
     before = os.path.join(sys.argv[2], "src/main/resources/assets") if len(sys.argv) > 2 else None
-    print(icons(out, before)); print(in_hand(out, before)); print(shield(out, before))
+    print(icons(out, before)); print(in_hand(out, before)); print(shield(out, before)); print(materials(out, before))
