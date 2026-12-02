@@ -77,6 +77,7 @@ public class AssemblyRecipe extends SimpleSmithingRecipe {
             Heat h = in.base().get(Forge.HEAT.get());
             List<String> inlays = in.base().get(Forge.INLAYS.get());
             if (inlays != null) tool.set(Forge.INLAYS.get(), inlays); // the inlays are in the head and go with it
+            if (Polish.polished(in.base())) tool.set(Forge.POLISHED.get(), true); // so does its polish
             if (in.base().has(net.minecraft.core.component.DataComponents.ITEM_NAME)) // a hardened head's name is what remembers how it was made
                 tool.set(net.minecraft.core.component.DataComponents.ITEM_NAME, in.base().get(net.minecraft.core.component.DataComponents.ITEM_NAME));
             Forge.finishTool(tool, t.type(), m, wood, null);

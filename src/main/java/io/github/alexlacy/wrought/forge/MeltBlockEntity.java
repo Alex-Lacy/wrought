@@ -41,11 +41,24 @@ public abstract class MeltBlockEntity extends BlockEntity {
     /** Share of the dross-to-metal ratio that ends up in a casting as inclusions (by volume). */
     static final double DROSS_INCLUSION = 0.1;
 
-    /** A solid piece waiting to melt. */
-    public record Piece(Metal metal, int nuggets) {
+    /**
+     * A solid piece waiting to melt: its metal, and the item it went in as with the dross it brought, so that it can be
+     * raked back out as it was (see {@link #rake}). Pieces from before raking, or made inside, have no item.
+     */
+    public record Piece(Metal metal, int nuggets, int dross, ItemStack source) {
         static final Codec<Piece> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Metal.CODEC.fieldOf("metal").forGetter(Piece::metal),
-                Codec.INT.fieldOf("nuggets").forGetter(Piece::nuggets)).apply(i, Piece::new));
+                Codec.INT.fieldOf("nuggets").forGetter(Piece::nuggets),
+                Codec.INT.optionalFieldOf("dross", 0).forGetter(Piece::dross),
+                ItemStack.OPTIONAL_CODEC.optionalFieldOf("source", ItemStack.EMPTY).forGetter(Piece::source)).apply(i, Piece::new));
+
+        public Piece(Metal metal, int nuggets) {
+            this(metal, nuggets, 0, ItemStack.EMPTY);
+        }
+
+        Piece withMetal(Metal m) {
+            return new Piece(m, nuggets, dross, source);
+        }
     }
 
     /** A vessel's whole contents with their heat at a moment, kept on the item of a vessel that is carried full (the small crucible). */
@@ -179,6 +192,11 @@ public abstract class MeltBlockEntity extends BlockEntity {
 
     /** Adds one item's worth if it is metal and fits. */
     public boolean accept(MetalSources.Charge c) {
+        return accept(c, ItemStack.EMPTY);
+    }
+
+    /** Takes a charge in; {@code source} is the one item it came from, kept so an unmelted piece can be raked back out. */
+    public boolean accept(MetalSources.Charge c, ItemStack source) {
         if (c.transmutes()) return transmute();
         // the pot's volume is shared by metal and the dross floating on it
         if (metalNuggets() + dross + c.nuggets() + c.dross() > capacity()) return false;
@@ -187,10 +205,26 @@ public abstract class MeltBlockEntity extends BlockEntity {
             carbon += c.carbon();
             carbonSulfur += c.sulfur();
         }
-        if (c.nuggets() > 0) pieces.add(new Piece(c.metal(), c.nuggets()));
+        if (c.nuggets() > 0) pieces.add(new Piece(c.metal(), c.nuggets(), c.dross(), source.copyWithCount(1)));
         dross += c.dross();
         changed();
         return true;
+    }
+
+    /**
+     * Rakes the last unmelted piece that went in as an item back out, as it went in, with the dross it brought; empty if
+     * there is none.
+     */
+    public ItemStack rake() {
+        for (int i = pieces.size() - 1; i >= 0; i--) {
+            Piece p = pieces.get(i);
+            if (p.source().isEmpty()) continue;
+            pieces.remove(i);
+            dross = Math.max(0, dross - p.dross());
+            changed();
+            return p.source().copy();
+        }
+        return ItemStack.EMPTY;
     }
 
     /**
@@ -202,7 +236,7 @@ public abstract class MeltBlockEntity extends BlockEntity {
         Map<String, Double> turned = Fantasy.transmute(pool);
         pool.clear();
         pool.putAll(turned);
-        pieces.replaceAll(p -> new Piece(p.metal().withComposition(Fantasy.transmute(p.metal().composition())), p.nuggets()));
+        pieces.replaceAll(p -> p.withMetal(p.metal().withComposition(Fantasy.transmute(p.metal().composition()))));
         range = null;
         if (level instanceof net.minecraft.server.level.ServerLevel sl) {
             sl.playSound(null, worldPosition, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.BLOCKS, 0.5f, 1.6f);
@@ -410,7 +444,7 @@ public abstract class MeltBlockEntity extends BlockEntity {
                     double add = Math.min(Math.min(rate * holds, 4.3 * holds - now), 100 * (carbon - taken) / p.nuggets());
                     if (add <= 0) continue;
                     double next = now + add;
-                    pieces.set(i, new Piece(p.metal().withComposition(Thermal.withCarbon(p.metal().composition(), next)), p.nuggets()));
+                    pieces.set(i, p.withMetal(p.metal().withComposition(Thermal.withCarbon(p.metal().composition(), next))));
                     taken += add / 100 * p.nuggets();
                 }
             } else if (temperature > 500 && !carbonIsFuel()) {
