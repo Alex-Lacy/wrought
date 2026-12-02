@@ -729,6 +729,7 @@ public final class ForgeGameTests {
     }
 
     static void signatures(GameTestHelper helper) {
+        java.util.function.Supplier<net.minecraft.server.level.ServerLevel> lv = helper::getLevel;
         var stony = MetalSources.signature(Items.RAW_COPPER, Biomes.STONY_PEAKS);
         check(helper, stony.composition().getOrDefault("as", 0.0) > 0.01, "stony peaks copper carries arsenic");
         var badlands = MetalSources.signature(Items.RAW_GOLD, Biomes.WOODED_BADLANDS);
@@ -736,7 +737,43 @@ public final class ForgeGameTests {
         var hills = MetalSources.signature(Items.RAW_IRON, Biomes.WINDSWEPT_HILLS);
         check(helper, hills.composition().getOrDefault("mn", 0.0) > 0, "windswept hills iron carries manganese");
         var plain = MetalSources.signature(Items.RAW_COPPER, Biomes.PLAINS);
-        check(helper, plain == null, "plains copper has no signature (it melts as pure copper)");
+        check(helper, plain != null && plain.composition().getOrDefault("as", 0.0) > 0 && "temperate".equals(MetalSources.origin(Items.RAW_COPPER, Biomes.PLAINS))
+                && "temperate".equals(MetalSources.origin(Items.RAW_COPPER, Biomes.FOREST)), "plains and forest copper are the same temperate ore, so they stack");
+        check(helper, "stony_peaks".equals(MetalSources.origin(Items.RAW_COPPER, Biomes.STONY_PEAKS)) && MetalSources.origin(Items.RAW_IRON, Biomes.STONY_PEAKS) != null && !"stony_peaks".equals(MetalSources.origin(Items.RAW_IRON, Biomes.STONY_PEAKS)),
+                "a biome with one ore of its own takes the rest from its band");
+        // every vanilla overworld biome has all three ores, each a whole composition the alloy model can work with
+        var biomes = lv.get().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME);
+        int signed = 0;
+        java.util.Set<String> unlisted = new java.util.TreeSet<>();
+        for (var key : biomes.listElementIds().toList()) {
+            if (!key.identifier().getNamespace().equals("minecraft")) continue;
+            var holder = biomes.getOrThrow(key);
+            if (holder.is(net.minecraft.tags.BiomeTags.IS_NETHER) || holder.is(net.minecraft.tags.BiomeTags.IS_END) || key == Biomes.THE_VOID) continue;
+            for (var raw : new net.minecraft.world.item.Item[]{Items.RAW_IRON, Items.RAW_COPPER, Items.RAW_GOLD}) {
+                String origin = MetalSources.origin(raw, holder); // by name where the table lists the biome, by climate where it doesn't
+                check(helper, origin != null, key.identifier().getPath() + " has no " + raw);
+                if (MetalSources.origin(raw, key) == null) {
+                    unlisted.add(key.identifier().getPath());
+                    continue;
+                }
+                var sig = MetalSources.signature(raw, key);
+                double sum = sig.composition().values().stream().mapToDouble(Double::doubleValue).sum();
+                Metal m = Metal.cast(sig.composition(), 0);
+                check(helper, Math.abs(sum - 1) < 1e-9 && sig.dross() >= 2 && sig.dross() <= 4 && !sig.note().isEmpty() && m.properties().hvAnnealed() > 10 && m.meltingRange()[1] > 800,
+                        key.identifier().getPath() + " " + raw + " is not a sound signature: " + sig);
+                check(helper, origin.equals(MetalSources.origin(raw, key)), "the holder lookup agrees");
+                signed++;
+            }
+        }
+        if (!unlisted.isEmpty()) Wrought.LOGGER.info("[wrought] biomes placed by climate, not in the ore table: {}", unlisted);
+        check(helper, signed >= 55 * 3, "all overworld biomes covered: " + signed);
+        ItemStack tin = new ItemStack(Items.RAW_COPPER);
+        tin.set(Forge.METAL.get(), Metal.cast(MetalSources.signature(Items.RAW_COPPER, Biomes.DRIPSTONE_CAVES).composition(), 0));
+        tin.set(Forge.ORIGIN.get(), "dripstone_caves");
+        ItemStack temperate = new ItemStack(Items.RAW_IRON);
+        temperate.set(Forge.ORIGIN.get(), "temperate");
+        check(helper, MetalSources.note(tin).startsWith("Mined in dripstone caves: carries tin") && MetalSources.note(temperate).startsWith("From temperate country: carries phosphorus")
+                && MetalSources.of(tin).orElseThrow().metal().share("sn") > 0.02, "tooltips name the place or the country: " + MetalSources.note(temperate));
         helper.succeed();
     }
 
