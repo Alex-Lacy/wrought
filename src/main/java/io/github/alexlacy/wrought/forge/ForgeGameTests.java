@@ -47,6 +47,7 @@ public final class ForgeGameTests {
         add(event, env, "level_seven_and_the_bedrock_charm", ForgeGameTests::bedrock);
         add(event, env, "mithril_and_hihiirokane_by_their_share", ForgeGameTests::metalEffects);
         add(event, env, "raking_the_smelter_and_polishing", ForgeGameTests::rakeAndPolish);
+        add(event, env, "crucible_clicks_one_tuyere_and_coal_smoke", ForgeGameTests::playtestFixes);
         add(event, env, "quench_liquids_finishes_and_woods", ForgeGameTests::liquidsAndHandles);
         add(event, env, "antarcticite_heads_and_the_white_sword", ForgeGameTests::secrets);
     }
@@ -651,11 +652,18 @@ public final class ForgeGameTests {
         for (int i = 0; i < 25; i++) SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
         check(helper, tossed.isRemoved() && be.carbon == 1, "charcoal dropped down the bore reaches the fire bed: " + be.carbon);
         be.carbon = 0;
-        // a bellows works against any block of the base, and a redstone pulse is a stroke
-        BlockPos bellowsAt = at.east().east();
-        level.setBlock(bellowsAt, Forge.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, Direction.WEST), 3);
+        // one bellows, at the tuyere (the corner's outer side, away from the shaft); a redstone pulse is a stroke
+        BlockPos wrongAt = at.east().east();
+        level.setBlock(wrongAt, Forge.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, Direction.WEST), 3);
+        level.setBlock(wrongAt.above(), net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+        check(helper, be.blast == 0 && level.getBlockState(wrongAt).getValue(BellowsBlock.POWERED), "a bellows against another brick of the base does nothing: " + be.blast);
+        level.removeBlock(wrongAt.above(), false);
+        level.removeBlock(wrongAt, false);
+        check(helper, be.tuyere() == Direction.WEST, "the shaft stands east, so the tuyere faces west: " + be.tuyere());
+        BlockPos bellowsAt = at.west();
+        level.setBlock(bellowsAt, Forge.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, Direction.EAST), 3);
         level.setBlock(bellowsAt.above(), net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
-        check(helper, be.blast > 0 && level.getBlockState(bellowsAt).getValue(BellowsBlock.POWERED), "a redstone pulse pumps the bellows into the base's side: " + be.blast);
+        check(helper, be.blast > 0 && level.getBlockState(bellowsAt).getValue(BellowsBlock.POWERED), "a redstone pulse pumps the bellows at the tuyere: " + be.blast);
         level.removeBlock(bellowsAt.above(), false);
         level.removeBlock(bellowsAt, false);
         be.blast = 0;
@@ -1845,6 +1853,68 @@ public final class ForgeGameTests {
      * polishes it, a tap still spark-tests, a hot piece can't be polished, polish goes with a head into its tool, and a
      * quench from scorching heat takes it off.
      */
+    /** Playtest fixes: what a click on a crucible does with each hand and sneaking, tossed metal that won't fit, and coal's yellow smoke. */
+    static void playtestFixes(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
+        level.setBlock(at, Forge.CRUCIBLE.get().defaultBlockState().setValue(CrucibleBlock.FACING, Direction.NORTH), 3);
+        var pot = (CrucibleBlockEntity) level.getBlockEntity(at);
+        @SuppressWarnings("removal") var player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(at).add(0, 0.4, 0), Direction.UP, at, false);
+        var main = net.minecraft.world.InteractionHand.MAIN_HAND;
+        var off = net.minecraft.world.InteractionHand.OFF_HAND;
+        // a right-click as the client sends it: the main hand, then the off hand only if the main hand did nothing
+        Runnable click = () -> {
+            var r = player.gameMode.useItemOn(player, level, player.getMainHandItem(), main, hit);
+            if (!r.consumesAction()) player.gameMode.useItemOn(player, level, player.getOffhandItem(), off, hit);
+        };
+        player.setItemInHand(main, ItemStack.EMPTY);
+        player.setItemInHand(off, new ItemStack(Items.IRON_INGOT, 4));
+        click.run();
+        check(helper, pot.metalNuggets() == 0 && player.getOffhandItem().getCount() == 4, "an empty main hand only reads, whatever the off hand holds");
+        player.gameMode.useItemOn(player, level, player.getOffhandItem(), off, hit);
+        check(helper, pot.metalNuggets() == 0 && player.getOffhandItem().getCount() == 4, "the off hand never puts metal in");
+        player.setShiftKeyDown(true);
+        click.run();
+        check(helper, pot.metalNuggets() == 0 && player.getOffhandItem().getCount() == 4, "sneaking with an empty main hand pours (here nothing), and adds nothing");
+        player.setItemInHand(off, ItemStack.EMPTY);
+        player.setItemInHand(main, new ItemStack(Items.IRON_INGOT, 4));
+        click.run();
+        check(helper, pot.metalNuggets() == 0 && player.getMainHandItem().getCount() == 4 && level.getBlockState(at.above()).isAir(), "sneaking with metal reads, and adds nothing");
+        player.setShiftKeyDown(false);
+        click.run();
+        check(helper, pot.metalNuggets() == 9 && player.getMainHandItem().getCount() == 3, "using metal on it puts one in");
+
+        // tossed metal the pot won't take is tipped back out, so it can't slip in later
+        while (pot.accept(MetalSources.of(new ItemStack(Items.IRON_INGOT)).orElseThrow())) {
+        }
+        var tossed = new net.minecraft.world.entity.item.ItemEntity(level, at.getX() + 0.5, at.getY() + 0.3, at.getZ() + 0.5, new ItemStack(Items.IRON_INGOT));
+        tossed.setNoGravity(true);
+        level.addFreshEntity(tossed);
+        pot.absorbTossed(level);
+        check(helper, !tossed.isRemoved() && !new net.minecraft.world.phys.AABB(at).deflate(0.15, 0, 0.15).contains(tossed.position())
+                && tossed.getZ() > at.getZ() + 1, "a full pot tips the ingot out behind it: " + tossed.position());
+        tossed.discard();
+
+        // coal smokes yellow, charcoal doesn't
+        BlockPos hearthAt = helper.absolutePos(new BlockPos(0, 1, 0));
+        level.setBlock(hearthAt, Forge.HEARTH.get().defaultBlockState(), 3);
+        var hearth = (HearthBlockEntity) level.getBlockEntity(hearthAt);
+        check(helper, HearthBlockEntity.isCoal(new ItemStack(Items.COAL)) && !HearthBlockEntity.isCoal(new ItemStack(Items.CHARCOAL)), "coal is coal, charcoal isn't");
+        hearth.addFuel(80, false);
+        check(helper, hearth.coalShare() == 0, "a charcoal fire has no coal in it");
+        hearth.addFuel(80, true);
+        check(helper, Math.abs(hearth.coalShare() - 0.5) < 1e-9 && hearth.light(), "half coal");
+        for (int i = 0; i < 20 * 20; i++) HearthBlockEntity.serverTick(level, hearthAt, level.getBlockState(hearthAt), hearth);
+        check(helper, Math.abs(hearth.coalShare() - 0.5) < 1e-6 && hearth.fuel < 160, "they burn down together: " + hearth.coalShare());
+        var coal = MetalSources.of(new ItemStack(Items.COAL)).orElseThrow();
+        var smelted = MetalSources.smelted(new ItemStack(Items.COAL)).orElseThrow();
+        check(helper, CoalSmoke.share(coal.carbon(), coal.sulfur()) == 1 && Math.abs(CoalSmoke.share(smelted.carbon(), smelted.sulfur() / MetalSources.SMELTER_SULFUR) - 1) < 1e-9 && CoalSmoke.share(1, 0) == 0 && CoalSmoke.share(2, MetalSources.COAL_SULFUR) == 0.5,
+                "the share of coal in a fuel bed is read from its sulfur");
+        helper.succeed();
+    }
+
     static void rakeAndPolish(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));

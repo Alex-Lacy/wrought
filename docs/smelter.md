@@ -38,7 +38,8 @@ there is a way out. A space of more than about 600 air blocks counts as the open
    whichever way they went in. Iron resting in that bed soaks up carbon from it (see below); no other metal does.
    The smelter's screen shows the fuel bed as its own gauge and says so.
 2. Light the base with flint and steel. On its own it idles at 700 to 900 C, which melts nothing useful.
-3. Set a bellows against the base (the side with the tuyere, or any free side) and pump. A taller shaft burns more
+3. Set a bellows against the tuyere and pump. The tuyere is in the base corner's outer side, away from the shaft; a
+   smelter takes one bellows, and one set anywhere else says "Set it against the smelter's tuyere". A taller shaft burns more
    fuel: five layers at full blast go through about seven charcoal a minute.
 4. The base has two taps, each with a clay plug. Sneak-use the upper half of the base with an empty hand to open the
    slag tap: the slag runs out onto the ground in front and the tap plugs itself when it is gone. The pieces that

@@ -79,7 +79,7 @@ public class HearthBlock extends BaseEntityBlock {
         int burn = HearthBlockEntity.fuelSeconds(stack);
         if (burn > 0) {
             if (!level.isClientSide()) {
-                if (be.addFuel(burn)) {
+                if (be.addFuel(burn, HearthBlockEntity.isCoal(stack))) {
                     if (!player.getAbilities().instabuild) stack.shrink(1);
                     level.playSound(null, pos, SoundEvents.STONE_HIT, SoundSource.BLOCKS, 0.5f, 0.8f);
                 } else Forge.say(player, Component.literal("The hearth is full of fuel"), true);

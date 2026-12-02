@@ -27,7 +27,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * A bellows: set it with its nozzle against a hearth and use it to pump. Each stroke adds to the hearth's blast,
  * which dies down again in a few seconds, so a hot fire needs steady pumping (holding use pumps about twice a second).
- * Against a smelter's base it drives the shaft the same way. Aimed at a crucible instead, it blows air across the melt, which burns carbon out of molten iron (fining cast iron
+ * Against a smelter's tuyere (the outer side of its base corner) it drives the shaft the same way; a smelter takes one bellows. Aimed at a crucible instead, it blows air across the melt, which burns carbon out of molten iron (fining cast iron
  * down to steel).
  */
 public class BellowsBlock extends HorizontalDirectionalBlock {
@@ -86,7 +86,17 @@ public class BellowsBlock extends HorizontalDirectionalBlock {
         if (powered) pump(level.getBlockState(pos), level, pos, null);
     }
 
-    /** The smelter a block belongs to when it is one of the four of a smelter's base, so a bellows works against any side of it. */
+    /**
+     * Whether a bellows whose nozzle points {@code f} into {@code smelter} is at its tuyere: the outer side of the base
+     * corner, away from the shaft. Before the shaft is built either side of the corner will do.
+     */
+    static boolean atTuyere(SmelterBlockEntity smelter, Direction f) {
+        Direction tuyere = smelter.tuyere();
+        if (tuyere != null) return f == tuyere.getOpposite();
+        return f.getAxis() != smelter.getBlockState().getValue(SmelterBlock.FACING).getAxis();
+    }
+
+    /** The smelter a block belongs to when it is one of the bricks of a smelter's base (but not its tuyere). */
     private static @Nullable SmelterBlockEntity smelterAt(Level level, BlockPos pos) {
         if (level.getBlockEntity(pos) instanceof SmelterBlockEntity smelter) return smelter;
         if (!level.getBlockState(pos).is(Forge.FIRE_BRICKS.get())) return null;
@@ -118,6 +128,11 @@ public class BellowsBlock extends HorizontalDirectionalBlock {
                 }
                 else tell(player, "Air blows across the pot, but nothing in it is molten");
             } else if (smelterAt(level, front) instanceof SmelterBlockEntity smelter) {
+                // one bellows, at the tuyere: anywhere else on the base it only blows on brick
+                if (!(level.getBlockEntity(front) instanceof SmelterBlockEntity) || !atTuyere(smelter, f)) {
+                    tell(player, "Set it against the smelter's tuyere");
+                    return InteractionResult.SUCCESS;
+                }
                 smelter.pump();
                 if (smelter.lit) {
                     level.playSound(null, front, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.5f, 0.5f);

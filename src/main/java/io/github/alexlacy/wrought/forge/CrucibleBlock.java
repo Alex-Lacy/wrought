@@ -37,8 +37,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The block crucible (see {@link CrucibleBlockEntity}). Set it on a heat source (fire, a lit campfire, lava), toss
- * metal in, read it with an empty hand, skim the dross with a shovel, and sneak-use with an empty hand to tip it
- * towards its spout into the mould in front.
+ * metal in or use it on the pot (main hand only), read it with an empty hand or by sneaking with anything but a shovel,
+ * skim the dross with a shovel, and sneak-use with an empty hand to tip it towards its spout into the mould in front.
  */
 public class CrucibleBlock extends BaseEntityBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -101,6 +101,7 @@ public class CrucibleBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof CrucibleBlockEntity be)) return InteractionResult.TRY_WITH_EMPTY_HAND;
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS; // only what is in the main hand goes in
         if (stack.is(ItemTags.SHOVELS)) {
             if (level instanceof ServerLevel sl) skim(sl, pos, be, player, stack, hand);
             return InteractionResult.SUCCESS;
@@ -126,6 +127,26 @@ public class CrucibleBlock extends BaseEntityBlock {
         if (player.isShiftKeyDown()) pour((ServerLevel) level, pos, state, be, player);
         else Forge.say(player, be.status(), false);
         return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * Sneaking at a crucible never adds to it: with an empty main hand it pours (whatever the off hand holds), with a
+     * shovel it skims, and with anything else it reads.
+     */
+    public static void onRightClickBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        Player player = event.getEntity();
+        if (!player.isShiftKeyDown()) return;
+        Level level = event.getLevel();
+        BlockPos pos = event.getPos();
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof CrucibleBlock) || !(level.getBlockEntity(pos) instanceof CrucibleBlockEntity be)) return;
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+        if (event.getHand() != InteractionHand.MAIN_HAND || !(level instanceof ServerLevel sl)) return;
+        ItemStack held = player.getMainHandItem();
+        if (held.isEmpty()) pour(sl, pos, state, be, player);
+        else if (held.is(ItemTags.SHOVELS)) skim(sl, pos, be, player, held, InteractionHand.MAIN_HAND);
+        else Forge.say(player, be.status(), false);
     }
 
     /** Skims the dross crust into slag, which takes a little metal with it (a nugget per 9 dross). */

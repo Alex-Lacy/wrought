@@ -406,6 +406,9 @@ a jab).
 - **Hollow shaft.** Once a smelter's shaft is complete its fire bricks become shaft quarters (`SmelterShaftBlock`):
   two thin outer walls each, so a layer is a hollow stack 24 pixels across. What is tossed in falls to the fire bed.
   Anything alive that falls down a burning shaft burns. Break one and its layer is plain fire bricks again.
-- **Bellows.** They work against any block of a smelter's base, tell you what they did (blast percent, not lit, or
+- **Bellows.** A smelter takes one, at its tuyere (the base corner's outer side). They tell you what they did (blast percent, not lit, or
   aimed at nothing), and each new redstone pulse is one stroke.
+- **Crucible clicks.** Only the main hand puts metal in. An empty main hand reads, and so does sneaking with anything
+  but a shovel; sneaking with an empty main hand pours. Tossed metal the pot can't take is tipped back out.
+- **Coal smoke.** A hearth, smelter or crucible burning mostly coal puts yellow puffs into its smoke; charcoal doesn't.
 - **Creative tab.** No example alloys: one mithril example of each head and tool, named "Example".
