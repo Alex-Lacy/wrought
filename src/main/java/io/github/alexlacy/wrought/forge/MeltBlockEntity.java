@@ -214,6 +214,35 @@ public abstract class MeltBlockEntity extends BlockEntity {
         return true;
     }
 
+    /**
+     * The plain reason nothing more is melting, or null while the charge is on its way: a fact, never advice. {@code reach}
+     * is the heat the vessel is heading for as things stand.
+     */
+    String stalled(String vessel, double reach) {
+        if (pieces.isEmpty()) return null;
+        double need = meltsAt();
+        if (!Double.isNaN(need)) return reach >= need ? null
+                : String.format(Locale.ROOT, "Not melting: needs about %,.0f C, the %s is at %,.0f C", need, vessel, temperature);
+        return poolState() != PoolState.MOLTEN ? "Not dissolving: nothing in the " + vessel + " is molten" : null;
+    }
+
+    /** The heat at which the next solid piece goes in (C), or NaN when no piece is waiting on heat. */
+    double meltsAt() {
+        double need = Double.NaN;
+        for (Piece p : pieces) {
+            if (Additives.only(p.metal())) continue;
+            double liquidus = p.metal().meltingRange()[1];
+            if (poolState() == PoolState.MOLTEN) { // a molten pool takes a piece in at the melting point of the two together
+                Map<String, Double> mix = new LinkedHashMap<>(pool);
+                for (var e : p.metal().composition().entrySet()) mix.merge(e.getKey(), e.getValue() * p.nuggets(), Double::sum);
+                double joined = Metal.meltingRange(Metal.quantise(mix))[1];
+                if (!Double.isNaN(joined)) liquidus = Double.isNaN(liquidus) ? joined : Math.min(liquidus, joined);
+            }
+            if (!Double.isNaN(liquidus) && !(liquidus >= need)) need = liquidus;
+        }
+        return need;
+    }
+
     /** Melts every piece the vessel is now hot enough for; returns how many went in. */
     int meltStep() {
         int melted = 0;

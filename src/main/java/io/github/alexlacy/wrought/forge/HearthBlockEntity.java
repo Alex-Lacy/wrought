@@ -109,9 +109,11 @@ public class HearthBlockEntity extends BlockEntity {
     }
 
     public Component status() {
-        String fire = lit ? (blast > 0.6 ? "roaring" : blast > 0.15 ? "blown up" : "burning steadily") : fuel > 0 ? "laid but not lit (use flint and steel)" : "out, no fuel";
-        return Component.literal(String.format(Locale.ROOT, "Hearth, %.0f C (%s): %s. Fuel for about %s at this rate", temperature, Heat.describe(temperature), fire,
-                time(fuel / (1 + 2 * blast()))));
+        if (!lit) return Component.literal((fuel > 0 ? "Hearth is not lit" : "Hearth is out of fuel")
+                + (temperature >= Heat.COLD ? String.format(Locale.ROOT, " (%.0f C)", temperature) : ""));
+        String fuelLeft = ". Fuel for about " + time(fuel / (1 + 2 * blast()));
+        if (blast <= 0.15) return Component.literal(String.format(Locale.ROOT, "Hearth is at idle heat (%.0f C)", temperature) + fuelLeft);
+        return Component.literal(String.format(Locale.ROOT, "Hearth, %.0f C (%s)", temperature, Heat.describe(temperature)) + fuelLeft);
     }
 
     private static String time(double seconds) {

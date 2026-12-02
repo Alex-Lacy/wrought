@@ -140,7 +140,7 @@ public final class Steel {
         if (Cu > 0.3) out.add("hot short (copper): surface cracks when forged hot");
         if (P > 0.1) out.add("cold short (phosphorus): brittle in the cold");
         if (g(wt, "SI") > 3.5) out.add("brittle (high silicon)");
-        if (g(wt, "C") > critical(wt).Cmax()) out.add("cast iron: cannot be forged, only cast");
+        if (g(wt, "C") > critical(wt).Cmax()) out.add("too much carbon to forge: it can only be cast");
         return out;
     }
 

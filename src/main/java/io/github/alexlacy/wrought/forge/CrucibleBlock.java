@@ -143,12 +143,12 @@ public class CrucibleBlock extends BaseEntityBlock {
     static void pour(ServerLevel level, BlockPos pos, BlockState state, CrucibleBlockEntity be, Player player) {
         switch (be.poolState()) {
             case EMPTY -> {
-                Forge.say(player, Component.literal(be.pieces.isEmpty() ? "The crucible is empty"
-                        : "Nothing has melted yet: it needs more heat"), true);
+                String why = be.stalled("crucible", be.temperature);
+                Forge.say(player, Component.literal(be.pieces.isEmpty() ? "The crucible is empty" : why != null ? why : "Nothing has melted yet"), true);
                 return;
             }
             case FROZEN -> {
-                Forge.say(player, Component.literal("It has set into a cake: put it back on the heat"), true);
+                Forge.say(player, Component.literal(String.format(Locale.ROOT, "Too cool to pour: it melts from %,.0f C, the crucible is at %,.0f C", be.poolRange()[0], be.temperature)), true);
                 return;
             }
             case MUSHY, MOLTEN -> {
@@ -168,7 +168,7 @@ public class CrucibleBlock extends BaseEntityBlock {
         double[] r = be.poolRange();
         double mush = be.poolState() == CrucibleBlockEntity.PoolState.MUSHY ? Math.max(0, Math.min(1, (r[1] - be.temperature) / Math.max(1, r[1] - r[0]))) : 0;
         float inclusions = (float) (be.pourInclusions() + 0.12 * mush);
-        if (mush > 0) Forge.say(player, Component.literal(String.format(Locale.ROOT, "Poured mushy (%.0f%% solid): the casting will be porous", mush * 100)), true);
+        if (mush > 0) Forge.say(player, Component.literal(String.format(Locale.ROOT, "Partly solid (%.0f%%): the casting is porous", mush * 100)), true);
         Metal poured = be.takePool(n);
         mould.receive(poured.composition(), n, be.temperature, inclusions);
         level.playSound(null, mould.getBlockPos(), SoundEvents.BUCKET_EMPTY_LAVA, SoundSource.BLOCKS, 0.8f, 1.2f);

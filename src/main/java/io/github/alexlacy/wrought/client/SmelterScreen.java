@@ -138,7 +138,7 @@ public class SmelterScreen extends AbstractContainerScreen<SmelterMenu> {
         int temperature = menu.get(SmelterMenu.TEMPERATURE), blast = menu.get(SmelterMenu.BLAST), fuel = menu.get(SmelterMenu.FUEL);
         boolean lit = menu.flag(SmelterMenu.LIT);
         out.add(new Line(temperature + " C, " + Heat.describe(temperature), TEXT));
-        out.add(new Line("Fire: " + (lit ? (blast > 60 ? "roaring" : blast > 15 ? "blown up" : "burning, wants a bellows") : fuel > 0 ? "laid, not lit" : "no fuel. Toss charcoal in the top"), TEXT));
+        out.add(new Line("Fire: " + (lit ? (blast > 60 ? "roaring" : blast > 15 ? "blown up" : "at idle heat") : fuel > 0 ? "not lit" : "out of fuel"), TEXT));
         int minutes = menu.get(SmelterMenu.MINUTES);
         out.add(new Line(String.format(Locale.ROOT, "Fuel: %.1f of %d charcoal", fuel / 10.0, menu.get(SmelterMenu.FUEL_MAX))
                 + (minutes >= 0 ? String.format(Locale.ROOT, ", %.0f min", minutes / 10.0) : ""), TEXT));
@@ -162,7 +162,9 @@ public class SmelterScreen extends AbstractContainerScreen<SmelterMenu> {
 
         }
         int pieces = menu.get(SmelterMenu.PIECES), slag = menu.get(SmelterMenu.SLAG), wear = menu.get(SmelterMenu.WEAR);
-        if (pieces > 0) out.add(new Line(pieces + (pieces == 1 ? " piece" : " pieces") + " not melted yet", TEXT));
+        int meltsAt = menu.get(SmelterMenu.MELTS_AT);
+        if (pieces > 0) out.add(new Line(meltsAt > temperature ? String.format(Locale.ROOT, "Not melting: needs about %,d C", meltsAt)
+                : pieces + (pieces == 1 ? " piece" : " pieces") + " not melted yet", TEXT));
         if (slag > 0) out.add(new Line("Slag: " + slag + ", tap it off first", TEXT));
         if (menu.flag(SmelterMenu.OVERHEATED)) out.add(new Line("Too hot: metal burns into slag", WARN));
         if (wear >= 1000) out.add(new Line("Lining breached: it leaks", WARN));

@@ -179,12 +179,11 @@ public record Metal(Map<String, Double> composition, MetalLook.Finish finish, fl
         return sb.toString();
     }
 
-    /** A short name for the mix: the main metal, or "copper-gold alloy" for a real mix. */
+    /** A short name for the mix: the main metal, or "copper-gold alloy" for a real mix. It never names an alloy: what a mix is good for is the player's to find. */
     public String shortName() {
         var it = composition.entrySet().stream().filter(e -> !Additives.isKey(e.getKey())).iterator(); // named for its metals, not what is dissolved in it
         if (!it.hasNext()) return "metal";
         var first = it.next();
-        if (first.getKey().equals("fe") && first.getValue() >= 0.9 && share("c") >= 0.0005) return share("c") > 0.021 ? "cast iron" : "steel";
         if (first.getValue() >= 0.97 || !it.hasNext()) return elementName(first.getKey());
         var second = it.next();
         return elementName(first.getKey()) + "-" + elementName(second.getKey()) + " alloy";

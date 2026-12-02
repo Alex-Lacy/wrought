@@ -87,11 +87,11 @@ public final class Thermal {
             double carbon = m.carbonPct(), crit = Fantasy.critical(m.composition());
             if (carbon > Fantasy.CAST) {
                 double p = clamp(0.7 * severity * (celsius - 200) / 600, 0, 1);
-                return crackRoll < p ? new Quench(m.withFlaw(Metal.CRACKED), "It cracks: with this much carbon it is cast metal, and can't take a quench", false)
+                return crackRoll < p ? new Quench(m.withFlaw(Metal.CRACKED), "It cracks: with this much carbon it can't take a quench", false)
                         : new Quench(m, "Too much carbon: it gains nothing from a quench", false);
             }
             if (carbon < Fantasy.MIN_CARBON) return new Quench(m, "Too little carbon to harden", false);
-            if (celsius < crit) return m.isQuenched() ? new Quench(m, "", false) : new Quench(m, String.format(Locale.ROOT, "Not hot enough to harden: quenched from %.0f C, it needs %.0f C", celsius, crit), false);
+            if (celsius < crit) return m.isQuenched() ? new Quench(m, "", false) : new Quench(m, String.format(Locale.ROOT, "Too cool to harden: it was at %.0f C. Heat it past %.0f C first", celsius, crit), false);
             Metal q = m.quenched(medium, section).withWork(0);
             double hv = q.properties().edgeHv();
             if (crackRoll < fantasyCrack(carbon, Fantasy.safeTo(m.composition()), severity, section)) return new Quench(q.withFlaw(Metal.CRACKED), String.format(Locale.ROOT, "A sharp tink: it hardened to %.0f HV but cracked. Only remelting saves the metal", hv), true);
@@ -104,12 +104,12 @@ public final class Thermal {
         if (carbon > c.Cmax()) {
             // cast iron: no hardening to gain, and the shock usually cracks it
             double p = clamp(0.7 * severity * (celsius - 200) / 600, 0, 1);
-            return crackRoll < p ? new Quench(m.withFlaw(Metal.CRACKED), "It cracks: cast iron can't take a quench", false)
-                    : new Quench(m, "Cast iron gains nothing from a quench", false);
+            return crackRoll < p ? new Quench(m.withFlaw(Metal.CRACKED), "It cracks: with this much carbon it can't take a quench", false)
+                    : new Quench(m, "Too much carbon: it gains nothing from a quench", false);
         }
         double crit = hardensAbove(m);
         if (Double.isNaN(crit)) return new Quench(m, "Too little carbon to harden", false);
-        if (celsius < crit) return m.isQuenched() ? new Quench(m, "", false) : new Quench(m, String.format(Locale.ROOT, "Not hot enough to harden: quenched from %.0f C, it needs %.0f C", celsius, crit), false);
+        if (celsius < crit) return m.isQuenched() ? new Quench(m, "", false) : new Quench(m, String.format(Locale.ROOT, "Too cool to harden: it was at %.0f C. Heat it past %.0f C first", celsius, crit), false);
         double ms = 539 - 423 * carbon - 30.4 * wt.getOrDefault("MN", 0.0) - 17.7 * wt.getOrDefault("NI", 0.0) - 12.1 * wt.getOrDefault("CR", 0.0);
         double risk = clamp((320 - ms) / 260, 0, 1);
         double overheat = clamp((celsius - crit - 150) / 300, 0, 1); // quenching from far above critical adds stress

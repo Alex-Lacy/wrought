@@ -26,11 +26,11 @@ public final class SparkTest {
         if (m.share("fe") < 0.5) return "No sparks: this isn't iron";
         double c = m.carbonPct();
         String sparks = c < 0.1 ? "Long straw-yellow streaks that hardly fork: nearly pure iron, too soft to harden"
-                : c < 0.3 ? "Long streaks with a few forks: mild steel, low in carbon"
-                : c < 0.6 ? "Streaks that fork and burst here and there: medium steel"
-                : c < 1.0 ? "Many bright bursts along every streak: high-carbon steel, good for an edge"
-                : c < 2.1 ? "A dense bush of bursting stars close to the wheel: very high carbon, hard and brittle"
-                : "Short, dull red sparks that die at once: cast iron";
+                : c < 0.3 ? "Long streaks with a few forks: low in carbon"
+                : c < 0.6 ? "Streaks that fork and burst here and there: a middling share of carbon"
+                : c < 1.0 ? "Many bright bursts along every streak: high in carbon"
+                : c < 2.1 ? "A dense bush of bursting stars close to the wheel: very high in carbon"
+                : "Short, dull red sparks that die at once: too much carbon to forge";
         if (m.share("s") > 0.0005) sparks += ". A whiff of brimstone: there is sulfur in it";
         return sparks;
     }

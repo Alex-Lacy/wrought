@@ -21,7 +21,7 @@ import net.minecraft.world.item.ItemStack;
  */
 public class SmelterMenu extends AbstractContainerMenu {
     public static final int HEIGHT = 0, TEMPERATURE = 1, FLAGS = 2, BLAST = 3, FUEL = 4, FUEL_MAX = 5, MINUTES = 6, METAL = 7, CAPACITY = 8, POOL = 9, PIECES = 10,
-            SLAG = 11, WEAR = 12, STATE = 13, SOLIDUS = 14, LIQUIDUS = 15, COLOUR_HIGH = 16, COLOUR_LOW = 17, FIRST_ELEMENT = 18;
+            SLAG = 11, WEAR = 12, STATE = 13, SOLIDUS = 14, LIQUIDUS = 15, COLOUR_HIGH = 16, COLOUR_LOW = 17, MELTS_AT = 18, FIRST_ELEMENT = 19;
     /** How many of the pool's elements are sent (the largest), as pairs of which element and its share in ten-thousandths. */
     public static final int ELEMENTS = 10;
     public static final int SIZE = FIRST_ELEMENT + 2 * ELEMENTS;
@@ -89,6 +89,7 @@ public class SmelterMenu extends AbstractContainerMenu {
             case LIQUIDUS: return Double.isNaN(range[1]) ? -1 : (int) Math.round(range[1]);
             case COLOUR_HIGH: return be.poolNuggets() > 0 ? be.poolMetal().colour() >> 16 & 0xFF : 0;
             case COLOUR_LOW: return be.poolNuggets() > 0 ? be.poolMetal().colour() & 0xFFFF : 0;
+            case MELTS_AT: return Double.isNaN(be.meltsAt()) ? -1 : (int) Math.round(be.meltsAt());
             default:
         }
         int n = (i - FIRST_ELEMENT) / 2;

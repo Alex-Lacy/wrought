@@ -405,67 +405,19 @@ public final class Forge {
         if (note != null) add.add(Component.literal(note).withStyle(ChatFormatting.GRAY));
         Metal m = s.get(METAL.get());
         boolean ours = s.getItem() instanceof PartItem || s.getItem() instanceof ForgedToolItem;
-        if (m != null && ours) {
-            add.add(Component.literal(m.describe()).withStyle(ChatFormatting.GRAY));
-            String how = m.finish() == MetalLook.Finish.FORGED ? "Hot-forged" : "Cast";
-            if (m.work() > 0) how += String.format(Locale.ROOT, ", cold-hammered %.0f%%", m.work() * 100);
-            if (m.isQuenched()) how += ", quenched in " + m.quench().replace('_', ' ')
-                    + (m.temperC() >= 100 ? String.format(Locale.ROOT, ", tempered at %d C (%s)", m.temperC(), io.github.alexlacy.wrought.metal.Steel.temperColour(m.temperC())) : ", not tempered");
-            if (m.inclusions() > 0.001f) how += String.format(Locale.ROOT, ", %.1f%% inclusions", m.inclusions() * 100);
-            add.add(Component.literal(how).withStyle(ChatFormatting.GRAY));
-            if (m.flaw().equals(Metal.CRACKED)) add.add(Component.literal("Cracked: remelt it").withStyle(ChatFormatting.RED));
-            if (m.flaw().equals(Metal.WARPED)) add.add(Component.literal("Warped: heat it and hammer it true").withStyle(ChatFormatting.YELLOW));
-            if (s.getItem() instanceof PartItem part && !m.isQuenched()) {
-                double crit = Thermal.hardensAbove(m);
-                if (!Double.isNaN(crit)) {
-                    float section = part.type() == null ? 0.5f : part.type().section;
-                    add.add(Component.literal(String.format(Locale.ROOT, (Thermal.steel(m) != null ? "Steel" : "Carbon " + m.shortName()) + ": hardens if quenched from above %.0f C (crack risk in water about %.0f%%)", crit,
-                            100 * Thermal.crackRisk(m, "water", section))).withStyle(ChatFormatting.GRAY));
-                }
-            }
-            for (String flaw : m.properties().flaws()) add.add(Component.literal(capital(flaw)).withStyle(ChatFormatting.DARK_RED));
-            Integer amount = s.get(AMOUNT.get());
-            if (amount != null) add.add(Component.literal(CrucibleBlockEntity.ingots(amount) + " ingots of metal").withStyle(ChatFormatting.GRAY));
-            if (s.getItem() instanceof PartItem p && p.type() != null || s.getItem() instanceof ForgedToolItem) {
-                String wood = s.getOrDefault(HANDLE.get(), "oak");
-                ToolStats st = ToolStats.of(m, wood, s.getOrDefault(SCORCH.get(), 0f)).withInlays(s);
-                String head = s.getItem() instanceof ForgedToolItem ? "" : "As a tool: ";
-                add.add(Component.literal(String.format(Locale.ROOT, "%sedge %.0f HV, toughness %.2f: mines like %s, %d uses%s", head, st.edgeHv(),
-                        st.toughness(), st.level().label, st.durability(), st.brittle() ? ", brittle (chips)" : "")).withStyle(ChatFormatting.DARK_GRAY));
-                if (s.getItem() instanceof ForgedToolItem) {
-                    float scorch = s.getOrDefault(SCORCH.get(), 0f);
-                    add.add(Component.literal("Handle: " + wood.replace('_', ' ') + (scorch > 0
-                            ? String.format(Locale.ROOT, ", scorched %.0f%% (fitted hot)", scorch * 100) : "")
-                            + (Handles.PERKS.containsKey(wood) ? ". " + Handles.PERKS.get(wood) : "")).withStyle(ChatFormatting.GRAY));
-                    int finish = s.getOrDefault(FINISH.get(), 0);
-                    add.add(Component.literal(finish > 0 ? "Finished: the handle spares the tool some wear (" + finish + " uses left)"
-                            : "Bare handle: craft with tallow or honeycomb to finish it").withStyle(ChatFormatting.GRAY));
-                    double light = Quenching.lightBonus(m, 0) > 0 ? 1 : Quenching.lightBonus(m, 15) > 0 ? 2 : 0;
-                    if (light == 1) add.add(Component.literal("Dark water: hits harder the darker it is").withStyle(ChatFormatting.DARK_AQUA));
-                    if (light == 2) add.add(Component.literal("Brightwater: hits harder the brighter it is, and glows faintly").withStyle(ChatFormatting.YELLOW));
-                }
-                ToolType inlaid = s.getItem() instanceof PartItem pt ? pt.type() : ((ForgedToolItem) s.getItem()).type();
-                List<Inlays.Inlay> inlays = Inlays.of(s);
-                for (Inlays.Inlay i : inlays) add.add(Component.literal("Inlaid " + i.label + ": " + i.effect
-                        + (i == Inlays.Inlay.GUNPOWDER_INJECTOR ? " (" + s.getOrDefault(INJECTOR_USES.get(), Gadgets.INJECTOR_MAX) + " uses left)" : "")).withStyle(ChatFormatting.AQUA));
-                int free = Inlays.free(s);
-                if (free > 0) add.add(Component.literal(free + " inlay slot" + (free == 1 ? "" : "s") + " free").withStyle(ChatFormatting.DARK_GRAY));
-                add.add(Component.literal("Placeholder numbers until the balance pass").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
-            }
-        }
-        if (m != null && ours) for (String line : Additives.describe(m)) add.add(Component.literal(line).withStyle(ChatFormatting.LIGHT_PURPLE));
+        if (m != null && ours) tooltipMetal(event, s, m, add);
         Additives.Additive additive = Additives.from(s);
         if (additive != null) add.add(Component.literal("Additive, in molten metal: " + additive.effect + ". Costs toughness").withStyle(ChatFormatting.DARK_PURPLE));
         if (!ours && additive == null) MetalSources.of(s).filter(c -> c.nuggets() > 0).ifPresent(c -> add.add(Component.literal(String.format(Locale.ROOT, "Melts down to %s ingot%s of %s%s",
                 CrucibleBlockEntity.ingots(c.nuggets()), c.nuggets() == 9 ? "" : "s", c.metal().describe(),
-                MetalSources.isRawOre(s) ? " in a crucible, where most of the ore is lost as dross. A smelter gets it all" : c.dross() > 0 ? ", with some dross" : "")).withStyle(ChatFormatting.GRAY)));
+                MetalSources.isRawOre(s) ? " in a crucible. A smelter gets three times as much" : c.dross() > 0 ? ", with some dross" : "")).withStyle(ChatFormatting.GRAY)));
         if (s.is(HANDLE_ITEM.get())) {
             String wood = s.getOrDefault(HANDLE.get(), "oak");
             add.add(Component.literal(wood.replace('_', ' ') + " wood" + (Handles.PERKS.containsKey(wood) ? ". " + Handles.PERKS.get(wood) : "")).withStyle(ChatFormatting.GRAY));
         }
-        if (m != null && Frost.icy(s)) add.add(Component.literal(Frost.slushy(s) ? "Slushy: useless until it refreezes in the cold"
-                : "Antarcticite: frosts what it hits while frozen. Goes slushy outside the cold; boils away in the Nether").withStyle(Frost.slushy(s) ? ChatFormatting.RED : ChatFormatting.AQUA));
-        if (s.is(TALLOW.get())) add.add(Component.literal("Craft with a forged tool to finish its handle. Three fill a cauldron: a gentle quench").withStyle(ChatFormatting.GRAY));
+        if (m != null && Frost.icy(s) && (Frost.slushy(s) || event.getFlags().hasShiftDown())) add.add(Component.literal(Frost.slushy(s) ? "Slushy: take it back into the cold"
+                : "Frosts what it hits while frozen. Slushy outside the cold; boils away in the Nether").withStyle(Frost.slushy(s) ? ChatFormatting.RED : ChatFormatting.AQUA));
+        if (s.is(TALLOW.get())) add.add(Component.literal("Craft with a forged tool to finish its handle").withStyle(ChatFormatting.GRAY));
         Heat h = s.get(HEAT.get());
         if (h != null && event.getContext().level() != null) {
             double c = h.at(event.getContext().level().getGameTime());
@@ -475,26 +427,25 @@ public final class Forge {
             int left = MouldBlockEntity.LIFE - s.getOrDefault(POURS.get(), 0);
             add.add(Component.literal(String.format(Locale.ROOT, "Holds %s ingot%s. Good for %d more pour%s", CrucibleBlockEntity.ingots(mb.shape().nuggets),
                     mb.shape().nuggets == 9 ? "" : "s", left, left == 1 ? "" : "s")).withStyle(ChatFormatting.GRAY));
-            if (mb.side() != MouldBlock.Side.WHOLE) add.add(Component.literal("Half a mould: set the " + (mb.side() == MouldBlock.Side.LEFT ? "right" : "left")
-                    + " half beside it. It holds two crucibles' worth: pour both at once, or run it hot from a smelter's tap").withStyle(ChatFormatting.GRAY));
+            if (mb.side() != MouldBlock.Side.WHOLE) add.add(Component.literal("Half a mould: set the " + (mb.side() == MouldBlock.Side.LEFT ? "right" : "left") + " half beside it").withStyle(ChatFormatting.GRAY));
         }
-        if (s.is(SETTING_BENCH_ITEM.get())) add.add(Component.literal("Sets inlays into a finished tool, each in the slot you choose").withStyle(ChatFormatting.GRAY));
-        if (s.is(CEMENTATION_POT.get())) add.add(Component.literal("Parts silver from gold. Use it with a cold piece of metal in the other hand, and sand and a clay ball in your pack").withStyle(ChatFormatting.GRAY));
+        if (s.is(SETTING_BENCH_ITEM.get())) add.add(Component.literal("Sets inlays into a finished tool").withStyle(ChatFormatting.GRAY));
+        if (s.is(CEMENTATION_POT.get())) add.add(Component.literal("Parts silver from gold. Use it holding cold metal in the other hand").withStyle(ChatFormatting.GRAY));
         if (s.is(PACKED_POT.get())) add.add(Component.literal(Cementation.describe(s)).withStyle(ChatFormatting.GRAY));
-        if (s.is(SPENT_CEMENT.get())) add.add(Component.literal("Cement that has drawn silver out of gold. Melt it down for the silver").withStyle(ChatFormatting.GRAY));
-        if (s.is(TOUCHSTONE.get())) add.add(Component.literal("Use it with a piece of metal in the other hand: the streak shows its gold and silver, roughly").withStyle(ChatFormatting.GRAY));
-        if (s.is(PUNCH.get())) add.add(Component.literal("At a setting bench, click a set inlay with this to knock it out. The inlay is destroyed").withStyle(ChatFormatting.GRAY));
+        if (s.is(SPENT_CEMENT.get())) add.add(Component.literal("Melt it down for the silver it took").withStyle(ChatFormatting.GRAY));
+        if (s.is(TOUCHSTONE.get())) add.add(Component.literal("Use it holding metal in the other hand to see its gold").withStyle(ChatFormatting.GRAY));
+        if (s.is(PUNCH.get())) add.add(Component.literal("At a setting bench, knocks an inlay out and destroys it").withStyle(ChatFormatting.GRAY));
         Inlays.Inlay made = ours ? null : Inlays.from(s);
         if (made != null) add.add(Component.literal("Inlay: " + made.effect).withStyle(ChatFormatting.DARK_AQUA));
-        if (s.is(HEARTH_ITEM.get())) add.add(Component.literal("Burns charcoal or coal; light it with flint and steel. A crucible sits on top").withStyle(ChatFormatting.GRAY));
-        if (s.is(BELLOWS_ITEM.get())) add.add(Component.literal("Against a hearth: pump for steel heat. Against a crucible: blows carbon out of molten iron").withStyle(ChatFormatting.GRAY));
-        if (s.is(SHELF_ITEM.get())) add.add(Component.literal("Set it against a hearth: one place in the fire, one on the warm ledge for tempering").withStyle(ChatFormatting.GRAY));
-        if (s.is(SMELTER_ITEM.get())) add.add(Component.literal("One corner of a two-by-two shaft of fire bricks, up to five layers above the base. Charge it at the top, pump it, tap the slag, then the metal").withStyle(ChatFormatting.GRAY));
+        if (s.is(HEARTH_ITEM.get())) add.add(Component.literal("Fuel it, light it, and set a crucible on top").withStyle(ChatFormatting.GRAY));
+        if (s.is(BELLOWS_ITEM.get())) add.add(Component.literal("Set it against a hearth or smelter and pump for more heat").withStyle(ChatFormatting.GRAY));
+        if (s.is(SHELF_ITEM.get())) add.add(Component.literal("Set it against a hearth to heat and temper pieces").withStyle(ChatFormatting.GRAY));
+        if (s.is(SMELTER_ITEM.get())) add.add(Component.literal("Corner of a 2x2 fire-brick shaft. Charge the top, pump, tap slag, then metal").withStyle(ChatFormatting.GRAY));
         if (s.is(FIRE_BRICKS_ITEM.get())) add.add(Component.literal("Builds a smelter's shaft: taller holds more and runs hotter").withStyle(ChatFormatting.GRAY));
         if (s.is(UNFIRED_FIRE_BRICK.get())) add.add(Component.literal("Fire it in a furnace").withStyle(ChatFormatting.GRAY));
         if (s.is(CHARCOAL_PIECE.get()) || s.is(COAL_PIECE.get()) || s.is(net.minecraft.world.item.Items.CHARCOAL) || s.is(net.minecraft.world.item.Items.COAL))
             add.add(Component.literal(s.is(COAL_PIECE.get()) || s.is(net.minecraft.world.item.Items.COAL)
-                    ? "In a crucible: carbon for steel, but coal brings sulfur" : "In a crucible: clean carbon for steel").withStyle(ChatFormatting.GRAY));
+                    ? "In a crucible: carbon for iron, but coal brings sulfur" : "In a crucible: clean carbon for iron").withStyle(ChatFormatting.GRAY));
         if (s.is(SMALL_CRUCIBLE_ITEM.get())) {
             MeltBlockEntity.Contents c = s.get(CONTENTS.get());
             if (c == null) add.add(Component.literal("Holds 2 ingots, for precise mixes. Keeps its contents when picked up").withStyle(ChatFormatting.GRAY));
@@ -506,8 +457,85 @@ public final class Forge {
                 if (now >= Heat.COLD) add.add(Component.literal(String.format(Locale.ROOT, "%s (%.0f C)", capital(Heat.describe(now)), now)).withStyle(ChatFormatting.GOLD));
             }
         }
-        if (s.is(CRUCIBLE_ITEM.get())) add.add(Component.literal("Holds 9 ingots. Set it on fire or lava; toss metal in").withStyle(ChatFormatting.GRAY));
+        if (s.is(CRUCIBLE_ITEM.get())) add.add(Component.literal("Holds 9 ingots. Set it over fire and toss metal in").withStyle(ChatFormatting.GRAY));
         lines.addAll(Math.min(1, lines.size()), add);
+    }
+
+    /** One plain word for how a tool will serve, from its edge's hardness and its toughness. A flaw comes first. */
+    static String quality(Metal m, ToolStats st) {
+        if (m.flaw().equals(Metal.CRACKED)) return "Cracked";
+        if (m.flaw().equals(Metal.WARPED)) return "Warped";
+        if (st.brittle() || st.toughness() < 0.4) return "Brittle";
+        if (!m.isQuenched() && !Double.isNaN(Thermal.hardensAbove(m))) return "Unhardened";
+        if (st.edgeHv() < 170) return "Soft";
+        if (st.edgeHv() >= 500) return st.toughness() >= 0.8 ? "Keen and tough" : "Keen";
+        return st.toughness() >= 0.8 ? "Tough" : "Sound";
+    }
+
+    /**
+     * A metal piece's tooltip. By default only what a player acts on: what it mines like and how long it lasts with one
+     * plain word for its quality, its inlays, its free slots. Holding Shift shows how it was made and the numbers.
+     */
+    private static void tooltipMetal(ItemTooltipEvent event, ItemStack s, Metal m, List<Component> add) {
+        boolean more = event.getFlags().hasShiftDown();
+        boolean tool = s.getItem() instanceof ForgedToolItem, shaped = tool || s.getItem() instanceof PartItem p && p.type() != null;
+        String wood = s.getOrDefault(HANDLE.get(), "oak");
+        if (!shaped) { // an ingot, a cake: it is its mix
+            add.add(Component.literal(m.describe()).withStyle(ChatFormatting.GRAY));
+            Integer amount = s.get(AMOUNT.get());
+            if (amount != null) add.add(Component.literal(CrucibleBlockEntity.ingots(amount) + " ingots of metal").withStyle(ChatFormatting.GRAY));
+        }
+        ToolStats st = shaped ? ToolStats.of(m, wood, s.getOrDefault(SCORCH.get(), 0f)).withInlays(s) : null;
+        if (st != null) {
+            add.add(Component.literal(String.format(Locale.ROOT, "%sines like %s, %d uses. %s", tool ? "M" : "As a tool: m", st.level().label, st.durability(), quality(m, st)))
+                    .withStyle(m.flaw().isEmpty() ? ChatFormatting.GRAY : m.flaw().equals(Metal.CRACKED) ? ChatFormatting.RED : ChatFormatting.YELLOW));
+            for (Inlays.Inlay i : Inlays.of(s)) add.add(Component.literal(i.label + ": " + i.effect
+                    + (i == Inlays.Inlay.GUNPOWDER_INJECTOR ? " (" + s.getOrDefault(INJECTOR_USES.get(), Gadgets.INJECTOR_MAX) + " uses left)" : "")).withStyle(ChatFormatting.AQUA));
+            int free = Inlays.free(s);
+            if (free > 0) add.add(Component.literal(free + " inlay slot" + (free == 1 ? "" : "s") + " free").withStyle(ChatFormatting.DARK_GRAY));
+        }
+        // a hot piece that a quench could harden: say so only while it is hot enough for that to matter
+        Heat heat = s.get(HEAT.get());
+        if (heat != null && event.getContext().level() != null && s.getItem() instanceof PartItem part && !m.isQuenched()) {
+            double now = heat.at(event.getContext().level().getGameTime()), crit = Thermal.hardensAbove(m);
+            if (!Double.isNaN(crit) && now >= crit - 150) {
+                float section = part.type() == null ? 0.5f : part.type().section;
+                double risk = 100 * Thermal.crackRisk(m, "water", section);
+                add.add(Component.literal(String.format(Locale.ROOT, "Hardens from about %.0f C. It is at %.0f C", crit, now)
+                        + (now >= crit && risk >= 1 ? String.format(Locale.ROOT, ". About %.0f%% crack risk in water", risk) : "")).withStyle(ChatFormatting.GOLD));
+            }
+        }
+        float charred = tool ? s.getOrDefault(SCORCH.get(), 0f) : 0;
+        if (charred > 0) add.add(Component.literal(String.format(Locale.ROOT, "Handle charred %.0f%% by a hot head: fit it cold", charred * 100)).withStyle(ChatFormatting.YELLOW));
+        if (!more) {
+            add.add(Component.literal("Hold Shift for how it was made").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+            return;
+        }
+        if (shaped) add.add(Component.literal(m.describe()).withStyle(ChatFormatting.GRAY));
+        String how = m.finish() == MetalLook.Finish.FORGED ? "Hot-forged" : "Cast";
+        if (m.work() > 0) how += String.format(Locale.ROOT, ", cold-hammered %.0f%%", m.work() * 100);
+        if (m.isQuenched()) how += ", quenched in " + m.quench().replace('_', ' ')
+                + (m.temperC() >= 100 ? String.format(Locale.ROOT, ", tempered at %d C (%s)", m.temperC(), io.github.alexlacy.wrought.metal.Steel.temperColour(m.temperC())) : ", not tempered");
+        if (m.inclusions() > 0.001f) how += String.format(Locale.ROOT, ", %.1f%% inclusions", m.inclusions() * 100);
+        add.add(Component.literal(how).withStyle(ChatFormatting.GRAY));
+        if (st != null) add.add(Component.literal(String.format(Locale.ROOT, "Edge %.0f HV, toughness %.2f", st.edgeHv(), st.toughness())).withStyle(ChatFormatting.GRAY));
+        if (m.flaw().equals(Metal.CRACKED)) add.add(Component.literal("Cracked: remelt it").withStyle(ChatFormatting.RED));
+        if (m.flaw().equals(Metal.WARPED)) add.add(Component.literal("Warped: heat it and hammer it true").withStyle(ChatFormatting.YELLOW));
+        for (String flaw : m.properties().flaws()) add.add(Component.literal(capital(flaw)).withStyle(ChatFormatting.DARK_RED));
+        double crit = Thermal.hardensAbove(m);
+        if (!tool && !m.isQuenched() && !Double.isNaN(crit)) add.add(Component.literal(String.format(Locale.ROOT, "Hardens if quenched from above %.0f C", crit)).withStyle(ChatFormatting.GRAY));
+        if (tool) {
+            float scorch = s.getOrDefault(SCORCH.get(), 0f);
+            add.add(Component.literal("Handle: " + wood.replace('_', ' ') + (scorch > 0 ? String.format(Locale.ROOT, ", scorched %.0f%%", scorch * 100) : "")
+                    + (Handles.PERKS.containsKey(wood) ? ". " + Handles.PERKS.get(wood) : "")).withStyle(ChatFormatting.GRAY));
+            int finish = s.getOrDefault(FINISH.get(), 0);
+            add.add(Component.literal(finish > 0 ? "Handle finish: " + finish + " uses left" : "Bare handle: craft with tallow or honeycomb").withStyle(ChatFormatting.GRAY));
+            double light = Quenching.lightBonus(m, 0) > 0 ? 1 : Quenching.lightBonus(m, 15) > 0 ? 2 : 0;
+            if (light == 1) add.add(Component.literal("Dark water: hits harder the darker it is").withStyle(ChatFormatting.DARK_AQUA));
+            if (light == 2) add.add(Component.literal("Brightwater: hits harder the brighter it is").withStyle(ChatFormatting.YELLOW));
+        }
+        for (String line : Additives.describe(m)) add.add(Component.literal(line).withStyle(ChatFormatting.LIGHT_PURPLE));
+        if (shaped) add.add(Component.literal("Numbers are placeholders until the balance pass").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
     }
 
     static String capital(String s) {

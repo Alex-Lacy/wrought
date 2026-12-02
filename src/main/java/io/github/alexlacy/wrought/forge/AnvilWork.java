@@ -197,9 +197,9 @@ public final class AnvilWork {
         } else if (forge > 0 && props.flaws().stream().anyMatch(f -> f.startsWith("hot short"))) {
             pCrack = 0.3;
             why = "hot short";
-        } else if (props.flaws().stream().anyMatch(f -> f.startsWith("cast iron"))) {
+        } else if (props.flaws().stream().anyMatch(f -> f.startsWith("too much carbon to forge"))) {
             pCrack = 0.5;
-            why = "cast iron can't be forged";
+            why = "it holds too much carbon to forge";
         }
         if (roll < pCrack) return new Result(next.withFlaw(Metal.CRACKED), "It cracks under the hammer (" + why + "). Only remelting saves the metal", true);
         boolean trued = forge > 0 && m.flaw().equals(Metal.WARPED);

@@ -134,6 +134,12 @@ public class CrucibleBlockEntity extends MeltBlockEntity {
         setChanged();
     }
 
+    /** How much of a mushy pool is still solid, 0 to 1. */
+    double solidShare() {
+        double[] r = poolRange();
+        return poolState() != PoolState.MUSHY ? 0 : Math.max(0, Math.min(1, (r[1] - temperature) / Math.max(1, r[1] - r[0])));
+    }
+
     public Component status() {
         StringBuilder sb = new StringBuilder();
         sb.append(String.format(Locale.ROOT, "%s, %.0f C (%s): ", small() ? "Small crucible" : "Crucible", temperature, Heat.describe(temperature)));
@@ -145,14 +151,16 @@ public class CrucibleBlockEntity extends MeltBlockEntity {
             double[] r = poolRange();
             sb.append(". ").append(switch (poolState()) {
                 case MOLTEN -> "Molten";
-                case MUSHY -> String.format(Locale.ROOT, "Mushy, fully molten at %.0f C", r[1]);
-                case FROZEN -> String.format(Locale.ROOT, "A solid cake, melts from %.0f C", r[0]);
+                case MUSHY -> String.format(Locale.ROOT, "Partly solid (%.0f%%), fully molten at %.0f C", 100 * solidShare(), r[1]);
+                case FROZEN -> String.format(Locale.ROOT, "Solid, melts from %.0f C", r[0]);
                 case EMPTY -> "";
             }).append(": ").append(m.describe());
         }
-        if (!pieces.isEmpty()) sb.append(String.format(Locale.ROOT, ". %d piece%s not melted yet", pieces.size(), pieces.size() == 1 ? "" : "s"));
-        if (carbon > 0.005) sb.append(String.format(Locale.ROOT, ". Fuel floating on it: %.1f (carbon it hasn't taken up yet)", carbon));
-        if (dross > 0) sb.append(String.format(Locale.ROOT, ". Dross crust: %d (skim with a shovel)", dross));
+        String stalled = level == null ? null : stalled("crucible", Math.max(temperature, sourceTemperature(level, worldPosition.below())));
+        if (stalled != null) sb.append(". ").append(stalled);
+        else if (!pieces.isEmpty()) sb.append(String.format(Locale.ROOT, ". %d piece%s not melted yet", pieces.size(), pieces.size() == 1 ? "" : "s"));
+        if (carbon > 0.005) sb.append(". Unmelted carbon on the surface");
+        if (dross > 0) sb.append(String.format(Locale.ROOT, ". Dross crust: %d", dross));
         return Component.literal(sb.toString());
     }
 

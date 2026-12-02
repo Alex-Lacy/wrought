@@ -188,7 +188,7 @@ public final class Cementation {
         if (gold >= 0.95) streak = "A deep, rich yellow streak: fine gold";
         else if (gold >= 0.85) streak = "A full yellow streak, a shade pale: gold with a little in it, about a tenth";
         else if (gold >= 0.7) streak = "A pale yellow streak: gold with a good deal in it, about a quarter";
-        else if (gold >= 0.45) streak = "A greenish-white streak with a yellow cast: about half gold (electrum)";
+        else if (gold >= 0.45) streak = "A greenish-white streak with a yellow cast: about half gold";
         else if (silver >= 0.9) streak = "A bright white streak: fine silver";
         else if (silver >= 0.6) streak = "A white streak, a little dull: mostly silver";
         else streak = "A pale, uncertain streak: a poor mix";

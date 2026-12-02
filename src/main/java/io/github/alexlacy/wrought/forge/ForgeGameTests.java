@@ -182,13 +182,19 @@ public final class ForgeGameTests {
         for (int i = 0; i < 3; i++) be.accept(MetalSources.of(new ItemStack(Items.IRON_INGOT)).orElseThrow());
         hold(helper, be, 1500, 20);
         check(helper, be.poolNuggets() == 0, "pure iron doesn't melt at 1500 C");
+        String why = be.stalled("crucible", 1500);
+        check(helper, why != null && why.startsWith("Not melting: needs about 1,5") && why.endsWith("the crucible is at 1,500 C"), "and the read-out says why, as a fact: " + why);
+        check(helper, be.stalled("crucible", 1600) == null, "no hint while the fire can still get it there");
+        Metal plain = Metal.cast(java.util.Map.of("fe", 0.993, "c", 0.007), 0);
+        check(helper, Forge.quality(plain, ToolStats.of(plain, "oak")).equals("Unhardened"), "a head that could harden and wasn't says so");
+        check(helper, Thermal.quench(plain, 500, "water", 0.5f, 0.1, 1, 1).message().startsWith("Too cool to harden: it was at 500 C. Heat it past "), "a cold quench names the fix");
         for (int i = 0; i < 2; i++) check(helper, be.accept(MetalSources.of(new ItemStack(Forge.CHARCOAL_PIECE.get())).orElseThrow()), "takes a charcoal piece");
         hold(helper, be, 1500, 30);
         double carbon = be.poolMetal().carbonPct();
         check(helper, be.poolNuggets() == 27 && be.poolState() == CrucibleBlockEntity.PoolState.MOLTEN,
                 "iron with carbon melts at 1500 C: " + be.poolNuggets() + " nuggets, " + be.poolState() + ", " + be.status().getString());
         check(helper, carbon > 0.5 && carbon < 0.9, "two charcoal pieces in three ingots give about 0.8% carbon, got " + carbon);
-        check(helper, be.poolMetal().shortName().equals("steel"), "it is called steel");
+        check(helper, be.poolMetal().shortName().equals("iron"), "it is named for its metal, not as an alloy");
         hold(helper, be, 1550, 30);
         double later = be.poolMetal().carbonPct();
         check(helper, later < carbon && later > carbon - 0.3, "carbon burns out slowly while it is held molten: " + carbon + " to " + later);
@@ -553,8 +559,8 @@ public final class ForgeGameTests {
         var placed = (CrucibleBlockEntity) level.getBlockEntity(to);
         placed.applyComponentsFromItemStack(carried);
         check(helper, placed.poolNuggets() == 27 && placed.temperature() > 1100 && placed.poolMetal().share("au") > 0.45, "set down again at once, it is still molten: " + placed.temperature());
-        check(helper, SparkTest.read(Metal.pure("cu")).startsWith("No sparks") && SparkTest.read(Metal.cast(java.util.Map.of("fe", 0.992, "c", 0.008), 0)).contains("high-carbon")
-                && SparkTest.read(Metal.cast(java.util.Map.of("fe", 0.96, "c", 0.04), 0)).contains("cast iron"), "the spark test tells copper, steel and cast iron apart");
+        check(helper, SparkTest.read(Metal.pure("cu")).startsWith("No sparks") && SparkTest.read(Metal.cast(java.util.Map.of("fe", 0.992, "c", 0.008), 0)).contains("high in carbon")
+                && SparkTest.read(Metal.cast(java.util.Map.of("fe", 0.96, "c", 0.04), 0)).contains("too much carbon"), "the spark test tells copper, steel and cast iron apart");
         // a minute in the hand and it has set
         ItemStack later = carried.copy();
         later.set(Forge.CONTENTS.get(), new MeltBlockEntity.Contents(c.pieces(), c.pool(), c.dross(), c.carbon(), c.carbonSulfur(), c.inclusions(), c.celsius(), c.since() - 20 * 60));

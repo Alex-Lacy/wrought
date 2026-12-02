@@ -124,7 +124,7 @@ public class SmelterBlock extends BaseEntityBlock {
         } else if (player.isShiftKeyDown()) {
             be.setTap(!be.open);
             if (be.open && be.poolState() != MeltBlockEntity.PoolState.MOLTEN)
-                Forge.say(player, Component.literal(be.metalNuggets() == 0 ? "Tap open, but the smelter is empty" : "Tap open, but nothing runs: the charge isn't molten yet"), true);
+                Forge.say(player, Component.literal(be.metalNuggets() == 0 ? "Tap open, but the smelter is empty" : be.notRunning()), true);
         } else {
             be.survey();
             if (be.height == 0) Forge.say(player, be.status(), false); // nothing to look into yet: say how it is built
