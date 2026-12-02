@@ -54,16 +54,6 @@
         9.04
       ],
       "faces": {
-        "north": {
-          "texture": "#main",
-          "uv": [
-            3,
-            0,
-            0,
-            3
-          ],
-          "tintindex": 0
-        },
         "south": {
           "texture": "#main",
           "uv": [
@@ -88,16 +78,6 @@
         9.04
       ],
       "faces": {
-        "north": {
-          "texture": "#accent",
-          "uv": [
-            3,
-            0,
-            0,
-            3
-          ],
-          "tintindex": 1
-        },
         "south": {
           "texture": "#accent",
           "uv": [

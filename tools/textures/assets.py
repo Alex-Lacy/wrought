@@ -108,7 +108,7 @@ def inlay_tint(position):
             {"type": "wrought:metal", "channel": "accent%d" % position, "default": -1}]
 
 
-def stamp_elements(stamp, at, n, depth=(7.4, 8.6)):
+def stamp_elements(stamp, at, n, depth=(7.4, 8.6), both=True):
     """Two quads, front and back, just proud of the sprite's faces, showing a stamp with its top left on pixel `at`."""
     size = max(len(sprites.STAMPS[stamp]), max(len(r) for r in sprites.STAMPS[stamp]))
     u = 16 / n
@@ -118,7 +118,7 @@ def stamp_elements(stamp, at, n, depth=(7.4, 8.6)):
         f = {"texture": "#" + layer, "uv": [0, 0, size, size], "tintindex": i}
         back = dict(f, uv=[size, 0, 0, size])      # seen from behind, so the stamp sits on the same pixels of the sprite
         els.append({"from": [round(x0, 3), round(y1 - size * u, 3), depth[0]], "to": [round(x0 + size * u, 3), round(y1, 3), depth[1]],
-                    "faces": {"north": back, "south": f}})
+                    "faces": {"north": back, "south": f} if both else {"south": f}})
     return els
 
 
@@ -140,7 +140,9 @@ def glowing(tool, variant, display, texture, elements=None):
 
 
 def overlays(tool, variant, n, display, slots, depth=(7.4, 8.6), floats=None):
-    """The inlay models of one tool's sprite and the item-model entries that show them: a strip, gem or star in each
+    """A strip is let into the blade and shows on both of its faces; a gem or a star is set in one face only (the one the
+    icon shows). Floating slots hang in the air and show from both sides.
+    The inlay models of one tool's sprite and the item-model entries that show them: a strip, gem or star in each
     head slot, and by the head the constellation of floating slots (an orb where one is filled, a point of light where
     a star has opened one and it is still empty)."""
     big = "32" if n == 32 else ""
@@ -150,7 +152,7 @@ def overlays(tool, variant, n, display, slots, depth=(7.4, 8.6), floats=None):
         write(os.path.join(ASSETS, "models/item/inlay", "%s_%s_%s.json" % (tool, variant, name)), {
             "gui_light": "front", "display": display,
             "textures": {"particle": "wrought:item/inlay/%s_main" % stamp, "main": "wrought:item/inlay/%s_main" % stamp, "accent": "wrought:item/inlay/%s_accent" % stamp},
-            "elements": stamp_elements(stamp, at, n, depth)})
+            "elements": stamp_elements(stamp, at, n, depth, both=not stamp.startswith(("gem", "star")))})
         return "wrought:item/inlay/%s_%s_%s" % (tool, variant, name)
 
     def shown(position, style, ref):
