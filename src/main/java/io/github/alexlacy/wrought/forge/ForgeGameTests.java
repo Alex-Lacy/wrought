@@ -1683,8 +1683,9 @@ public final class ForgeGameTests {
 
     /**
      * Mining level 7: well-made mithril and hihiirokane picks reach it and the best netherite doesn't. The bedrock
-     * charm: crafted only with a mithril ingot, and set in a level 7 pick it mines the overworld's bedrock floor in
-     * about 30 seconds, for no drop, through the ordinary break (so whatever guards a block guards bedrock too).
+     * charm: crafted with an ingot with mithril in it, set only in a tool with mithril in it at level 7, and it mines
+     * the overworld's bedrock floor in about 30 seconds with a pickaxe (ages with anything else), for no drop, through
+     * the ordinary break (so whatever guards a block guards bedrock too).
      */
     static void bedrock(GameTestHelper helper) {
         var level = helper.getLevel();
@@ -1716,13 +1717,47 @@ public final class ForgeGameTests {
         check(helper, ToolStats.Level.NETHERITE.number() == 6 && ToolStats.Level.ABOVE_NETHERITE.label().equals("Mining level 7")
                 && ToolStats.Level.NETHERITE.match().equals("Matches vanilla netherite"), "levels are numbered, with the vanilla match beside");
 
-        // a diamond lifts a level, but not past netherite: level 7 comes from the metal
-        ItemStack netherPick = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get());
+        // worthy of the charm: any mithril at all, and level 7 with inlays counted (a diamond may lift netherite there)
+        ItemStack netherPick = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get()), tracePick = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get());
         Forge.finishTool(netherPick, ToolType.PICKAXE, made.apply(Fantasy.NETHERITE, new double[]{0.006, 950, 470}), "oak", registries);
-        Inlays.force(netherPick, 0, Inlays.Inlay.DIAMOND);
-        Inlays.force(netherPick, 1, Inlays.Inlay.BEDROCK_CHARM);
-        check(helper, ToolStats.of(netherPick.get(Forge.METAL.get()), "oak").withInlays(netherPick).level() == ToolStats.Level.NETHERITE && !Bedrock.tool(netherPick),
-                "a diamond doesn't lift netherite to level 7");
+        Metal trace = Thermal.soak(Thermal.quench(Metal.cast(java.util.Map.of(Fantasy.NETHERITE, 0.984, Fantasy.MITHRIL, 0.01, "c", 0.006), 0),
+                950, "oil", ToolType.PICKAXE.section, 1, 1, 1).metal(), 470, 10);
+        Forge.finishTool(tracePick, ToolType.PICKAXE, trace, "oak", registries);
+        check(helper, !Bedrock.worthy(tracePick) && ToolStats.of(trace, "oak").level() == ToolStats.Level.NETHERITE, "a trace of mithril alone isn't enough: " + ToolStats.of(trace, "oak"));
+        ItemStack netherDiamond = netherPick.copy(), traceDiamond = tracePick.copy();
+        Inlays.force(netherDiamond, 0, Inlays.Inlay.DIAMOND);
+        Inlays.force(traceDiamond, 0, Inlays.Inlay.DIAMOND);
+        check(helper, ToolStats.of(netherDiamond.get(Forge.METAL.get()), "oak").withInlays(netherDiamond).level() == ToolStats.Level.ABOVE_NETHERITE,
+                "a diamond lifts netherite to level 7");
+        check(helper, !Bedrock.worthy(netherDiamond) && Bedrock.worthy(traceDiamond), "but with no mithril it isn't worthy; a trace of mithril is");
+
+        // at the setting bench: an unworthy tool turns the charm away on confirm, a worthy one takes it (a diamond laid with it counts)
+        Player smith = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockPos benchAt = helper.absolutePos(new BlockPos(0, 1, 0));
+        level.setBlock(benchAt, Forge.SETTING_BENCH.get().defaultBlockState(), 3);
+        smith.setPos(benchAt.getX() + 0.5, benchAt.getY() + 1, benchAt.getZ() + 0.5);
+        var click = net.minecraft.world.inventory.ContainerInput.PICKUP;
+        java.util.function.BiFunction<ItemStack, Boolean, ItemStack> bench = (tool, diamond) -> {
+            var menu = new SettingMenu(1, smith.getInventory(), net.minecraft.world.inventory.ContainerLevelAccess.create(level, benchAt));
+            menu.setCarried(tool);
+            menu.clicked(SettingMenu.TOOL, 0, click, smith);
+            if (diamond) {
+                menu.setCarried(new ItemStack(Items.DIAMOND));
+                menu.clicked(SettingMenu.FIRST_INLAY, 0, click, smith);
+            }
+            menu.setCarried(new ItemStack(Forge.BEDROCK_CHARM.get()));
+            menu.clicked(SettingMenu.FIRST_INLAY + 1, 0, click, smith);
+            check(helper, menu.laid(1) && menu.clickMenuButton(smith, SettingMenu.CONFIRM), "the charm lies in the slot and confirm runs");
+            return menu.piece();
+        };
+        smith.getInventory().clearContent();
+        ItemStack refused = bench.apply(netherPick.copy(), true);
+        check(helper, Inlays.count(refused, Inlays.Inlay.BEDROCK_CHARM) == 0 && Inlays.count(refused, Inlays.Inlay.DIAMOND) == 1
+                && smith.getInventory().countItem(Forge.BEDROCK_CHARM.get()) == 1, "unworthy: the diamond sets, the charm comes back");
+        smith.getInventory().clearContent();
+        ItemStack taken = bench.apply(tracePick.copy(), true);
+        check(helper, Inlays.count(taken, Inlays.Inlay.BEDROCK_CHARM) == 1 && Bedrock.tool(taken) && smith.getInventory().countItem(Forge.BEDROCK_CHARM.get()) == 0,
+                "worthy once the diamond laid with it is counted: the charm sets");
 
         // the recipe: N P N / N M N, and M must be a mithril ingot
         ItemStack mithrilIngot = new ItemStack(Forge.ALLOY_INGOT.get()), steelIngot = new ItemStack(Forge.ALLOY_INGOT.get());
@@ -1736,18 +1771,21 @@ public final class ForgeGameTests {
             @SuppressWarnings("unchecked") var r = (net.minecraft.world.item.crafting.Recipe<net.minecraft.world.item.crafting.CraftingInput>) recipe.get().value();
             return r.matches(input, level) ? r.assemble(input) : ItemStack.EMPTY;
         };
-        check(helper, craft.apply(mithrilIngot).is(Forge.BEDROCK_CHARM.get()) && craft.apply(steelIngot).isEmpty(), "only a mithril ingot makes the charm");
+        ItemStack traceIngot = new ItemStack(Forge.ALLOY_INGOT.get());
+        traceIngot.set(Forge.METAL.get(), Metal.cast(java.util.Map.of("fe", 0.98, Fantasy.MITHRIL, 0.01, "c", 0.01), 0));
+        check(helper, craft.apply(mithrilIngot).is(Forge.BEDROCK_CHARM.get()) && craft.apply(traceIngot).is(Forge.BEDROCK_CHARM.get()) && craft.apply(steelIngot).isEmpty(),
+                "any ingot with mithril in it makes the charm, and no other");
         check(helper, Inlays.from(new ItemStack(Forge.BEDROCK_CHARM.get())) == Inlays.Inlay.BEDROCK_CHARM, "the charm is an inlay");
 
         // mining: a charmed level 7 pick mines the floor band in about 30 seconds; nothing else changes
         ItemStack pick = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get()), plainPick = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get());
         Forge.finishTool(pick, ToolType.PICKAXE, mithril, "oak", registries);
         Forge.finishTool(plainPick, ToolType.PICKAXE, mithril, "oak", registries);
-        check(helper, Inlays.set(pick, 0, Inlays.Inlay.BEDROCK_CHARM) && Bedrock.tool(pick) && !Bedrock.tool(plainPick) && !Bedrock.tool(netherPick), "only the charmed level 7 pick");
+        check(helper, Inlays.set(pick, 0, Inlays.Inlay.BEDROCK_CHARM) && Bedrock.tool(pick) && !Bedrock.tool(plainPick), "only the charmed pick");
         ItemStack sword = new ItemStack(Forge.TOOLS.get(ToolType.SWORD).get());
         Forge.finishTool(sword, ToolType.SWORD, mithril, "oak", registries);
         Inlays.force(sword, 0, Inlays.Inlay.BEDROCK_CHARM);
-        check(helper, !Bedrock.tool(sword), "a sword doesn't dig bedrock, charm or not");
+        check(helper, Bedrock.tool(sword) && !Bedrock.pickaxe(sword) && Bedrock.pickaxe(pick), "any tool type takes the charm");
 
         BlockPos floor = new BlockPos(helper.absolutePos(BlockPos.ZERO).getX(), Bedrock.FLOOR_BOTTOM + 2, helper.absolutePos(BlockPos.ZERO).getZ());
         BlockPos high = helper.absolutePos(new BlockPos(1, 1, 1));
@@ -1761,6 +1799,10 @@ public final class ForgeGameTests {
         float per = bedrock.getDestroyProgress(player, level, floor);
         check(helper, Math.abs(1 / per / 20 - 30) < 0.5, "with it, about 30 seconds: " + 1 / per / 20);
         check(helper, bedrock.getDestroyProgress(player, level, high) == 0, "bedrock above the floor band stays put");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+        float slow = bedrock.getDestroyProgress(player, level, floor);
+        check(helper, slow > 0 && 1 / slow / 20 > 200, "with the wrong tool type it takes ages, as obsidian does: " + 1 / slow / 20 + " s");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, pick);
         check(helper, !Bedrock.floor(level, bedrock, floor.atY(Bedrock.FLOOR_TOP + 1)) && Bedrock.floor(level, bedrock, floor.atY(Bedrock.FLOOR_TOP))
                 && !Bedrock.floor(level, Blocks.STONE.defaultBlockState(), floor), "only bedrock, only Y -64 to -60");
         check(helper, level.dimension() == net.minecraft.world.level.Level.OVERWORLD, "the tests run in the overworld");

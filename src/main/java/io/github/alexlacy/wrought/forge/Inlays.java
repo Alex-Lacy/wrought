@@ -107,8 +107,8 @@ public final class Inlays {
          * melted and does nothing, until it is back in the cold. In the Nether it boils out of the tool for good.
          */
         ANTARCTICITE("antarcticite", "in the cold: +4 damage, faster mining, frost; melted elsewhere", Style.GEM, 0xCFF3FF, 0x7FC8E8, "wrought:antarcticite"),
-        /** At mining level 7, in a tool that digs as a pickaxe: mines the overworld's bedrock floor in about 30 seconds, for no drop. */
-        BEDROCK_CHARM("bedrock charm", "at mining level 7, mines the bedrock floor", Style.GEM, 0x4A4A4A, 0x8C8C8C, "wrought:bedrock_charm"),
+        /** Mines the overworld's bedrock floor, for no drop: about 30 seconds a block with a pickaxe, ages with anything else. Only a worthy tool takes it (see {@link Bedrock#worthy}). */
+        BEDROCK_CHARM("bedrock charm", "mines the bedrock floor", Style.GEM, 0x4A4A4A, 0x8C8C8C, "wrought:bedrock_charm"),
         // The rest are made of Dark Torch's materials, and only exist beside it.
         /** Blindness on a hit. */
         DARKNESS_MATTER("darkness matter", "hits blind", Style.STRIP, 0x050508, 0x2B1E3F, "darktorch:darkness_matter"),

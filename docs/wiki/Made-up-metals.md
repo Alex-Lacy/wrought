@@ -14,13 +14,16 @@ between the two by weight. All numbers are first guesses for the balance pass.
 
 Tools show their mining level as a number, 1 (wood) to 6 (netherite), with the vanilla tier it matches in the Shift
 view. Level 7 is above netherite: an edge of at least 1100 HV that keeps a toughness of 0.8 or more. Well-made
-mithril and hihiirokane get there; the best netherite, at about 1050 HV, never does, and a diamond inlay lifts a
-tool no higher than netherite. Level 7 mines what netherite mines, and lets a **bedrock charm** work.
+mithril and hihiirokane get there; the best netherite, at about 1050 HV, never does on its own, though a diamond
+inlay can lift it there. Level 7 mines what netherite mines, and can carry a **bedrock charm**.
 
-The bedrock charm is an inlay: four netherite ingots, a piston and a mithril ingot (an ingot at least half mithril),
-in the shape N P N / N M N. Set in a pickaxe, or any tool that digs as one, at level 7, it mines the overworld's
-bedrock floor (Y -64 to -60) in about 30 seconds a block, for no drop. Bedrock anywhere else, the Nether roof and
-the End's portal included, stays put, and a block someone guards (a Dominion claim) is guarded from it too.
+The bedrock charm is an inlay: four netherite ingots, a piston and a cast ingot with any mithril in it, in the shape
+N P N / N M N. Only a worthy tool takes it: one with any mithril in its metal, even a trace, that reaches level 7
+with its inlays counted. Confirm it into any other tool at the setting bench and it comes back to you: "This tool is
+unworthy". It mines the overworld's bedrock floor (Y -64 to -60) for no drop. Bedrock digs like stone: a pickaxe (or
+a tool that digs as one) takes about 30 seconds a block, any other tool about four minutes, as the wrong tool on
+obsidian does. Bedrock anywhere else, the Nether roof and the End's portal included, stays put, and a block someone
+guards (a Dominion claim) is guarded from it too.
 
 ## They work like steel
 

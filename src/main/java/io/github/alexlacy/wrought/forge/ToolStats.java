@@ -145,13 +145,13 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         return Math.max(lo, Math.min(hi, v));
     }
 
-    /** These stats with the piece's inlays counted in: a diamond lifts the mining level a step (no higher than
-     * netherite: level 7 comes from the metal alone) and adds a flat 250 uses; flint adds 2 damage and takes a fifth of the life. */
+    /** These stats with the piece's inlays counted in: a diamond lifts the mining level a step and adds a flat
+     * 250 uses; flint adds 2 damage and takes a fifth of the life. */
     public ToolStats withInlays(ItemStack piece) {
         int diamonds = Inlays.count(piece, Inlays.Inlay.DIAMOND);
         boolean flint = Inlays.count(piece, Inlays.Inlay.FLINT) > 0;
         if (diamonds == 0 && !flint) return this;
-        Level up = level.ordinal() >= Level.NETHERITE.ordinal() ? level : Level.values()[Math.min(Level.NETHERITE.ordinal(), level.ordinal() + diamonds)];
+        Level up = Level.values()[Math.min(Level.values().length - 1, level.ordinal() + diamonds)];
         int life = (int) Math.max(8, Math.round(durability * (flint ? 0.8 : 1))) + 250 * diamonds; // flint chips: it wears the tool a fifth faster
         return new ToolStats(up, edgeHv, toughness, density, life, miningSpeed, attackBonus, attackSpeedBonus, brittle);
     }
