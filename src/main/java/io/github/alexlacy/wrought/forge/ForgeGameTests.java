@@ -591,6 +591,23 @@ public final class ForgeGameTests {
         level.setBlock(at.east().above(2), brick, 3);
         be.survey();
         check(helper, be.height == 2 && level.getBlockState(at.east().above(2)).is(Forge.SMELTER_SHAFT.get()), "rebuilt, it is whole and hollow again");
+        // what shows down the bore: the layer holding the top of the contents carries it, on all four corners
+        var shaftOne = at.east().above(1);
+        be.show();
+        check(helper, level.getBlockState(shaftOne).getValue(SmelterShaftBlock.SURFACE) == SmelterShaftBlock.Surface.NONE && SmelterBlockEntity.under(level, at.east().above(2)) == be,
+                "an empty, cold shaft shows nothing, and a shaft block finds its smelter");
+        var seen = new SmelterBlockEntity(at, level.getBlockState(at)); // a stand-in with the same shaft, so the real one's contents stay as they were
+        seen.setLevel(level);
+        seen.survey();
+        for (int i = 0; i < 20; i++) seen.accept(MetalSources.smelted(new ItemStack(Items.COPPER_INGOT)).orElseThrow()); // 180 nuggets: a layer and a quarter
+        seen.show();
+        var top = level.getBlockState(at.east().above(2));
+        check(helper, top.getValue(SmelterShaftBlock.SURFACE) == SmelterShaftBlock.Surface.CHARGE && top.getValue(SmelterShaftBlock.LEVEL) == 1
+                && level.getBlockState(at.above(2)).getValue(SmelterShaftBlock.SURFACE) == SmelterShaftBlock.Surface.CHARGE
+                && level.getBlockState(shaftOne).getValue(SmelterShaftBlock.SURFACE) == SmelterShaftBlock.Surface.NONE,
+                "twenty ingots stand a quarter up the second layer, as unmelted charge: " + top);
+        be.survey(); // the real smelter looks its shaft over once a second
+        check(helper, level.getBlockState(at.east().above(2)).getValue(SmelterShaftBlock.SURFACE) == SmelterShaftBlock.Surface.NONE, "emptied, the shaft is bare again");
         var tossed = new net.minecraft.world.entity.item.ItemEntity(level, at.getX() + 1.0, at.getY() + 1.3, at.getZ() + 1.0, new ItemStack(Items.CHARCOAL));
         level.addFreshEntity(tossed);
         for (int i = 0; i < 25; i++) SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);

@@ -25,6 +25,33 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public class SmelterShaftBlock extends Block {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+    /**
+     * What lies in this block, seen down the bore: only the layer holding the top of the smelter's contents shows
+     * one, and all four of its corners show the same.
+     */
+    public static final EnumProperty<Surface> SURFACE = EnumProperty.create("surface", Surface.class);
+    /** How high that surface stands in this block, in quarters. A bare fire is always 1. */
+    public static final net.minecraft.world.level.block.state.properties.IntegerProperty LEVEL =
+            net.minecraft.world.level.block.state.properties.IntegerProperty.create("level", 1, 4);
+
+    public enum Surface implements net.minecraft.util.StringRepresentable {
+        /** Nothing in this block. */
+        NONE,
+        /** The burning fuel bed with nothing over it. */
+        FIRE,
+        /** Unmelted pieces. */
+        CHARGE,
+        /** The pool's surface. */
+        METAL,
+        /** Slag floating on the pool. */
+        SLAG;
+
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
     /** Wall thickness, in sixteenths. */
     public static final int WALL = 4;
     private static final VoxelShape[] SHAPES = new VoxelShape[4];
@@ -44,12 +71,12 @@ public class SmelterShaftBlock extends Block {
 
     public SmelterShaftBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(SURFACE, Surface.NONE).setValue(LEVEL, 1));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) {
-        b.add(FACING);
+        b.add(FACING, SURFACE, LEVEL);
     }
 
     /** The corner whose outer sides are these two (which must be at right angles). */

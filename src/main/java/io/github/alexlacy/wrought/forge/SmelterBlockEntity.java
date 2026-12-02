@@ -148,10 +148,90 @@ public class SmelterBlockEntity extends MeltBlockEntity {
                 BlockState now = level.getBlockState(q);
                 if (up <= height) {
                     BlockState want = SmelterShaftBlock.corner((Direction) c[1], (Direction) c[2]);
+                    if (up == surfaceLayer()) want = want.setValue(SmelterShaftBlock.SURFACE, surface()).setValue(SmelterShaftBlock.LEVEL, surfaceLevel());
                     if (now != want) level.setBlock(q, want, 2 | 16); // no shape updates: the layer isn't whole until all four are set
                 } else if (now.is(Forge.SMELTER_SHAFT.get())) level.setBlock(q, Forge.FIRE_BRICKS.get().defaultBlockState(), 2 | 16);
             }
         }
+    }
+
+    // ----- what shows down the bore -----
+
+    /** What lies on top of everything in the shaft: unmelted pieces, else slag, else the pool, else a bare fire. */
+    public SmelterShaftBlock.Surface surface() {
+        if (height == 0) return SmelterShaftBlock.Surface.NONE;
+        if (solidNuggets() > 0) return SmelterShaftBlock.Surface.CHARGE;
+        if (dross > 0) return SmelterShaftBlock.Surface.SLAG;
+        if (poolNuggets() > 0) return SmelterShaftBlock.Surface.METAL;
+        return lit ? SmelterShaftBlock.Surface.FIRE : SmelterShaftBlock.Surface.NONE;
+    }
+
+    /** Layers of shaft the metal and slag fill. */
+    private double filled() {
+        return Math.min(height, (metalNuggets() + dross) / (double) LAYER);
+    }
+
+    /** The layer of shaft (1 is the lowest) that holds the top of the contents, or 0 when nothing shows. */
+    public int surfaceLayer() {
+        return switch (surface()) {
+            case NONE -> 0;
+            case FIRE -> 1;
+            default -> Math.max(1, (int) Math.ceil(filled() - 1e-9));
+        };
+    }
+
+    /** How high the contents stand in that layer, in quarters (1 to 4). */
+    public int surfaceLevel() {
+        if (surface() == SmelterShaftBlock.Surface.NONE || surface() == SmelterShaftBlock.Surface.FIRE) return 1;
+        return Math.max(1, Math.min(4, (int) Math.ceil((filled() - (surfaceLayer() - 1)) * 4 - 1e-9)));
+    }
+
+    /** What the shaft last showed, and the colour and heat last sent to clients, so both are redone only on a change. */
+    private int shown = -1, sentColour = -1, sentHeat = Integer.MIN_VALUE;
+
+    /** Keeps the shaft's blocks and the clients' picture of the pool in step with the contents. */
+    void show() {
+        int now = surface().ordinal() << 8 | surfaceLayer() << 4 | surfaceLevel();
+        if (now != shown) {
+            shown = now;
+            hollow();
+        }
+        int colour = pool.isEmpty() ? 0x808080 : poolMetal().colour(), heat = (int) Math.round(temperature / 25);
+        if (colour != sentColour || heat != sentHeat) { // the shaft's tint reads both from this block on the client
+            sentColour = colour;
+            sentHeat = heat;
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
+        }
+    }
+
+    /** Clients need only what they draw: the pool's colour, the heat and the height. */
+    @Override
+    public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
+        var tag = new net.minecraft.nbt.CompoundTag();
+        tag.putInt("colour", pool.isEmpty() ? 0x808080 : poolMetal().colour());
+        tag.putDouble("temperature", temperature);
+        tag.putInt("height", height);
+        return tag;
+    }
+
+    /** The pool's colour as last sent to this client. */
+    public int clientColour() {
+        return clientColour;
+    }
+
+    /**
+     * The smelter a shaft block stands over, or null: down the stack to the base, where the smelter is one of the
+     * four blocks of the square this corner belongs to.
+     */
+    public static SmelterBlockEntity under(net.minecraft.world.level.BlockGetter level, BlockPos shaft) {
+        BlockState state = level.getBlockState(shaft);
+        if (!state.is(Forge.SMELTER_SHAFT.get())) return null;
+        Direction f = state.getValue(SmelterShaftBlock.FACING), in = f.getOpposite(), across = f.getCounterClockWise();
+        BlockPos p = shaft.below();
+        for (int i = 0; i < MAX_HEIGHT && level.getBlockState(p).is(Forge.SMELTER_SHAFT.get()); i++) p = p.below();
+        for (BlockPos q : new BlockPos[]{p, p.relative(in), p.relative(across), p.relative(in).relative(across)})
+            if (level.getBlockEntity(q) instanceof SmelterBlockEntity be) return be;
+        return null;
     }
 
     /**
@@ -259,6 +339,7 @@ public class SmelterBlockEntity extends MeltBlockEntity {
         if (be.tick % 10 == 0 && be.height > 0) be.drawFromHoppers(sl);
         BlockState next = state.setValue(SmelterBlock.LIT, be.lit).setValue(SmelterBlock.OPEN, be.open).setValue(SmelterBlock.SLAG, be.slagOpen).setValue(SmelterBlock.HEAT, Heat.level(be.temperature));
         if (next != state) level.setBlock(pos, next, 3);
+        be.show();
         if (be.dirty) {
             be.dirty = false;
             be.setChanged();
@@ -611,6 +692,13 @@ public class SmelterBlockEntity extends MeltBlockEntity {
         wear = in.read("wear", com.mojang.serialization.Codec.DOUBLE).orElse(0.0);
         fumes = in.read("fumes", com.mojang.serialization.Codec.DOUBLE).orElse(0.0);
         blast = in.read("blast", com.mojang.serialization.Codec.DOUBLE).orElse(0.0);
+        if (level != null && level.isClientSide()) { // the shaft's tint is baked into its chunk: redraw it when the colour or heat changes
+            for (int up = 1; up <= MAX_HEIGHT; up++) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                BlockPos q = worldPosition.offset(dx, up, dz);
+                BlockState s = level.getBlockState(q);
+                if (s.is(Forge.SMELTER_SHAFT.get()) && s.getValue(SmelterShaftBlock.SURFACE) != SmelterShaftBlock.Surface.NONE) level.sendBlockUpdated(q, s, s, 8);
+            }
+        }
     }
 
     @Override
