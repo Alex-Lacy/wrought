@@ -196,6 +196,13 @@ public final class ForgeGameTests {
         check(helper, be.poolNuggets() == 27 && be.poolState() == CrucibleBlockEntity.PoolState.MOLTEN,
                 "iron with carbon melts at 1500 C: " + be.poolNuggets() + " nuggets, " + be.poolState() + ", " + be.status().getString());
         check(helper, carbon > 0.5 && carbon < 0.9, "two charcoal pieces in three ingots give about 0.8% carbon, got " + carbon);
+        java.util.Map<String, Double> listed = new java.util.LinkedHashMap<>();
+        listed.put("fe", 0.70);
+        listed.put("au", 0.2499);
+        listed.put("c", 0.05);
+        listed.put("s", 0.0001);
+        check(helper, SmelterMenu.describe(listed).equals("70% iron, 25% gold, 5.0% carbon, additional minor inclusions"), "the smelter lists its melt: " + SmelterMenu.describe(listed));
+        check(helper, SmelterMenu.describe(java.util.Map.of("cu", 1.0)).equals("100% copper"), "and names no trace where there is none");
         check(helper, be.poolMetal().shortName().equals("iron"), "it is named for its metal, not as an alloy");
         hold(helper, be, 1550, 30);
         double later = be.poolMetal().carbonPct();

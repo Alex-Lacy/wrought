@@ -127,11 +127,6 @@ public class SmelterScreen extends AbstractContainerScreen<SmelterMenu> {
 
     private record Line(String text, int colour) {}
 
-    private static String percent(double share) {
-        double pct = 100 * share;
-        return pct >= 9.95 ? String.format(Locale.ROOT, "%.0f%%", pct) : pct >= 1.995 ? String.format(Locale.ROOT, "%.1f%%", pct) : String.format(Locale.ROOT, "%.2f%%", pct);
-    }
-
     /** The same things in words, most important first. */
     private List<Line> lines() {
         List<Line> out = new ArrayList<>();
@@ -153,18 +148,18 @@ public class SmelterScreen extends AbstractContainerScreen<SmelterMenu> {
                 case MUSHY -> "Mushy " + name + ", molten at " + menu.get(SmelterMenu.LIQUIDUS) + " C";
                 default -> "Solid " + name + ", melts from " + menu.get(SmelterMenu.SOLIDUS) + " C";
             }, TEXT));
-            int shown = 0;
-            for (var e : pool.entrySet()) {
-                if (shown++ == 5) break;
-                out.add(new Line("  " + percent(e.getValue()) + " " + Metal.elementName(e.getKey()), FAINT));
-            }
+            out.add(new Line(SmelterMenu.describe(pool), FAINT));
             if (pool.getOrDefault("fe", 0.0) > 0.5) out.add(new Line("Iron takes carbon from the fuel", FAINT)); // why charcoal shows up in the metal
 
         }
         int pieces = menu.get(SmelterMenu.PIECES), slag = menu.get(SmelterMenu.SLAG), wear = menu.get(SmelterMenu.WEAR);
         int meltsAt = menu.get(SmelterMenu.MELTS_AT);
-        if (pieces > 0) out.add(new Line(meltsAt > temperature ? String.format(Locale.ROOT, "Not melting: needs about %,d C", meltsAt)
-                : pieces + (pieces == 1 ? " piece" : " pieces") + " not melted yet", TEXT));
+        if (pieces > 0) {
+            out.add(new Line("Unmelted, " + pieces + (pieces == 1 ? " piece" : " pieces")
+                    + (meltsAt > temperature ? String.format(Locale.ROOT, ": needs about %,d C", meltsAt) : ""), TEXT));
+            Map<String, Double> solid = menu.unmelted();
+            if (!solid.isEmpty()) out.add(new Line(SmelterMenu.describe(solid), FAINT));
+        }
         if (slag > 0) out.add(new Line("Slag: " + slag + ", tap it off first", TEXT));
         if (menu.flag(SmelterMenu.OVERHEATED)) out.add(new Line("Too hot: metal burns into slag", WARN));
         if (wear >= 1000) out.add(new Line("Lining breached: it leaks", WARN));
