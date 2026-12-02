@@ -23,8 +23,12 @@ public class SmelterMenu extends AbstractContainerMenu {
     public static final int HEIGHT = 0, TEMPERATURE = 1, FLAGS = 2, BLAST = 3, FUEL = 4, FUEL_MAX = 5, MINUTES = 6, METAL = 7, CAPACITY = 8, POOL = 9, PIECES = 10,
             SLAG = 11, WEAR = 12, STATE = 13, SOLIDUS = 14, LIQUIDUS = 15, COLOUR_HIGH = 16, COLOUR_LOW = 17, MELTS_AT = 18, FIRST_ELEMENT = 19;
     /** How many of the pool's elements are sent (the largest), as pairs of which element and its share in ten-thousandths. */
-    public static final int ELEMENTS = 10;
-    public static final int SIZE = FIRST_ELEMENT + 2 * ELEMENTS;
+    public static final int ELEMENTS = 12;
+    /** The same for the charge that has not melted yet, all its pieces taken together. */
+    public static final int FIRST_UNMELTED = FIRST_ELEMENT + 2 * ELEMENTS, UNMELTED = 6;
+    public static final int SIZE = FIRST_UNMELTED + 2 * UNMELTED;
+    /** A part smaller than this share of the melt is too little to change anything a player would notice: it is not listed by name. */
+    public static final double TRACE = 0.0002;
     public static final int LIT = 1, TAP_OPEN = 2, SLAG_OPEN = 4, FUMES = 8, OVERHEATED = 16;
 
     /** Every element a melt can hold, in an order both sides agree on, so one can be sent as a number. */
@@ -92,14 +96,21 @@ public class SmelterMenu extends AbstractContainerMenu {
             case MELTS_AT: return Double.isNaN(be.meltsAt()) ? -1 : (int) Math.round(be.meltsAt());
             default:
         }
-        int n = (i - FIRST_ELEMENT) / 2;
-        if (i < FIRST_ELEMENT || n >= ELEMENTS) return 0;
+        if (i < FIRST_ELEMENT || i >= SIZE) return 0;
+        if (i < FIRST_UNMELTED) return part(be.pool, i - FIRST_ELEMENT);
+        Map<String, Double> solid = new LinkedHashMap<>();
+        for (var p : be.pieces) for (var e : p.metal().composition().entrySet()) solid.merge(e.getKey(), e.getValue() * p.nuggets(), Double::sum);
+        return part(solid, i - FIRST_UNMELTED);
+    }
+
+    /** The n-th largest part of a mix as a pair of numbers: which element (even slots) and its share in ten-thousandths (odd). */
+    private static int part(Map<String, Double> mix, int slot) {
         double total = 0;
-        for (double v : be.pool.values()) total += v;
-        var largest = be.pool.entrySet().stream().filter(e -> KNOWN.contains(e.getKey()) && e.getValue() > 0)
-                .sorted((a, b) -> Double.compare(b.getValue(), a.getValue())).skip(n).findFirst();
-        if (largest.isEmpty() || total <= 0) return (i - FIRST_ELEMENT) % 2 == 0 ? -1 : 0;
-        return (i - FIRST_ELEMENT) % 2 == 0 ? KNOWN.indexOf(largest.get().getKey()) : (int) Math.round(10000 * largest.get().getValue() / total);
+        for (double v : mix.values()) total += v;
+        var largest = mix.entrySet().stream().filter(e -> KNOWN.contains(e.getKey()) && e.getValue() > 0)
+                .sorted((a, b) -> Double.compare(b.getValue(), a.getValue())).skip(slot / 2).findFirst();
+        if (largest.isEmpty() || total <= 0) return slot % 2 == 0 ? -1 : 0;
+        return slot % 2 == 0 ? KNOWN.indexOf(largest.get().getKey()) : (int) Math.round(10000 * largest.get().getValue() / total);
     }
 
     public int get(int i) {
@@ -117,9 +128,39 @@ public class SmelterMenu extends AbstractContainerMenu {
 
     /** What is molten, largest first, as shares that add up to about one. */
     public Map<String, Double> pool() {
+        return mix(FIRST_ELEMENT, ELEMENTS);
+    }
+
+    /** What the unmelted charge is made of, all its pieces together, largest first. */
+    public Map<String, Double> unmelted() {
+        return mix(FIRST_UNMELTED, UNMELTED);
+    }
+
+    /** One line for a mix: every part that matters by name, largest first, and the rest as one. */
+    public static String describe(Map<String, Double> mix) {
+        StringBuilder sb = new StringBuilder();
+        double named = 0;
+        boolean more = false;
+        for (var e : mix.entrySet()) {
+            if (e.getValue() < TRACE) {
+                more = true;
+                continue;
+            }
+            double pct = 100 * e.getValue();
+            named += e.getValue();
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(pct >= 9.95 ? String.format(java.util.Locale.ROOT, "%.0f", pct) : pct >= 1.995 ? String.format(java.util.Locale.ROOT, "%.1f", pct)
+                    : String.format(java.util.Locale.ROOT, "%.2f", pct)).append("% ").append(Metal.elementName(e.getKey()));
+        }
+        if (more || named < 0.9995) // parts too many to send count as the rest, too
+            sb.append(sb.length() > 0 ? ", " : "").append("additional minor inclusions");
+        return sb.toString();
+    }
+
+    private Map<String, Double> mix(int first, int count) {
         Map<String, Double> out = new LinkedHashMap<>();
-        for (int n = 0; n < ELEMENTS; n++) {
-            int which = data.get(FIRST_ELEMENT + 2 * n), share = data.get(FIRST_ELEMENT + 2 * n + 1);
+        for (int n = 0; n < count; n++) {
+            int which = data.get(first + 2 * n), share = data.get(first + 2 * n + 1);
             if (which >= 0 && which < KNOWN.size() && share > 0) out.put(KNOWN.get(which), share / 10000.0);
         }
         return out;
