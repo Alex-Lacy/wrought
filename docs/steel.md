@@ -304,11 +304,11 @@ is in the main hand. These work so far (numbers are placeholders for the balance
 | Obsidian | The tool, as an item, survives fire, lava and explosions |
 | Slime ball | Its hits deal no knockback (the weapon holds on to the target) |
 | Totem of undying | In the main hand it saves you from dying, as a totem does, then cracks. A cracked totem holds its slot until punched out |
-| Heart of the sea | Water breathing while held |
+| Heart of the sea | Water breathing while held, and it lights the water around your head |
 | Shulker shell (nacre) | 20% chance a hit levitates the target for 2 s |
 | Lapis lazuli | Fortune and looting +2, on top of anything else |
 | Gilded blackstone | Piglin brutes don't attack the holder unless struck |
-| Crying obsidian | The tool stays with you through death |
+| Crying obsidian | The finished tool stays with you through death |
 | Redstone | 8% of blocks broken set off 4 s of haste II; 25% of hits leave the target with no hit delay |
 | Ominous bottle | Illagers within 10 blocks lose their nerve (25% a second each) and run for 4 s |
 | Sculk shrieker or sensor | Shrieks, for the holder alone, while a monster is within 8 blocks |
@@ -335,7 +335,7 @@ is in the main hand. These work so far (numbers are placeholders for the balance
 | Alcyone (star + ghast tear) | Regeneration I while held |
 | Celaeno (star + creaking heart) | Ability key: what you look at within 8 blocks is held in place 3 s (a boss half a second) by chains and roots that come up around it, and glows while held; rests 8 s |
 | Taygeta (star + rabbit's foot) | 15% chance to dodge a blow or shot; fortune +1, luck +1 |
-| Merope (no recipe) | Crouched on the ground, nothing that looks for you finds you, and you are invisible. Armour and held items still show to players for now |
+| Merope (no recipe) | Crouched on the ground, nothing that looks for you finds you, and you are invisible to players too: armour, held items and name tag are hidden. Jumping or falling shows you for that moment |
 | Atlas (star + obsidian) | Explosions don't harm you and nothing knocks you back |
 | Pleione (star + heart of the sea) | Water breathing, and dolphin's grace in water |
 | Amethyst shard | Chimes softly, for the holder only, while ore or crystal is within 3 blocks (not coal or redstone). The glow is left for the visual pass |

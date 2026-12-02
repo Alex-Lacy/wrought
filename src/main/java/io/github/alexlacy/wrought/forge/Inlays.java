@@ -61,7 +61,7 @@ public final class Inlays {
         /** A spent totem: it does nothing until it is punched out. It shows as a totem, but {@link #from} never makes one (the whole totem comes first). */
         CRACKED_TOTEM("cracked totem", "spent; punch it out", Style.GEM, 0xF2C94C, 0x3FBF5F, "minecraft:totem_of_undying"),
         /** Water breathing while held. */
-        HEART_OF_THE_SEA("heart of the sea", "water breathing", Style.GEM, 0x2A6FDB, 0xF4D35E, "minecraft:heart_of_the_sea"),
+        HEART_OF_THE_SEA("heart of the sea", "water breathing, and glows underwater", Style.GEM, 0x2A6FDB, 0xF4D35E, "minecraft:heart_of_the_sea"),
         /** Nacre: a chance that a hit lifts its target off the ground. */
         SHULKER_SHELL("nacre", "hits may levitate", Style.STRIP, 0x9B6FB5, 0xE0B8E8, "minecraft:shulker_shell"),
         /** A flat two levels of fortune and looting. */
@@ -133,7 +133,7 @@ public final class Inlays {
         ALCYONE("Alcyone", "slow healing", Style.GEM, 0xFFC7D9, 0xFFFFFF, "wrought:alcyone_star"),
         CELAENO("Celaeno", "ability key: bind what you look at", Style.GEM, 0xD9D4CC, 0xFF8A1F, "wrought:celaeno_star"),
         TAYGETA("Taygeta", "a chance to dodge; a little fortune and luck", Style.GEM, 0x7BD88F, 0xF2C94C, "wrought:taygeta_star"),
-        MEROPE("Merope", "unseen while crouched on the ground", Style.GEM, 0xE6E6F0, 0xFFFFFF, "wrought:merope_star"),
+        MEROPE("Merope", "unseen by mobs and players while crouched on the ground", Style.GEM, 0xE6E6F0, 0xFFFFFF, "wrought:merope_star"),
         ATLAS("Atlas", "no explosion harms you, nothing knocks you back", Style.GEM, 0x3A1E5C, 0x6B4A9C, "wrought:atlas_star"),
         PLEIONE("Pleione", "water breathing and fast swimming", Style.GEM, 0x2A8BDB, 0xBFE6FF, "wrought:pleione_star"),
         /** Subaru: takes a head slot and opens two floating slots, which orbit the head like stars. Several may be set, one per head slot. */
@@ -546,6 +546,47 @@ public final class Inlays {
         return holder.isShiftKeyDown() && holder.onGround() && held(holder).contains(Inlay.MEROPE);
     }
 
+    /** Who Merope is hiding right now, so that they can be shown again the tick they stand up, jump or put the tool away. */
+    private static final java.util.Set<java.util.UUID> HIDING = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private static List<com.mojang.datafixers.util.Pair<net.minecraft.world.entity.EquipmentSlot, ItemStack>> worn(LivingEntity holder, boolean shown) {
+        List<com.mojang.datafixers.util.Pair<net.minecraft.world.entity.EquipmentSlot, ItemStack>> out = new ArrayList<>();
+        for (var slot : net.minecraft.world.entity.EquipmentSlot.VALUES)
+            out.add(com.mojang.datafixers.util.Pair.of(slot, shown ? holder.getItemBySlot(slot).copy() : ItemStack.EMPTY));
+        return out;
+    }
+
+    /**
+     * Merope against other players: invisibility alone leaves armour and what is held showing, so while its holder is
+     * hidden everyone watching is told they wear and hold nothing (the name tag of an invisible player isn't drawn).
+     * It is checked every tick: jumping or falling shows the holder for exactly that moment. Nothing is taken off the
+     * holder; the others are told the truth again the tick the hiding ends.
+     */
+    public static void onHide(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)) return;
+        boolean was = HIDING.contains(player.getUUID());
+        boolean now = player.isShiftKeyDown() && player.isAlive() && !player.isSpectator() && hidden(player);
+        if (!was && !now) return;
+        var watchers = player.level().getChunkSource();
+        if (now) {
+            if (!was || player.tickCount % 10 == 0) { // again now and then: vanilla sends the real equipment to anyone who starts watching, or when it changes
+                player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.INVISIBILITY, 30, 0, true, false, false));
+                watchers.sendToTrackingPlayers(player, new net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket(player.getId(), worn(player, false)));
+            }
+            HIDING.add(player.getUUID());
+            return;
+        }
+        HIDING.remove(player.getUUID());
+        var effect = player.getEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY);
+        if (effect != null && effect.isAmbient() && effect.getDuration() <= 30) player.removeEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY); // ours, not a potion's
+        watchers.sendToTrackingPlayers(player, new net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket(player.getId(), worn(player, true)));
+    }
+
+    /** Whether Merope is hiding this player from other players right now (for the tests). */
+    public static boolean concealed(net.minecraft.world.entity.player.Player player) {
+        return HIDING.contains(player.getUUID());
+    }
+
     public static void onVisibility(net.neoforged.neoforge.event.entity.living.LivingEvent.LivingVisibilityEvent event) {
         if (hidden(event.getEntity())) event.modifyVisibility(0);
     }
@@ -628,12 +669,12 @@ public final class Inlays {
     }
 
     /**
-     * Crying obsidian: a tool that would drop on its owner's death goes back into the dead player's inventory instead,
+     * Crying obsidian: a finished tool (not a bare head) that would drop on its owner's death goes back into the dead player's inventory instead,
      * and {@link #onRespawn} hands it to the new one. It rides the player's own save, so logging out dead loses nothing.
      */
     public static void onPlayerDrops(net.neoforged.neoforge.event.entity.living.LivingDropsEvent event) {
         if (!(event.getEntity() instanceof net.minecraft.world.entity.player.Player player)) return;
-        event.getDrops().removeIf(drop -> count(drop.getItem(), Inlay.CRYING_OBSIDIAN) > 0 && player.getInventory().add(drop.getItem()));
+        event.getDrops().removeIf(drop -> count(tool(drop.getItem()), Inlay.CRYING_OBSIDIAN) > 0 && player.getInventory().add(drop.getItem()));
     }
 
     public static void onRespawn(net.neoforged.neoforge.event.entity.player.PlayerEvent.Clone event) {
@@ -641,7 +682,7 @@ public final class Inlays {
         var old = event.getOriginal().getInventory();
         for (int i = 0; i < old.getContainerSize(); i++) {
             ItemStack kept = old.getItem(i);
-            if (count(kept, Inlay.CRYING_OBSIDIAN) == 0) continue;
+            if (count(tool(kept), Inlay.CRYING_OBSIDIAN) == 0) continue;
             var now = event.getEntity().getInventory();
             ItemStack back = kept.copy();
             old.setItem(i, ItemStack.EMPTY);
@@ -690,7 +731,6 @@ public final class Inlays {
         List<Inlay> held = player.getMainHandItem().getItem() instanceof ForgedToolItem ? of(player.getMainHandItem()) : List.of();
         if (held.isEmpty()) return;
         Gadgets.everySecond(player, held);
-        if (hidden(player)) player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.INVISIBILITY, 30, 0, true, false, false));
         if (held.contains(Inlay.MICRO_SUN))
             for (LivingEntity near : player.level().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(SUN_RANGE),
                     e -> e instanceof net.minecraft.world.entity.monster.Enemy && e.isAlive() && !e.fireImmune())) near.igniteForSeconds(3);

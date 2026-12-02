@@ -514,8 +514,7 @@ def main():
     path = os.path.join(ASSETS, "lang/en_us.json")
     lang = json.load(open(path))
     for k in [k for k in lang if k.startswith("item.wrought.forged_") or k.endswith(("_head", "_blade")) or k == "item.wrought.metal_sample"]:
-        if k != "item.wrought.antarcticite_blade":
-            del lang[k]
+        del lang[k]
     items(lang)
     crucible()
     small_crucible(lang)

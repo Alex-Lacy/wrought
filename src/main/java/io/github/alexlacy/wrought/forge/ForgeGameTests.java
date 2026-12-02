@@ -764,6 +764,20 @@ public final class ForgeGameTests {
         check(helper, hills.composition().getOrDefault("mn", 0.0) > 0, "windswept hills iron carries manganese");
         var plain = MetalSources.signature(Items.RAW_COPPER, Biomes.PLAINS);
         check(helper, plain == null, "plains copper has no signature (it melts as pure copper)");
+        // signed ore can't be packed into a block, which would forget its signature; plain ore can
+        var level = helper.getLevel();
+        ItemStack signed = new ItemStack(Items.RAW_COPPER);
+        signed.set(Forge.METAL.get(), Metal.cast(stony.composition(), 0));
+        signed.set(Forge.ORIGIN.get(), "stony_peaks");
+        java.util.function.Function<ItemStack, ItemStack> pack = ore -> {
+            var grid = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, java.util.Collections.nCopies(9, ore));
+            return level.recipeAccess().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, grid, level).map(r -> r.value().assemble(grid)).orElse(ItemStack.EMPTY);
+        };
+        check(helper, pack.apply(new ItemStack(Items.RAW_COPPER)).is(Items.RAW_COPPER_BLOCK), "nine plain raw copper make a block");
+        check(helper, pack.apply(signed).isEmpty(), "nine signed raw copper don't");
+        java.util.List<ItemStack> mixed = new java.util.ArrayList<>(java.util.Collections.nCopies(8, new ItemStack(Items.RAW_COPPER)));
+        mixed.add(signed);
+        check(helper, MetalSources.signedOre(net.minecraft.world.item.crafting.CraftingInput.of(3, 3, mixed)), "nor does a grid with one signed piece among plain ones");
         helper.succeed();
     }
 
@@ -1333,6 +1347,33 @@ public final class ForgeGameTests {
         check(helper, Inlays.hidden(seer), "Merope hides a holder crouched on the ground");
         seer.setShiftKeyDown(false);
         check(helper, !Inlays.hidden(seer), "and only then");
+        // from other players too: while hidden they are told the holder wears and holds nothing, and it ends the tick the holder stands up
+        @SuppressWarnings("removal") var sneak = helper.makeMockServerPlayerInLevel(); // a player with a connection: hiding sends packets
+        sneak.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 1, 1.5)));
+        sneak.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword.apply(new Inlays.Inlay[]{Inlays.Inlay.MEROPE}));
+        sneak.setShiftKeyDown(true);
+        sneak.setOnGround(true);
+        Inlays.onHide(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(sneak));
+        check(helper, Inlays.concealed(sneak) && sneak.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY), "Merope's holder is concealed from players while crouched");
+        sneak.setOnGround(false);
+        Inlays.onHide(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(sneak));
+        check(helper, !Inlays.concealed(sneak) && !sneak.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY), "and shown again the moment they leave the ground");
+        // a heart of the sea lights the water its holder's head is in, and gives the water back
+        BlockPos pool = helper.absolutePos(new BlockPos(1, 2, 1));
+        var wasThere = level.getBlockState(pool);
+        level.setBlock(pool, Blocks.WATER.defaultBlockState(), 3);
+        sneak.setShiftKeyDown(false);
+        sneak.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword.apply(new Inlays.Inlay[]{Inlays.Inlay.HEART_OF_THE_SEA}));
+        sneak.setPos(pool.getX() + 0.5, pool.getY() + 0.5 - sneak.getEyeHeight(), pool.getZ() + 0.5);
+        sneak.baseTick();
+        Gadgets.carryLight(sneak);
+        check(helper, level.getBlockState(pool).is(Blocks.LIGHT) && level.getBlockState(pool).getValue(net.minecraft.world.level.block.LightBlock.WATERLOGGED)
+                && level.getBlockState(pool).getValue(net.minecraft.world.level.block.LightBlock.LEVEL) == Gadgets.SEA_GLOW, "a heart of the sea glows under water: " + level.getBlockState(pool));
+        sneak.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        Gadgets.carryLight(sneak);
+        check(helper, level.getBlockState(pool).is(Blocks.WATER), "and the water is water again when the light moves on");
+        level.setBlock(pool, wasThere, 3);
+        level.getServer().getPlayerList().remove(sneak);
 
         // amethyst hears ore, but not coal or stone
         BlockPos centre = helper.absolutePos(new BlockPos(1, 2, 1));

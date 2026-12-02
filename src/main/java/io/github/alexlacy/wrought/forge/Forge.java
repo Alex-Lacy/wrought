@@ -286,6 +286,7 @@ public final class Forge {
         gameBus.addListener(Inlays::onRespawn);
         gameBus.addListener(Inlays::onSilkTouch);
         gameBus.addListener(Inlays::onBreak);
+        gameBus.addListener(Inlays::onHide);
         gameBus.addListener(Inlays::onBreakSpeed);
         gameBus.addListener(Inlays::onMending);
         gameBus.addListener(Inlays::onPickupXp);

@@ -171,12 +171,18 @@ public final class MetalSources {
         return (item == Items.RAW_COPPER || item == Items.RAW_COPPER_BLOCK ? COPPER : item == Items.RAW_IRON || item == Items.RAW_IRON_BLOCK ? IRON : GOLD).get(origin);
     }
 
+    /** Whether any raw ore in a crafting grid carries a signature: such ore can't be packed into a block (see ShapedRecipeMixin). */
+    public static boolean signedOre(net.minecraft.world.item.crafting.CraftingInput input) {
+        for (ItemStack s : input.items()) if (isRawOre(s) && s.has(Forge.ORIGIN.get())) return true;
+        return false;
+    }
+
     /** The tooltip note for a signed raw ore ("Mined in stony peaks: carries arsenic, ..."), or null. */
     public static String note(ItemStack s) {
         String origin = s.get(Forge.ORIGIN.get());
         if (origin == null) return null;
         Signature sig = signatureOf(s);
-        return sig == null ? null : "Mined in " + origin.replace('_', ' ') + ": carries " + sig.note();
+        return sig == null ? null : "Mined in " + origin.replace('_', ' ') + ": carries " + sig.note() + ". Too distinct to pack into a block";
     }
 
 }

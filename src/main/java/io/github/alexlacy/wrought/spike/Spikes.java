@@ -41,10 +41,9 @@ public final class Spikes {
     /** Seconds of warmth an antarcticite piece has taken (0 = frozen solid). */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> WARMTH = COMPONENTS.register("warmth",
             () -> new DataComponentType.Builder<Integer>().persistent(Codec.intRange(0, 1000)).networkSynchronized(ByteBufCodecs.VAR_INT).build());
-    /** Present while the piece is slushy and can't be used; the item model shows the dripping sprite. */
+    /** Present while the piece is slushy and can't be used. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> SLUSHY = COMPONENTS.register("slushy",
             () -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
-    public static final DeferredItem<AntarcticiteItem> ANTARCTICITE_BLADE = ITEMS.registerItem("antarcticite_blade", AntarcticiteItem::new, p -> p.stacksTo(1));
 
     public static void register(IEventBus modBus, IEventBus gameBus) {
         BLOCKS.register(modBus);
@@ -60,6 +59,5 @@ public final class Spikes {
             for (String c : command.split(";")) e.getServer().getCommands().performPrefixedCommand(e.getServer().createCommandSourceStack(), c.trim());
             e.getServer().halt(false);
         });
-        Antarcticite.register(gameBus);
     }
 }

@@ -33,23 +33,6 @@ public class SpikeTextures {
         int[] film = new int[256];
         for (int i = 0; i < 256; i++) if ((blade[i] >>> 24) != 0) film[i] = 0xB0 << 24 | grey1(blade[i]);
         write(ITEM + "sample_temper.png", film);
-        // Antarcticite blade: icy crystal, and a slushy version with drips.
-        int[] ice = new int[256], slush = new int[256];
-        for (int i = 0; i < 256; i++) {
-            if ((blade[i] >>> 24) == 0) continue;
-            double l = (blade[i] >> 16 & 255) / 255.0;
-            ice[i] = 0xFF000000 | MetalLook.rgb(new MetalLook.Lab(0.80 + 0.18 * l, -0.02, -0.035));
-            slush[i] = 0xD0000000 | MetalLook.rgb(new MetalLook.Lab(0.62 + 0.15 * l, -0.015, -0.03));
-        }
-        for (int x = 3; x < 12; x += 3) for (int y = 0; y < 16; y++) {
-            int i = y * 16 + x;
-            if ((blade[i] >>> 24) != 0) {
-                for (int d = 1; d <= 2 + x % 2 && y + d < 16; d++) slush[(y + d) * 16 + x] = 0xC0000000 | 0x9EC7DD;
-                break;
-            }
-        }
-        write(ITEM + "antarcticite_blade.png", ice);
-        write(ITEM + "antarcticite_blade_slushy.png", slush);
         // Hihiiro ore: dark deepslate-like ground with scarlet clusters; raw hihiirokane: a scarlet lump.
         int[] ore = new int[256], raw = new int[256];
         java.util.Random r = new java.util.Random(3);
