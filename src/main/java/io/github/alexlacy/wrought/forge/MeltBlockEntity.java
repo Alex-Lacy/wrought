@@ -387,7 +387,7 @@ public abstract class MeltBlockEntity extends BlockEntity {
         double poolN = poolNuggets();
         // iron and the advanced metals take up carbon and give it back to blown air alike
         // carbon lives only in the iron: a melt takes up as much as it has iron for (copper, gold and the rest hold none)
-        double ironShare = poolShare("fe") + poolShare(Fantasy.MITHRIL) + poolShare(Fantasy.HIHIIROKANE) + poolShare(Fantasy.NETHERITE);
+        double ironShare = poolShare("fe") + poolShare(Fantasy.HIHIIROKANE) + poolShare(Fantasy.NETHERITE); // mithril, like copper, takes none
         boolean ironPool = liquid && ironShare > 0.005;
         if (carbon > 1e-6) {
             double sulfurPerCarbon = carbonSulfur / carbon;

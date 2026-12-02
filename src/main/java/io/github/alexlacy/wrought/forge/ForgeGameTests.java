@@ -45,6 +45,7 @@ public final class ForgeGameTests {
         add(event, env, "additives_dissolve_and_act", ForgeGameTests::additives);
         add(event, env, "a_dragon_egg_makes_mithril", ForgeGameTests::fantasy);
         add(event, env, "level_seven_and_the_bedrock_charm", ForgeGameTests::bedrock);
+        add(event, env, "mithril_and_hihiirokane_by_their_share", ForgeGameTests::metalEffects);
         add(event, env, "quench_liquids_finishes_and_woods", ForgeGameTests::liquidsAndHandles);
         add(event, env, "antarcticite_heads_and_the_white_sword", ForgeGameTests::secrets);
     }
@@ -816,9 +817,12 @@ public final class ForgeGameTests {
         check(helper, head.getEnchantmentLevel(fortune) == 0 && set.getEnchantmentLevel(fortune) == Inlays.LAPIS_LEVELS, "an inlay works from a finished tool, not from a bare head in the hand");
         for (Inlays.Inlay i : Inlays.Inlay.values()) check(helper, Inlays.Inlay.byId(i.id()) == i, "every inlay is found again by the id it is stored under");
         // carbon in a mixed piece is shared between the iron and the advanced metal, not all counted into the iron
-        var half = java.util.Map.of("fe", 0.4975, Fantasy.MITHRIL, 0.4975, "c", 0.005);
+        var half = java.util.Map.of("fe", 0.4975, Fantasy.HIHIIROKANE, 0.4975, "c", 0.005);
         check(helper, Math.abs(Fantasy.forModel(half).get("c") - 0.0025) < 1e-9 && Fantasy.forModel(java.util.Map.of("fe", 0.99, "c", 0.01)).get("c") == 0.01
-                && !Fantasy.forModel(java.util.Map.of(Fantasy.MITHRIL, 0.99, "c", 0.01)).containsKey("c"), "iron gets only its share of a mixed piece's carbon");
+                && !Fantasy.forModel(java.util.Map.of(Fantasy.HIHIIROKANE, 0.99, "c", 0.01)).containsKey("c"), "iron gets only its share of a mixed piece's carbon");
+        // mithril takes none, so in iron and mithril the iron holds it all
+        check(helper, Fantasy.forModel(java.util.Map.of("fe", 0.4975, Fantasy.MITHRIL, 0.4975, "c", 0.005)).get("c") == 0.005
+                && !Fantasy.forModel(java.util.Map.of(Fantasy.MITHRIL, 0.99, "c", 0.01)).containsKey("c"), "mithril holds no carbon");
         helper.succeed();
     }
 
@@ -1693,9 +1697,9 @@ public final class ForgeGameTests {
         // well made: best carbon, hardened, tempered just enough to get the toughness back, an oak handle
         java.util.function.BiFunction<String, double[], Metal> made = (kind, c) -> Thermal.soak(Thermal.quench(
                 Metal.cast(java.util.Map.of(kind, 1 - c[0], "c", c[0]), 0), c[1], "oil", ToolType.PICKAXE.section, 1, 1, 1).metal(), c[2], 10);
-        Metal mithril = made.apply(Fantasy.MITHRIL, new double[]{0.012, 800, 400}), hihii = made.apply(Fantasy.HIHIIROKANE, new double[]{0.012, 1100, 530});
+        Metal mithril = Metal.pure(Fantasy.MITHRIL).withWork(1), hihii = made.apply(Fantasy.HIHIIROKANE, new double[]{0.012, 1100, 530}); // mithril is cold-hammered, as copper is
         ToolStats light = ToolStats.of(mithril, "oak"), heavy = ToolStats.of(hihii, "oak");
-        check(helper, light.level() == ToolStats.Level.ABOVE_NETHERITE && light.edgeHv() > 1150 && light.edgeHv() < 1250, "well-made mithril reaches level 7: " + light);
+        check(helper, light.level() == ToolStats.Level.ABOVE_NETHERITE && light.edgeHv() > 1100 && light.edgeHv() < 1150, "well-made mithril reaches level 7: " + light);
         check(helper, heavy.level() == ToolStats.Level.ABOVE_NETHERITE, "well-made hihiirokane reaches level 7: " + heavy);
         // netherite, every carbon and temper a smith might try, quenched or only hammered: never level 7
         double bestNether = 0;
@@ -1826,6 +1830,88 @@ public final class ForgeGameTests {
         helper.succeed();
     }
 
+    /**
+     * Mithril and hihiirokane give their own effects by their share of the metal, as gold's mending does (full strength
+     * times share^0.7); both are fireproof and lavaproof; and a glow colours the tool without lighting anything.
+     */
+    static void metalEffects(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var registries = level.registryAccess();
+        Metal pureMithril = Metal.pure(Fantasy.MITHRIL), pureHihii = Metal.pure(Fantasy.HIHIIROKANE);
+        Metal halfMix = Metal.cast(java.util.Map.of(Fantasy.MITHRIL, 0.5, Fantasy.HIHIIROKANE, 0.5), 0);
+        Metal tenth = Metal.cast(java.util.Map.of("cu", 0.9, Fantasy.MITHRIL, 0.1), 0);
+        check(helper, Fantasy.strength(pureMithril, Fantasy.MITHRIL) == 1 && Fantasy.strength(pureMithril, Fantasy.HIHIIROKANE) == 0, "pure mithril: full strength, no hihiirokane");
+        check(helper, Math.abs(Fantasy.strength(halfMix, Fantasy.MITHRIL) - Math.pow(0.5, 0.7)) < 1e-6 && Math.abs(Fantasy.strength(halfMix, Fantasy.HIHIIROKANE) - Math.pow(0.5, 0.7)) < 1e-6,
+                "half and half: each at share^0.7");
+        check(helper, Math.abs(Fantasy.strength(tenth, Fantasy.MITHRIL) - Math.pow(0.1, 0.7)) < 1e-6, "no floor: a tenth still counts, " + Fantasy.strength(tenth, Fantasy.MITHRIL));
+        Metal carbonMix = Metal.cast(java.util.Map.of(Fantasy.MITHRIL, 0.99, "c", 0.01), 0);
+        check(helper, Math.abs(Fantasy.strength(carbonMix, Fantasy.MITHRIL) - 1) < 1e-9, "carbon and additives aren't counted in the share");
+
+        // mithril: faster to dig and swing, longer-lived, by its share
+        ToolStats bare = ToolStats.of(Metal.cast(java.util.Map.of("cu", 1.0), 0).withWork(1), "oak");
+        Metal mostlyCopper = Metal.cast(java.util.Map.of("cu", 0.9, Fantasy.MITHRIL, 0.1), 0).withWork(1);
+        check(helper, ToolStats.of(mostlyCopper, "oak").attackSpeedBonus() - ToolStats.of(Metal.cast(java.util.Map.of("cu", 0.9, "sn", 0.1), 0).withWork(1), "oak").attackSpeedBonus() > 0.05,
+                "a tenth of mithril already quickens the swing: " + ToolStats.of(mostlyCopper, "oak") + " " + bare);
+        ItemStack mithrilPick = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get());
+        Forge.finishTool(mithrilPick, ToolType.PICKAXE, pureMithril.withWork(1), "oak", registries);
+        ToolStats light = ToolStats.of(pureMithril.withWork(1), "oak");
+        check(helper, light.level() == ToolStats.Level.ABOVE_NETHERITE && light.durability() > 4000 && light.miningSpeed() > 12, "a pure mithril pick, cold-hammered: " + light);
+
+        // hihiirokane: harder blows, and it sets things alight, whose burns hurt more
+        ItemStack hihiiSword = new ItemStack(Forge.TOOLS.get(ToolType.SWORD).get()), mithrilSword = new ItemStack(Forge.TOOLS.get(ToolType.SWORD).get());
+        Metal hardHihii = Thermal.soak(Thermal.quench(Metal.cast(java.util.Map.of(Fantasy.HIHIIROKANE, 0.988, "c", 0.012), 0), 1100, "oil", ToolType.SWORD.section, 1, 1, 1).metal(), 530, 10);
+        Forge.finishTool(hihiiSword, ToolType.SWORD, hardHihii, "oak", registries);
+        Forge.finishTool(mithrilSword, ToolType.SWORD, pureMithril.withWork(1), "oak", registries);
+        ToolStats heavy = ToolStats.of(hardHihii, "oak");
+        double flat = attribute(hihiiSword, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) - (ToolType.SWORD.attack + heavy.attackBonus());
+        check(helper, Math.abs(flat - Fantasy.HIHIIRO_DAMAGE) < 0.01, "pure hihiirokane adds +2 damage: " + flat);
+        check(helper, heavy.level() == ToolStats.Level.ABOVE_NETHERITE && heavy.toughness() >= 0.7, "well-made hihiirokane reaches level 7 over the 0.7 floor: " + heavy);
+        var smith = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 1, 0));
+        smith.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, hihiiSword);
+        int lit = 0;
+        for (int i = 0; i < 200; i++) {
+            var struck = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.PIG, new BlockPos(1, 1, 2));
+            struck.hurtServer(level, level.damageSources().mobAttack(smith), 1);
+            if (struck.isOnFire()) lit++;
+            struck.discard();
+        }
+        check(helper, lit > 25 && lit < 80, "about a quarter of hits set it alight: " + lit + " of 200");
+        var burning = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.PIG, new BlockPos(1, 1, 2));
+        burning.igniteForSeconds(4); // as if this blow had lit it
+        burning.hurtServer(level, level.damageSources().mobAttack(smith), 0.1f); // a light blow, so the hurt cooldown it leaves takes off little
+        check(helper, Additives.kindled(burning) == 1, "a blow on something burning marks its burns: " + Additives.kindled(burning));
+        burning.setHealth(burning.getMaxHealth());
+        burning.hurtServer(level, level.damageSources().onFire(), 1);
+        float burnt = burning.getMaxHealth() - burning.getHealth();
+        check(helper, Math.abs(burnt - 1.9) < 0.01, "its burns hurt twice as much (2, less the 0.1 cooldown): " + burnt);
+        burning.discard();
+        smith.discard();
+
+        // both shrug off fire and lava, alone or together with netherite
+        for (ItemStack tool : new ItemStack[]{hihiiSword, mithrilSword})
+            check(helper, tool.get(net.minecraft.core.component.DataComponents.DAMAGE_RESISTANT).isResistantTo(level.damageSources().lava()), "fireproof and lavaproof: " + tool.getHoverName().getString());
+        check(helper, Fantasy.warm(Metal.cast(java.util.Map.of(Fantasy.MITHRIL, 0.3, "cu", 0.5, Fantasy.NETHERITE, 0.2), 0)) && !Fantasy.warm(tenth), "from half the three advanced metals together");
+
+        // glows colour the tool and light nothing
+        var mithrilGlow = Glow.of(mithrilSword);
+        check(helper, mithrilGlow != null && mithrilGlow.rgb() == Fantasy.MITHRIL_SHINE && mithrilGlow.strength() == 1, "mithril shines silver");
+        ItemStack both = new ItemStack(Forge.TOOLS.get(ToolType.SWORD).get());
+        Forge.finishTool(both, ToolType.SWORD, halfMix, "oak", registries);
+        var blend = Glow.of(both);
+        check(helper, blend != null && (blend.rgb() >> 16 & 255) > (Fantasy.MITHRIL_SHINE >> 16 & 255) - 30 && (blend.rgb() & 255) < (Fantasy.MITHRIL_SHINE & 255)
+                && (blend.rgb() & 255) > (Fantasy.HIHIIRO_GLOW & 255), "mixed, the colours blend: " + Integer.toHexString(blend.rgb()));
+        ItemStack gemmed = mithrilSword.copy();
+        Inlays.force(gemmed, 0, Inlays.Inlay.LIME_GLOW_GEM);
+        check(helper, Glow.of(gemmed).rgb() == Inlays.Inlay.LIME_GLOW_GEM.colour, "a glow gem gives the tool its colour");
+        var holder = helper.makeMockServerPlayerInLevel();
+        holder.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, gemmed);
+        BlockPos head = BlockPos.containing(holder.getEyePosition());
+        Gadgets.carryLight(holder);
+        check(helper, !level.getBlockState(head).is(Blocks.LIGHT), "a glow gem no longer sets a light block");
+        holder.discard();
+        helper.succeed();
+    }
+
     /** Mithril from a dragon egg, hihiirokane from its ore, their heat treatment, and the egg chain that leads to the egg. */
     static void fantasy(GameTestHelper helper) {
         var level = helper.getLevel();
@@ -1847,33 +1933,35 @@ public final class ForgeGameTests {
         hold(helper, pot, 1300, 2);
         check(helper, pot.poolState() == MeltBlockEntity.PoolState.MOLTEN && pot.solidNuggets() == 0, "hotter, it all melts");
 
-        // heat treatment: steel-like, and like steel it is the carbon that hardens
+        // mithril works like copper: no carbon, no quench, hardened under the cold hammer
         Metal soft = Metal.pure(Fantasy.MITHRIL), softHihii = Metal.pure(Fantasy.HIHIIROKANE);
-        Metal mithril = Metal.cast(java.util.Map.of(Fantasy.MITHRIL, 0.992, "c", 0.008), 0), hihii = Metal.cast(java.util.Map.of(Fantasy.HIHIIROKANE, 0.992, "c", 0.008), 0);
+        Metal hihii = Metal.cast(java.util.Map.of(Fantasy.HIHIIROKANE, 0.992, "c", 0.008), 0);
         Metal nether = Metal.cast(java.util.Map.of(Fantasy.NETHERITE, 0.992, "c", 0.008), 0);
         check(helper, soft.shortName().equals("mithril") && Double.isNaN(Thermal.hardensAbove(soft)) && !Thermal.quench(soft, 800, "water", 0.15f, 1, 0, 1).hardened()
                 && !Thermal.quench(softHihii, 1100, "water", 0.15f, 1, 0, 1).hardened(), "with no carbon nothing hardens: " + Thermal.quench(soft, 800, "water", 0.15f, 1, 0, 1).message());
-        check(helper, Thermal.hardensAbove(mithril) == 700 && Thermal.hardensAbove(hihii) == 1000 && Thermal.hardensAbove(nether) == 850, "critical temperatures");
-        check(helper, mithril.properties().hvAnnealed() > soft.properties().hvAnnealed() * 1.15 && Math.abs(mithril.properties().density() - 4.2) < 0.01 && mithril.flaw().isEmpty()
-                && mithril.meltingRange()[1] < soft.meltingRange()[1] - 40, "carbon hardens it a little as cast and lowers its melting point: " + mithril.describe());
-        check(helper, !Thermal.quench(mithril, 600, "water", 0.15f, 1, 0, 1).hardened(), "too cool: no hardening");
-        var q = Thermal.quench(mithril, 800, "water", 0.15f, 1, 1, 1);
-        check(helper, q.hardened() && q.metal().flaw().isEmpty() && q.metal().edgeHv() == 1300 && q.metal().toughness() < 0.45, "quenched hard and brittle: " + q.message());
-        Metal mild = Metal.cast(java.util.Map.of(Fantasy.MITHRIL, 0.9975, "c", 0.0025), 0);
-        double mildHv = Thermal.quench(mild, 800, "water", 0.15f, 1, 1, 1).metal().edgeHv();
-        check(helper, mildHv > mild.edgeHv() + 100 && mildHv < 1100, "half the carbon mithril needs, half the response: " + mildHv);
-        Metal rich = Metal.cast(java.util.Map.of(Fantasy.MITHRIL, 0.988, "c", 0.012), 0), richNether = Metal.cast(java.util.Map.of(Fantasy.NETHERITE, 0.988, "c", 0.012), 0);
-        check(helper, Thermal.crackRisk(rich, "brine", 0.15f) == 0 && rich.toughness() == mithril.toughness() && Thermal.crackRisk(richNether, "water", 0.15f) > 0.1
-                && richNether.toughness() < nether.toughness(), "mithril forgives carbon that netherite doesn't: " + Thermal.crackRisk(richNether, "water", 0.15f));
-        Metal high = Metal.cast(java.util.Map.of(Fantasy.MITHRIL, 0.985, "c", 0.015), 0), castMetal = Metal.cast(java.util.Map.of(Fantasy.MITHRIL, 0.97, "c", 0.03), 0);
-        check(helper, Thermal.crackRisk(high, "water", 0.15f) > Thermal.crackRisk(mithril, "water", 0.15f) && Thermal.crackRisk(high, "water", 0.15f) > Thermal.crackRisk(high, "oil", 0.15f)
-                && Thermal.quench(high, 800, "water", 0.15f, 1, 0, 1).metal().flaw().equals(Metal.CRACKED), "high carbon cracks in a hard quench, less in oil");
-        check(helper, high.toughness() < mithril.toughness() && castMetal.toughness() < 0.3 && Thermal.quench(castMetal, 800, "water", 0.15f, 1, 0, 1).metal().flaw().equals(Metal.CRACKED),
-                "past the cast limit it is brittle and a quench only cracks it: " + castMetal.toughness());
-        check(helper, Thermal.quench(mithril, 800, "water", 0.15f, 1, 1, 0).metal().flaw().equals(Metal.WARPED), "it can still warp");
-        check(helper, Thermal.soak(mithril, 1000, 600).carbonPct() < 0.8, "held hot in air it loses carbon like steel");
+        check(helper, Thermal.hardensAbove(hihii) == 1000 && Thermal.hardensAbove(nether) == 850, "critical temperatures");
+        check(helper, Math.abs(soft.edgeHv() - 500) < 1 && Math.abs(soft.withWork(1).edgeHv() - 1110) < 1 && Math.abs(soft.properties().density() - 6.0) < 0.01,
+                "mithril cast is 500 HV, cold-hammered 1110: " + soft.withWork(1).edgeHv());
+        Metal hammered = soft.withWork(1);
+        ToolStats light = ToolStats.of(hammered, "oak");
+        // hihiirokane is still steel-like: carbon and a quench harden it, a temper gives the toughness back
+        check(helper, !Thermal.quench(hihii, 900, "water", 0.15f, 1, 0, 1).hardened(), "too cool: no hardening");
+        var q = Thermal.quench(hihii, 1100, "water", 0.15f, 1, 1, 1);
+        check(helper, q.hardened() && q.metal().flaw().isEmpty() && q.metal().edgeHv() == 1250 && q.metal().toughness() < 0.45, "quenched hard and brittle: " + q.message());
+        Metal rich = Metal.cast(java.util.Map.of(Fantasy.HIHIIROKANE, 0.988, "c", 0.012), 0), richNether = Metal.cast(java.util.Map.of(Fantasy.NETHERITE, 0.988, "c", 0.012), 0);
+        check(helper, Thermal.crackRisk(rich, "brine", 0.15f) == 0 && rich.toughness() == hihii.toughness() && Thermal.crackRisk(richNether, "water", 0.15f) > 0.1
+                && richNether.toughness() < nether.toughness(), "hihiirokane forgives carbon that netherite doesn't: " + Thermal.crackRisk(richNether, "water", 0.15f));
+        Metal high = Metal.cast(java.util.Map.of(Fantasy.HIHIIROKANE, 0.985, "c", 0.015), 0), castMetal = Metal.cast(java.util.Map.of(Fantasy.HIHIIROKANE, 0.97, "c", 0.03), 0);
+        check(helper, Thermal.crackRisk(high, "water", 0.15f) > Thermal.crackRisk(hihii, "water", 0.15f) && Thermal.quench(high, 1100, "water", 0.15f, 1, 0, 1).metal().flaw().equals(Metal.CRACKED),
+                "high carbon cracks in a hard quench");
+        check(helper, high.toughness() < hihii.toughness() && castMetal.toughness() < 0.3, "past the cast limit it is brittle: " + castMetal.toughness());
+        check(helper, Thermal.quench(hihii, 1100, "water", 0.15f, 1, 1, 0).metal().flaw().equals(Metal.WARPED), "it can still warp");
+        check(helper, Thermal.soak(hihii, 1200, 600).carbonPct() < 0.8, "held hot in air it loses carbon like steel");
+        // in a mix the carbon sits in the hihiirokane: half mithril with 0.4% carbon hardens as hihiirokane with 0.8% would
+        Metal mixed = Metal.cast(java.util.Map.of(Fantasy.HIHIIROKANE, 0.498, Fantasy.MITHRIL, 0.498, "c", 0.004), 0);
+        check(helper, Fantasy.response(mixed.composition(), mixed.carbonPct()) == 1, "carbon counts against the part that holds it");
         var egged = Fantasy.transmute(java.util.Map.of("fe", 0.99, "c", 0.01));
-        check(helper, egged.get("c") == 0.01 && egged.get(Fantasy.MITHRIL) == 0.99, "the egg leaves the carbon in the metal: " + egged);
+        check(helper, !egged.containsKey("c") && egged.get(Fantasy.MITHRIL) == 1.0, "the egg's mithril holds no carbon: " + egged);
         var block = MetalSources.of(new ItemStack(Items.NETHERITE_INGOT)).get();
         check(helper, block.nuggets() == 9 && block.metal().main().equals(Fantasy.NETHERITE), "a netherite ingot is nine nuggets of netherite");
         ToolStats ns = ToolStats.of(Thermal.soak(Thermal.quench(nether, 950, "oil", 0.15f, 1, 1, 1).metal(), 350, 10), "oak");
@@ -1885,20 +1973,20 @@ public final class ForgeGameTests {
         check(helper, plain.level() == ToolStats.Level.DIAMOND && plain.durability() > 2031 * 0.8 && plain.miningSpeed() > 8 && plain.attackBonus() > 3.5,
                 "netherite cast and left alone is still close to vanilla: " + plain);
 
-        Metal tempered = Thermal.soak(q.metal(), 400, 10);
-        check(helper, tempered.temperC() == 400 && tempered.toughness() > 0.95 && tempered.edgeHv() > 1100 && tempered.edgeHv() < 1300, "tempered: tough again, still hard: " + tempered.edgeHv());
-        check(helper, !Thermal.soak(tempered, 750, 5).isQuenched(), "past critical the quench is gone");
-        ToolStats light = ToolStats.of(tempered, "oak"), heavy = ToolStats.of(Thermal.soak(Thermal.quench(hihii, 1100, "water", 0.15f, 1, 1, 1).metal(), 550, 10), "oak");
+        Metal tempered = Thermal.soak(q.metal(), 530, 10);
+        check(helper, tempered.temperC() == 530 && tempered.toughness() >= 0.8 && tempered.edgeHv() > 1150 && tempered.edgeHv() < 1250, "tempered: tough again, still hard: " + tempered.edgeHv());
+        check(helper, !Thermal.soak(tempered, 1050, 5).isQuenched(), "past critical the quench is gone");
+        ToolStats heavy = ToolStats.of(tempered, "oak");
         ToolStats steel = ToolStats.of(Metal.cast(java.util.Map.of("fe", 0.992, "c", 0.008), 0).quenched("water", 0.15f).withTemper(230), "oak");
         check(helper, light.level() == ToolStats.Level.ABOVE_NETHERITE && heavy.level() == ToolStats.Level.ABOVE_NETHERITE && steel.level().ordinal() < ToolStats.Level.NETHERITE.ordinal(),
                 "levels: mithril " + light.level() + ", hihiirokane " + heavy.level() + ", steel " + steel.level());
-        check(helper, light.attackSpeedBonus() > 0.1 && heavy.attackSpeedBonus() < -0.1 && heavy.attackBonus() > light.attackBonus() + 0.5 && light.miningSpeed() > heavy.miningSpeed()
-                && light.durability() > steel.durability() && heavy.durability() > steel.durability(), "mithril is light and fast, hihiirokane heavy and hard: " + light + " " + heavy);
-        check(helper, light.durability() > best.durability() && heavy.durability() > best.durability() && light.attackBonus() >= best.attackBonus() && light.miningSpeed() > best.miningSpeed(),
-                "mithril and hihiirokane are a cut above netherite: " + light + " " + heavy);
+        check(helper, light.toughness() > heavy.toughness() && heavy.edgeHv() > light.edgeHv() && light.durability() > heavy.durability() && light.miningSpeed() > heavy.miningSpeed()
+                && light.attackSpeedBonus() > heavy.attackSpeedBonus(), "mithril is the tougher and quicker, hihiirokane the harder: " + light + " " + heavy);
+        check(helper, light.durability() > best.durability() && heavy.durability() > best.durability() && light.miningSpeed() > best.miningSpeed() && heavy.miningSpeed() > best.miningSpeed(),
+                "mithril and hihiirokane are a cut above netherite: " + light + " " + heavy + " " + best);
         Metal half = Metal.cast(java.util.Map.of(Fantasy.MITHRIL, 0.5, "cu", 0.5), 0);
         double cu = Metal.pure("cu").meltingRange()[1];
-        check(helper, half.meltingRange()[1] > cu && half.meltingRange()[1] < 1230 && half.properties().density() > 4.2 && half.properties().density() < 8.9, "a mix sits between: " + half.meltingRange()[1]);
+        check(helper, half.meltingRange()[1] > cu && half.meltingRange()[1] < 1230 && half.properties().density() > 6.0 && half.properties().density() < 8.9, "a mix sits between: " + half.meltingRange()[1]);
         ItemStack blade = new ItemStack(Forge.TOOLS.get(ToolType.SWORD).get());
         Forge.finishTool(blade, ToolType.SWORD, hihii, "oak", registries);
         check(helper, blade.get(net.minecraft.core.component.DataComponents.DAMAGE_RESISTANT).isResistantTo(level.damageSources().lava()), "hihiirokane shrugs off lava");

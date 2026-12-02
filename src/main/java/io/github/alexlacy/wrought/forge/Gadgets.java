@@ -116,6 +116,7 @@ public final class Gadgets {
         if (event.getServer().getTickCount() % 2 == 0) for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
             carryLight(player);
             frostWalk(player);
+            if (event.getServer().getTickCount() % 10 == 0) Glow.drift(player);
         }
     }
 
@@ -135,14 +136,16 @@ public final class Gadgets {
     /** Where each holder's light block stands. */
     private static final Map<UUID, GlobalPos> LIGHTS = new ConcurrentHashMap<>();
 
-    /** How bright the tool in the player's main hand is: a glow gem's light, or the fainter glow of glowstone in the metal. */
+    /**
+     * How bright the light the tool in the player's main hand carries is: a heart of the sea under water, glowstone in
+     * the metal, or a brightwater quench. Glow gems, mithril and hihiirokane only colour the tool and the air around its
+     * holder (see {@link Glow}); they light nothing.
+     */
     private static int glow(Player player) {
         if (!player.isAlive() || player.isSpectator() || !(player.getMainHandItem().getItem() instanceof ForgedToolItem)) return 0;
         int sea = 0;
-        for (Inlays.Inlay i : Inlays.of(player.getMainHandItem())) {
-            if (i.glows()) return GLOW;
+        for (Inlays.Inlay i : Inlays.of(player.getMainHandItem()))
             if (i == Inlays.Inlay.HEART_OF_THE_SEA && player.level().getFluidState(BlockPos.containing(player.getEyePosition())).is(net.minecraft.tags.FluidTags.WATER)) sea = SEA_GLOW;
-        }
         Metal metal = player.getMainHandItem().get(Forge.METAL.get());
         return Math.max(Math.max(sea, Additives.glow(metal)), metal != null && metal.quench().equals("brightwater") ? Quenching.BRIGHTWATER_GLOW : 0);
     }

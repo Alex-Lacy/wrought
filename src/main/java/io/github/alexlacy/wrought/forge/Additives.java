@@ -220,10 +220,23 @@ public final class Additives {
         return held.getItem() instanceof ForgedToolItem ? held.get(Forge.METAL.get()) : null;
     }
 
+    /** Who a hihiirokane blow set burning, until which tick, and how much harder its burns hurt them. */
+    private static final Map<LivingEntity, double[]> KINDLED = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** How much harder burns hurt this creature now, from a hihiirokane blow that lit it (0 if none). */
+    static double kindled(LivingEntity target) {
+        double[] k = KINDLED.get(target);
+        return k == null || k[0] < target.level().getGameTime() ? 0 : k[1];
+    }
+
     /** Before armour: the bonuses against kinds of creature, fire damage, armour pierce; and the holder's own shelter from fire. */
     public static void onDamage(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
         LivingEntity target = event.getEntity();
         var source = event.getSource();
+        if (source.is(net.minecraft.world.damagesource.DamageTypes.ON_FIRE)) { // the burns a hihiirokane blow lit hurt more
+            double kindled = kindled(target);
+            if (kindled > 0) event.setAmount((float) (event.getAmount() * (1 + kindled)));
+        }
         if (source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) {
             double guard = held(target, Additive.BLAZE);
             if (guard > 0) event.setAmount((float) (event.getAmount() * (1 - Math.min(FIRE_GUARD_MAX, FIRE_GUARD * guard))));
@@ -258,6 +271,12 @@ public final class Additives {
         LivingEntity target = event.getEntity();
         LivingEntity attacker = (LivingEntity) event.getSource().getDirectEntity();
         if (target == attacker) return;
+        double hihiiro = Fantasy.strength(m, Fantasy.HIHIIROKANE);
+        if (hihiiro > 0) {
+            if (attacker.getRandom().nextDouble() < Fantasy.HIHIIRO_IGNITE * hihiiro) target.igniteForSeconds(Fantasy.HIHIIRO_IGNITE_SECONDS);
+            if (target.isOnFire()) KINDLED.put(target, new double[]{target.level().getGameTime() + Math.max(target.getRemainingFireTicks(), 20 * Fantasy.HIHIIRO_IGNITE_SECONDS),
+                    Fantasy.HIHIIRO_BURN * hihiiro});
+        }
         double steal = LIFESTEAL * level(m, Additive.SCULK_VEIN);
         if (steal > 0 && attacker.isAlive()) attacker.heal((float) (steal * event.getHealthDamage()));
         double slow = level(m, Additive.SLIME);

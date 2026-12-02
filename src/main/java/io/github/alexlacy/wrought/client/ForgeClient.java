@@ -105,6 +105,15 @@ public final class ForgeClient {
                 rgb = io.github.alexlacy.wrought.look.MetalLook.rgb(film >= 0 ? lab.lerp(io.github.alexlacy.wrought.look.MetalLook.lab(film), 0.6)
                         : lab.withL(lab.l() * 0.7));
             }
+            // a glow (a glow gem, mithril's shine, hihiirokane's red, glowstone) colours the metal and lifts it a little:
+            // a placeholder tint until the visual pass gives it an emissive look
+            var shade = io.github.alexlacy.wrought.forge.Glow.of(stack);
+            if (shade != null) {
+                var lab = io.github.alexlacy.wrought.look.MetalLook.lab(rgb);
+                var glow = io.github.alexlacy.wrought.look.MetalLook.lab(shade.rgb());
+                double t = 0.45 * shade.strength();
+                rgb = io.github.alexlacy.wrought.look.MetalLook.rgb(lab.lerp(glow, t).withL(Math.min(1, lab.lerp(glow, t).l() + 0.06 * shade.strength())));
+            }
             Heat h = stack.get(Forge.HEAT.get());
             if (h != null && level != null) rgb = Heat.tint(rgb, h.at(level.getGameTime()));
             return 0xFF000000 | rgb;

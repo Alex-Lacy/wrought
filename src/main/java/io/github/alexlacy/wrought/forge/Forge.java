@@ -558,6 +558,7 @@ public final class Forge {
             if (light == 2) add.add(Component.literal("Brightwater: hits harder the brighter it is").withStyle(ChatFormatting.YELLOW));
         }
         for (String line : Additives.describe(m)) add.add(Component.literal(line).withStyle(ChatFormatting.LIGHT_PURPLE));
+        for (String line : Fantasy.describe(m)) add.add(Component.literal(line).withStyle(ChatFormatting.LIGHT_PURPLE));
         if (shaped) add.add(Component.literal("Numbers are placeholders until the balance pass").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
     }
 
