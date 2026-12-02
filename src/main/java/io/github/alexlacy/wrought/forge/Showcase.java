@@ -11,12 +11,12 @@ public final class Showcase {
     private Showcase() {}
 
     /**
-     * The one worked example: mithril with half a percent of carbon, hardened and tempered. Nothing about any metal is
+     * The one worked example: mithril, fully cold-hammered. Nothing about any metal is
      * prescribed (a piece's name and numbers come from what is in it), so the tab shows only this, labelled as an
      * example, to have one of each head and tool to look at.
      */
     public static Metal example(ToolType type) {
-        return Metal.cast(Map.of(Fantasy.MITHRIL, 0.995, "c", 0.005), 0).quenched("oil", type.section).withTemper(400);
+        return Metal.pure(Fantasy.MITHRIL).withWork(1);
     }
 
     private static ItemStack named(ItemStack s, String noun) {

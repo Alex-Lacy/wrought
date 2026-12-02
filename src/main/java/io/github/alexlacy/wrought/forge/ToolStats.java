@@ -43,7 +43,7 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         DIAMOND("diamond", BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 700, 0.35),
         NETHERITE("netherite", BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 900, 0.35),
         /** Above netherite: a hard edge that is also tough. The best netherite (about 1,050 HV) never gets here. */
-        ABOVE_NETHERITE(null, BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 1100, 0.8);
+        ABOVE_NETHERITE(null, BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 1100, 0.7);
 
         /** The vanilla tier it matches, or null above them all. */
         public final String vanilla;
@@ -138,6 +138,11 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         // netherite (vanilla bonus 4), mithril and hihiirokane carry an edge of their own on top
         double attack = (2 * Math.pow(Math.max(hv, 0) / 400, 0.4) + clamp(0.15 * (dens - 8.9), -0.5, 1) + Fantasy.edge(metal.composition())) * warp;
         double attackSpeed = -0.04 * (dens - 8.9) + w[1];
+        // mithril's own effects, by its share of the metal: quicker to dig and swing, and longer-lived
+        double mithril = Fantasy.strength(metal, Fantasy.MITHRIL);
+        speed *= 1 + Fantasy.MITHRIL_SPEED * mithril;
+        dur *= 1 + Fantasy.MITHRIL_DURABILITY * mithril;
+        attackSpeed += Fantasy.MITHRIL_ATTACK_SPEED * mithril;
         return new ToolStats(level, hv, tough, dens, (int) Math.max(8, Math.round(dur)), (float) speed, (float) attack, (float) attackSpeed, brittle);
     }
 
@@ -183,6 +188,7 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         float baseSpeed = type == ToolType.SPEAR ? (float) (1 / 0.95 - 4) : type.speed;
         float baseAttack = type == ToolType.SPEAR ? 0 : type.attack;
         float hit = (float) (baseAttack + attackBonus * Math.sqrt(mass)) + Inlays.count(stack, Inlays.Inlay.NETHER_QUARTZ) + 2 * Inlays.count(stack, Inlays.Inlay.FLINT)
+                + (float) (Fantasy.HIHIIRO_DAMAGE * Fantasy.strength(stack.get(Forge.METAL.get()), Fantasy.HIHIIROKANE))
                 + (type.axe() ? (float) Abilities.cleave(density, type) : 0);
         float swing = (float) (baseSpeed + attackSpeedBonus - 0.15 * (mass - 1));
         var modifiers = ItemAttributeModifiers.builder()
@@ -257,7 +263,7 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         // netherite scrap in the metal, fire and lava; any netherite scrap at all, fire
         double scrap = Additives.share(metal, Additives.Additive.NETHERITE_SCRAP);
         if (Inlays.count(stack, Inlays.Inlay.OBSIDIAN) > 0) stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(damage.getOrThrow(FIRE_AND_EXPLOSIONS)));
-        else if (wood.equals("crimson") || wood.equals("warped") || scrap >= Additives.LAVAPROOF || metal.share(Fantasy.HIHIIROKANE) + metal.share(Fantasy.NETHERITE) >= Fantasy.WARM) stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(damage.getOrThrow(DamageTypeTags.IS_FIRE)));
+        else if (wood.equals("crimson") || wood.equals("warped") || scrap >= Additives.LAVAPROOF || Fantasy.warm(metal)) stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(damage.getOrThrow(DamageTypeTags.IS_FIRE)));
         else if (scrap > 0) stack.set(DataComponents.DAMAGE_RESISTANT, new DamageResistant(damage.getOrThrow(FIRE_NOT_LAVA)));
         else stack.remove(DataComponents.DAMAGE_RESISTANT);
     }
