@@ -108,7 +108,7 @@ public final class Inlays {
          */
         ANTARCTICITE("antarcticite", "in the cold: +4 damage, faster mining, frost; melted elsewhere", Style.GEM, 0xCFF3FF, 0x7FC8E8, "wrought:antarcticite"),
         /** Mines the overworld's bedrock floor, for no drop: about 30 seconds a block with a pickaxe, ages with anything else. Only a worthy tool takes it (see {@link Bedrock#worthy}). */
-        BEDROCK_CHARM("bedrock charm", "mines the bedrock floor", Style.GEM, 0x4A4A4A, 0x8C8C8C, "wrought:bedrock_charm"),
+        BEDROCK_CHARM("bedrock charm", "mines the bedrock floor", Style.GEM, 0x2B2B2B, 0xBDBDBD, "wrought:bedrock_charm"),
         // The rest are made of Dark Torch's materials, and only exist beside it.
         /** Blindness on a hit. */
         DARKNESS_MATTER("darkness matter", "hits blind", Style.STRIP, 0x050508, 0x2B1E3F, "darktorch:darkness_matter"),

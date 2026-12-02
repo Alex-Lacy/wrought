@@ -1214,26 +1214,35 @@ FERTILIZER_CHARM = grid("""
 """)
 
 # A small sphere of bedrock: vanilla bedrock's greys, mottled, lit from the top left.
-BEDROCK = {"K": 0x1E1E1E, "1": 0x333333, "2": 0x4A4A4A, "3": 0x6B6B6B, "4": 0x8C8C8C, "5": 0xB0B0B0}
+# A ball of bedrock: the block's own blotches of near-black, grey and pale grey, wrapped on a sphere and lit from the
+# top left, so it reads as bedrock first and as a ball second.
+BEDROCK = {"K": 0x101010, "1": 0x2B2B2B, "2": 0x4D4D4D, "3": 0x6E6E6E, "4": 0x929292, "5": 0xBDBDBD}
 
-BEDROCK_CHARM = grid("""
-0 |................|
-1 |................|
-2 |................|
-3 |......KKKK......|
-4 |....KK4532KK....|
-5 |...K43543212K...|
-6 |...K54232321K...|
-7 |..K3432212221K..|
-8 |..K4321321211K..|
-9 |..K2312122121K..|
-10|...K21211211K...|
-11|...K12121111K...|
-12|....KK1111KK....|
-13|......KKKK......|
-14|................|
-15|................|
-""")
+
+def bedrock_charm_rows():
+    import random
+    rnd = random.Random(7)
+    blotch = [[rnd.random() for _ in range(8)] for _ in range(8)]       # bedrock's blotches run two or three pixels wide
+    rows = []
+    for y in range(16):
+        r = ""
+        for x in range(16):
+            dx, dy = x - 7.5, y - 7.5
+            d = (dx * dx + dy * dy) ** 0.5
+            if d > 6.2:
+                r += "."
+            elif d > 5.2:
+                r += "K"
+            else:
+                light = 0.5 - (dx + dy) / 15                              # 1 at the top left, 0 at the bottom right
+                rough = blotch[(y + (x // 3) % 2) // 2 % 8][x // 2 % 8] * 0.75 + rnd.random() * 0.25
+                v = 0.45 * light + 0.75 * rough
+                r += "1" if v < 0.38 else "2" if v < 0.56 else "3" if v < 0.74 else "4" if v < 0.9 else "5"
+        rows.append(r)
+    return rows
+
+
+BEDROCK_CHARM = bedrock_charm_rows()
 
 INJECTOR = grid("""
 0 |................|
