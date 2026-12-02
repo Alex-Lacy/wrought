@@ -1,6 +1,8 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "wrought:item/part/dagger"
+    "layer0": "wrought:item/part/dagger",
+    "layer1": "wrought:item/part/dagger_speck",
+    "layer2": "wrought:item/part/dagger_grain"
   }
 }

@@ -478,7 +478,7 @@ public final class Forge {
             if (mb.side() != MouldBlock.Side.WHOLE) add.add(Component.literal("Half a mould: set the " + (mb.side() == MouldBlock.Side.LEFT ? "right" : "left")
                     + " half beside it. It holds two crucibles' worth: pour both at once, or run it hot from a smelter's tap").withStyle(ChatFormatting.GRAY));
         }
-        if (s.is(SETTING_BENCH_ITEM.get())) add.add(Component.literal("Sets inlays into a head or a finished tool, each in the slot you choose").withStyle(ChatFormatting.GRAY));
+        if (s.is(SETTING_BENCH_ITEM.get())) add.add(Component.literal("Sets inlays into a finished tool, each in the slot you choose").withStyle(ChatFormatting.GRAY));
         if (s.is(CEMENTATION_POT.get())) add.add(Component.literal("Parts silver from gold. Use it with a cold piece of metal in the other hand, and sand and a clay ball in your pack").withStyle(ChatFormatting.GRAY));
         if (s.is(PACKED_POT.get())) add.add(Component.literal(Cementation.describe(s)).withStyle(ChatFormatting.GRAY));
         if (s.is(SPENT_CEMENT.get())) add.add(Component.literal("Cement that has drawn silver out of gold. Melt it down for the silver").withStyle(ChatFormatting.GRAY));

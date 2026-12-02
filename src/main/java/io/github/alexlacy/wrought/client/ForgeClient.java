@@ -58,9 +58,11 @@ public final class ForgeClient {
     public static void blockTints(RegisterColorHandlersEvent.BlockTintSources event) {
         event.register(List.of(new PoolTint()), Forge.CRUCIBLE.get(), Forge.SMALL_CRUCIBLE.get());
         event.register(List.of(new PoolTint()), Forge.mouldBlocks().toArray(net.minecraft.world.level.block.Block[]::new));
+        event.register(List.of(new PoolTint()), Forge.SMELTER_SHAFT.get());
     }
 
-    /** A piece's colour: "metal" (alloy colour plus glow) or "handle" (wood). */
+    /** A piece's colour: "metal" (alloy colour plus glow), "speck" and "grain" (the same, as its finish and its additives mark it),
+     * "handle" (wood), or "inlay3" and "accent3" (the inlay in position 3). */
     public record MetalTint(String channel, int fallback) implements ItemTintSource {
         public static final MapCodec<MetalTint> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                 Codec.STRING.fieldOf("channel").forGetter(MetalTint::channel),
@@ -72,9 +74,30 @@ public final class ForgeClient {
                 String wood = stack.get(Forge.HANDLE.get());
                 return wood == null ? fallback : 0xFF000000 | WOOD.getOrDefault(wood, 0xB8945F);
             }
+            if (channel.startsWith("inlay") || channel.startsWith("accent")) {
+                // an inlay overlay: the colour, or the accent, of what sits in that position (a pale star-white for an empty floating slot)
+                boolean accent = channel.startsWith("accent");
+                var inlay = InlayLook.at(stack, Integer.parseInt(channel.substring(accent ? 6 : 5)));
+                return 0xFF000000 | (inlay == null ? 0xE8F0FF : accent ? inlay.accent : inlay.colour);
+            }
             Metal m = stack.get(Forge.METAL.get());
             if (m == null) return fallback;
             int rgb = m.colour();
+            if (channel.equals("speck") && !m.isQuenched()) {
+                // the surface the making left: a casting's sandy pits are darker, a hammered face has brighter facets
+                var lab = io.github.alexlacy.wrought.look.MetalLook.lab(rgb);
+                boolean cast = m.finish() == io.github.alexlacy.wrought.look.MetalLook.Finish.CAST;
+                rgb = io.github.alexlacy.wrought.look.MetalLook.rgb(lab.withL(Math.min(1, lab.l() * (cast ? 0.84 : 1.07))));
+            }
+            if (channel.equals("grain")) {
+                // what was folded in shows as lines in its own tint, stronger the more of it there is
+                double strength = io.github.alexlacy.wrought.look.MetalLook.patternLevel(m.inclusions());
+                if (strength > 0) {
+                    var lab = io.github.alexlacy.wrought.look.MetalLook.lab(rgb);
+                    var additive = io.github.alexlacy.wrought.look.MetalLook.lab(m.additiveRgb());
+                    rgb = io.github.alexlacy.wrought.look.MetalLook.rgb(lab.lerp(additive.withL((additive.l() + lab.l()) / 2 + 0.08), 0.35 + 0.55 * strength));
+                }
+            }
             if (m.isQuenched()) {
                 // temper colours over hardened steel; dark quench scale until it is tempered
                 int film = io.github.alexlacy.wrought.look.MetalLook.temperColour(m.temperC());
@@ -105,6 +128,9 @@ public final class ForgeClient {
             var be = level.getBlockEntity(pos);
             if (be instanceof CrucibleBlockEntity c) return 0xFF000000 | Heat.tint(c.clientColour(), c.temperature());
             if (be instanceof MouldBlockEntity m) return 0xFF000000 | Heat.tint(m.colour(), m.temperature());
+            // a smelter's shaft: the pool lying in its bore, coloured as the smelter under it says
+            var smelter = io.github.alexlacy.wrought.forge.SmelterBlockEntity.under(level, pos);
+            if (smelter != null) return 0xFF000000 | Heat.tint(smelter.clientColour(), smelter.temperature());
             return color(state);
         }
 

@@ -1,6 +1,8 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "wrought:item/part/sword"
+    "layer0": "wrought:item/part/sword",
+    "layer1": "wrought:item/part/sword_speck",
+    "layer2": "wrought:item/part/sword_grain"
   }
 }

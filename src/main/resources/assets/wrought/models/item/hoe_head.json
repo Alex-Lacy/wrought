@@ -1,6 +1,8 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "wrought:item/part/hoe"
+    "layer0": "wrought:item/part/hoe",
+    "layer1": "wrought:item/part/hoe_speck",
+    "layer2": "wrought:item/part/hoe_grain"
   }
 }

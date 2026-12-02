@@ -66,8 +66,10 @@ public class SmelterScreen extends AbstractContainerScreen<SmelterMenu> {
         // the shaft, cut open: brick walls, the fire at the bottom, then metal, what hasn't melted, and the slag floating on top
         int sx = x0 + SHAFT_X, sy = y0 + TOP;
         g.fill(sx - 4, sy - 1, sx + SHAFT_W + 4, sy + TALL + 5, 0xFF373737);
-        g.fill(sx - 3, sy, sx + SHAFT_W + 3, sy + TALL + 4, 0xFF9A6A52);
-        for (int row = 0; row * 8 < TALL + 4; row++) g.fill(sx - 3, sy + row * 8, sx + SHAFT_W + 3, sy + row * 8 + 1, 0xFF7A4E3C);
+        // buff fire brick, the colour of the block itself, in courses
+        g.fill(sx - 3, sy, sx + SHAFT_W + 3, sy + TALL + 4, 0xFFCBB68A);
+        for (int row = 0; row * 4 < TALL + 4; row++) g.fill(sx - 3, sy + row * 4 + 3, sx + SHAFT_W + 3, Math.min(sy + TALL + 4, sy + row * 4 + 4), 0xFF8E8064);
+        for (int row = 0; row * 8 < TALL + 4; row++) g.fill(sx - 3, sy + row * 8, sx - 2, Math.min(sy + TALL + 4, sy + row * 8 + 3), 0xFF8E8064);
         g.fill(sx, sy, sx + SHAFT_W, sy + TALL, 0xFF1E1A18);
         int floor = sy + TALL;
         if (lit) {

@@ -1,77 +1,57 @@
 {
   "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "wrought:item/tool/greatshield_handle",
-    "layer1": "wrought:item/tool/greatshield_head"
-  },
   "display": {
-    "thirdperson_righthand": {
+    "ground": {
       "rotation": [
         0,
-        90,
+        0,
         0
       ],
       "translation": [
+        0,
         2,
-        2,
-        1
+        0
       ],
       "scale": [
-        1.5,
-        1.5,
-        1.5
+        0.5,
+        0.5,
+        0.5
       ]
     },
-    "thirdperson_lefthand": {
+    "head": {
       "rotation": [
         0,
-        90,
+        180,
         0
       ],
       "translation": [
-        2,
-        2,
+        0,
+        13,
+        7
+      ],
+      "scale": [
+        1,
+        1,
         1
-      ],
-      "scale": [
-        1.5,
-        1.5,
-        1.5
       ]
     },
-    "firstperson_righthand": {
+    "fixed": {
       "rotation": [
         0,
-        -90,
-        10
-      ],
-      "translation": [
-        1.13,
-        1.2,
-        1.13
+        180,
+        0
       ],
       "scale": [
-        1.1,
-        1.1,
-        1.1
-      ]
-    },
-    "firstperson_lefthand": {
-      "rotation": [
-        0,
-        90,
-        -10
-      ],
-      "translation": [
-        1.13,
-        1.2,
-        1.13
-      ],
-      "scale": [
-        1.1,
-        1.1,
-        1.1
+        1,
+        1,
+        1
       ]
     }
+  },
+  "textures": {
+    "layer0": "wrought:item/tool/greatshield_handle",
+    "layer1": "wrought:item/tool/greatshield_head",
+    "layer2": "wrought:item/tool/greatshield_speck",
+    "layer3": "wrought:item/tool/greatshield_grain"
   }
 }

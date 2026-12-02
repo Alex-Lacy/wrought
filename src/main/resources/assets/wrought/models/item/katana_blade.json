@@ -1,6 +1,8 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "wrought:item/part/katana"
+    "layer0": "wrought:item/part/katana",
+    "layer1": "wrought:item/part/katana_speck",
+    "layer2": "wrought:item/part/katana_grain"
   }
 }

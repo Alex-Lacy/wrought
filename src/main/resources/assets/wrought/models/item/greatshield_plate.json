@@ -1,6 +1,8 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "wrought:item/part/greatshield"
+    "layer0": "wrought:item/part/greatshield",
+    "layer1": "wrought:item/part/greatshield_speck",
+    "layer2": "wrought:item/part/greatshield_grain"
   }
 }

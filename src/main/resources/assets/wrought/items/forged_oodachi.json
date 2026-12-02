@@ -1,18 +1,1478 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "wrought:item/forged_oodachi",
-    "tints": [
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
       {
-        "type": "wrought:metal",
-        "channel": "handle",
-        "default": -4680609
-      },
-      {
-        "type": "wrought:metal",
-        "channel": "metal",
-        "default": -5658199
+        "when": [
+          "gui",
+          "ground",
+          "fixed",
+          "on_shelf"
+        ],
+        "model": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "wrought:item/forged_oodachi",
+              "tints": [
+                {
+                  "type": "wrought:metal",
+                  "channel": "handle",
+                  "default": -4680609
+                },
+                {
+                  "type": "wrought:metal",
+                  "channel": "metal",
+                  "default": -5658199
+                },
+                {
+                  "type": "wrought:metal",
+                  "channel": "speck",
+                  "default": -5658199
+                },
+                {
+                  "type": "wrought:metal",
+                  "channel": "grain",
+                  "default": -5658199
+                }
+              ]
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 0,
+              "style": "strip",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_slot0_strip",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay0",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent0",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 0,
+              "style": "gem",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_slot0_gem",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay0",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent0",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 0,
+              "style": "star",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_slot0_star",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay0",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent0",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 1,
+              "style": "strip",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_slot1_strip",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay1",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent1",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 1,
+              "style": "gem",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_slot1_gem",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay1",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent1",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 1,
+              "style": "star",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_slot1_star",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay1",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent1",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 2,
+              "style": "strip",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_slot2_strip",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay2",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent2",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 2,
+              "style": "gem",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_slot2_gem",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay2",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent2",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 2,
+              "style": "star",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_slot2_star",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay2",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent2",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 3,
+              "style": "strip",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_slot3_strip",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay3",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent3",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 3,
+              "style": "gem",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_slot3_gem",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay3",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent3",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 3,
+              "style": "star",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_slot3_star",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay3",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent3",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 4,
+              "style": "orb",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_float0_orb",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay4",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent4",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 4,
+              "style": "open",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_float0_open",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay4",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent4",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 5,
+              "style": "orb",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_float1_orb",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay5",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent5",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 5,
+              "style": "open",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_float1_open",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay5",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent5",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 6,
+              "style": "orb",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_float2_orb",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay6",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent6",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 6,
+              "style": "open",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_float2_open",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay6",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent6",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 7,
+              "style": "orb",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_float3_orb",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay7",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent7",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 7,
+              "style": "open",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_float3_open",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay7",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent7",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 8,
+              "style": "orb",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_float4_orb",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay8",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent8",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 8,
+              "style": "open",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_float4_open",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay8",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent8",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 9,
+              "style": "orb",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_float5_orb",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay9",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent9",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 9,
+              "style": "open",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_float5_open",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay9",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent9",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 10,
+              "style": "orb",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_float6_orb",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay10",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent10",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 10,
+              "style": "open",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_float6_open",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay10",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent10",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 11,
+              "style": "orb",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_float7_orb",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay11",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent11",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:inlay",
+              "position": 11,
+              "style": "open",
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/oodachi_icon_float7_open",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "inlay11",
+                    "default": -1
+                  },
+                  {
+                    "type": "wrought:metal",
+                    "channel": "accent11",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            }
+          ]
+        }
       }
-    ]
+    ],
+    "fallback": {
+      "type": "minecraft:composite",
+      "models": [
+        {
+          "type": "minecraft:model",
+          "model": "wrought:item/forged_oodachi_held",
+          "tints": [
+            {
+              "type": "wrought:metal",
+              "channel": "handle",
+              "default": -4680609
+            },
+            {
+              "type": "wrought:metal",
+              "channel": "metal",
+              "default": -5658199
+            },
+            {
+              "type": "wrought:metal",
+              "channel": "speck",
+              "default": -5658199
+            },
+            {
+              "type": "wrought:metal",
+              "channel": "grain",
+              "default": -5658199
+            }
+          ]
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 0,
+          "style": "strip",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_slot0_strip",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay0",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent0",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 0,
+          "style": "gem",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_slot0_gem",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay0",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent0",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 0,
+          "style": "star",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_slot0_star",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay0",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent0",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 1,
+          "style": "strip",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_slot1_strip",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay1",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent1",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 1,
+          "style": "gem",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_slot1_gem",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay1",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent1",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 1,
+          "style": "star",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_slot1_star",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay1",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent1",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 2,
+          "style": "strip",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_slot2_strip",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay2",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent2",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 2,
+          "style": "gem",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_slot2_gem",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay2",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent2",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 2,
+          "style": "star",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_slot2_star",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay2",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent2",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 3,
+          "style": "strip",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_slot3_strip",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay3",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent3",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 3,
+          "style": "gem",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_slot3_gem",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay3",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent3",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 3,
+          "style": "star",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_slot3_star",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay3",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent3",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 4,
+          "style": "orb",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_float0_orb",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay4",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent4",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 4,
+          "style": "open",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_float0_open",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay4",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent4",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 5,
+          "style": "orb",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_float1_orb",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay5",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent5",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 5,
+          "style": "open",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_float1_open",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay5",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent5",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 6,
+          "style": "orb",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_float2_orb",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay6",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent6",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 6,
+          "style": "open",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_float2_open",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay6",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent6",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 7,
+          "style": "orb",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_float3_orb",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay7",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent7",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 7,
+          "style": "open",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_float3_open",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay7",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent7",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 8,
+          "style": "orb",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_float4_orb",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay8",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent8",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 8,
+          "style": "open",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_float4_open",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay8",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent8",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 9,
+          "style": "orb",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_float5_orb",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay9",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent9",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 9,
+          "style": "open",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_float5_open",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay9",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent9",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 10,
+          "style": "orb",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_float6_orb",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay10",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent10",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 10,
+          "style": "open",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_float6_open",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay10",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent10",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 11,
+          "style": "orb",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_float7_orb",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay11",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent11",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:inlay",
+          "position": 11,
+          "style": "open",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/oodachi_held_float7_open",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "inlay11",
+                "default": -1
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "accent11",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        }
+      ]
+    }
   }
 }
