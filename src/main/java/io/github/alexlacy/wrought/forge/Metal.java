@@ -126,7 +126,7 @@ public record Metal(Map<String, Double> composition, MetalLook.Finish finish, fl
     /** Simulated properties with this piece's quench, temper and inclusions. */
     public Alloy.Properties properties() {
         double trapped = inclusions + Additives.inclusions(composition);
-        Alloy.Properties real = Alloy.properties(composition, new Alloy.Treatment(quench.isEmpty() ? null : quench,
+        Alloy.Properties real = Alloy.properties(Fantasy.forModel(composition), new Alloy.Treatment(quench.isEmpty() ? null : quench,
                 quench.isEmpty() || temperC < 100 ? Double.NaN : temperC, section, trapped));
         return Fantasy.properties(this, real, trapped);
     }
@@ -137,8 +137,8 @@ public record Metal(Map<String, Double> composition, MetalLook.Finish finish, fl
     }
 
     /**
-     * Hardness of the working edge (HV): from as-cast towards fully cold-hammered as {@code work} goes 0 to 1.
-     * Quench and temper come with iron in the next milestone.
+     * Hardness of the working edge (HV): from as-cast towards fully cold-hammered as {@code work} goes 0 to 1. A
+     * quench and temper are already in both ends (see {@link #properties()}).
      */
     public double edgeHv() {
         Alloy.Properties p = properties();
@@ -151,7 +151,7 @@ public record Metal(Map<String, Double> composition, MetalLook.Finish finish, fl
     }
 
     public static double[] meltingRange(Map<String, Double> composition) {
-        return Fantasy.meltingRange(composition, Alloy.meltingRange(composition));
+        return Fantasy.meltingRange(composition, Alloy.meltingRange(Fantasy.forModel(composition)));
     }
 
     public int colour() {

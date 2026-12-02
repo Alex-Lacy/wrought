@@ -227,7 +227,7 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
         if (Inlays.count(stack, Inlays.Inlay.ATLAS) > 0) modifiers.add(Attributes.KNOCKBACK_RESISTANCE,
                 new AttributeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "inlay_atlas"), 1, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
         stack.set(DataComponents.ATTRIBUTE_MODIFIERS, modifiers.build());
-        if (registries == null) return;
+        if (registries == null || metal == null) return;
         var damage = registries.lookupOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE);
         // what the tool itself survives: an obsidian inlay, fire, lava and explosions; a nether wood handle or enough
         // netherite scrap in the metal, fire and lava; any netherite scrap at all, fire
