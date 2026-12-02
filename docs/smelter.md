@@ -34,7 +34,9 @@ there is a way out. A space of more than about 600 air blocks counts as the open
 ## Running it
 
 1. Charge it: toss charcoal (or coal) and ore onto the top of the shaft, feed it with a hopper, or use them on the base. Ingots, cakes, old
-   tools and metal-bearing slag go in too.
+   tools and metal-bearing slag go in too. Charcoal and coal are only ever fuel: they lie in the fuel bed and burn,
+   whichever way they went in. Iron resting in that bed soaks up carbon from it (see below); no other metal does.
+   The smelter's screen shows the fuel bed as its own gauge and says so.
 2. Light the base with flint and steel. On its own it idles at 700 to 900 C, which melts nothing useful.
 3. Set a bellows against the base (the side with the tuyere, or any free side) and pump. A taller shaft burns more
    fuel: five layers at full blast go through about seven charcoal a minute.

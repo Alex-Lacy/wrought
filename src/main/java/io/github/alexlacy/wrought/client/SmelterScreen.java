@@ -117,7 +117,7 @@ public class SmelterScreen extends AbstractContainerScreen<SmelterMenu> {
             String tip = null;
             if (mouseX >= sx - 3 && mouseX < sx + SHAFT_W + 3) tip = "The shaft: fire, metal, unmelted charge, then slag";
             else if (mouseX >= x0 + HEAT_X - 2 && mouseX < x0 + HEAT_X + GAUGE_W + 2) tip = "Heat. White mark: starts to melt. Yellow mark: fully molten";
-            else if (mouseX >= x0 + FUEL_X - 2 && mouseX < x0 + FUEL_X + GAUGE_W + 2) tip = "Fuel";
+            else if (mouseX >= x0 + FUEL_X - 2 && mouseX < x0 + FUEL_X + GAUGE_W + 2) tip = "Fuel bed: charcoal or coal from the top. It only burns. Iron resting in it takes up carbon";
             else if (mouseX >= x0 + LINING_X - 2 && mouseX < x0 + LINING_X + GAUGE_W + 2) tip = "Lining. Patch it with clay";
             if (tip != null) g.setTooltipForNextFrame(font, Component.literal(tip), mouseX, mouseY);
         }
@@ -136,7 +136,7 @@ public class SmelterScreen extends AbstractContainerScreen<SmelterMenu> {
         int temperature = menu.get(SmelterMenu.TEMPERATURE), blast = menu.get(SmelterMenu.BLAST), fuel = menu.get(SmelterMenu.FUEL);
         boolean lit = menu.flag(SmelterMenu.LIT);
         out.add(new Line(temperature + " C, " + Heat.describe(temperature), TEXT));
-        out.add(new Line("Fire: " + (lit ? (blast > 60 ? "roaring" : blast > 15 ? "blown up" : "burning, wants a bellows") : fuel > 0 ? "laid, not lit" : "no fuel"), TEXT));
+        out.add(new Line("Fire: " + (lit ? (blast > 60 ? "roaring" : blast > 15 ? "blown up" : "burning, wants a bellows") : fuel > 0 ? "laid, not lit" : "no fuel. Toss charcoal in the top"), TEXT));
         int minutes = menu.get(SmelterMenu.MINUTES);
         out.add(new Line(String.format(Locale.ROOT, "Fuel: %.1f of %d charcoal", fuel / 10.0, menu.get(SmelterMenu.FUEL_MAX))
                 + (minutes >= 0 ? String.format(Locale.ROOT, ", %.0f min", minutes / 10.0) : ""), TEXT));
@@ -156,6 +156,8 @@ public class SmelterScreen extends AbstractContainerScreen<SmelterMenu> {
                 if (shown++ == 5) break;
                 out.add(new Line("  " + percent(e.getValue()) + " " + Metal.elementName(e.getKey()), FAINT));
             }
+            if (pool.getOrDefault("fe", 0.0) > 0.5) out.add(new Line("Iron takes carbon from the fuel", FAINT)); // why charcoal shows up in the metal
+
         }
         int pieces = menu.get(SmelterMenu.PIECES), slag = menu.get(SmelterMenu.SLAG), wear = menu.get(SmelterMenu.WEAR);
         if (pieces > 0) out.add(new Line(pieces + (pieces == 1 ? " piece" : " pieces") + " not melted yet", TEXT));
