@@ -146,6 +146,9 @@ public final class Forge {
     public static final DeferredBlock<net.minecraft.world.level.block.Block> FIRE_BRICKS = BLOCKS.registerSimpleBlock("fire_bricks",
             p -> p.strength(2f, 6f).sound(SoundType.STONE).mapColor(MapColor.SAND).requiresCorrectToolForDrops());
     public static final DeferredItem<BlockItem> FIRE_BRICKS_ITEM = ITEMS.registerSimpleBlockItem(FIRE_BRICKS);
+    public static final DeferredBlock<SmelterShaftBlock> SMELTER_SHAFT = BLOCKS.registerBlock("smelter_shaft", SmelterShaftBlock::new,
+            p -> p.strength(2f, 6f).sound(SoundType.STONE).mapColor(MapColor.SAND).requiresCorrectToolForDrops().noOcclusion()
+                    .isSuffocating((s, l, q) -> false).isViewBlocking((s, l, q, a) -> false));
     public static final DeferredBlock<SmelterBlock> SMELTER = BLOCKS.registerBlock("smelter", SmelterBlock::new,
             p -> p.strength(2f, 6f).sound(SoundType.STONE).mapColor(MapColor.SAND).requiresCorrectToolForDrops()
                     .lightLevel(s -> s.getValue(SmelterBlock.LIT) ? Math.max(9, s.getValue(SmelterBlock.HEAT) * 2) : s.getValue(SmelterBlock.HEAT)));
@@ -315,6 +318,7 @@ public final class Forge {
         gameBus.addListener(Quenching::onDamage);
         gameBus.addListener(Cementation::onTouchstone);
         gameBus.addListener(Gadgets::onServerTick);
+        gameBus.addListener(Gadgets::onJoin);
         gameBus.addListener(Gadgets::onLogout);
         gameBus.addListener(Gadgets::onServerStopping);
         gameBus.addListener(Gadgets::onTarget);
@@ -458,7 +462,6 @@ public final class Forge {
         }
         if (m != null && Frost.icy(s)) add.add(Component.literal(Frost.slushy(s) ? "Slushy: useless until it refreezes in the cold"
                 : "Antarcticite: frosts what it hits while frozen. Goes slushy outside the cold; boils away in the Nether").withStyle(Frost.slushy(s) ? ChatFormatting.RED : ChatFormatting.AQUA));
-        if (s.is(RETURN_TO_NOTHING.get())) add.add(Component.literal("Nothing lessens its blows").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
         if (s.is(TALLOW.get())) add.add(Component.literal("Craft with a forged tool to finish its handle. Three fill a cauldron: a gentle quench").withStyle(ChatFormatting.GRAY));
         Heat h = s.get(HEAT.get());
         if (h != null && event.getContext().level() != null) {

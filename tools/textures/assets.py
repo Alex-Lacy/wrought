@@ -300,6 +300,14 @@ def smelter(lang):
     write(os.path.join(ASSETS, "models/block/fire_bricks.json"), {"parent": "minecraft:block/cube_all", "textures": {"all": fb}})
     write(os.path.join(ASSETS, "blockstates/fire_bricks.json"), {"variants": {"": {"model": "wrought:block/fire_bricks"}}})
     block_item("fire_bricks")
+    # a quarter of the hollow shaft: walls on its north and east sides (the blockstate turns it), brick inside and out
+    write(os.path.join(ASSETS, "models/block/smelter_shaft.json"), {
+        "render_type": "minecraft:cutout", "textures": {"particle": fb, "all": fb},
+        "elements": [{"from": [0, 0, 0], "to": [16, 16, 4], "faces": {d: {"texture": "#all"} for d in ("north", "south", "east", "west", "up", "down")}},
+                     {"from": [12, 0, 4], "to": [16, 16, 16], "faces": {d: {"texture": "#all"} for d in ("south", "east", "west", "up", "down")}}]})
+    write(os.path.join(ASSETS, "blockstates/smelter_shaft.json"), {"variants": {
+        "facing=%s" % f: {"model": "wrought:block/smelter_shaft", "y": y} for f, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}})
+    lang["block.wrought.smelter_shaft"] = "Smelter shaft"
     lang["block.wrought.fire_bricks"] = "Fire bricks"
     def suffix(lit, slag, opened):
         return ("_lit" if lit else "") + ("_slag" if slag else "") + ("_open" if opened else "")
@@ -365,7 +373,7 @@ def setting_bench(lang):
     item_model("return_to_nothing", "minecraft:item/handheld", "wrought:item/return_to_nothing")
     write(os.path.join(ASSETS, "items", "return_to_nothing.json"), {"model": {"type": "minecraft:model", "model": "wrought:item/return_to_nothing"}})
     lang["item.wrought.return_to_nothing"] = "Return to Nothing"
-    item_model("star", "minecraft:item/generated", "wrought:item/star")
+    item_model("star", "minecraft:item/generated", "minecraft:item/nether_star")
     for star, (rgb, _) in STARS.items():
         write(os.path.join(ASSETS, "items", star + "_star.json"), {"model": {
             "type": "minecraft:model", "model": "wrought:item/star", "tints": [{"type": "minecraft:constant", "value": rgb - (1 << 24)}]}})
@@ -494,8 +502,11 @@ def loot():
         write(os.path.join(DATA, "loot_table/blocks", b + ".json"), {
             "type": "minecraft:block", "random_sequence": "wrought:blocks/" + b,
             "pools": [{"rolls": 1, "condition": {"type": "minecraft:survives_explosion"}, "entries": [entry]}]})
+    write(os.path.join(DATA, "loot_table/blocks", "smelter_shaft.json"), {  # it comes apart as the fire bricks it was built from
+        "type": "minecraft:block", "random_sequence": "wrought:blocks/smelter_shaft",
+        "pools": [{"rolls": 1, "condition": {"type": "minecraft:survives_explosion"}, "entries": [{"type": "minecraft:item", "name": "wrought:fire_bricks"}]}]})
     tags = os.path.join(ROOT, "src/main/resources/data/minecraft/tags/block/mineable")
-    write(os.path.join(tags, "pickaxe.json"), {"values": ["wrought:hihiiro_ore", "wrought:tallow_cauldron"] + ["wrought:" + b for b in stone]})
+    write(os.path.join(tags, "pickaxe.json"), {"values": ["wrought:hihiiro_ore", "wrought:tallow_cauldron", "wrought:smelter_shaft"] + ["wrought:" + b for b in stone]})
     write(os.path.join(tags, "axe.json"), {"values": ["wrought:bellows", "wrought:setting_bench"]})
 
 

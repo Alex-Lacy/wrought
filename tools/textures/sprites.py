@@ -537,24 +537,40 @@ HANDLE = grid("""
 15|...k............|
 """)
 
-HAMMER = grid("""
-0 |................|
-1 |......KKKKK.....|
-2 |.....K44332K....|
-3 |....K443321K....|
-4 |....K33221K.....|
-5 |.....K221Kk.....|
-6 |......KKKkak....|
-7 |.......kbak.....|
-8 |......kcak......|
-9 |.....kbak.......|
-10|....kbak........|
-11|...kcak.........|
-12|..kbak..........|
-13|..kak...........|
-14|...k............|
-15|................|
-""")
+def hammer_rows():
+    """A smith's cross-peen hammer: a block of a head set square across the top of the haft, one end a flat face, the other drawn to a peen."""
+    head, shade = {}, {1: "4", 0: "3", -1: "2"}
+    for x in range(16):
+        for y in range(16):
+            d, t = x - y - 4, x + y
+            if 13 <= t <= 23 and abs(d) <= 2:  # the body and the face
+                head[(x, y)] = "4" if d == 2 else "3" if d == 1 else "2" if d == 0 else "1"
+            elif 9 <= t <= 12 and abs(d) <= (1 if t >= 11 else 0):  # the peen, tapering
+                head[(x, y)] = shade[d]
+    haft = {}
+    for x in range(1, 9):
+        for y in range(16):
+            if x + y in (15, 16) and x - y <= 1 and (x, y) not in head:
+                haft[(x, y)] = "a" if x + y == 16 else ("c" if x % 3 == 0 else "b")
+    rows = [["."] * 16 for _ in range(16)]
+    near = ((1, 0), (-1, 0), (0, 1), (0, -1))
+    for (x, y), c in haft.items():
+        rows[y][x] = c
+        for dx, dy in near:
+            q = (x + dx, y + dy)
+            if q not in haft and q not in head and 0 <= q[0] < 16 and 0 <= q[1] < 16:
+                rows[q[1]][q[0]] = "k"
+    for (x, y), c in head.items():
+        rows[y][x] = c
+        for dx, dy in near:
+            q = (x + dx, y + dy)
+            if q not in head and q not in haft and 0 <= q[0] < 16 and 0 <= q[1] < 16:
+                rows[q[1]][q[0]] = "K"
+    return ["".join(r) for r in rows]
+
+
+HAMMER = hammer_rows()
+
 
 
 # ----- block overlays -----
@@ -780,6 +796,37 @@ FIRE_BRICK = {"K": 0x6E6044, "1": 0xA8956A, "2": 0xCDB98C, "3": 0xE6D6AC}
 UNFIRED_BRICK = {"K": 0x4E5460, "1": 0x7C8494, "2": 0x9AA2B0, "3": 0xB4BBC8}
 
 
+def hihiiro_ore_png(path):
+    """Hihiiro ore: dark deepslate with veins of scarlet metal, each lump lit from the top left like vanilla's ores."""
+    import random
+    rnd = random.Random(41)
+    px = [[None] * 16 for _ in range(16)]
+    for y in range(16):
+        band = rnd.randint(-5, 5)
+        for x in range(16):
+            v = 0x3D + band + rnd.randint(-6, 6) + (6 if (x + 2 * y) % 7 == 0 else 0)
+            px[y][x] = (v, v, v + 5)
+    lumps = [[(2, 2), (3, 2), (2, 3), (3, 3), (4, 3)], [(9, 1), (10, 1), (11, 2), (10, 2)], [(13, 5), (14, 5), (13, 6), (12, 6), (13, 7)],
+             [(6, 7), (7, 7), (8, 7), (7, 8), (6, 8), (7, 6)], [(1, 10), (2, 10), (2, 11), (3, 11)], [(10, 11), (11, 11), (12, 11), (11, 12), (10, 12), (11, 10)],
+             [(5, 13), (6, 13), (6, 14)], [(14, 13), (14, 14), (13, 14)]]
+    for lump in lumps:
+        cells = set(lump)
+        for (x, y) in lump:  # a dark rim below and to the right seats the lump in the rock
+            for q in ((x + 1, y), (x, y + 1)):
+                if q not in cells and 0 <= q[0] < 16 and 0 <= q[1] < 16:
+                    px[q[1]][q[0]] = (0x24, 0x22, 0x28)
+        for (x, y) in lump:
+            lit = (x - 1, y) not in cells and (x, y - 1) not in cells
+            dark = (x + 1, y) not in cells and (x, y + 1) not in cells
+            px[y][x] = (0xFF, 0x9A, 0x7A) if lit else (0x9E, 0x1C, 0x18) if dark else (0xE8, 0x3A, 0x2C)
+    raw = b""
+    for row in px:
+        raw += b"\x00"
+        for c in row:
+            raw += struct.pack(">BBBB", c[0], c[1], c[2], 255)
+    write_png(path, 16, 16, raw)
+
+
 def fire_bricks_png(path):
     """Buff refractory brick: four courses, each brick a slightly different shade, lighter on its top edge."""
     import random
@@ -870,6 +917,7 @@ def write_all():
                 png_rgb(os.path.join(block, name), TAPS, {**base, **(run if opened else plug), **(slag_run if slag else slag_plug)})
         png_rgb(os.path.join(block, "smelter_tuyere%s.png" % suffix), TUYERE, base)
     fire_bricks_png(os.path.join(block, "fire_bricks.png"))
+    hihiiro_ore_png(os.path.join(block, "hihiiro_ore.png"))
     png_rgb(os.path.join(item, "fire_brick.png"), BRICK_ITEM, FIRE_BRICK)
     png_rgb(os.path.join(item, "unfired_fire_brick.png"), BRICK_ITEM, UNFIRED_BRICK)
     png_rgb(os.path.join(item, "inlay_punch.png"), PUNCH, STEEL)

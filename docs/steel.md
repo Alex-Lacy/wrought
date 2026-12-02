@@ -315,7 +315,7 @@ is in the main hand. These work so far (numbers are placeholders for the balance
 | Muted shrieker (shrieker + clay ball) | The same warning as a silent pulse |
 | Feather charm (phantom membrane, 4 feathers, 2 string) | Silk touch |
 | Fertilizer charm (4 planks around bone meal) | Crops it cuts are replanted with one of their own seeds |
-| Gunpowder injector (flint over 2 iron ingots) | A hit spends up to 5 gunpowder from your pack; two seconds on the target bursts once for each (radius 3, TNT is 4; breaks blocks as TNT does, with you as the source). Lasts 5 to 50 hits, rolled when set, then breaks |
+| Gunpowder injector (flint over 2 iron ingots) | A hit spends up to 5 gunpowder from your pack; four seconds on the target bursts, and again every four seconds, once for each (radius 3, TNT is 4; breaks blocks as TNT does, with you as the source). Lasts 5 to 50 hits, rolled when set, then breaks |
 | Glow gem (glowstone dust + stained glass, 16 colours) | The tool lights your way (light 12). The colour shows in the visual pass |
 | Phosphophyllite | Mending. Found very rarely (1%) when slag is put in a composter, which takes slag as scrap (30% a layer) |
 | Antarcticite | In cold biomes, above y 160 and in the End: +4 damage, mining half again as fast, frost on a hit and frost walking. Melted and idle anywhere warmer. Boils out of the tool for good in the Nether, wherever it is carried. Found in ice broken by hand in the cold (1% ice, 2% packed, 5% blue) |
@@ -331,9 +331,9 @@ is in the main hand. These work so far (numbers are placeholders for the balance
 | Nether star (Subaru) | Opens two floating slots (see below) |
 | Maia (star + feather or sugar) | 15% faster on foot and 15% faster attacks |
 | Electra (star + lightning rod) | A bolt on every hit, in any weather: +5 damage. The bolt is for show, so no fires |
-| Sterope (star + gunpowder or TNT) | Every hit sets off a blast (radius 2) that breaks nothing; every block mined sets off one that breaks blocks as TNT does. Neither hurts you. Sneak to mine quietly |
+| Sterope (star + gunpowder or TNT) | Every hit sets off a blast (radius 2) that breaks nothing; every block mined sets off a bigger one (radius 3) that breaks rock as TNT does but hurts no more than the small one. Neither hurts you. Sneak to mine quietly |
 | Alcyone (star + ghast tear) | Regeneration I while held |
-| Celaeno (star + creaking heart) | Ability key: what you look at within 8 blocks is held in place 3 s (a boss half a second); rests 8 s |
+| Celaeno (star + creaking heart) | Ability key: what you look at within 8 blocks is held in place 3 s (a boss half a second) by chains and roots that come up around it, and glows while held; rests 8 s |
 | Taygeta (star + rabbit's foot) | 15% chance to dodge a blow or shot; fortune +1, luck +1 |
 | Merope (no recipe) | Crouched on the ground, nothing that looks for you finds you, and you are invisible. Armour and held items still show to players for now |
 | Atlas (star + obsidian) | Explosions don't harm you and nothing knocks you back |
@@ -372,8 +372,9 @@ Sneak and hold right-click to wind up a heavy blow: after a second and a half yo
 what is in reach ahead for double damage with extra knockback, then the heavy blow rests a second and a half. Let go
 early and nothing happens.
 
-The **oodachi**'s right-click is a parry: for 0.3 s a melee blow or a projectile that reaches you is turned aside,
-and arrows and the like coming at you from ahead within 4 blocks are cut out of the air. A parry that meets
+The **oodachi**'s and the **naginata**'s right-click is a parry: for 0.3 s a melee blow or a projectile that reaches
+you is turned aside. A parried blow is answered at once with a counter for your full attack damage, and arrows and
+the like coming at you from ahead within 4 blocks are sent back at whoever shot them. A parry that meets
 something has no wait, and for one second your next swing reaches 1.5 blocks further and is a sure critical. A parry
 that meets nothing locks the parry out for five seconds; swings and the draw cut are not held back. Sneak and hold right-click to settle into a draw (you flash after one
 second); letting go dashes you about three blocks and cuts everything along four blocks ahead for one and a half
@@ -381,7 +382,8 @@ times your damage, then the draw cut rests six seconds.
 
 Each move keeps its own wait. None of them holds back plain swings or the weapon's other moves.
 
-The **greatshield**'s right-click blocks as before. Sneaking, it is planted: you can't move or jump and can't be
+The **greatshield**'s right-click blocks as before. Sneaking (before or during the block), it is planted, standing
+on the ground a step ahead of you under a dome of light: you can't move or jump and can't be
 knocked back, and it stops blows and shots from every side.
 
 ## Where things are
@@ -391,3 +393,15 @@ knocked back, and it stops blows and shots from every side.
 `ForgeGameTests`. Two-half moulds are in `MouldBlock*`, the setting bench in `SettingMenu`, `SettingBenchBlock` and `client/SettingScreen`, the innate abilities and two-handed rules in `Abilities.java`
 (the spear's lunge is hooked with the mod's one mixin, `mixin/LivingEntityMixin`, because vanilla has no event after
 a jab).
+
+## Playtest changes (Dec 2)
+
+- **Crouch during a guard.** The ultra greatsword's heavy blow and the greatshield's plant no longer need the sneak
+  key down before the right-click: crouching part way through a guard starts them, and the charge counts from then.
+  A heavy blow that isn't dead on still catches the nearest thing in front, and the swing shows either way.
+- **Hollow shaft.** Once a smelter's shaft is complete its fire bricks become shaft quarters (`SmelterShaftBlock`):
+  two thin outer walls each, so a layer is a hollow stack 24 pixels across. What is tossed in falls to the fire bed.
+  Anything alive that falls down a burning shaft burns. Break one and its layer is plain fire bricks again.
+- **Bellows.** They work against any block of a smelter's base, tell you what they did (blast percent, not lit, or
+  aimed at nothing), and each new redstone pulse is one stroke.
+- **Creative tab.** No example alloys: one mithril example of each head and tool, named "Example".

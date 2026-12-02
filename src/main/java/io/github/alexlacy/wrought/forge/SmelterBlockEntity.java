@@ -126,6 +126,36 @@ public class SmelterBlockEntity extends MeltBlockEntity {
             side = bestSide;
             changed();
         }
+        hollow();
+    }
+
+    /** The four blocks of a layer {@code up} above this one, each with its two outer sides. */
+    private Object[][] layer(int up, Direction s) {
+        Direction facing = getBlockState().getValue(SmelterBlock.FACING), back = facing.getOpposite();
+        BlockPos p = worldPosition.above(up);
+        return new Object[][]{{p, facing, s.getOpposite()}, {p.relative(s), facing, s}, {p.relative(back), back, s.getOpposite()}, {p.relative(s).relative(back), back, s}};
+    }
+
+    /** Opens the finished shaft into a hollow stack (see {@link SmelterShaftBlock}), bottom up, and bricks up any left hollow above it. */
+    private void hollow() {
+        if (side == null) return;
+        for (int up = 1; up <= MAX_HEIGHT + 1; up++) {
+            for (Object[] c : layer(up, side)) {
+                BlockPos q = (BlockPos) c[0];
+                BlockState now = level.getBlockState(q);
+                if (up <= height) {
+                    BlockState want = SmelterShaftBlock.corner((Direction) c[1], (Direction) c[2]);
+                    if (now != want) level.setBlock(q, want, 2 | 16); // no shape updates: the layer isn't whole until all four are set
+                } else if (now.is(Forge.SMELTER_SHAFT.get())) level.setBlock(q, Forge.FIRE_BRICKS.get().defaultBlockState(), 2 | 16);
+            }
+        }
+    }
+
+    /** Whether this block is one of the four of the smelter's base. */
+    public boolean base(BlockPos pos) {
+        if (height == 0 || side == null) return false;
+        for (Object[] c : layer(0, side)) if (c[0].equals(pos)) return true;
+        return false;
     }
 
     private int shaft(Direction s, Direction back) {
@@ -141,7 +171,8 @@ public class SmelterBlockEntity extends MeltBlockEntity {
     }
 
     private boolean brick(BlockPos p) {
-        return level.getBlockState(p).is(Forge.FIRE_BRICKS.get());
+        BlockState s = level.getBlockState(p);
+        return s.is(Forge.FIRE_BRICKS.get()) || s.is(Forge.SMELTER_SHAFT.get());
     }
 
     /** The middle of the shaft's open top. */
@@ -220,7 +251,14 @@ public class SmelterBlockEntity extends MeltBlockEntity {
     /** Pulls in what has been tossed onto the top of the shaft. */
     private void absorbTossed(ServerLevel level) {
         double[] t = top();
-        AABB mouth = new AABB(t[0] - 1, t[1] - 0.1, t[2] - 1, t[0] + 1, t[1] + 0.6, t[2] + 1);
+        AABB mouth = new AABB(t[0] - 1, worldPosition.getY() + 1, t[2] - 1, t[0] + 1, t[1] + 0.6, t[2] + 1); // the whole bore, and the rim
+        if (lit && tick % 10 == 0) { // whatever falls down a burning shaft burns
+            AABB bore = new AABB(t[0] - 0.7, worldPosition.getY() + 1, t[2] - 0.7, t[0] + 0.7, t[1], t[2] + 0.7);
+            for (net.minecraft.world.entity.LivingEntity e : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, bore)) {
+                e.igniteForSeconds(6);
+                e.hurtServer(level, level.damageSources().inFire(), 3);
+            }
+        }
         for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, mouth)) {
             ItemStack s = e.getItem();
             boolean took = false;

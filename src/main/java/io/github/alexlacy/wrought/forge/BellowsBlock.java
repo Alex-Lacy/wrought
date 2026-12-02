@@ -32,17 +32,18 @@ import org.jspecify.annotations.Nullable;
  */
 public class BellowsBlock extends HorizontalDirectionalBlock {
     public static final BooleanProperty PRESSED = BooleanProperty.create("pressed");
+    public static final BooleanProperty POWERED = net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED;
     private static final VoxelShape OPEN = Block.column(14, 0, 12), SHUT = Block.column(14, 0, 8);
     static final int STROKE_TICKS = 8;
 
     public BellowsBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PRESSED, false));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PRESSED, false).setValue(POWERED, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) {
-        b.add(FACING, PRESSED);
+        b.add(FACING, PRESSED, POWERED);
     }
 
     /** The nozzle points at the block clicked on when that is a hearth, otherwise the way the player faces. */
@@ -57,7 +58,7 @@ public class BellowsBlock extends HorizontalDirectionalBlock {
     }
 
     private static boolean target(BlockState s) {
-        return s.getBlock() instanceof HearthBlock || s.getBlock() instanceof CrucibleBlock || s.getBlock() instanceof SmelterBlock;
+        return s.getBlock() instanceof HearthBlock || s.getBlock() instanceof CrucibleBlock || s.getBlock() instanceof SmelterBlock || s.is(Forge.FIRE_BRICKS.get());
     }
 
     @Override
@@ -67,15 +68,39 @@ public class BellowsBlock extends HorizontalDirectionalBlock {
 
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        return pump(state, level, pos);
+        return pump(state, level, pos, player);
     }
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        return pump(state, level, pos);
+        return pump(state, level, pos, player);
     }
 
-    private InteractionResult pump(BlockState state, Level level, BlockPos pos) {
+    /** Each new redstone pulse is one stroke. */
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, net.minecraft.world.level.redstone.@Nullable Orientation orientation, boolean movedByPiston) {
+        if (level.isClientSide()) return;
+        boolean powered = level.hasNeighborSignal(pos);
+        if (powered == state.getValue(POWERED)) return;
+        level.setBlock(pos, state.setValue(POWERED, powered), 2);
+        if (powered) pump(level.getBlockState(pos), level, pos, null);
+    }
+
+    /** The smelter a block belongs to when it is one of the four of a smelter's base, so a bellows works against any side of it. */
+    private static @Nullable SmelterBlockEntity smelterAt(Level level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof SmelterBlockEntity smelter) return smelter;
+        if (!level.getBlockState(pos).is(Forge.FIRE_BRICKS.get())) return null;
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++)
+                if (level.getBlockEntity(pos.offset(dx, 0, dz)) instanceof SmelterBlockEntity smelter && smelter.base(pos)) return smelter;
+        return null;
+    }
+
+    private static void tell(@Nullable Player player, String text) {
+        if (player != null) Forge.say(player, net.minecraft.network.chat.Component.literal(text), true);
+    }
+
+    private InteractionResult pump(BlockState state, Level level, BlockPos pos, @Nullable Player player) {
         if (state.getValue(PRESSED)) return InteractionResult.CONSUME;
         if (level instanceof ServerLevel sl) {
             level.setBlock(pos, state.setValue(PRESSED, true), 3);
@@ -91,16 +116,23 @@ public class BellowsBlock extends HorizontalDirectionalBlock {
                     sl.sendParticles(ParticleTypes.LAVA, front.getX() + 0.5, front.getY() + 0.85, front.getZ() + 0.5, 3, 0.15, 0, 0.15, 0);
                     sl.sendParticles(ParticleTypes.SMALL_FLAME, front.getX() + 0.5, front.getY() + 0.9, front.getZ() + 0.5, 4, 0.12, 0.05, 0.12, 0.02);
                 }
-            } else if (level.getBlockEntity(front) instanceof SmelterBlockEntity smelter) {
+                else tell(player, "Air blows across the pot, but nothing in it is molten");
+            } else if (smelterAt(level, front) instanceof SmelterBlockEntity smelter) {
                 smelter.pump();
-                if (smelter.lit) level.playSound(null, front, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.3f, 0.5f);
+                if (smelter.lit) {
+                    level.playSound(null, front, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.5f, 0.5f);
+                    sl.sendParticles(ParticleTypes.FLAME, front.getX() + 0.5 - 0.55 * f.getStepX(), front.getY() + 0.3, front.getZ() + 0.5 - 0.55 * f.getStepZ(), 5, 0.08, 0.08, 0.08, 0.02);
+                    tell(player, String.format(java.util.Locale.ROOT, "The smelter roars: blast %.0f%%", 100 * smelter.blast));
+                } else tell(player, "The smelter isn't lit: the air does nothing yet");
             } else if (level.getBlockEntity(front) instanceof HearthBlockEntity hearth) {
                 hearth.pump();
                 if (hearth.lit()) {
                     sl.sendParticles(ParticleTypes.FLAME, front.getX() + 0.5, front.getY() + 1.05, front.getZ() + 0.5, 6, 0.2, 0.1, 0.2, 0.03);
                     level.playSound(null, front, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.25f, 0.6f);
-                }
-            }
+                    tell(player, String.format(java.util.Locale.ROOT, "The fire brightens: blast %.0f%%", 100 * hearth.blast()));
+                } else tell(player, "The hearth isn't lit: the air does nothing yet");
+            } else tell(player, level.getBlockState(front).is(Forge.FIRE_BRICKS.get()) || level.getBlockState(front).is(Forge.SMELTER_SHAFT.get())
+                    ? "The nozzle must be against the smelter's base, the bottom layer" : "The nozzle points at nothing: set it against a hearth, a crucible or a smelter's base");
         }
         return InteractionResult.SUCCESS;
     }

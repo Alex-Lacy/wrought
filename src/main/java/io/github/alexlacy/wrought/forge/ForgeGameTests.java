@@ -268,7 +268,14 @@ public final class ForgeGameTests {
                     c * 100, t < 0 ? "as cast" : t == 0 ? "quenched" : "tempered " + t, st.edgeHv(), st.toughness(), st.level().label, st.durability(),
                     st.miningSpeed(), st.attackBonus(), 100 * Thermal.crackRisk(m, "water", ToolType.PICKAXE.section)));
         }
-        for (var e : Showcase.EXAMPLES.entrySet()) {
+        java.util.Map<String, java.util.Map<String, Double>> mixes = new java.util.LinkedHashMap<>();
+        mixes.put("Cu 100", java.util.Map.of("cu", 1.0));
+        mixes.put("Cu 97.5 As 2.5", java.util.Map.of("cu", 0.975, "as", 0.025));
+        mixes.put("Cu 70 Au 30", java.util.Map.of("cu", 0.7, "au", 0.3));
+        mixes.put("Au 75 Cu 25", java.util.Map.of("au", 0.75, "cu", 0.25));
+        mixes.put("Au 75 Ag 25", java.util.Map.of("au", 0.75, "ag", 0.25));
+        mixes.put("Au 100", java.util.Map.of("au", 1.0));
+        for (var e : mixes.entrySet()) {
             ToolStats st = ToolStats.of(Metal.cast(e.getValue(), 0).withWork(1), "oak");
             table.append(String.format(java.util.Locale.ROOT, "%n  %s hammered: %.0f HV, toughness %.2f, %s, %d uses, speed %.1f, attack +%.1f", e.getKey(), st.edgeHv(),
                     st.toughness(), st.level().label, st.durability(), st.miningSpeed(), st.attackBonus()));
@@ -548,6 +555,32 @@ public final class ForgeGameTests {
                 if (y > 0 || !p.equals(at)) level.setBlock(p.above(y), brick, 3);
         be.survey();
         check(helper, be.height == 2 && be.capacity() == 2 * SmelterBlockEntity.LAYER, "two layers of shaft found: " + be.height);
+        // the finished shaft opens into a hollow stack; the base stays solid
+        check(helper, level.getBlockState(at.above()).is(Forge.SMELTER_SHAFT.get()) && level.getBlockState(at.south().east().above(2)).is(Forge.SMELTER_SHAFT.get())
+                && level.getBlockState(at.south()).is(Forge.FIRE_BRICKS.get()), "the shaft is hollowed out above the base");
+        check(helper, level.getBlockState(at.above()).getCollisionShape(level, at.above()).max(Direction.Axis.Z) * 16 == SmelterShaftBlock.WALL
+                || level.getBlockState(at.above()).getCollisionShape(level, at.above()).min(Direction.Axis.Z) == 0, "each quarter is two thin walls");
+        level.destroyBlock(at.east().above(2), false);
+        check(helper, level.getBlockState(at.above(2)).is(Forge.FIRE_BRICKS.get()) && level.getBlockState(at.south().above(2)).is(Forge.FIRE_BRICKS.get())
+                && level.getBlockState(at.above()).is(Forge.SMELTER_SHAFT.get()), "a broken layer is plain bricks again, the one under it stands");
+        be.survey();
+        check(helper, be.height == 1, "and the shaft is a layer shorter");
+        level.setBlock(at.east().above(2), brick, 3);
+        be.survey();
+        check(helper, be.height == 2 && level.getBlockState(at.east().above(2)).is(Forge.SMELTER_SHAFT.get()), "rebuilt, it is whole and hollow again");
+        var tossed = new net.minecraft.world.entity.item.ItemEntity(level, at.getX() + 1.0, at.getY() + 1.3, at.getZ() + 1.0, new ItemStack(Items.CHARCOAL));
+        level.addFreshEntity(tossed);
+        for (int i = 0; i < 25; i++) SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
+        check(helper, tossed.isRemoved() && be.carbon == 1, "charcoal dropped down the bore reaches the fire bed: " + be.carbon);
+        be.carbon = 0;
+        // a bellows works against any block of the base, and a redstone pulse is a stroke
+        BlockPos bellowsAt = at.east().east();
+        level.setBlock(bellowsAt, Forge.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, Direction.WEST), 3);
+        level.setBlock(bellowsAt.above(), net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+        check(helper, be.blast > 0 && level.getBlockState(bellowsAt).getValue(BellowsBlock.POWERED), "a redstone pulse pumps the bellows into the base's side: " + be.blast);
+        level.removeBlock(bellowsAt.above(), false);
+        level.removeBlock(bellowsAt, false);
+        be.blast = 0;
 
         ItemStack sulfury = new ItemStack(Items.RAW_COPPER);
         sulfury.set(Forge.METAL.get(), Metal.cast(java.util.Map.of("cu", 0.96, "fe", 0.02, "s", 0.02), 0));
@@ -845,6 +878,34 @@ public final class ForgeGameTests {
                 "a full charge lands a heavy blow, and only the heavy blow rests: " + (dummy.getMaxHealth() - dummy.getHealth()));
         Abilities.startUse(knight, Abilities.HEAVY_BLOW);
         check(helper, !Abilities.charging(knight), "while it rests, sneaking is only the guard");
+        // crouching part way through a guard winds up from that moment
+        Abilities.rest(knight, Abilities.HEAVY_BLOW, 0);
+        knight.stopUsingItem();
+        knight.setShiftKeyDown(false);
+        Abilities.startUse(knight, Abilities.HEAVY_BLOW);
+        knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        Abilities.useTick(knight, ToolType.ULTRA_GREATSWORD, 10);
+        check(helper, !Abilities.charging(knight), "guarding");
+        knight.setShiftKeyDown(true);
+        Abilities.useTick(knight, ToolType.ULTRA_GREATSWORD, 11);
+        check(helper, Abilities.charging(knight), "crouching in the guard starts the wind-up");
+        dummy.setHealth(dummy.getMaxHealth());
+        Abilities.release(ultra, knight, 11 + Abilities.CHARGE - 2);
+        check(helper, dummy.getHealth() == dummy.getMaxHealth(), "the charge counts from the crouch, not from the guard");
+        Abilities.startUse(knight, Abilities.HEAVY_BLOW);
+        knight.setShiftKeyDown(false);
+        Abilities.useTick(knight, ToolType.ULTRA_GREATSWORD, 5);
+        knight.setShiftKeyDown(true);
+        Abilities.useTick(knight, ToolType.ULTRA_GREATSWORD, 6);
+        var fresh = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 1, 0)); // the first is still reeling from the last blow
+        fresh.setPos(dummy.getX(), dummy.getY(), dummy.getZ());
+        var stood = dummy.position();
+        dummy.setPos(stood.x, stood.y + 30, stood.z);
+        Abilities.release(ultra, knight, 6 + Abilities.CHARGE);
+        check(helper, fresh.getHealth() < fresh.getMaxHealth(), "held long enough from the crouch, the heavy blow lands");
+        fresh.discard();
+        dummy.setPos(stood.x, stood.y, stood.z);
+        Abilities.rest(knight, Abilities.HEAVY_BLOW, 0);
         knight.stopUsingItem();
         knight.removeAllEffects();
 
@@ -862,6 +923,8 @@ public final class ForgeGameTests {
         knight.hurtServer(level, level.damageSources().mobAttack(attacker), 6);
         check(helper, knight.getHealth() == healthy && !Abilities.parrying(knight) && Abilities.riposting(knight) && !Abilities.parryLocked(knight),
                 "a blow that meets it is turned aside, and there is no wait: " + knight.getHealth());
+        check(helper, attacker.getHealth() < attacker.getMaxHealth(), "and it is answered: the attacker takes the counter");
+        attacker.setHealth(attacker.getMaxHealth());
         check(helper, Math.abs(reach.getValue() - reachBefore - Abilities.RIPOSTE_REACH) < 1e-6, "the riposte reaches further");
         var crit = new net.neoforged.neoforge.event.entity.player.CriticalHitEvent(knight, dummy, 1f, false);
         Abilities.onCritical(crit);
@@ -877,7 +940,20 @@ public final class ForgeGameTests {
         level.addFreshEntity(arrow);
         Abilities.parry(knight, oodachi);
         Abilities.onPlayerTick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(knight));
-        check(helper, arrow.isRemoved() && Abilities.riposting(knight), "a parry cuts an arrow out of the air");
+        check(helper, !arrow.isRemoved() && arrow.getOwner() == knight && arrow.getDeltaMovement().dot(attacker.getBoundingBox().getCenter().subtract(arrow.position())) > 0
+                && Abilities.riposting(knight), "a parry sends an arrow back at the one who shot it");
+        arrow.discard();
+        // the naginata parries too
+        ItemStack naginata = new ItemStack(Forge.TOOLS.get(ToolType.NAGINATA).get());
+        Forge.finishTool(naginata, ToolType.NAGINATA, steel, "oak", registries);
+        knight.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, naginata);
+        Abilities.onCritical(new net.neoforged.neoforge.event.entity.player.CriticalHitEvent(knight, dummy, 1f, false));
+        Abilities.parry(knight, naginata);
+        attacker.setHealth(attacker.getMaxHealth());
+        knight.hurtServer(level, level.damageSources().mobAttack(attacker), 6);
+        check(helper, knight.getHealth() == healthy && Abilities.riposting(knight), "a naginata parries as the oodachi does");
+        attacker.setHealth(attacker.getMaxHealth());
+        knight.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, oodachi);
         crit = new net.neoforged.neoforge.event.entity.player.CriticalHitEvent(knight, dummy, 1f, false);
         Abilities.onCritical(crit);
 

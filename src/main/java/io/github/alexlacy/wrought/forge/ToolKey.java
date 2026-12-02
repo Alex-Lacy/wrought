@@ -117,7 +117,7 @@ public final class ToolKey {
         boolean boss = target.getType().builtInRegistryHolder().is(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES);
         Gadgets.hold(target, boss ? BIND_BOSS_TICKS : BIND_TICKS);
         level.playSound(null, target.blockPosition(), SoundEvents.CREAKING_FREEZE, player.getSoundSource(), 1f, 1f);
-        level.sendParticles(net.minecraft.core.particles.ParticleTypes.ENCHANTED_HIT, target.getX(), target.getY(0.5), target.getZ(), 16, 0.3, 0.5, 0.3, 0.05);
+        Gadgets.chain(target, boss ? BIND_BOSS_TICKS : BIND_TICKS);
         Abilities.rest(player, BIND, BIND_REST);
         return true;
     }

@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "wrought:item/star"
+    "layer0": "minecraft:item/nether_star"
   }
 }

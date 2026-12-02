@@ -33,7 +33,7 @@ public final class Gadgets {
     // ----- gunpowder injector -----
 
     /** Gunpowder one hit injects at most, ticks until the first burst and between bursts, and the size of each (TNT is 4). */
-    public static final int DOSE = 5, FUSE = 40, GAP = 5;
+    public static final int DOSE = 5, FUSE = 80, GAP = 80;
     public static final float BURST = 3f;
     /** Uses an injector has: between 5 and 50, weighted towards 50. */
     public static final int INJECTOR_MIN = 5, INJECTOR_MAX = 50;
@@ -108,9 +108,11 @@ public final class Gadgets {
                 c.level.explode(by, c.at.x, c.at.y + 0.5, c.at.z, BURST, Level.ExplosionInteraction.TNT);
                 c.next = c.level.getGameTime() + GAP;
                 if (--c.left <= 0) it.remove();
+                else if (c.target.isAlive()) c.level.sendParticles(ParticleTypes.SMOKE, c.at.x, c.at.y + 0.6, c.at.z, 6, 0.2, 0.2, 0.2, 0.01);
             }
         }
         loosen();
+        strike();
         if (event.getServer().getTickCount() % 2 == 0) for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
             carryLight(player);
             frostWalk(player);
@@ -182,6 +184,8 @@ public final class Gadgets {
 
     /** Damage Electra's bolt adds, Sterope's blast size, and seconds a nether star must lie in the dark to become Merope. */
     public static final float BOLT_DAMAGE = 5f, BLAST = 2f;
+    /** Sterope's blast from a mined block breaks rock as TNT does, but hurts only as the small blast would. */
+    public static final float MINING_BLAST = 3f;
     public static final int MEROPE_SECONDS = 60;
 
     /**
@@ -211,7 +215,7 @@ public final class Gadgets {
      * block it breaks blocks as TNT does, with the miner as the explosion's source so claims can judge it.
      */
     static void burst(LivingEntity by, Vec3 at, boolean breaksBlocks) {
-        burst(by, at, BLAST, breaksBlocks);
+        burst(by, at, breaksBlocks ? MINING_BLAST : BLAST, breaksBlocks);
     }
 
     static void burst(LivingEntity by, Vec3 at, float size, boolean breaksBlocks) {
@@ -222,6 +226,14 @@ public final class Gadgets {
                 @Override
                 public boolean shouldDamageEntity(net.minecraft.world.level.Explosion explosion, net.minecraft.world.entity.Entity entity) {
                     return entity != by && !(entity instanceof net.minecraft.world.entity.item.ItemEntity);
+                }
+
+                /** However big the blast is for the rock, it hurts as one of {@link #BLAST} would. */
+                @Override
+                public float getEntityDamageAmount(net.minecraft.world.level.Explosion explosion, net.minecraft.world.entity.Entity entity, float exposure) {
+                    double reach = Math.min(size, BLAST) * 2.0;
+                    double power = (1.0 - Math.sqrt(entity.distanceToSqr(explosion.center())) / reach) * exposure;
+                    return power <= 0 ? 0 : (float) ((power * power + power) / 2.0 * 7.0 * reach + 1.0);
                 }
             }, at.x, at.y, at.z, size, false, breaksBlocks ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE);
         } finally {
@@ -246,6 +258,62 @@ public final class Gadgets {
         if (target instanceof net.minecraft.world.entity.Mob mob) mob.getNavigation().stop();
         target.setDeltaMovement(Vec3.ZERO);
         BOUND.put(target, target.level().getGameTime() + ticks);
+    }
+
+    // ----- things shown in the world for a while: a planted shield, the chains of a bind -----
+
+    public static final String PROP_TAG = "wrought_prop";
+    private static final Map<net.minecraft.world.entity.Entity, Long> PROPS = new ConcurrentHashMap<>();
+
+    /** Shows an item standing in the world for {@code ticks}. It is only for show: nothing can pick it up, and it never outlives a restart. */
+    public static net.minecraft.world.entity.Entity prop(ServerLevel level, ItemStack shown, Vec3 at, float yaw, float pitch, int ticks) {
+        var display = net.minecraft.world.entity.EntityTypes.ITEM_DISPLAY.create(level, net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
+        if (display == null) return null;
+        var slot = display.getSlot(0);
+        if (slot != null) slot.set(shown);
+        display.snapTo(at.x, at.y, at.z, yaw, pitch);
+        display.addTag(PROP_TAG);
+        level.addFreshEntity(display);
+        PROPS.put(display, ticks == Integer.MAX_VALUE ? Long.MAX_VALUE : level.getGameTime() + ticks);
+        return display;
+    }
+
+    /** Keeps a prop standing for {@code ticks} more from now. */
+    public static void keep(net.minecraft.world.entity.Entity prop, int ticks) {
+        PROPS.computeIfPresent(prop, (p, until) -> p.level().getGameTime() + ticks);
+    }
+
+    private static void strike() {
+        PROPS.entrySet().removeIf(e -> {
+            var prop = e.getKey();
+            if (prop.isRemoved()) return true;
+            if (prop.level().getGameTime() < e.getValue()) return false;
+            prop.discard();
+            return true;
+        });
+    }
+
+    /** A prop read back from disk was left behind by a crash or a restart: it goes. */
+    public static void onJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if (event.loadedFromDisk() && event.getEntity().entityTags().contains(PROP_TAG)) event.setCanceled(true);
+    }
+
+    /** Roots and chains come up out of the ground around a bound creature and hold it, so it is plain which one is held. */
+    public static void chain(LivingEntity target, int ticks) {
+        if (!(target.level() instanceof ServerLevel level)) return;
+        double r = target.getBbWidth() / 2 + 0.25, h = target.getBbHeight();
+        for (int i = 0; i < 4; i++) {
+            double a = Math.PI / 4 + i * Math.PI / 2;
+            Vec3 at = new Vec3(target.getX() + r * Math.cos(a), target.getY(), target.getZ() + r * Math.sin(a));
+            float yaw = (float) Math.toDegrees(a) + 90;
+            for (double y = 0.4; y < h + 0.3; y += 0.8) prop(level, new ItemStack(Items.IRON_CHAIN), at.add(0, y, 0), yaw, 0, ticks);
+            prop(level, new ItemStack(Items.HANGING_ROOTS), at.add(0, 0.35, 0), yaw + 180, 180, ticks);
+        }
+        var roots = new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, net.minecraft.world.level.block.Blocks.MANGROVE_ROOTS.defaultBlockState());
+        level.sendParticles(roots, target.getX(), target.getY() + 0.1, target.getZ(), 40, r, 0.1, r, 0.1);
+        level.sendParticles(ParticleTypes.ENCHANTED_HIT, target.getX(), target.getY(0.5), target.getZ(), 16, 0.3, 0.5, 0.3, 0.05);
+        target.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.GLOWING, ticks, 0, true, false, false));
+        level.playSound(null, target.blockPosition(), SoundEvents.CHAIN_PLACE, net.minecraft.sounds.SoundSource.PLAYERS, 1f, 0.7f);
     }
 
     public static boolean bound(LivingEntity target) {
