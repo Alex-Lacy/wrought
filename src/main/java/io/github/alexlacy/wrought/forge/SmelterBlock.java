@@ -103,7 +103,7 @@ public class SmelterBlock extends BaseEntityBlock {
         if (charge.isPresent()) {
             if (!level.isClientSide()) {
                 be.survey();
-                if (be.accept(charge.get())) {
+                if (be.accept(charge.get(), stack)) {
                     if (!player.getAbilities().instabuild) stack.shrink(1);
                     level.playSound(null, pos, SoundEvents.STONE_HIT, SoundSource.BLOCKS, 0.5f, 1.0f);
                 } else Forge.say(player, Component.literal(be.height == 0 ? "There is no shaft to charge: build it up with fire bricks"

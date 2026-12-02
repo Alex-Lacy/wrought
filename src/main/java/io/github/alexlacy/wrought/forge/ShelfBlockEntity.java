@@ -106,6 +106,7 @@ public class ShelfBlockEntity extends BlockEntity {
                 level.playSound(null, pos, SoundEvents.LAVA_POP, SoundSource.BLOCKS, 0.8f, 0.6f);
             } else {
                 if (!soaked.equals(m)) s.set(Forge.METAL.get(), soaked);
+                Polish.heated(s, next);
                 // while it is warming, keep the heat even below "cold" so that it can climb
                 if (next >= Heat.COLD || target >= Heat.COLD) s.set(Forge.HEAT.get(), new Heat((float) next, now));
                 else s.remove(Forge.HEAT.get());

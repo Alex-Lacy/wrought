@@ -362,7 +362,7 @@ public class SmelterBlockEntity extends MeltBlockEntity {
             boolean took = false;
             while (!s.isEmpty()) {
                 var charge = chargeOf(s);
-                if (charge.isEmpty() || !accept(charge.get())) break;
+                if (charge.isEmpty() || !accept(charge.get(), s)) break;
                 s.shrink(1);
                 took = true;
             }
@@ -567,7 +567,7 @@ public class SmelterBlockEntity extends MeltBlockEntity {
                 ItemStack stack = hopper.getItem(i);
                 if (stack.isEmpty()) continue;
                 var charge = chargeOf(stack);
-                if (charge.isEmpty() || !accept(charge.get())) continue;
+                if (charge.isEmpty() || !accept(charge.get(), stack)) continue;
                 hopper.removeItem(i, 1);
                 break;
             }

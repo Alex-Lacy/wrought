@@ -16,7 +16,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 /**
  * The spark test: sneak-use a piece of metal on a vanilla grindstone and read its sparks. Iron throws long plain
  * streaks; the more carbon, the more the streaks burst into forks and stars, until cast iron gives only short dull red
- * ones. Metals other than iron throw none. It costs nothing and gives a band, not a number.
+ * ones. Metals other than iron throw none. It costs nothing and gives a band, not a number. A tap is the spark test;
+ * holding it there polishes the piece (see {@link Polish}).
  */
 public final class SparkTest {
     private SparkTest() {}
@@ -62,6 +63,12 @@ public final class SparkTest {
         event.setCancellationResult(InteractionResult.SUCCESS);
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         BlockPos pos = event.getPos();
+        if (Polish.grind(player, held, pos, level.getGameTime()) != Polish.Step.TAP) return; // held there: grinding, not testing
+        spark(level, pos, player, m);
+    }
+
+    /** Throws this metal's sparks off the wheel at {@code pos}, and says what they look like. */
+    static void spark(ServerLevel level, BlockPos pos, Player player, Metal m) {
         level.playSound(null, pos, SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, 0.7f, 1.3f);
         double[] k = sparks(m);
         if (k[1] >= 0.02) {

@@ -93,6 +93,7 @@ public final class Quenching {
         double c = h.at(level.getGameTime());
         ItemStack cooled = stack.copy();
         cooled.remove(Forge.HEAT.get());
+        Polish.heated(cooled, c); // quenched from past scorching heat: the polish is gone
         if (c >= 100) {
             String message = "";
             Metal m = stack.get(Forge.METAL.get());
