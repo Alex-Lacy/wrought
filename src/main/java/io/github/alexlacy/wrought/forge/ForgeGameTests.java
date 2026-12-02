@@ -696,6 +696,14 @@ public final class ForgeGameTests {
         for (int i = 0; i < 20 * 20; i++) SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
         check(helper, be.vented && be.fumes == 0, "and clear once there is a way out: " + be.fumes);
         for (BlockPos p : shell) level.removeBlock(p, false);
+        // with the smelter itself gone, every layer is plain bricks again, not only the one that stood on it
+        if (level.getBlockEntity(at) instanceof SmelterBlockEntity standing && standing.height >= 2) {
+            level.destroyBlock(at, false);
+            boolean hollow = false;
+            for (int up = 1; up <= 2; up++) for (BlockPos q : new BlockPos[]{at.above(up), at.east().above(up), at.south().above(up), at.south().east().above(up)})
+                hollow |= level.getBlockState(q).is(Forge.SMELTER_SHAFT.get());
+            check(helper, !hollow && level.getBlockState(at.east().above(2)).is(Forge.FIRE_BRICKS.get()), "breaking the smelter leaves no hollow shaft standing");
+        } else check(helper, false, "the smelter should still be standing at the end of its test");
         helper.succeed();
     }
 
@@ -725,6 +733,25 @@ public final class ForgeGameTests {
         ItemStack tool = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get());
         check(helper, !tool.has(net.minecraft.core.component.DataComponents.REPAIRABLE) && !tool.has(net.minecraft.core.component.DataComponents.ENCHANTABLE),
                 "forged tools aren't repaired with ingots or enchanted");
+
+        // found by the code audit
+        Metal cleanCopper = Metal.cast(java.util.Map.of("cu", 1.0), 0), dirtyCopper = Metal.cast(java.util.Map.of("cu", 1.0), 0.05f);
+        check(helper, MouldShape.INGOT.casting(cleanCopper, 20, 0).is(Items.COPPER_INGOT) && MouldShape.INGOT.casting(dirtyCopper, 20, 0).is(Forge.ALLOY_INGOT.get()),
+                "a clean pour of copper is a copper ingot; a dirty one keeps its dross and stays an alloy ingot");
+        var enchantments = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        var fortune = enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.FORTUNE);
+        ItemStack head = new ItemStack(Forge.HEADS.get(ToolType.PICKAXE).get());
+        head.set(Forge.METAL.get(), Metal.cast(java.util.Map.of("cu", 1.0), 0));
+        Inlays.force(head, 0, Inlays.Inlay.LAPIS_LAZULI);
+        ItemStack set = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get());
+        Forge.finishTool(set, ToolType.PICKAXE, Metal.cast(java.util.Map.of("cu", 1.0), 0), "oak", level.registryAccess());
+        Inlays.force(set, 0, Inlays.Inlay.LAPIS_LAZULI);
+        check(helper, head.getEnchantmentLevel(fortune) == 0 && set.getEnchantmentLevel(fortune) == Inlays.LAPIS_LEVELS, "an inlay works from a finished tool, not from a bare head in the hand");
+        for (Inlays.Inlay i : Inlays.Inlay.values()) check(helper, Inlays.Inlay.byId(i.id()) == i, "every inlay is found again by the id it is stored under");
+        // carbon in a mixed piece is shared between the iron and the advanced metal, not all counted into the iron
+        var half = java.util.Map.of("fe", 0.4975, Fantasy.MITHRIL, 0.4975, "c", 0.005);
+        check(helper, Math.abs(Fantasy.forModel(half).get("c") - 0.0025) < 1e-9 && Fantasy.forModel(java.util.Map.of("fe", 0.99, "c", 0.01)).get("c") == 0.01
+                && !Fantasy.forModel(java.util.Map.of(Fantasy.MITHRIL, 0.99, "c", 0.01)).containsKey("c"), "iron gets only its share of a mixed piece's carbon");
         helper.succeed();
     }
 
@@ -1720,14 +1747,10 @@ public final class ForgeGameTests {
         ItemStack copper = tool.apply(Metal.cast(java.util.Map.of("cu", 0.5, "au", 0.5), 0), ToolType.GREATSHIELD);
         for (int p = 0; p < 4; p++) Inlays.force(copper, p, new Inlays.Inlay[]{Inlays.Inlay.LAPIS_LAZULI, Inlays.Inlay.PHOSPHOPHYLLITE, Inlays.Inlay.ENDER_PEARL, Inlays.Inlay.NAUTILUS_SHELL}[p]);
         check(helper, !Nothing.is(copper), "the head must be gold");
-        // the grindstone strips inlays; the anvil only renames
-        var grind = new net.neoforged.neoforge.event.GrindstoneEvent.OnPlaceItem(pick, ItemStack.EMPTY, -1);
-        Inlays.onGrindstone(grind);
-        check(helper, !grind.getOutput().isEmpty() && !grind.getOutput().has(Forge.INLAYS.get()) && grind.getOutput().get(Forge.METAL.get()).equals(pick.get(Forge.METAL.get()))
-                && pick.has(Forge.INLAYS.get()), "a grindstone grinds the inlays off a tool and leaves the metal");
-        var both = new net.neoforged.neoforge.event.GrindstoneEvent.OnPlaceItem(pick, four, -1);
-        Inlays.onGrindstone(both);
-        check(helper, both.getOutput().isEmpty() && !pick.isCombineRepairable(), "two tools don't merge");
+        // the grindstone leaves inlays alone (only the punch takes one out), and two tools never merge in it
+        var grind = net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.GrindstoneEvent.OnPlaceItem(pick, ItemStack.EMPTY, -1));
+        check(helper, grind.getOutput().isEmpty() && pick.has(Forge.INLAYS.get()), "a grindstone doesn't touch a tool's inlays");
+        check(helper, !pick.isCombineRepairable(), "two tools don't merge");
         ItemStack white = Nothing.sword();
         check(helper, MetalSources.of(white).isEmpty() && Inlays.typeOf(white) == null && !(white.getItem() instanceof ForgedToolItem), "it is its own item: no remelting, no bench");
         smith.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, white);

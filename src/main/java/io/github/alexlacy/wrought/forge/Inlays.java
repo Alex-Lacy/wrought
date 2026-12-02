@@ -51,7 +51,7 @@ public final class Inlays {
         /** A little of each blow comes back as health, and a burst on a kill. */
         SCULK_CATALYST("sculk catalyst", "lifesteal, more on a kill", Style.GEM, 0xE8E4D0, 0x18C9D8, "minecraft:sculk_catalyst"),
         /** Chimes when ore or crystal is within three blocks. */
-        AMETHYST_SHARD("amethyst shard", "chimes near ore and crystal", Style.GEM, 0x9A5CC6, 0xD7B3F5, "minecraft:amethyst_shard"),
+        AMETHYST_SHARD("amethyst shard", "chimes near ore and crystal. \"Wants to do so many things.\"", Style.GEM, 0x9A5CC6, 0xD7B3F5, "minecraft:amethyst_shard"),
         /** Whatever it hits blinks away. */
         ENDER_PEARL("ender pearl", "what it hits blinks away", Style.GEM, 0x0D3D35, 0x2FD1A9, "minecraft:ender_pearl"),
         /** The weapon is sticky and holds on: its hits knock nothing back. */
@@ -149,6 +149,8 @@ public final class Inlays {
         public final int colour, accent;
         /** Item ids, so another mod's items can be named without that mod being there. The first is the one shown. */
         private final String[] items;
+        /** The name it is stored under. Kept, not worked out: inlays are read on every swing, hit and tick. */
+        private final String id;
 
         Inlay(String label, String effect, Style style, int colour, int accent, String... items) {
             this.label = label;
@@ -157,14 +159,15 @@ public final class Inlays {
             this.colour = colour;
             this.accent = accent;
             this.items = items;
+            this.id = name().toLowerCase(Locale.ROOT);
         }
 
-        /** The item shown for it (air if the mod that owns it isn't loaded). */
         /** Whether its item exists here: an inlay of another mod's material is only there when that mod is. */
         public boolean present() {
             return net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(net.minecraft.resources.Identifier.parse(items[0]));
         }
 
+        /** The item shown for it (air if the mod that owns it isn't loaded). */
         public Item item() {
             return net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(items[0]));
         }
@@ -191,7 +194,18 @@ public final class Inlays {
         }
 
         public String id() {
-            return name().toLowerCase(Locale.ROOT);
+            return id;
+        }
+
+        /** The inlay stored under this id, or null. */
+        public static Inlay byId(String id) {
+            return BY_ID.get(id);
+        }
+
+        private static final java.util.Map<String, Inlay> BY_ID = new java.util.HashMap<>();
+
+        static {
+            for (Inlay i : values()) BY_ID.put(i.id, i);
         }
     }
 
@@ -210,8 +224,7 @@ public final class Inlays {
     public static Inlay[] positions(net.minecraft.core.component.DataComponentGetter piece) {
         Inlay[] out = new Inlay[POSITIONS];
         List<String> ids = piece.getOrDefault(Forge.INLAYS.get(), List.<String>of());
-        for (int p = 0; p < Math.min(ids.size(), POSITIONS); p++)
-            for (Inlay i : Inlay.values()) if (i.id().equals(ids.get(p))) out[p] = i;
+        for (int p = 0; p < Math.min(ids.size(), POSITIONS); p++) out[p] = Inlay.byId(ids.get(p));
         return out;
     }
 
@@ -235,7 +248,10 @@ public final class Inlays {
     }
 
     public static int count(net.minecraft.core.component.DataComponentGetter piece, Inlay inlay) {
-        return (int) of(piece).stream().filter(i -> i == inlay).count();
+        if (!piece.has(Forge.INLAYS.get())) return 0;
+        int n = 0;
+        for (Inlay i : positions(piece)) if (i == inlay) n++;
+        return n;
     }
 
     /** The type of a head or finished tool, or null for anything else. */
@@ -286,22 +302,6 @@ public final class Inlays {
         if (inlay == Inlay.GUNPOWDER_INJECTOR) piece.set(Forge.INJECTOR_USES.get(), Gadgets.rollInjector(java.util.concurrent.ThreadLocalRandom.current().nextDouble()));
         refresh(piece);
         return true;
-    }
-
-    /**
-     * A head or tool put through a vanilla grindstone on its own comes out with every inlay ground away; the inlays
-     * are lost.
-     */
-    public static void onGrindstone(net.neoforged.neoforge.event.GrindstoneEvent.OnPlaceItem event) {
-        ItemStack top = event.getTopItem(), bottom = event.getBottomItem();
-        ItemStack piece = bottom.isEmpty() ? top : top.isEmpty() ? bottom : ItemStack.EMPTY;
-        if (piece.isEmpty() || piece.getCount() != 1 || typeOf(piece) == null || !piece.has(Forge.INLAYS.get())) return;
-        ItemStack ground = piece.copy();
-        ground.remove(Forge.INLAYS.get());
-        ground.remove(Forge.INJECTOR_USES.get());
-        refresh(ground);
-        event.setOutput(ground);
-        event.setXp(0);
     }
 
     /**
@@ -501,6 +501,14 @@ public final class Inlays {
     public static final float DODGE_CHANCE = 0.15f;
     public static final int TAYGETA_FORTUNE = 1;
 
+    /**
+     * The stack if it is a finished tool, and nothing otherwise: an inlay works from a tool in the hand, never from a
+     * bare head carried about.
+     */
+    private static net.minecraft.world.item.ItemInstance tool(net.minecraft.world.item.ItemInstance stack) {
+        return stack.typeHolder().value() instanceof ForgedToolItem ? stack : ItemStack.EMPTY;
+    }
+
     /** The holder's inlays, if what they hold in the main hand is a forged tool. */
     public static List<Inlay> held(LivingEntity holder) {
         ItemStack held = holder.getMainHandItem();
@@ -529,7 +537,7 @@ public final class Inlays {
     /** Taygeta: a level of fortune. */
     public static void onLuck(net.neoforged.neoforge.event.enchanting.GetEnchantmentLevelEvent event) {
         var key = net.minecraft.world.item.enchantment.Enchantments.FORTUNE;
-        if (!event.isTargetting(key) || !event.getStack().has(Forge.INLAYS.get()) || count(event.getStack(), Inlay.TAYGETA) == 0) return;
+        if (!event.isTargetting(key) || count(tool(event.getStack()), Inlay.TAYGETA) == 0) return;
         event.getHolder(key).ifPresent(h -> event.getEnchantments().set(h, event.getEnchantments().getLevel(h) + TAYGETA_FORTUNE));
     }
 
@@ -545,8 +553,8 @@ public final class Inlays {
     /** Phosphophyllite and universal essence: mending. */
     public static void onMending(net.neoforged.neoforge.event.enchanting.GetEnchantmentLevelEvent event) {
         var key = net.minecraft.world.item.enchantment.Enchantments.MENDING;
-        if (!event.isTargetting(key) || !event.getStack().has(Forge.INLAYS.get())) return;
-        List<Inlay> inlays = of(event.getStack());
+        if (!event.isTargetting(key)) return;
+        List<Inlay> inlays = of(tool(event.getStack()));
         if (!inlays.contains(Inlay.PHOSPHOPHYLLITE) && !inlays.contains(Inlay.UNIVERSAL_ESSENCE)) return;
         event.getHolder(key).ifPresent(h -> event.getEnchantments().set(h, Math.max(1, event.getEnchantments().getLevel(h))));
     }
@@ -587,7 +595,7 @@ public final class Inlays {
 
     /** Lapis: two more levels of fortune and looting, whatever the tool already has. */
     public static void onEnchantmentLevel(net.neoforged.neoforge.event.enchanting.GetEnchantmentLevelEvent event) {
-        if (!event.getStack().has(Forge.INLAYS.get()) || count(event.getStack(), Inlay.LAPIS_LAZULI) == 0) return;
+        if (count(tool(event.getStack()), Inlay.LAPIS_LAZULI) == 0) return;
         for (var key : List.of(net.minecraft.world.item.enchantment.Enchantments.FORTUNE, net.minecraft.world.item.enchantment.Enchantments.LOOTING))
             if (event.isTargetting(key))
                 event.getHolder(key).ifPresent(h -> event.getEnchantments().set(h, event.getEnchantments().getLevel(h) + LAPIS_LEVELS));
@@ -596,7 +604,7 @@ public final class Inlays {
     /** The feather charm: silk touch. */
     public static void onSilkTouch(net.neoforged.neoforge.event.enchanting.GetEnchantmentLevelEvent event) {
         var key = net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH;
-        if (!event.isTargetting(key) || !event.getStack().has(Forge.INLAYS.get()) || count(event.getStack(), Inlay.FEATHER_CHARM) == 0) return;
+        if (!event.isTargetting(key) || count(tool(event.getStack()), Inlay.FEATHER_CHARM) == 0) return;
         event.getHolder(key).ifPresent(h -> event.getEnchantments().set(h, Math.max(1, event.getEnchantments().getLevel(h))));
     }
 
@@ -604,7 +612,7 @@ public final class Inlays {
     public static void onTarget(net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent event) {
         LivingEntity target = event.getNewAboutToBeSetTarget();
         if (target == null || !(event.getEntity() instanceof net.minecraft.world.entity.monster.piglin.PiglinBrute brute)) return;
-        if (brute.getLastHurtByMob() == target || count(target.getMainHandItem(), Inlay.GILDED_BLACKSTONE) == 0) return;
+        if (brute.getLastHurtByMob() == target || !held(target).contains(Inlay.GILDED_BLACKSTONE)) return;
         event.setCanceled(true);
     }
 
@@ -612,9 +620,9 @@ public final class Inlays {
     public static void onBreak(net.neoforged.neoforge.event.level.block.BreakBlockEvent event) {
         var player = event.getPlayer();
         if (!event.isCanceled() && !player.level().isClientSide() && player.getMainHandItem().getItem() instanceof ForgedToolItem
-                && count(player.getMainHandItem(), Inlay.STEROPE) > 0 && !player.isShiftKeyDown())
+                && count(player.getMainHandItem(), Inlay.STEROPE) > 0 && !player.isShiftKeyDown() && !AreaTools.busy(player)) // one burst a swing, not one for every block a wide head takes
             Gadgets.burst(player, net.minecraft.world.phys.Vec3.atCenterOf(event.getPos()), true);
-        if (player.level().isClientSide() || count(player.getMainHandItem(), Inlay.REDSTONE) == 0 || player.getRandom().nextFloat() >= BURST_CHANCE) return;
+        if (player.level().isClientSide() || !held(player).contains(Inlay.REDSTONE) || player.getRandom().nextFloat() >= BURST_CHANCE) return;
         player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.HASTE, 80, 1, true, false, true));
         player.level().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.REDSTONE_TORCH_BURNOUT, player.getSoundSource(), 0.4f, 1.8f);
     }
@@ -633,9 +641,13 @@ public final class Inlays {
         var old = event.getOriginal().getInventory();
         for (int i = 0; i < old.getContainerSize(); i++) {
             ItemStack kept = old.getItem(i);
-            if (count(kept, Inlay.CRYING_OBSIDIAN) == 0 || !event.getEntity().getInventory().getItem(i).isEmpty()) continue;
-            event.getEntity().getInventory().setItem(i, kept.copy());
+            if (count(kept, Inlay.CRYING_OBSIDIAN) == 0) continue;
+            var now = event.getEntity().getInventory();
+            ItemStack back = kept.copy();
             old.setItem(i, ItemStack.EMPTY);
+            // its old place if that is free, else anywhere, else at the player's feet: it is never simply lost
+            if (now.getItem(i).isEmpty()) now.setItem(i, back);
+            else if (!now.add(back)) event.getEntity().drop(back, false, net.minecraft.util.Prediction.SERVER_ONLY);
         }
     }
 
@@ -659,9 +671,9 @@ public final class Inlays {
 
     /** Ore or crystal the amethyst answers to: any ore but coal and redstone, and amethyst itself. */
     public static boolean chimesAt(net.minecraft.world.level.block.state.BlockState state) {
-        if (state.is(net.neoforged.neoforge.common.Tags.Blocks.ORES))
-            return !state.is(net.neoforged.neoforge.common.Tags.Blocks.ORES_COAL) && !state.is(net.neoforged.neoforge.common.Tags.Blocks.ORES_REDSTONE);
-        return state.is(net.neoforged.neoforge.common.Tags.Blocks.BUDDING_BLOCKS) || state.is(net.neoforged.neoforge.common.Tags.Blocks.CLUSTERS);
+        if (state.is(net.neoforged.neoforge.common.Tags.BlockItems.ORES.block()))
+            return !state.is(net.neoforged.neoforge.common.Tags.BlockItems.ORES_COAL.block()) && !state.is(net.neoforged.neoforge.common.Tags.BlockItems.ORES_REDSTONE.block());
+        return state.is(net.neoforged.neoforge.common.Tags.BlockItems.BUDDING_BLOCKS.block()) || state.is(net.neoforged.neoforge.common.Tags.BlockItems.CLUSTERS.block());
     }
 
     /** Whether anything the amethyst answers to lies within {@link #CHIME_RANGE} of {@code centre}. */

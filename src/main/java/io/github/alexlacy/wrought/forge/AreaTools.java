@@ -30,6 +30,11 @@ public final class AreaTools {
     /** Players whose extra blocks are being broken right now, so those breaks don't each start another square. */
     private static final Set<UUID> BUSY = new HashSet<>();
 
+    /** Whether this player's wide head is breaking its extra blocks right now. */
+    public static boolean busy(net.minecraft.world.entity.player.Player player) {
+        return BUSY.contains(player.getUUID());
+    }
+
     public static void onBreak(BreakBlockEvent event) {
         if (event.isCanceled() || !(event.getPlayer() instanceof ServerPlayer player) || !(event.getLevel() instanceof ServerLevel level)) return;
         if (BUSY.contains(player.getUUID())) return;

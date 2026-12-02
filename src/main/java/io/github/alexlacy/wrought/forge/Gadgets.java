@@ -357,7 +357,7 @@ public final class Gadgets {
     /** As Frost Walker: still water under and around a holder on the ground turns to frosted ice, which melts again by itself. */
     static void frostWalk(Player player) {
         if (!player.onGround() || !(player.getMainHandItem().getItem() instanceof ForgedToolItem)
-                || Inlays.count(player.getMainHandItem(), Inlays.Inlay.ANTARCTICITE) == 0 || !Inlays.cold(player)) return;
+                || !Inlays.held(player).contains(Inlays.Inlay.ANTARCTICITE) || !Inlays.cold(player)) return;
         Level level = player.level();
         BlockState ice = Blocks.FROSTED_ICE.defaultBlockState();
         BlockPos feet = player.blockPosition();
