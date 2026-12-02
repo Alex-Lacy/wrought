@@ -41,6 +41,44 @@
             },
             {
               "type": "minecraft:condition",
+              "property": "wrought:glows",
+              "strong": false,
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/ultra_greatsword_icon_glow_faint",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "glow",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "property": "wrought:glows",
+              "strong": true,
+              "on_true": {
+                "type": "minecraft:model",
+                "model": "wrought:item/inlay/ultra_greatsword_icon_glow_strong",
+                "tints": [
+                  {
+                    "type": "wrought:metal",
+                    "channel": "glow",
+                    "default": -1
+                  }
+                ]
+              },
+              "on_false": {
+                "type": "minecraft:empty"
+              }
+            },
+            {
+              "type": "minecraft:condition",
               "property": "wrought:inlay",
               "position": 0,
               "style": "strip",
@@ -771,6 +809,44 @@
               "default": -5658199
             }
           ]
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:glows",
+          "strong": false,
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/ultra_greatsword_held_glow_faint",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "glow",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "wrought:glows",
+          "strong": true,
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "wrought:item/inlay/ultra_greatsword_held_glow_strong",
+            "tints": [
+              {
+                "type": "wrought:metal",
+                "channel": "glow",
+                "default": -1
+              }
+            ]
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
         },
         {
           "type": "minecraft:condition",

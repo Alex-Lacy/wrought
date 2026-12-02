@@ -75,8 +75,28 @@ public final class InlayLook {
         }
     }
 
+    /** True when the stack glows (see {@link io.github.alexlacy.wrought.forge.Glow}) strongly, or faintly, as {@code strong} asks. */
+    public record Glows(boolean strong) implements ConditionalItemModelProperty {
+        /** At and above this strength a glow is shown at full light. */
+        public static final double STRONG = 0.6;
+        public static final MapCodec<Glows> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+                Codec.BOOL.fieldOf("strong").forGetter(Glows::strong)).apply(i, Glows::new));
+
+        @Override
+        public boolean get(ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity owner, int seed, ItemDisplayContext context) {
+            var shade = io.github.alexlacy.wrought.forge.Glow.of(stack);
+            return shade != null && (shade.strength() >= STRONG) == strong;
+        }
+
+        @Override
+        public MapCodec<Glows> type() {
+            return CODEC;
+        }
+    }
+
     @SubscribeEvent
     public static void properties(RegisterConditionalItemModelPropertyEvent event) {
+        event.register(Wrought.id("glows"), Glows.CODEC);
         event.register(Wrought.id("inlay"), Shows.CODEC);
     }
 

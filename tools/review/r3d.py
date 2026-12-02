@@ -49,11 +49,16 @@ def mul(*ms):
 
 # ----- scene: a list of quads (4 points, colour) -----
 
+NIGHT = 1.0   # set below 1 to preview a dark place
+
+
 class Scene:
     def __init__(self):
         self.quads = []   # (4x3 array, (r, g, b), alpha)
 
-    def quad(self, pts, rgb, m=None, alpha=1.0):
+    def quad(self, pts, rgb, m=None, alpha=1.0, lit=False):
+        if NIGHT < 1 and not lit:       # a dark scene: only what gives its own light keeps its colour
+            rgb = tuple(c * NIGHT for c in rgb)
         p = np.asarray(pts, float)
         if m is not None:
             p = (np.c_[p, np.ones(4)] @ m.T)[:, :3]
@@ -367,8 +372,10 @@ def add_block_model(scene, model_ref, at=(0, 0, 0), y=0, tints=None, m=None):
             flip_b = side in ("north", "south", "east", "west", "down")
             if a1 - a0 <= 0 or b1 - b0 <= 0:
                 continue
-            ea = sorted(set([a0, a1] + [k for k in range(int(math.floor(a0)) + 1, int(math.ceil(a1)))]))
-            eb = sorted(set([b0, b1] + [k for k in range(int(math.floor(b0)) + 1, int(math.ceil(b1)))]))
+            # one quad per texel the face shows
+            na = max(1, int(round(abs(u1 - u0) / 16 * n))); nb = max(1, int(round(abs(v1 - v0) / 16 * tex.shape[0])))
+            ea = [a0 + (a1 - a0) * k / na for k in range(na + 1)]
+            eb = [b0 + (b1 - b0) * k / nb for k in range(nb + 1)]
             for i in range(len(ea) - 1):
                 for j in range(len(eb) - 1):
                     ca, cb = (ea[i] + ea[i + 1]) / 2, (eb[j] + eb[j + 1]) / 2
@@ -387,7 +394,7 @@ def add_block_model(scene, model_ref, at=(0, 0, 0), y=0, tints=None, m=None):
                     elif side == "east": q = [(x1, B0, A0), (x1, B1, A0), (x1, B1, A1), (x1, B0, A1)]
                     elif side == "up": q = [(A0, y1, B0), (A0, y1, B1), (A1, y1, B1), (A1, y1, B0)]
                     else: q = [(A0, y0, B0), (A1, y0, B0), (A1, y0, B1), (A0, y0, B1)]
-                    scene.quad(q, tuple(rgb), base, c[3] / 255 if c[3] < 250 else 1.0)
+                    scene.quad(q, tuple(rgb), base, c[3] / 255 if c[3] < 250 else 1.0, lit=el.get("light_emission", 0) >= 7)
 
 
 # ----- whole items: definitions with composites, selects and conditions -----
@@ -406,7 +413,12 @@ def inlay_table():
 _INLAYS = None
 
 
-def resolve_item(name, context, inlays=(), using=False, metal=(0xA9, 0xAD, 0xB1), wood=(0xB8, 0x94, 0x5F), cast=False, grain=None):
+def resolve_item(name, context, inlays=(), using=False, metal=(0xA9, 0xAD, 0xB1), wood=(0xB8, 0x94, 0x5F), cast=False, grain=None, glow=None, polished=True):
+    # glow: (rgb, strength) as forge/Glow gives it
+    # polished=False dulls the metal about as ForgeClient does for a piece not yet polished
+    if not polished:
+        g = 0.3 * metal[0] + 0.59 * metal[1] + 0.11 * metal[2]
+        metal = tuple(int((g + (v - g) * 0.45) * 0.82) for v in metal)
     """The models an item shows as, in order, each with its tints: [(model ref, [rgb or None, ...])]."""
     global _INLAYS
     _INLAYS = _INLAYS or inlay_table()
@@ -415,6 +427,12 @@ def resolve_item(name, context, inlays=(), using=False, metal=(0xA9, 0xAD, 0xB1)
     def tint(t):
         if t.get("type") == "wrought:metal":
             ch = t["channel"]
+            if ch == "glow":
+                if glow is None: return (255, 255, 255)
+                k = 0.5 + 0.4 * glow[1]
+                return tuple(min(255, int(m + (g - m) * k) + 28) for m, g in zip(metal, glow[0]))
+            if ch == "metal" and glow is not None:
+                return tuple(int(m + (g - m) * 0.2 * glow[1]) for m, g in zip(metal, glow[0]))
             if ch == "metal": return metal
             if ch == "speck": return tuple(min(255, int(c * (0.80 if cast else 1.09))) for c in metal)   # near ForgeClient's lightness step
             if ch == "grain": return metal if grain is None else tuple(int(m + (g - m) * grain[1]) for m, g in zip(metal, grain[0]))
@@ -444,6 +462,8 @@ def resolve_item(name, context, inlays=(), using=False, metal=(0xA9, 0xAD, 0xB1)
             prop = d["property"].replace("minecraft:", "")
             if prop == "using_item":
                 ok = using
+            elif prop == "wrought:glows":
+                ok = glow is not None and (glow[1] >= 0.6) == d["strong"]
             elif prop == "wrought:inlay":
                 p, style = d["position"], d["style"]
                 i = pos[p]

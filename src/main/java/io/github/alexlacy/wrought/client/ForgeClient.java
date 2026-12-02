@@ -62,8 +62,11 @@ public final class ForgeClient {
     }
 
     /** A piece's colour: "metal" (alloy colour plus glow), "speck" and "grain" (the same, as its finish and its additives mark it),
-     * "handle" (wood), or "inlay3" and "accent3" (the inlay in position 3). */
+     * "glow" (its lit layer, where it glows), "handle" (wood), or "inlay3" and "accent3" (the inlay in position 3). */
     public record MetalTint(String channel, int fallback) implements ItemTintSource {
+        /** How much of its lightness and of its colour unpolished metal keeps. */
+        public static final double DULL_LIGHT = 0.85, DULL_COLOUR = 0.45;
+
         public static final MapCodec<MetalTint> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                 Codec.STRING.fieldOf("channel").forGetter(MetalTint::channel),
                 Codec.INT.optionalFieldOf("default", -1).forGetter(MetalTint::fallback)).apply(i, MetalTint::new));
@@ -79,6 +82,15 @@ public final class ForgeClient {
                 boolean accent = channel.startsWith("accent");
                 var inlay = InlayLook.at(stack, Integer.parseInt(channel.substring(accent ? 6 : 5)));
                 return 0xFF000000 | (inlay == null ? 0xE8F0FF : accent ? inlay.accent : inlay.colour);
+            }
+            if (channel.equals("glow")) {
+                // the lit layer of a glowing tool: the glow's own colour, nearer the metal's the fainter the glow is
+                var lit = io.github.alexlacy.wrought.forge.Glow.of(stack);
+                if (lit == null) return fallback;
+                Metal under = stack.get(Forge.METAL.get());
+                var glow = io.github.alexlacy.wrought.look.MetalLook.lab(lit.rgb());
+                var mix = under == null ? glow : io.github.alexlacy.wrought.look.MetalLook.lab(under.colour()).lerp(glow, 0.5 + 0.4 * lit.strength());
+                return 0xFF000000 | io.github.alexlacy.wrought.look.MetalLook.rgb(mix.withL(Math.min(1, mix.l() + 0.12)));
             }
             Metal m = stack.get(Forge.METAL.get());
             if (m == null) return fallback;
@@ -105,14 +117,20 @@ public final class ForgeClient {
                 rgb = io.github.alexlacy.wrought.look.MetalLook.rgb(film >= 0 ? lab.lerp(io.github.alexlacy.wrought.look.MetalLook.lab(film), 0.6)
                         : lab.withL(lab.l() * 0.7));
             }
-            // a glow (a glow gem, mithril's shine, hihiirokane's red, glowstone) colours the metal and lifts it a little:
-            // a placeholder tint until the visual pass gives it an emissive look
+            // not polished yet (see Polish): the metal keeps its hue but is greyer and darker, as it comes off the mould or
+            // the anvil. Ingots and cakes have no polish step and are never dulled.
+            boolean piece = stack.getItem() instanceof io.github.alexlacy.wrought.forge.ForgedToolItem
+                    || stack.getItem() instanceof io.github.alexlacy.wrought.forge.PartItem part && part.type() != null;
+            if (piece && !io.github.alexlacy.wrought.forge.Polish.polished(stack)) {
+                var lab = io.github.alexlacy.wrought.look.MetalLook.lab(rgb);
+                rgb = io.github.alexlacy.wrought.look.MetalLook.rgb(new io.github.alexlacy.wrought.look.MetalLook.Lab(lab.l() * DULL_LIGHT, lab.a() * DULL_COLOUR, lab.b() * DULL_COLOUR));
+            }
+            // a glow (a glow gem, mithril's shine, hihiirokane's red, glowstone) leans the whole head a little towards its
+            // colour; the light itself is the "glow" channel's emissive layer, above
             var shade = io.github.alexlacy.wrought.forge.Glow.of(stack);
             if (shade != null) {
                 var lab = io.github.alexlacy.wrought.look.MetalLook.lab(rgb);
-                var glow = io.github.alexlacy.wrought.look.MetalLook.lab(shade.rgb());
-                double t = 0.45 * shade.strength();
-                rgb = io.github.alexlacy.wrought.look.MetalLook.rgb(lab.lerp(glow, t).withL(Math.min(1, lab.lerp(glow, t).l() + 0.06 * shade.strength())));
+                rgb = io.github.alexlacy.wrought.look.MetalLook.rgb(lab.lerp(io.github.alexlacy.wrought.look.MetalLook.lab(shade.rgb()), 0.2 * shade.strength()));
             }
             Heat h = stack.get(Forge.HEAT.get());
             if (h != null && level != null) rgb = Heat.tint(rgb, h.at(level.getGameTime()));
