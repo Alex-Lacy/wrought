@@ -46,6 +46,7 @@ public final class ForgeGameTests {
         add(event, env, "a_dragon_egg_makes_mithril", ForgeGameTests::fantasy);
         add(event, env, "level_seven_and_the_bedrock_charm", ForgeGameTests::bedrock);
         add(event, env, "mithril_and_hihiirokane_by_their_share", ForgeGameTests::metalEffects);
+        add(event, env, "raking_the_smelter_and_polishing", ForgeGameTests::rakeAndPolish);
         add(event, env, "quench_liquids_finishes_and_woods", ForgeGameTests::liquidsAndHandles);
         add(event, env, "antarcticite_heads_and_the_white_sword", ForgeGameTests::secrets);
     }
@@ -338,6 +339,7 @@ public final class ForgeGameTests {
 
         ItemStack head = new ItemStack(Forge.HEADS.get(ToolType.SWORD).get());
         head.set(Forge.METAL.get(), Metal.cast(java.util.Map.of("fe", 0.994, "c", 0.006), 0).quenched("water", 0.15f));
+        head.set(Forge.POLISHED.get(), true);
         shelf.put(1, head.copy());
         ItemStack copper = new ItemStack(Forge.HEADS.get(ToolType.AXE).get());
         copper.set(Forge.METAL.get(), Metal.cast(java.util.Map.of("cu", 1.0), 0));
@@ -349,6 +351,7 @@ public final class ForgeGameTests {
             HearthBlockEntity.serverTick(level, hearthAt, level.getBlockState(hearthAt), hearth);
             ShelfBlockEntity.serverTick(level, shelfAt, level.getBlockState(shelfAt), shelf);
         }
+        check(helper, !Polish.polished(shelf.items[1]), "heated past 200 C on the shelf, a polished head is dull again");
         Metal tempered = shelf.items[1].get(Forge.METAL.get());
         check(helper, tempered.isQuenched() && tempered.temperC() > 250 && tempered.temperC() < 400, "the ledge tempers hardened steel: " + tempered.temperC());
         check(helper, shelf.items[0].is(Forge.METAL_CAKE.get()), "copper left in a roaring fire slumps into a cake, got " + shelf.items[0]);
@@ -1827,6 +1830,80 @@ public final class ForgeGameTests {
         check(helper, net.minecraft.world.level.block.Block.getDrops(bedrock, level, floor, null, server, pick).isEmpty(), "bedrock drops nothing");
         check(helper, server.gameMode.destroyBlock(floor) && level.getBlockState(floor).isAir(), "unguarded, it breaks");
         level.setBlock(floor, Blocks.BEDROCK.defaultBlockState(), 3); // put the floor back
+        helper.succeed();
+    }
+
+    /**
+     * A shovel on the smelter's top rakes out an unmelted piece as it went in. Holding a piece to the grindstone
+     * polishes it, a tap still spark-tests, a hot piece can't be polished, polish goes with a head into its tool, and a
+     * quench from scorching heat takes it off.
+     */
+    static void rakeAndPolish(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
+        level.setBlock(at, Forge.SMELTER.get().defaultBlockState().setValue(SmelterBlock.FACING, Direction.NORTH), 3);
+        var be = (SmelterBlockEntity) level.getBlockEntity(at);
+        BlockState brick = Forge.FIRE_BRICKS.get().defaultBlockState();
+        for (int y = 0; y <= 1; y++)
+            for (BlockPos p : new BlockPos[]{at, at.south(), at.east(), at.south().east()})
+                if (y > 0 || !p.equals(at)) level.setBlock(p.above(y), brick, 3);
+        be.survey();
+        check(helper, be.height == 1, "a one-layer smelter");
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockPos top = at.east().above();
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(top), Direction.UP, top, false);
+        java.util.function.Supplier<net.minecraft.world.InteractionResult> rake = () -> {
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SHOVEL));
+            return level.getBlockState(top).useItemOn(player.getMainHandItem(), level, player, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+        };
+        player.getInventory().clearContent();
+        check(helper, rake.get().consumesAction() && player.getInventory().countItem(Items.RAW_COPPER) == 0, "with nothing in it, there is nothing to rake (the shovel still answers)");
+        ItemStack ore = new ItemStack(Items.RAW_COPPER), ingot = new ItemStack(Items.COPPER_INGOT);
+        int drossBefore = be.dross;
+        check(helper, be.accept(MetalSources.smelted(ingot).orElseThrow(), ingot) && be.accept(MetalSources.smelted(ore).orElseThrow(), ore) && be.dross > drossBefore,
+                "an ingot and a raw ore go in, the ore with its dross");
+        rake.get();
+        check(helper, player.getInventory().countItem(Items.RAW_COPPER) == 1 && be.dross == drossBefore && be.pieces.size() == 1, "the shovel rakes out the last piece, as it went in, and its dross");
+        rake.get();
+        check(helper, player.getInventory().countItem(Items.COPPER_INGOT) == 1 && be.pieces.isEmpty() && be.metalNuggets() == 0, "then the one before it");
+
+        // polishing: a tap spark-tests, holding grinds it bright
+        BlockPos wheel = helper.absolutePos(new BlockPos(0, 1, 0));
+        level.setBlock(wheel, Blocks.GRINDSTONE.defaultBlockState(), 3);
+        ItemStack head = new ItemStack(Forge.HEADS.get(ToolType.PICKAXE).get());
+        Metal steel = Metal.cast(java.util.Map.of("fe", 0.994, "c", 0.006), 0);
+        head.set(Forge.METAL.get(), steel);
+        check(helper, !Polish.polished(head), "a head comes out dull");
+        long t = 1000;
+        check(helper, Polish.grind(player, head, wheel, t) == Polish.Step.TAP && !Polish.polished(head), "a tap is the spark test");
+        check(helper, Polish.grind(player, head, wheel, t + 100) == Polish.Step.TAP, "a tap a while later is a tap again");
+        t += 100;
+        Polish.Step step = null;
+        for (long now = t + 4; now <= t + Polish.HOLD_TICKS + 4 && step != Polish.Step.POLISHED; now += 4) {
+            step = Polish.grind(player, head, wheel, now);
+            if (now < t + Polish.HOLD_TICKS) check(helper, step == Polish.Step.GRINDING && !Polish.polished(head), "still grinding at " + (now - t));
+        }
+        check(helper, step == Polish.Step.POLISHED && Polish.polished(head), "held about a second and a half, it is polished");
+        ItemStack hot = head.copy();
+        hot.remove(Forge.POLISHED.get());
+        hot.set(Forge.HEAT.get(), new Heat(300, 5000));
+        Polish.grind(player, hot, wheel, 5000);
+        check(helper, Polish.grind(player, hot, wheel, 5004) == Polish.Step.TOO_HOT && !Polish.polished(hot), "a hot piece can't be polished");
+
+        // the polish goes with the head into the tool
+        @SuppressWarnings("unchecked")
+        var recipe = (RecipeHolder<AssemblyRecipe>) level.getServer().getRecipeManager()
+                .byKey(ResourceKey.create(Registries.RECIPE, Wrought.id("assemble_pickaxe"))).orElse(null);
+        ItemStack tool = recipe.value().assemble(new SmithingRecipeInput(ItemStack.EMPTY, head, Forge.handle("oak")));
+        ItemStack dullTool = recipe.value().assemble(new SmithingRecipeInput(ItemStack.EMPTY, hot.copy(), Forge.handle("oak")));
+        check(helper, Polish.polished(tool) && !Polish.polished(dullTool), "polish carries into the tool");
+        check(helper, Polish.grind(player, dullTool, wheel, 9000) == Polish.Step.TAP, "a finished tool can be held to the wheel too");
+        for (long now = 9004; now <= 9000 + Polish.HOLD_TICKS + 4; now += 4) Polish.grind(player, dullTool, wheel, now);
+        check(helper, Polish.polished(dullTool), "and polished");
+        Polish.heated(tool, 150);
+        check(helper, Polish.polished(tool), "warm is fine");
+        Polish.heated(tool, 250);
+        check(helper, !Polish.polished(tool), "past 200 C it is dull again");
         helper.succeed();
     }
 

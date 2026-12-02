@@ -101,6 +101,32 @@ public class SmelterShaftBlock extends Block {
         return state;
     }
 
+    /**
+     * Raking: a shovel used on the top of the shaft rakes out one piece that hasn't melted, given back as it went in.
+     */
+    @Override
+    protected net.minecraft.world.InteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, net.minecraft.world.level.Level level, BlockPos pos,
+                                                               net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand,
+                                                               net.minecraft.world.phys.BlockHitResult hit) {
+        if (!shovel(stack)) return net.minecraft.world.InteractionResult.TRY_WITH_EMPTY_HAND;
+        SmelterBlockEntity be = SmelterBlockEntity.under(level, pos);
+        if (be == null) return net.minecraft.world.InteractionResult.TRY_WITH_EMPTY_HAND;
+        if (level.isClientSide()) return net.minecraft.world.InteractionResult.SUCCESS;
+        var raked = be.rake();
+        if (raked.isEmpty()) Forge.say(player, net.minecraft.network.chat.Component.literal("Nothing unmelted to rake out"), true);
+        else {
+            level.playSound(null, pos, net.minecraft.sounds.SoundEvents.SHOVEL_FLATTEN.value(), net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 0.9f);
+            player.getInventory().placeItemBackInInventory(raked, net.minecraft.util.Prediction.SERVER_ONLY);
+        }
+        return net.minecraft.world.InteractionResult.SUCCESS;
+    }
+
+    /** A shovel: vanilla's, or a forged tool that digs as one. */
+    static boolean shovel(net.minecraft.world.item.ItemStack stack) {
+        if (stack.is(net.minecraft.tags.ItemTags.SHOVELS)) return true;
+        return stack.getItem() instanceof ForgedToolItem t && (t.type().mines == net.minecraft.tags.BlockTags.MINEABLE_WITH_SHOVEL || t.type().alsoMines == net.minecraft.tags.BlockTags.MINEABLE_WITH_SHOVEL);
+    }
+
     @Override
     protected boolean propagatesSkylightDown(BlockState state) {
         return true;

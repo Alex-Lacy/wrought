@@ -54,6 +54,9 @@ public final class Forge {
     /** What a piece is made of and how it was worked. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Metal>> METAL = COMPONENTS.register("metal",
             () -> new DataComponentType.Builder<Metal>().persistent(Metal.CODEC).networkSynchronized(Metal.STREAM_CODEC).build());
+    /** A part or forged tool ground bright at the grindstone (see {@link Polish}); absent means not polished. Looks only. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> POLISHED = COMPONENTS.register("polished",
+            () -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
     /** How hot a piece is, while it is hot. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Heat>> HEAT = COMPONENTS.register("heat",
             () -> new DataComponentType.Builder<Heat>().persistent(Heat.CODEC).networkSynchronized(Heat.STREAM_CODEC).build());
@@ -270,6 +273,7 @@ public final class Forge {
         gameBus.addListener(MetalSources::onBlockDrops);
         gameBus.addListener(AnvilWork::onRightClickBlock);
         gameBus.addListener(SparkTest::onRightClickBlock);
+        gameBus.addListener(Polish::onLogout);
         gameBus.addListener(Inlays::onDamage);
         gameBus.addListener(Inlays::onHit);
         gameBus.addListener(Inlays::onDeath);
