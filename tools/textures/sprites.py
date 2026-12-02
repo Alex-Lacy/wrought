@@ -645,7 +645,58 @@ def noise(seed, levels):
     return out
 
 
-MOLTEN = noise(7, "2344")   # bright, tinted by the metal colour and its glow
+# ----- a pool of molten metal -----
+# The surface moves: slow bright swells crossing darker veins, 16 frames that loop and tile. It is kept light and low
+# in contrast so that the tint (the metal's colour with its glow) decides the colour. A pool that is partly solid wears
+# a crust over that: dark plates with the melt showing in the cracks between them, drawn as a second layer so it can
+# take the plain metal colour while the melt under it still glows.
+MOLTEN_FRAMES = 16
+
+
+def molten_frame(t):
+    import math
+    rows = []
+    for y in range(16):
+        r = []
+        for x in range(16):
+            a = 2 * math.pi
+            v = (0.50 + 0.26 * math.sin(a * ((x + 2 * y) / 16 + t / MOLTEN_FRAMES))
+                 + 0.16 * math.sin(a * ((2 * x - y) / 16 - t / MOLTEN_FRAMES) + 1.3)
+                 + 0.10 * math.sin(a * ((x + y) / 8 + 2 * t / MOLTEN_FRAMES) + 0.6))
+            r.append(int(0xB4 + max(0.0, min(1.0, v)) * (0xFF - 0xB4)))
+        rows.append(r)
+    return rows
+
+
+def crust_rows():
+    """Plates of set metal over a pool: each plate is the ground nearest one of a few scattered points, and the lines
+    where two plates meet are left open. It tiles."""
+    sites = [(2, 3), (9, 1), (13, 6), (6, 8), (1, 11), (11, 12), (5, 14)]
+
+    def nearest(x, y):
+        d = sorted((min(abs(x - sx), 16 - abs(x - sx)) ** 2 + min(abs(y - sy), 16 - abs(y - sy)) ** 2, k) for k, (sx, sy) in enumerate(sites))
+        return d[0][1], d[1][0] - d[0][0]
+    rows = []
+    for y in range(16):
+        r = ""
+        for x in range(16):
+            k, edge = nearest(x, y)
+            r += "." if edge < 5 else "1" if edge < 16 else "23"[(x * 7 + y * 3 + k) % 5 == 0]
+        rows.append(r)
+    return rows
+
+
+def molten_pngs(block):
+    raw = b""
+    for t in range(MOLTEN_FRAMES):
+        for r in molten_frame(t):
+            raw += b"\x00" + b"".join(struct.pack(">BBBB", v, v, v, 255) for v in r)
+    write_png(os.path.join(block, "molten.png"), 16, 16 * MOLTEN_FRAMES, raw)
+    with open(os.path.join(block, "molten.png.mcmeta"), "w") as f:
+        f.write('{"animation": {"frametime": 4, "interpolate": true}}\n')
+    png(os.path.join(block, "molten_crust.png"), crust_rows(), METAL)
+
+
 SOLID = noise(11, "1223")   # a set cake: duller
 
 # A mould's cavity: the part's silhouette sunk into the sandstone (its outline the cavity wall, in shadow).
@@ -1141,7 +1192,7 @@ def write_all():
     png_rgb(os.path.join(item, "phosphophyllite.png"), CRYSTAL, {"K": 0x2E7A5E, "1": 0x4FB58F, "2": 0x7FE0B8, "3": 0xA9EDD0, "4": 0xCFF7E5})
     png_rgb(os.path.join(item, "antarcticite.png"), CRYSTAL, {"K": 0x4A8FB0, "1": 0x7FC8E8, "2": 0xA9DEF3, "3": 0xCFF3FF, "4": 0xFFFFFF})
     setting_gui(os.path.join(TEX, "gui", "setting_bench.png"))
-    png(os.path.join(block, "molten.png"), MOLTEN, METAL)
+    molten_pngs(block)
     png(os.path.join(block, "solid_metal.png"), SOLID, METAL)
     for name, rows in MOULDS.items():
         cavity_png(os.path.join(block, "mould", name + "_cavity.png"), rows)
