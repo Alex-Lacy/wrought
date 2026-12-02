@@ -147,7 +147,7 @@ public class SmelterScreen extends AbstractContainerScreen<SmelterMenu> {
         Map<String, Double> pool = menu.pool();
         if (menu.get(SmelterMenu.POOL) > 0 && !pool.isEmpty()) {
             var state = MeltBlockEntity.PoolState.values()[Math.max(0, Math.min(3, menu.get(SmelterMenu.STATE)))];
-            String name = Metal.cast(pool, 0).shortName();
+            String name = "metal";
             out.add(new Line(switch (state) {
                 case MOLTEN -> "Molten " + name;
                 case MUSHY -> "Mushy " + name + ", molten at " + menu.get(SmelterMenu.LIQUIDUS) + " C";

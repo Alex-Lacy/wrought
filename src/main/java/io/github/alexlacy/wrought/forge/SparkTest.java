@@ -23,7 +23,7 @@ public final class SparkTest {
 
     /** What the sparks of this metal look like, and what that says. */
     public static String read(Metal m) {
-        if (m.share("fe") < 0.5) return "No sparks: this isn't iron";
+        if (m.share("fe") < 0.5) return "No sparks";
         double c = m.carbonPct();
         String sparks = c < 0.1 ? "Long straw-yellow streaks that hardly fork: nearly pure iron, too soft to harden"
                 : c < 0.3 ? "Long streaks with a few forks: low in carbon"

@@ -258,6 +258,13 @@ public final class ForgeGameTests {
         check(helper, AnvilWork.blow(q.metal(), Heat.AIR, 3, 0).cracked(), "glass-hard steel can crack under a cold hammer");
         Metal castIron = Metal.cast(java.util.Map.of("fe", 0.964, "c", 0.036), 0);
         check(helper, Double.isNaN(Thermal.hardensAbove(castIron)) && AnvilWork.blow(castIron, 900, 3, 0).cracked(), "cast iron doesn't harden and cracks when forged");
+        // nothing is refused and nothing is looked up by name: the risk of tearing under a hot blow rises smoothly with carbon
+        java.util.function.DoubleUnaryOperator tear = c -> io.github.alexlacy.wrought.metal.Steel.hotCrack(java.util.Map.of("FE", 100 - c, "C", c));
+        check(helper, tear.applyAsDouble(0.8) == 0 && tear.applyAsDouble(2.0) > 0 && tear.applyAsDouble(2.0) < tear.applyAsDouble(2.2) && tear.applyAsDouble(3.5) == 0.5,
+                "hot tearing rises with carbon: " + tear.applyAsDouble(2.0) + " " + tear.applyAsDouble(2.2));
+        Metal broken = Metal.pure("cu").withFlaw(Metal.CRACKED);
+        check(helper, AnvilWork.blow(broken, 20, 1, 1).metal().work() > 0 && AnvilWork.blow(broken, 20, 1, 1).metal().flaw().equals(Metal.CRACKED), "a cracked piece still takes the blow, and stays cracked");
+        check(helper, Forge.cake(Metal.pure("cu"), 9, 20, 0).getHoverName().getString().equals("Metal cake"), "pieces are named for what they are, not their mix");
         check(helper, Thermal.quench(Metal.cast(java.util.Map.of("cu", 1.0), 0), 800, "water", 0.15f, 1, 0, 0).metal().flaw().isEmpty(), "copper just cools");
 
         StringBuilder table = new StringBuilder("[wrought] steel balance (pickaxe head, oak):");

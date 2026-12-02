@@ -350,9 +350,9 @@ public final class Forge {
         return s;
     }
 
-    /** Names a piece by its metal: "Copper-gold alloy pickaxe head". */
+    /** Names a piece for what it is, never for its mix: "Metal pickaxe head". What the metal is shows in its colour and its tooltip. */
     public static void name(ItemStack s, Metal m, String noun) {
-        s.set(DataComponents.ITEM_NAME, Component.literal(capital(m.shortName() + " " + noun.replace('_', ' '))));
+        s.set(DataComponents.ITEM_NAME, Component.literal("Metal " + noun.replace('_', ' ')));
     }
 
     public static ItemStack handle(String wood) {

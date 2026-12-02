@@ -174,7 +174,6 @@ public final class AnvilWork {
      * {@code roll} is uniform 0 to 1 (1 = never cracks, for checking the rest).
      */
     static Result blow(Metal m, double t, int ingots, double roll) {
-        if (m.flaw().equals(Metal.CRACKED)) return new Result(m, "It is cracked through: hammering won't mend it, only remelting");
         double solidusK = m.meltingRange()[0] + 273.15;
         if (Double.isNaN(solidusK)) solidusK = 1300;
         double theta = (t + 273.15) / solidusK;
@@ -188,19 +187,18 @@ public final class AnvilWork {
             next = next.withFinish(MetalLook.Finish.FORGED).withInclusions((float) (m.inclusions() * (1 - 0.15 * forge)));
         }
         if (m.isQuenched() && Thermal.steel(m) != null && t >= Thermal.steel(m).A1()) next = next.unquenched();
-        var props = m.properties();
+        // nothing is refused: a blow lands on whatever is there, and the metal answers for itself
+        boolean wasCracked = m.flaw().equals(Metal.CRACKED);
         double pCrack = 0;
         String why = "";
         if (theta < 0.4 && m.toughness() < ToolStats.BRITTLE) {
             pCrack = 0.5 * (ToolStats.BRITTLE - m.toughness()) / ToolStats.BRITTLE + 0.1;
             why = "too brittle to hammer cold";
-        } else if (forge > 0 && props.flaws().stream().anyMatch(f -> f.startsWith("hot short"))) {
-            pCrack = 0.3;
-            why = "hot short";
-        } else if (props.flaws().stream().anyMatch(f -> f.startsWith("too much carbon to forge"))) {
-            pCrack = 0.5;
-            why = "it holds too much carbon to forge";
+        } else if (forge > 0 && Thermal.steel(m) != null) {
+            pCrack = forge * io.github.alexlacy.wrought.metal.Steel.hotCrack(io.github.alexlacy.wrought.metal.Alloy.normalise(m.composition()));
+            why = "it tears when worked hot";
         }
+        if (wasCracked) return new Result(next, "Cracked through: the blow can't close it. Only remelting saves the metal");
         if (roll < pCrack) return new Result(next.withFlaw(Metal.CRACKED), "It cracks under the hammer (" + why + "). Only remelting saves the metal", true);
         boolean trued = forge > 0 && m.flaw().equals(Metal.WARPED);
         if (trued) next = next.withFlaw("");

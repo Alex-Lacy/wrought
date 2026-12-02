@@ -19,6 +19,21 @@ public final class Steel {
 
     public record Critical(double A1, double A3, double Acm, double Ce, double Cmax, double Teut, double TL, double TS) {}
 
+    /**
+     * How likely a hot blow is to open a crack (0 to 0.5), from what the iron holds: sulfur its manganese can't tie up,
+     * copper that sweats to the surface, and carbon near or past what it can hold as a solid. Each rises smoothly.
+     */
+    public static double hotCrack(Map<String, Double> wt) {
+        double sulfur = 0.5 * unit((g(wt, "S") - g(wt, "MN") / 8 - 0.01) / 0.1);
+        double copper = 0.5 * unit((g(wt, "CU") - 0.2) / 1.0);
+        double carbon = 0.5 * unit((g(wt, "C") - (critical(wt).Cmax() - 0.2)) / 0.4);
+        return 1 - (1 - sulfur) * (1 - copper) * (1 - carbon);
+    }
+
+    private static double unit(double v) {
+        return Math.max(0, Math.min(1, v));
+    }
+
     public static Critical critical(Map<String, Double> wt) {
         double C = g(wt, "C"), Mn = g(wt, "MN"), Si = g(wt, "SI"), Ni = g(wt, "NI"), Cr = g(wt, "CR"), V = g(wt, "V"), As = g(wt, "AS"), Cu = g(wt, "CU");
         double P = g(wt, "P"), S = g(wt, "S");

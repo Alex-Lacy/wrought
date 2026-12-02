@@ -98,6 +98,11 @@ public final class Thermal {
             if (warpRoll < Math.min(0.9, 0.1 * severity * warpiness)) return new Quench(q.withFlaw(Metal.WARPED), String.format(Locale.ROOT, "Hardened to %.0f HV, but it warped. Heat it past critical and hammer it true, then quench again", hv), true);
             return new Quench(q, String.format(Locale.ROOT, "Hardened to %.0f HV: glass-hard and brittle until tempered", hv), true);
         }
+        if (c == null && celsius >= 200 && m.toughness() < ToolStats.BRITTLE && !m.flaw().equals(Metal.CRACKED)) {
+            // any brittle metal can crack from the shock of a quench, whatever it is made of
+            double p = clamp(0.5 * severity * (celsius - 200) / 600 * (ToolStats.BRITTLE - m.toughness()) / ToolStats.BRITTLE, 0, 1);
+            if (crackRoll < p) return new Quench(m.withFlaw(Metal.CRACKED), "It cracks from the shock: too brittle for so sudden a quench", false);
+        }
         if (c == null || celsius < 200) return new Quench(m, "", false);
         double carbon = m.carbonPct();
         Map<String, Double> wt = Alloy.normalise(m.composition());
