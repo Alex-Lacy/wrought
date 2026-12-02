@@ -182,13 +182,19 @@ public final class ForgeGameTests {
         for (int i = 0; i < 3; i++) be.accept(MetalSources.of(new ItemStack(Items.IRON_INGOT)).orElseThrow());
         hold(helper, be, 1500, 20);
         check(helper, be.poolNuggets() == 0, "pure iron doesn't melt at 1500 C");
+        String why = be.stalled("crucible", 1500);
+        check(helper, why != null && why.startsWith("Not melting: needs about 1,5") && why.endsWith("the crucible is at 1,500 C"), "and the read-out says why, as a fact: " + why);
+        check(helper, be.stalled("crucible", 1600) == null, "no hint while the fire can still get it there");
+        Metal plain = Metal.cast(java.util.Map.of("fe", 0.993, "c", 0.007), 0);
+        check(helper, Forge.quality(plain, ToolStats.of(plain, "oak")).equals("Unhardened"), "a head that could harden and wasn't says so");
+        check(helper, Thermal.quench(plain, 500, "water", 0.5f, 0.1, 1, 1).message().startsWith("Too cool to harden: it was at 500 C. Heat it past "), "a cold quench names the fix");
         for (int i = 0; i < 2; i++) check(helper, be.accept(MetalSources.of(new ItemStack(Forge.CHARCOAL_PIECE.get())).orElseThrow()), "takes a charcoal piece");
         hold(helper, be, 1500, 30);
         double carbon = be.poolMetal().carbonPct();
         check(helper, be.poolNuggets() == 27 && be.poolState() == CrucibleBlockEntity.PoolState.MOLTEN,
                 "iron with carbon melts at 1500 C: " + be.poolNuggets() + " nuggets, " + be.poolState() + ", " + be.status().getString());
         check(helper, carbon > 0.5 && carbon < 0.9, "two charcoal pieces in three ingots give about 0.8% carbon, got " + carbon);
-        check(helper, be.poolMetal().shortName().equals("steel"), "it is called steel");
+        check(helper, be.poolMetal().shortName().equals("iron"), "it is named for its metal, not as an alloy");
         hold(helper, be, 1550, 30);
         double later = be.poolMetal().carbonPct();
         check(helper, later < carbon && later > carbon - 0.3, "carbon burns out slowly while it is held molten: " + carbon + " to " + later);
@@ -252,6 +258,26 @@ public final class ForgeGameTests {
         check(helper, AnvilWork.blow(q.metal(), Heat.AIR, 3, 0).cracked(), "glass-hard steel can crack under a cold hammer");
         Metal castIron = Metal.cast(java.util.Map.of("fe", 0.964, "c", 0.036), 0);
         check(helper, Double.isNaN(Thermal.hardensAbove(castIron)) && AnvilWork.blow(castIron, 900, 3, 0).cracked(), "cast iron doesn't harden and cracks when forged");
+        // nothing is refused and nothing is looked up by name: the risk of tearing under a hot blow rises smoothly with carbon
+        java.util.function.DoubleUnaryOperator tear = c -> io.github.alexlacy.wrought.metal.Steel.hotCrack(java.util.Map.of("FE", 100 - c, "C", c));
+        check(helper, tear.applyAsDouble(0.8) == 0 && tear.applyAsDouble(2.0) > 0 && tear.applyAsDouble(2.0) < tear.applyAsDouble(2.2) && tear.applyAsDouble(3.5) == 0.5,
+                "hot tearing rises with carbon: " + tear.applyAsDouble(2.0) + " " + tear.applyAsDouble(2.2));
+        // iron in a mix: no switch at half, everything follows how much iron there is and the carbon that iron sees
+        Metal plainSteel = Metal.cast(java.util.Map.of("fe", 0.992, "c", 0.008), 0);
+        Metal half = Metal.cast(java.util.Map.of("fe", 0.498, "cu", 0.498, "c", 0.004), 0), third = Metal.cast(java.util.Map.of("fe", 0.298, "cu", 0.699, "c", 0.003), 0);
+        Metal nickel = Metal.cast(java.util.Map.of("fe", 0.692, "ni", 0.30, "c", 0.008), 0), manganese = Metal.cast(java.util.Map.of("fe", 0.872, "mn", 0.12, "c", 0.008), 0);
+        check(helper, Math.abs(Thermal.ironCarbon(plainSteel) - 0.8) < 1e-6 && Thermal.iron(plainSteel).share() > 0.999, "plain iron with carbon is read exactly as before");
+        check(helper, Math.abs(Thermal.ironCarbon(half) - 2 * half.carbonPct()) < 0.15, "half iron sees twice the carbon: " + Thermal.ironCarbon(half));
+        check(helper, !Double.isNaN(Thermal.hardensAbove(half)) && !Double.isNaN(Thermal.hardensAbove(third)), "a mix under half iron still hardens, as far as it has iron");
+        double hvPlain = plainSteel.quenched("water", 0.5f).properties().edgeHv(), hvHalf = half.quenched("water", 0.5f).properties().edgeHv(), hvThird = third.quenched("water", 0.5f).properties().edgeHv();
+        check(helper, hvPlain > hvHalf && hvHalf > hvThird && hvThird > Metal.pure("cu").properties().edgeHv(), "and its hardness fades smoothly with the iron: " + hvPlain + " " + hvHalf + " " + hvThird);
+        check(helper, Double.isNaN(Thermal.hardensAbove(nickel)) && Double.isNaN(Thermal.hardensAbove(manganese)) && Thermal.quench(nickel, 900, "water", 0.5f, 0.1, 1, 1).message().startsWith("It stays soft"),
+                "a lot of nickel or manganese holds iron soft however it is quenched");
+        check(helper, half.meltingRange()[0] < 1150 && half.meltingRange()[1] > half.meltingRange()[0] + 100, "beside copper, the copper melts first: " + java.util.Arrays.toString(half.meltingRange()));
+        check(helper, SparkTest.read(half).startsWith("A thin stream") && SparkTest.read(Metal.pure("cu")).equals("No sparks"), "sparks go with the iron: " + SparkTest.read(half));
+        Metal broken = Metal.pure("cu").withFlaw(Metal.CRACKED);
+        check(helper, AnvilWork.blow(broken, 20, 1, 1).metal().work() > 0 && AnvilWork.blow(broken, 20, 1, 1).metal().flaw().equals(Metal.CRACKED), "a cracked piece still takes the blow, and stays cracked");
+        check(helper, Forge.cake(Metal.pure("cu"), 9, 20, 0).getHoverName().getString().equals("Cast cake"), "pieces are named for what they are, not their mix");
         check(helper, Thermal.quench(Metal.cast(java.util.Map.of("cu", 1.0), 0), 800, "water", 0.15f, 1, 0, 0).metal().flaw().isEmpty(), "copper just cools");
 
         StringBuilder table = new StringBuilder("[wrought] steel balance (pickaxe head, oak):");
@@ -553,8 +579,8 @@ public final class ForgeGameTests {
         var placed = (CrucibleBlockEntity) level.getBlockEntity(to);
         placed.applyComponentsFromItemStack(carried);
         check(helper, placed.poolNuggets() == 27 && placed.temperature() > 1100 && placed.poolMetal().share("au") > 0.45, "set down again at once, it is still molten: " + placed.temperature());
-        check(helper, SparkTest.read(Metal.pure("cu")).startsWith("No sparks") && SparkTest.read(Metal.cast(java.util.Map.of("fe", 0.992, "c", 0.008), 0)).contains("high-carbon")
-                && SparkTest.read(Metal.cast(java.util.Map.of("fe", 0.96, "c", 0.04), 0)).contains("cast iron"), "the spark test tells copper, steel and cast iron apart");
+        check(helper, SparkTest.read(Metal.pure("cu")).startsWith("No sparks") && SparkTest.read(Metal.cast(java.util.Map.of("fe", 0.992, "c", 0.008), 0)).contains("high in carbon")
+                && SparkTest.read(Metal.cast(java.util.Map.of("fe", 0.96, "c", 0.04), 0)).contains("too much carbon"), "the spark test tells copper, steel and cast iron apart");
         // a minute in the hand and it has set
         ItemStack later = carried.copy();
         later.set(Forge.CONTENTS.get(), new MeltBlockEntity.Contents(c.pieces(), c.pool(), c.dross(), c.carbon(), c.carbonSulfur(), c.inclusions(), c.celsius(), c.since() - 20 * 60));

@@ -19,6 +19,27 @@ public final class Steel {
 
     public record Critical(double A1, double A3, double Acm, double Ce, double Cmax, double Teut, double TL, double TS) {}
 
+    /**
+     * How likely a hot blow is to open a crack (0 to 0.5), from what the iron holds: sulfur its manganese can't tie up,
+     * copper that sweats to the surface, and carbon near or past what it can hold as a solid. Each rises smoothly.
+     */
+    public static double hotCrack(Map<String, Double> wt) {
+        return hotCrack(wt, wt);
+    }
+
+    /** As above, where the iron ({@code wt}) is only part of a piece ({@code whole}): copper and tin anywhere in it tear the iron. */
+    public static double hotCrack(Map<String, Double> wt, Map<String, Double> whole) {
+        double sulfur = 0.5 * unit((g(wt, "S") - g(wt, "MN") / 8 - 0.01) / 0.1);
+        double copper = 0.5 * unit((g(whole, "CU") - 0.2) / 1.0);
+        double tin = 0.5 * unit((g(whole, "SN") - 0.03) / 0.3);
+        double carbon = 0.5 * unit((g(wt, "C") - (critical(wt).Cmax() - 0.2)) / 0.4);
+        return 1 - (1 - sulfur) * (1 - copper) * (1 - tin) * (1 - carbon);
+    }
+
+    private static double unit(double v) {
+        return Math.max(0, Math.min(1, v));
+    }
+
     public static Critical critical(Map<String, Double> wt) {
         double C = g(wt, "C"), Mn = g(wt, "MN"), Si = g(wt, "SI"), Ni = g(wt, "NI"), Cr = g(wt, "CR"), V = g(wt, "V"), As = g(wt, "AS"), Cu = g(wt, "CU");
         double P = g(wt, "P"), S = g(wt, "S");
@@ -122,12 +143,27 @@ public final class Steel {
         return hvQuenched * (1 - 0.6 * k - early);
     }
 
+    /**
+     * How much of a quenched piece can turn hard at all (0 to 1), from where its martensite starts (Andrews) and how far
+     * the change runs by room temperature (Koistinen and Marburger). It is measured against plain iron of the same
+     * carbon, so that gives 1; a lot of nickel or manganese holds the iron soft however it is quenched.
+     */
+    public static double transforms(Map<String, Double> wt) {
+        double plain = 539 - 423 * Math.min(g(wt, "C"), 1.1);
+        double held = 30.4 * g(wt, "MN") + 17.7 * g(wt, "NI") + 12.1 * g(wt, "CR") + 7.5 * g(wt, "MO");
+        return held <= 0 ? 1 : runs(plain - held) / runs(plain);
+    }
+
+    private static double runs(double ms) {
+        return ms <= 20 ? 0 : 1 - Math.exp(-0.011 * (ms - 20));
+    }
+
     /** Hardness (HV) and martensite fraction after a heat treatment; quench null = as cooled, temperC NaN = untempered. */
     public static double[] heatTreat(Map<String, Double> wt, String quench, double temperC, double thicknessIn) {
         double base = normalizedHv(wt);
         if (quench == null) return new double[]{base, 0};
         if (g(wt, "C") > critical(wt).Cmax()) return new double[]{base, 0};
-        double fm = martensiteFraction(wt, quench, thicknessIn);
+        double fm = martensiteFraction(wt, quench, thicknessIn) * transforms(wt);
         double hvm = martensiteHv(wt);
         if (!Double.isNaN(temperC)) hvm = temperedHv(wt, hvm, temperC, 1.0);
         return new double[]{fm * hvm + (1 - fm) * Math.max(base, !quench.equals("air") ? 300 : base), fm};
@@ -140,7 +176,7 @@ public final class Steel {
         if (Cu > 0.3) out.add("hot short (copper): surface cracks when forged hot");
         if (P > 0.1) out.add("cold short (phosphorus): brittle in the cold");
         if (g(wt, "SI") > 3.5) out.add("brittle (high silicon)");
-        if (g(wt, "C") > critical(wt).Cmax()) out.add("cast iron: cannot be forged, only cast");
+        if (g(wt, "C") > critical(wt).Cmax()) out.add("too much carbon to forge: it can only be cast");
         return out;
     }
 

@@ -616,9 +616,9 @@ public class SmelterBlockEntity extends MeltBlockEntity {
             takePool(Math.min(n, poolNuggets() - 1));
             dross += n;
         }
-        if (temperature > 1400 && poolMetal().share("fe") > 0.5) {
-            double si = poolMetal().share("si");
-            if (si < 0.03) addToPool("si", (si + 0.00005 * (temperature - 1400) / 100));
+        if (temperature > 1400 && poolMetal().share("fe") > 0) { // iron picks silicon out of the lining, as much as there is iron
+            double si = poolMetal().share("si"), iron = poolMetal().share("fe");
+            if (si < 0.03 * iron) addToPool("si", (si + 0.00005 * iron * (temperature - 1400) / 100));
         }
         changed();
     }
@@ -639,12 +639,19 @@ public class SmelterBlockEntity extends MeltBlockEntity {
         return fumes > 0 && room.length > 0;
     }
 
+    /** Why an open tap runs nothing: the plain fact, with the heat it would take. */
+    String notRunning() {
+        String why = stalled("smelter", temperature);
+        if (poolNuggets() == 0) return "Tap open, nothing runs. " + (why != null ? why : "Nothing has melted yet");
+        return String.format(Locale.ROOT, "Tap open, nothing runs. Fully molten at %,.0f C, the smelter is at %,.0f C", poolRange()[1], temperature);
+    }
+
     public Component status() {
         if (height == 0) return Component.literal("Smelter: not built yet. It is one corner of a two-by-two base of fire bricks (taps facing out), with one to five "
                 + "two-by-two layers of fire bricks on top");
         StringBuilder sb = new StringBuilder();
         sb.append(String.format(Locale.ROOT, "Smelter, %d high, %.0f C (%s), ", height, temperature, Heat.describe(temperature)));
-        sb.append(lit ? (blast > 0.6 ? "roaring" : blast > 0.15 ? "blown up" : "burning, wants a bellows") : carbon > 0 ? "laid but not lit (use flint and steel)" : "no fuel");
+        sb.append(lit ? (blast > 0.6 ? "roaring" : blast > 0.15 ? "blown up" : "at idle heat") : carbon > 0 ? "not lit" : "out of fuel");
         sb.append(String.format(Locale.ROOT, ". Fuel: %.1f of %d charcoal", carbon, FUEL_LAYER * height));
         if (lit) sb.append(String.format(Locale.ROOT, " (about %.0f min at this rate)", carbon / burnRate() / 60));
         int metal = metalNuggets();

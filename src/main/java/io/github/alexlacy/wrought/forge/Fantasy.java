@@ -164,7 +164,7 @@ public final class Fantasy {
             worked *= harder;
             if (carbon > CAST) {
                 tough *= CAST_TOUGHNESS;
-                flaws.add("too much carbon: brittle as cast iron");
+                flaws.add("too much carbon: brittle, and it cracks in a quench");
             } else if (carbon > k.safeTo) tough *= 1 - HIGH_CARBON_COST * (carbon - k.safeTo) / (CAST - k.safeTo);
             if (m.isQuenched() && response > 0) {
                 // steel-like: glass-hard and brittle from the quench; tempering trades hardness for toughness

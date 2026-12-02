@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
@@ -270,6 +271,56 @@ public final class Alloy {
     }
 
     /**
+     * The iron in a mix, as the metal that carries its carbon: {@code wt} is the iron phase's own make-up in weight
+     * percent with all the piece's carbon, phosphorus and sulfur in it (carbon lives only in the iron, so half as much
+     * iron sees twice the carbon), and {@code share} is how much of the piece that phase is, by mass. Null when the mix
+     * forms no iron-rich phase at all. Plain iron with carbon gives back its own make-up and a share of 1.
+     */
+    public record IronPart(Map<String, Double> wt, double share, boolean alone) {}
+
+    private static final Map<String, Optional<IronPart>> IRON = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static IronPart ironPart(Map<String, Double> comp) {
+        Map<String, Double> wtAll = normalise(comp);
+        if (!wtAll.containsKey("FE")) return null;
+        return IRON.computeIfAbsent(key(wtAll, null), k -> Optional.ofNullable(findIron(wtAll))).orElse(null);
+    }
+
+    private static IronPart findIron(Map<String, Double> wtAll) {
+        Map<String, Double> wt = substitutional(wtAll);
+        if (wt.isEmpty()) return null;
+        Map<String, Double> x = toMole(wt);
+        List<PhaseSolver.Phase> phases = solver(x.keySet()).solve(x, 800.0);
+        double totalMass = 0, feMass = 0;
+        PhaseSolver.Phase iron = null;
+        for (var p : phases) {
+            double mm = 0;
+            for (var e : p.comp().entrySet()) mm += e.getValue() * D.atomicMass.get(e.getKey());
+            totalMass += p.frac() * mm;
+            if (p.comp().getOrDefault("FE", 0.0) > 0.5) {
+                feMass += p.frac() * mm;
+                if (iron == null) iron = p;
+            }
+        }
+        if (iron == null || feMass <= 0) return null;
+        double share = feMass / totalMass;
+        Map<String, Double> c = new TreeMap<>();
+        for (var e : iron.comp().entrySet()) if (e.getValue() > 1e-6) c.put(e.getKey(), e.getValue());
+        Map<String, Double> pw = toWt(c);
+        double inter = 0;
+        Map<String, Double> seen = new TreeMap<>();
+        for (String k : INTERSTITIAL) if (wtAll.containsKey(k)) {
+            double v = Math.min(50, wtAll.get(k) / share); // what the iron sees of it
+            seen.put(k, v);
+            inter += v;
+        }
+        double room = (100 - inter) / 100;
+        pw.replaceAll((k, v) -> v * room);
+        pw.putAll(seen);
+        return new IronPart(pw, share, phases.size() == 1);
+    }
+
+    /**
      * Solidus and liquidus in Celsius: where it starts to melt and where it is fully molten. With iron and carbon
      * together the steel model's range is used, since carbon lowers iron's melting range a lot.
      */
@@ -304,7 +355,10 @@ public final class Alloy {
                 }
                 if (firstFe != null) {
                     Steel.Critical ct = Steel.critical(ironPhaseWt(firstFe, inter, totalMass, feMass, false));
-                    r = new double[]{Math.round(ct.TS()), Math.round(ct.TL())};
+                    // iron alone melts as iron with that carbon; beside another metal, whichever melts lower goes first
+                    // and the piece is partly molten until the last of it has gone
+                    r = phases.size() == 1 ? new double[]{Math.round(ct.TS()), Math.round(ct.TL())}
+                            : new double[]{Math.round(Math.min(r[0], ct.TS())), Math.round(Math.min(r[1], Math.max(ct.TL(), r[0])))};
                 }
             }
         }
