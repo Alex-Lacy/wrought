@@ -44,6 +44,7 @@ public final class ForgeGameTests {
         add(event, env, "inlays_act_on_a_hit", ForgeGameTests::inlayEffects);
         add(event, env, "additives_dissolve_and_act", ForgeGameTests::additives);
         add(event, env, "a_dragon_egg_makes_mithril", ForgeGameTests::fantasy);
+        add(event, env, "level_seven_and_the_bedrock_charm", ForgeGameTests::bedrock);
         add(event, env, "quench_liquids_finishes_and_woods", ForgeGameTests::liquidsAndHandles);
         add(event, env, "antarcticite_heads_and_the_white_sword", ForgeGameTests::secrets);
     }
@@ -291,7 +292,7 @@ public final class ForgeGameTests {
             }
             ToolStats st = ToolStats.of(m, "oak");
             table.append(String.format(java.util.Locale.ROOT, "%n  C %.1f%% %s: %.0f HV, toughness %.2f, %s, %d uses, speed %.1f, attack +%.1f, crack risk %.0f%%",
-                    c * 100, t < 0 ? "as cast" : t == 0 ? "quenched" : "tempered " + t, st.edgeHv(), st.toughness(), st.level().label, st.durability(),
+                    c * 100, t < 0 ? "as cast" : t == 0 ? "quenched" : "tempered " + t, st.edgeHv(), st.toughness(), st.level().label(), st.durability(),
                     st.miningSpeed(), st.attackBonus(), 100 * Thermal.crackRisk(m, "water", ToolType.PICKAXE.section)));
         }
         java.util.Map<String, java.util.Map<String, Double>> mixes = new java.util.LinkedHashMap<>();
@@ -304,7 +305,7 @@ public final class ForgeGameTests {
         for (var e : mixes.entrySet()) {
             ToolStats st = ToolStats.of(Metal.cast(e.getValue(), 0).withWork(1), "oak");
             table.append(String.format(java.util.Locale.ROOT, "%n  %s hammered: %.0f HV, toughness %.2f, %s, %d uses, speed %.1f, attack +%.1f", e.getKey(), st.edgeHv(),
-                    st.toughness(), st.level().label, st.durability(), st.miningSpeed(), st.attackBonus()));
+                    st.toughness(), st.level().label(), st.durability(), st.miningSpeed(), st.attackBonus()));
         }
         Wrought.LOGGER.info(table.toString());
         helper.succeed();
@@ -1680,6 +1681,151 @@ public final class ForgeGameTests {
         helper.succeed();
     }
 
+    /**
+     * Mining level 7: well-made mithril and hihiirokane picks reach it and the best netherite doesn't. The bedrock
+     * charm: crafted with an ingot with mithril in it, set only in a tool with mithril in it at level 7, and it mines
+     * the overworld's bedrock floor in about 30 seconds with a pickaxe (ages with anything else), for no drop, through
+     * the ordinary break (so whatever guards a block guards bedrock too).
+     */
+    static void bedrock(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var registries = level.registryAccess();
+        // well made: best carbon, hardened, tempered just enough to get the toughness back, an oak handle
+        java.util.function.BiFunction<String, double[], Metal> made = (kind, c) -> Thermal.soak(Thermal.quench(
+                Metal.cast(java.util.Map.of(kind, 1 - c[0], "c", c[0]), 0), c[1], "oil", ToolType.PICKAXE.section, 1, 1, 1).metal(), c[2], 10);
+        Metal mithril = made.apply(Fantasy.MITHRIL, new double[]{0.012, 800, 400}), hihii = made.apply(Fantasy.HIHIIROKANE, new double[]{0.012, 1100, 530});
+        ToolStats light = ToolStats.of(mithril, "oak"), heavy = ToolStats.of(hihii, "oak");
+        check(helper, light.level() == ToolStats.Level.ABOVE_NETHERITE && light.edgeHv() > 1150 && light.edgeHv() < 1250, "well-made mithril reaches level 7: " + light);
+        check(helper, heavy.level() == ToolStats.Level.ABOVE_NETHERITE, "well-made hihiirokane reaches level 7: " + heavy);
+        // netherite, every carbon and temper a smith might try, quenched or only hammered: never level 7
+        double bestNether = 0;
+        for (double c = 0.002; c <= 0.021; c += 0.001)
+            for (int temper = 0; temper <= 800; temper += 10) {
+                Metal raw = Metal.cast(java.util.Map.of(Fantasy.NETHERITE, 1 - c, "c", c), 0);
+                Metal hard = Thermal.quench(raw, 950, "oil", ToolType.PICKAXE.section, 1, 1, 1).metal();
+                if (temper >= 100) hard = Thermal.soak(hard, temper, 10);
+                for (Metal m : new Metal[]{hard, raw.withWork(1)}) {
+                    ToolStats st = ToolStats.of(m, "oak");
+                    if (st.toughness() >= ToolStats.Level.ABOVE_NETHERITE.toughness) bestNether = Math.max(bestNether, st.edgeHv()); // a harder edge comes only brittle
+                    if (st.level() == ToolStats.Level.ABOVE_NETHERITE) {
+                        helper.fail("netherite reached level 7: " + m.describe() + " " + st);
+                        return;
+                    }
+                }
+            }
+        check(helper, bestNether < ToolStats.Level.ABOVE_NETHERITE.hv, "the best tough netherite edge stays under level 7: " + bestNether);
+        check(helper, ToolStats.Level.NETHERITE.number() == 6 && ToolStats.Level.ABOVE_NETHERITE.label().equals("Mining level 7")
+                && ToolStats.Level.NETHERITE.match().equals("Matches vanilla netherite"), "levels are numbered, with the vanilla match beside");
+
+        // worthy of the charm: any mithril at all, and level 7 with inlays counted (a diamond may lift netherite there)
+        ItemStack netherPick = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get()), tracePick = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get());
+        Forge.finishTool(netherPick, ToolType.PICKAXE, made.apply(Fantasy.NETHERITE, new double[]{0.006, 950, 470}), "oak", registries);
+        Metal trace = Thermal.soak(Thermal.quench(Metal.cast(java.util.Map.of(Fantasy.NETHERITE, 0.984, Fantasy.MITHRIL, 0.01, "c", 0.006), 0),
+                950, "oil", ToolType.PICKAXE.section, 1, 1, 1).metal(), 470, 10);
+        Forge.finishTool(tracePick, ToolType.PICKAXE, trace, "oak", registries);
+        check(helper, !Bedrock.worthy(tracePick) && ToolStats.of(trace, "oak").level() == ToolStats.Level.NETHERITE, "a trace of mithril alone isn't enough: " + ToolStats.of(trace, "oak"));
+        ItemStack netherDiamond = netherPick.copy(), traceDiamond = tracePick.copy();
+        Inlays.force(netherDiamond, 0, Inlays.Inlay.DIAMOND);
+        Inlays.force(traceDiamond, 0, Inlays.Inlay.DIAMOND);
+        check(helper, ToolStats.of(netherDiamond.get(Forge.METAL.get()), "oak").withInlays(netherDiamond).level() == ToolStats.Level.ABOVE_NETHERITE,
+                "a diamond lifts netherite to level 7");
+        check(helper, !Bedrock.worthy(netherDiamond) && Bedrock.worthy(traceDiamond), "but with no mithril it isn't worthy; a trace of mithril is");
+
+        // at the setting bench: an unworthy tool turns the charm away on confirm, a worthy one takes it (a diamond laid with it counts)
+        Player smith = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockPos benchAt = helper.absolutePos(new BlockPos(0, 1, 0));
+        level.setBlock(benchAt, Forge.SETTING_BENCH.get().defaultBlockState(), 3);
+        smith.setPos(benchAt.getX() + 0.5, benchAt.getY() + 1, benchAt.getZ() + 0.5);
+        var click = net.minecraft.world.inventory.ContainerInput.PICKUP;
+        java.util.function.BiFunction<ItemStack, Boolean, ItemStack> bench = (tool, diamond) -> {
+            var menu = new SettingMenu(1, smith.getInventory(), net.minecraft.world.inventory.ContainerLevelAccess.create(level, benchAt));
+            menu.setCarried(tool);
+            menu.clicked(SettingMenu.TOOL, 0, click, smith);
+            if (diamond) {
+                menu.setCarried(new ItemStack(Items.DIAMOND));
+                menu.clicked(SettingMenu.FIRST_INLAY, 0, click, smith);
+            }
+            menu.setCarried(new ItemStack(Forge.BEDROCK_CHARM.get()));
+            menu.clicked(SettingMenu.FIRST_INLAY + 1, 0, click, smith);
+            check(helper, menu.laid(1) && menu.clickMenuButton(smith, SettingMenu.CONFIRM), "the charm lies in the slot and confirm runs");
+            return menu.piece();
+        };
+        smith.getInventory().clearContent();
+        ItemStack refused = bench.apply(netherPick.copy(), true);
+        check(helper, Inlays.count(refused, Inlays.Inlay.BEDROCK_CHARM) == 0 && Inlays.count(refused, Inlays.Inlay.DIAMOND) == 1
+                && smith.getInventory().countItem(Forge.BEDROCK_CHARM.get()) == 1, "unworthy: the diamond sets, the charm comes back");
+        smith.getInventory().clearContent();
+        ItemStack taken = bench.apply(tracePick.copy(), true);
+        check(helper, Inlays.count(taken, Inlays.Inlay.BEDROCK_CHARM) == 1 && Bedrock.tool(taken) && smith.getInventory().countItem(Forge.BEDROCK_CHARM.get()) == 0,
+                "worthy once the diamond laid with it is counted: the charm sets");
+
+        // the recipe: N P N / N M N, and M must be a mithril ingot
+        ItemStack mithrilIngot = new ItemStack(Forge.ALLOY_INGOT.get()), steelIngot = new ItemStack(Forge.ALLOY_INGOT.get());
+        mithrilIngot.set(Forge.METAL.get(), Metal.cast(java.util.Map.of(Fantasy.MITHRIL, 0.99, "c", 0.01), 0));
+        steelIngot.set(Forge.METAL.get(), Metal.cast(java.util.Map.of("fe", 0.99, "c", 0.01), 0));
+        var recipe = level.getServer().getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, Wrought.id("bedrock_charm")));
+        check(helper, recipe.isPresent(), "the charm has a recipe");
+        java.util.function.Function<ItemStack, ItemStack> craft = m -> {
+            ItemStack n = new ItemStack(Items.NETHERITE_INGOT);
+            var input = net.minecraft.world.item.crafting.CraftingInput.of(3, 2, java.util.List.of(n, new ItemStack(Items.PISTON), n, n, m, n));
+            @SuppressWarnings("unchecked") var r = (net.minecraft.world.item.crafting.Recipe<net.minecraft.world.item.crafting.CraftingInput>) recipe.get().value();
+            return r.matches(input, level) ? r.assemble(input) : ItemStack.EMPTY;
+        };
+        ItemStack traceIngot = new ItemStack(Forge.ALLOY_INGOT.get());
+        traceIngot.set(Forge.METAL.get(), Metal.cast(java.util.Map.of("fe", 0.98, Fantasy.MITHRIL, 0.01, "c", 0.01), 0));
+        check(helper, craft.apply(mithrilIngot).is(Forge.BEDROCK_CHARM.get()) && craft.apply(traceIngot).is(Forge.BEDROCK_CHARM.get()) && craft.apply(steelIngot).isEmpty(),
+                "any ingot with mithril in it makes the charm, and no other");
+        check(helper, Inlays.from(new ItemStack(Forge.BEDROCK_CHARM.get())) == Inlays.Inlay.BEDROCK_CHARM, "the charm is an inlay");
+
+        // mining: a charmed level 7 pick mines the floor band in about 30 seconds; nothing else changes
+        ItemStack pick = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get()), plainPick = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get());
+        Forge.finishTool(pick, ToolType.PICKAXE, mithril, "oak", registries);
+        Forge.finishTool(plainPick, ToolType.PICKAXE, mithril, "oak", registries);
+        check(helper, Inlays.set(pick, 0, Inlays.Inlay.BEDROCK_CHARM) && Bedrock.tool(pick) && !Bedrock.tool(plainPick), "only the charmed pick");
+        ItemStack sword = new ItemStack(Forge.TOOLS.get(ToolType.SWORD).get());
+        Forge.finishTool(sword, ToolType.SWORD, mithril, "oak", registries);
+        Inlays.force(sword, 0, Inlays.Inlay.BEDROCK_CHARM);
+        check(helper, Bedrock.tool(sword) && !Bedrock.pickaxe(sword) && Bedrock.pickaxe(pick), "any tool type takes the charm");
+
+        BlockPos floor = new BlockPos(helper.absolutePos(BlockPos.ZERO).getX(), Bedrock.FLOOR_BOTTOM + 2, helper.absolutePos(BlockPos.ZERO).getZ());
+        BlockPos high = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockState bedrock = Blocks.BEDROCK.defaultBlockState();
+        level.setBlock(floor, bedrock, 3);
+        level.setBlock(high, bedrock, 3);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, plainPick);
+        check(helper, bedrock.getDestroyProgress(player, level, floor) == 0, "without the charm bedrock doesn't budge");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, pick);
+        float per = bedrock.getDestroyProgress(player, level, floor);
+        check(helper, Math.abs(1 / per / 20 - 30) < 0.5, "with it, about 30 seconds: " + 1 / per / 20);
+        check(helper, bedrock.getDestroyProgress(player, level, high) == 0, "bedrock above the floor band stays put");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+        float slow = bedrock.getDestroyProgress(player, level, floor);
+        check(helper, slow > 0 && 1 / slow / 20 > 200, "with the wrong tool type it takes ages, as obsidian does: " + 1 / slow / 20 + " s");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, pick);
+        check(helper, !Bedrock.floor(level, bedrock, floor.atY(Bedrock.FLOOR_TOP + 1)) && Bedrock.floor(level, bedrock, floor.atY(Bedrock.FLOOR_TOP))
+                && !Bedrock.floor(level, Blocks.STONE.defaultBlockState(), floor), "only bedrock, only Y -64 to -60");
+        check(helper, level.dimension() == net.minecraft.world.level.Level.OVERWORLD, "the tests run in the overworld");
+
+        // the break goes through the ordinary break: a cancelled break event leaves it, an allowed one drops nothing
+        @SuppressWarnings("removal") var server = helper.makeMockServerPlayerInLevel();
+        server.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, pick.copy());
+        java.util.function.Consumer<net.neoforged.neoforge.event.level.block.BreakBlockEvent> guard = e -> {
+            if (e.getPos().equals(floor)) e.setCanceled(true);
+        };
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.NORMAL, false, net.neoforged.neoforge.event.level.block.BreakBlockEvent.class, guard);
+        try {
+            server.gameMode.destroyBlock(floor);
+        } finally {
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(guard);
+        }
+        check(helper, level.getBlockState(floor).is(Blocks.BEDROCK), "a claim (any cancelled break) keeps the bedrock");
+        check(helper, net.minecraft.world.level.block.Block.getDrops(bedrock, level, floor, null, server, pick).isEmpty(), "bedrock drops nothing");
+        check(helper, server.gameMode.destroyBlock(floor) && level.getBlockState(floor).isAir(), "unguarded, it breaks");
+        level.setBlock(floor, Blocks.BEDROCK.defaultBlockState(), 3); // put the floor back
+        helper.succeed();
+    }
+
     /** Mithril from a dragon egg, hihiirokane from its ore, their heat treatment, and the egg chain that leads to the egg. */
     static void fantasy(GameTestHelper helper) {
         var level = helper.getLevel();
@@ -1712,10 +1858,10 @@ public final class ForgeGameTests {
                 && mithril.meltingRange()[1] < soft.meltingRange()[1] - 40, "carbon hardens it a little as cast and lowers its melting point: " + mithril.describe());
         check(helper, !Thermal.quench(mithril, 600, "water", 0.15f, 1, 0, 1).hardened(), "too cool: no hardening");
         var q = Thermal.quench(mithril, 800, "water", 0.15f, 1, 1, 1);
-        check(helper, q.hardened() && q.metal().flaw().isEmpty() && q.metal().edgeHv() == 1000 && q.metal().toughness() < 0.45, "quenched hard and brittle: " + q.message());
+        check(helper, q.hardened() && q.metal().flaw().isEmpty() && q.metal().edgeHv() == 1300 && q.metal().toughness() < 0.45, "quenched hard and brittle: " + q.message());
         Metal mild = Metal.cast(java.util.Map.of(Fantasy.MITHRIL, 0.9975, "c", 0.0025), 0);
         double mildHv = Thermal.quench(mild, 800, "water", 0.15f, 1, 1, 1).metal().edgeHv();
-        check(helper, mildHv > mild.edgeHv() + 100 && mildHv < 950, "half the carbon mithril needs, half the response: " + mildHv);
+        check(helper, mildHv > mild.edgeHv() + 100 && mildHv < 1100, "half the carbon mithril needs, half the response: " + mildHv);
         Metal rich = Metal.cast(java.util.Map.of(Fantasy.MITHRIL, 0.988, "c", 0.012), 0), richNether = Metal.cast(java.util.Map.of(Fantasy.NETHERITE, 0.988, "c", 0.012), 0);
         check(helper, Thermal.crackRisk(rich, "brine", 0.15f) == 0 && rich.toughness() == mithril.toughness() && Thermal.crackRisk(richNether, "water", 0.15f) > 0.1
                 && richNether.toughness() < nether.toughness(), "mithril forgives carbon that netherite doesn't: " + Thermal.crackRisk(richNether, "water", 0.15f));
@@ -1740,11 +1886,11 @@ public final class ForgeGameTests {
                 "netherite cast and left alone is still close to vanilla: " + plain);
 
         Metal tempered = Thermal.soak(q.metal(), 400, 10);
-        check(helper, tempered.temperC() == 400 && tempered.toughness() > 0.95 && tempered.edgeHv() > 900 && tempered.edgeHv() < 1000, "tempered: tough again, still hard: " + tempered.edgeHv());
+        check(helper, tempered.temperC() == 400 && tempered.toughness() > 0.95 && tempered.edgeHv() > 1100 && tempered.edgeHv() < 1300, "tempered: tough again, still hard: " + tempered.edgeHv());
         check(helper, !Thermal.soak(tempered, 750, 5).isQuenched(), "past critical the quench is gone");
         ToolStats light = ToolStats.of(tempered, "oak"), heavy = ToolStats.of(Thermal.soak(Thermal.quench(hihii, 1100, "water", 0.15f, 1, 1, 1).metal(), 550, 10), "oak");
         ToolStats steel = ToolStats.of(Metal.cast(java.util.Map.of("fe", 0.992, "c", 0.008), 0).quenched("water", 0.15f).withTemper(230), "oak");
-        check(helper, light.level() == ToolStats.Level.NETHERITE && heavy.level() == ToolStats.Level.NETHERITE && steel.level().ordinal() < ToolStats.Level.NETHERITE.ordinal(),
+        check(helper, light.level() == ToolStats.Level.ABOVE_NETHERITE && heavy.level() == ToolStats.Level.ABOVE_NETHERITE && steel.level().ordinal() < ToolStats.Level.NETHERITE.ordinal(),
                 "levels: mithril " + light.level() + ", hihiirokane " + heavy.level() + ", steel " + steel.level());
         check(helper, light.attackSpeedBonus() > 0.1 && heavy.attackSpeedBonus() < -0.1 && heavy.attackBonus() > light.attackBonus() + 0.5 && light.miningSpeed() > heavy.miningSpeed()
                 && light.durability() > steel.durability() && heavy.durability() > steel.durability(), "mithril is light and fast, hihiirokane heavy and hard: " + light + " " + heavy);

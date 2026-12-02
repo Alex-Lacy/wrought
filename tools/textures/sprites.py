@@ -1109,6 +1109,7 @@ def write_all():
     png_rgb(os.path.join(item, "muted_shrieker.png"), MUTED_SHRIEKER, SCULK)
     png_rgb(os.path.join(item, "feather_charm.png"), FEATHER_CHARM, CHARM)
     png_rgb(os.path.join(item, "fertilizer_charm.png"), FERTILIZER_CHARM, CHARM)
+    png_rgb(os.path.join(item, "bedrock_charm.png"), BEDROCK_CHARM, BEDROCK)
     png_rgb(os.path.join(item, "gunpowder_injector.png"), INJECTOR, STEEL)
     png(os.path.join(item, "glow_gem.png"), GLOW_GEM, METAL)
     png(os.path.join(item, "star.png"), STAR, METAL)
@@ -1211,6 +1212,37 @@ FERTILIZER_CHARM = grid("""
 14|................|
 15|................|
 """)
+
+# A small sphere of bedrock: vanilla bedrock's greys, mottled, lit from the top left.
+# A ball of bedrock: the block's own blotches of near-black, grey and pale grey, wrapped on a sphere and lit from the
+# top left, so it reads as bedrock first and as a ball second.
+BEDROCK = {"K": 0x101010, "1": 0x2B2B2B, "2": 0x4D4D4D, "3": 0x6E6E6E, "4": 0x929292, "5": 0xBDBDBD}
+
+
+def bedrock_charm_rows():
+    import random
+    rnd = random.Random(7)
+    blotch = [[rnd.random() for _ in range(8)] for _ in range(8)]       # bedrock's blotches run two or three pixels wide
+    rows = []
+    for y in range(16):
+        r = ""
+        for x in range(16):
+            dx, dy = x - 7.5, y - 7.5
+            d = (dx * dx + dy * dy) ** 0.5
+            if d > 6.2:
+                r += "."
+            elif d > 5.2:
+                r += "K"
+            else:
+                light = 0.5 - (dx + dy) / 15                              # 1 at the top left, 0 at the bottom right
+                rough = blotch[(y + (x // 3) % 2) // 2 % 8][x // 2 % 8] * 0.75 + rnd.random() * 0.25
+                v = 0.45 * light + 0.75 * rough
+                r += "1" if v < 0.38 else "2" if v < 0.56 else "3" if v < 0.74 else "4" if v < 0.9 else "5"
+        rows.append(r)
+    return rows
+
+
+BEDROCK_CHARM = bedrock_charm_rows()
 
 INJECTOR = grid("""
 0 |................|

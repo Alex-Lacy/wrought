@@ -56,6 +56,7 @@ public final class Showcase {
         out.add(new ItemStack(Forge.ANTARCTICITE.get()));
         out.add(new ItemStack(Forge.MUTED_SHRIEKER.get()));
         out.add(new ItemStack(Forge.FEATHER_CHARM.get()));
+        out.add(new ItemStack(Forge.BEDROCK_CHARM.get()));
         out.add(new ItemStack(Forge.FERTILIZER_CHARM.get()));
         out.add(new ItemStack(Forge.GUNPOWDER_INJECTOR.get()));
         for (var star : Forge.STARS.entrySet()) if (!star.getKey().equals("merope")) out.add(new ItemStack(star.getValue().get())); // Merope is a secret

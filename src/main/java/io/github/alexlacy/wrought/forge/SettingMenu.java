@@ -229,12 +229,25 @@ public class SettingMenu extends AbstractContainerMenu {
             punched = true;
         }
         marked.set(0);
+        int charmAt = -1;
         for (int p = 0; p < Inlays.POSITIONS; p++) { // head slots come first, so a star is set before what floats under it
             if (!laid(p)) continue;
+            if (Inlays.from(inlays.getItem(p)) == Inlays.Inlay.BEDROCK_CHARM) { // judged last, on the tool as everything else leaves it
+                charmAt = p;
+                continue;
+            }
             ItemStack item = inlays.removeItemNoUpdate(p);
             Inlays.Inlay inlay = Inlays.from(item);
             if (inlay != null && Inlays.set(piece, p, inlay)) set = true;
             else if (!item.isEmpty()) player.getInventory().placeItemBackInInventory(item, net.minecraft.util.Prediction.SERVER_ONLY); // it no longer fits (its star was punched out): back to the player
+        }
+        if (charmAt >= 0) {
+            ItemStack item = inlays.removeItemNoUpdate(charmAt);
+            if (Bedrock.worthy(piece) && Inlays.set(piece, charmAt, Inlays.Inlay.BEDROCK_CHARM)) set = true;
+            else {
+                player.getInventory().placeItemBackInInventory(item, net.minecraft.util.Prediction.SERVER_ONLY);
+                if (!Bedrock.worthy(piece)) Bedrock.unworthy(player);
+            }
         }
         laid.set(0);
         if (Nothing.is(piece)) { // the last piece of the secret: it is no longer a tool with inlays

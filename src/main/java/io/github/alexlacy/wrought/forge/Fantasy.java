@@ -41,7 +41,7 @@ public final class Fantasy {
     public static final double CARBON_MELTS = 70;
     public static final Map<String, Kind> KINDS = Map.of(
             NETHERITE, new Kind(NETHERITE, 700, 800, 1050, 0.9, 9.0, 1350, 1400, 850, 0.8, 0.6, 1.2),
-            MITHRIL, new Kind(MITHRIL, 600, 720, 1000, 1.15, 4.2, 1180, 1230, 700, 0.5, 1.2, 1.8),
+            MITHRIL, new Kind(MITHRIL, 600, 720, 1300, 1.15, 4.2, 1180, 1230, 700, 0.5, 1.2, 1.8),
             HIHIIROKANE, new Kind(HIHIIROKANE, 750, 880, 1250, 1.0, 13.5, 1450, 1500, 1000, 0.5, 1.2, 1.2),
             // antarcticite (see Frost): a salt, not a metal. Light, sharp, melts at 30 C and no quench hardens it
             Frost.KEY, new Kind(Frost.KEY, 650, 650, 650, 0.5, 1.7, 29, 30, Double.NaN, 0.8, 0.6, 0));

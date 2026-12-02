@@ -591,7 +591,7 @@ def setting_bench(lang):
     write(os.path.join(ASSETS, "items", "inlay_punch.json"), {"model": {"type": "minecraft:model", "model": "wrought:item/inlay_punch"}})
     lang["item.wrought.inlay_punch"] = "Inlay punch"
     for name, label in (("cementation_pot", "Cementation pot"), ("packed_cementation_pot", "Packed cementation pot"), ("spent_cement", "Spent cement"),
-                        ("touchstone", "Touchstone"), ("tallow", "Tallow"), ("dense_egg", "Dense egg"), ("denser_egg", "Denser egg"), ("densest_egg", "Densest egg"), ("impossible_egg", "Impossibly dense egg"), ("phosphophyllite", "Phosphophyllite"), ("antarcticite", "Antarcticite"), ("muted_shrieker", "Muted shrieker"), ("feather_charm", "Feather charm"), ("fertilizer_charm", "Fertilizer charm"),
+                        ("touchstone", "Touchstone"), ("tallow", "Tallow"), ("dense_egg", "Dense egg"), ("denser_egg", "Denser egg"), ("densest_egg", "Densest egg"), ("impossible_egg", "Impossibly dense egg"), ("phosphophyllite", "Phosphophyllite"), ("antarcticite", "Antarcticite"), ("muted_shrieker", "Muted shrieker"), ("feather_charm", "Feather charm"), ("fertilizer_charm", "Fertilizer charm"), ("bedrock_charm", "Bedrock charm"),
                         ("gunpowder_injector", "Gunpowder injector")):
         item_model(name, "minecraft:item/generated", "wrought:item/" + name)
         write(os.path.join(ASSETS, "items", name + ".json"), {"model": {"type": "minecraft:model", "model": "wrought:item/" + name}})
@@ -675,6 +675,10 @@ def recipes():
     write(os.path.join(r, "fertilizer_charm.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
                                                      "key": {"P": "#minecraft:planks", "B": "minecraft:bone_meal"},
                                                      "pattern": [" P ", "PBP", " P "], "result": {"id": "wrought:fertilizer_charm"}})
+    # the bedrock charm's M is a mithril ingot: Bedrock.refuses turns the craft down for any other metal
+    write(os.path.join(r, "bedrock_charm.json"), {"type": "minecraft:crafting_shaped", "category": "misc",
+                                                  "key": {"N": "minecraft:netherite_ingot", "P": "minecraft:piston", "M": "wrought:alloy_ingot"},
+                                                  "pattern": ["NPN", "NMN"], "result": {"id": "wrought:bedrock_charm"}})
     write(os.path.join(r, "gunpowder_injector.json"), {"type": "minecraft:crafting_shaped", "category": "equipment",
                                                        "key": {"F": "minecraft:flint", "I": "minecraft:iron_ingot"},
                                                        "pattern": ["F", "I", "I"], "result": {"id": "wrought:gunpowder_injector"}})

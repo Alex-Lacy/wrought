@@ -30,24 +30,46 @@ import net.minecraft.world.level.block.Block;
 public record ToolStats(Level level, double edgeHv, double toughness, double density, int durability, float miningSpeed,
                         float attackBonus, float attackSpeedBonus, boolean brittle) {
 
-    /** Mining levels: the vanilla tiers a level maps to, its hardness threshold (HV) and toughness floor. */
+    /**
+     * Mining levels 1 to 7: the vanilla tier a level matches (level 7 is above every vanilla tier and mines as netherite
+     * does), its hardness threshold (HV) and toughness floor. Only level 7 opens anything new: a bedrock charm works
+     * from it (see {@link Bedrock}).
+     */
     public enum Level {
         WOOD("wood", BlockTags.INCORRECT_FOR_WOODEN_TOOL, 0, 0),
         STONE("stone", BlockTags.INCORRECT_FOR_STONE_TOOL, 90, 0.3),
         COPPER("copper", BlockTags.INCORRECT_FOR_COPPER_TOOL, 120, 0.3),
         IRON("iron", BlockTags.INCORRECT_FOR_IRON_TOOL, 170, 0.35),
         DIAMOND("diamond", BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 700, 0.35),
-        NETHERITE("netherite", BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 900, 0.35);
+        NETHERITE("netherite", BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 900, 0.35),
+        /** Above netherite: a hard edge that is also tough. The best netherite (about 1,050 HV) never gets here. */
+        ABOVE_NETHERITE(null, BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 1100, 0.8);
 
-        public final String label;
+        /** The vanilla tier it matches, or null above them all. */
+        public final String vanilla;
         public final TagKey<Block> incorrect;
         public final double hv, toughness;
 
-        Level(String label, TagKey<Block> incorrect, double hv, double toughness) {
-            this.label = label;
+        Level(String vanilla, TagKey<Block> incorrect, double hv, double toughness) {
+            this.vanilla = vanilla;
             this.incorrect = incorrect;
             this.hv = hv;
             this.toughness = toughness;
+        }
+
+        /** 1 for wood up to 7. */
+        public int number() {
+            return ordinal() + 1;
+        }
+
+        /** "Mining level 6". */
+        public String label() {
+            return "Mining level " + number();
+        }
+
+        /** The Shift view's line: "Matches vanilla netherite", or "Above vanilla netherite" at level 7. */
+        public String match() {
+            return vanilla == null ? "Above vanilla netherite" : "Matches vanilla " + vanilla;
         }
     }
 
