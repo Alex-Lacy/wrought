@@ -253,7 +253,7 @@ lodestone test, which the design doc still lists as proposals.
 **Woods** (shown on the handle and the tool): oak plain; dark oak durability x1.15, a little slower; bamboo
 durability x0.9, a little faster; birch finish spares 35%; cherry finish lasts 600 uses; jungle finish doesn't wear
 in rain or water; spruce stops freezing while held; mangrove +0.3 submerged mining speed; acacia +0.5 damage and
-+0.5 knockback; pale oak makes its holder silent to sculk and the warden; crimson and warped don't burn; poplar has no perk yet.
++0.5 knockback; pale oak makes its holder silent to sculk and the warden; crimson and warped don't burn; poplar soaks up shock (35% less knockback for its holder; a block with it wears 40% less and lets a quarter less through).
 
 ## Antarcticite heads
 

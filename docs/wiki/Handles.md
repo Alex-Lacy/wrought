@@ -17,7 +17,7 @@ carry a perk.
 | Acacia | x1.0 | | +0.5 damage and +0.5 knockback |
 | Pale oak | x1.0 | | Its holder is silent to sculk and the warden |
 | Crimson, warped | x1.0 | | Don't burn: the tool survives fire, and a hot head doesn't scorch the handle |
-| Poplar | x1.0 | | No perk yet |
+| Poplar | x1.0 | | Soaks up shock: its holder takes 35% less knockback, and a block with it wears the tool 40% less and lets a quarter less of what got past through |
 
 ## Scorching
 

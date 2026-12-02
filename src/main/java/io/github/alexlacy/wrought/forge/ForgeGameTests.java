@@ -1038,6 +1038,23 @@ public final class ForgeGameTests {
         knight.stopUsingItem();
         Abilities.onPlayerTick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(knight));
         check(helper, knight.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) > 0, "lifted, they move again");
+        // a poplar handle soaks up shock: less knockback, and a block wears less and lets less through
+        ItemStack springy = new ItemStack(Forge.TOOLS.get(ToolType.GREATSHIELD).get());
+        Forge.finishTool(springy, ToolType.GREATSHIELD, steel, "poplar", registries);
+        double firmBefore = knight.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE);
+        knight.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, springy);
+        knight.setShiftKeyDown(false);
+        knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        var softBlock = new net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent(knight, new net.neoforged.neoforge.common.damagesource.DamageContainer(behind, 10), 6f, true);
+        Handles.onShieldBlock(softBlock);
+        var hardBlock = new net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent(knight, new net.neoforged.neoforge.common.damagesource.DamageContainer(behind, 10), 6f, true);
+        hardBlock.setShieldDamage(10);
+        Handles.onShieldBlock(hardBlock);
+        check(helper, Math.abs(softBlock.getBlockedDamage() - 7) < 1e-4 && hardBlock.shieldDamage() == 6, "poplar: a quarter less gets past the block, and the block wears 40% less: " + softBlock.getBlockedDamage() + " " + hardBlock.shieldDamage());
+        knight.stopUsingItem();
+        check(helper, springy.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS).modifiers().stream().anyMatch(m -> m.attribute().is(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE)
+                && Math.abs(m.modifier().amount() - Handles.POPLAR_KNOCKBACK) < 1e-9) && firmBefore < 1, "and its holder is knocked back about a third less");
+        knight.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, wall);
 
         // the lunge runs after a jab, through the mixin
         ItemStack spear = new ItemStack(Forge.TOOLS.get(ToolType.SPEAR).get()), goldSpear = new ItemStack(Forge.TOOLS.get(ToolType.SPEAR).get());

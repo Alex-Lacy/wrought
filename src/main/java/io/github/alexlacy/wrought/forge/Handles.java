@@ -29,7 +29,11 @@ public final class Handles {
     /** Acacia: extra damage and knockback. Mangrove: added to the submerged mining speed (0.2 without aqua affinity). */
     public static final double ACACIA_DAMAGE = 0.5, ACACIA_KNOCKBACK = 0.5, MANGROVE_SUBMERGED = 0.3;
 
+    /** Poplar soaks up shock: knockback its holder resists, the share of a block's wear it saves, and the share of what gets past a block it takes off. */
+    public static final double POPLAR_KNOCKBACK = 0.35, POPLAR_BLOCK_WEAR = 0.4, POPLAR_BLOCK_THROUGH = 0.25;
+
     public static final Map<String, String> PERKS = Map.ofEntries(
+            Map.entry("poplar", "Soaks up shock: less knockback, and blocking costs less"),
             Map.entry("oak", "Plain and dependable"),
             Map.entry("dark_oak", "Lasts longest; heavy in the hand"),
             Map.entry("bamboo", "Lightest and quickest; wears sooner"),
@@ -81,6 +85,19 @@ public final class Handles {
     private static String held(LivingEntity entity) {
         ItemStack s = entity.getMainHandItem();
         return s.getItem() instanceof ForgedToolItem ? s.getOrDefault(Forge.HANDLE.get(), "oak") : "";
+    }
+
+    /** Poplar: a block with it wears the tool less, and less of the blow gets past. Runs after the weapon's own say on the block. */
+    public static void onShieldBlock(net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent event) {
+        LivingEntity entity = event.getEntity();
+        ItemStack with = entity.getUseItem();
+        if (!event.getBlocked() || !(with.getItem() instanceof ForgedToolItem) || !"poplar".equals(with.get(Forge.HANDLE.get()))) return;
+        float blow = event.getDamageContainer().getNewDamage(), blocked = event.getBlockedDamage();
+        blocked += (float) ((blow - blocked) * POPLAR_BLOCK_THROUGH);
+        event.setBlockedDamage(blocked);
+        var blocks = with.get(net.minecraft.core.component.DataComponents.BLOCKS_ATTACKS);
+        int wear = event.shieldDamage() >= 0 ? event.shieldDamage() : blocks == null ? 0 : blocks.itemDamage().apply(blocked);
+        event.setShieldDamage((int) Math.round(wear * (1 - POPLAR_BLOCK_WEAR)));
     }
 
     /** Spruce keeps the cold out. */

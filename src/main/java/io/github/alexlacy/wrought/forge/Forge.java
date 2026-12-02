@@ -275,6 +275,7 @@ public final class Forge {
         gameBus.addListener(Abilities::onUseBlock);
         gameBus.addListener(Abilities::onUseEntity);
         gameBus.addListener(Abilities::onShieldBlock);
+        gameBus.addListener(net.neoforged.bus.api.EventPriority.LOW, Handles::onShieldBlock);
         gameBus.addListener(net.neoforged.bus.api.EventPriority.HIGH, Abilities::onParry);
         gameBus.addListener(Abilities::onCritical);
         gameBus.addListener(Abilities::onPlayerTick);

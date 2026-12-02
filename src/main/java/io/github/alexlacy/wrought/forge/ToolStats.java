@@ -213,6 +213,8 @@ public record ToolStats(Level level, double edgeHv, double toughness, double den
             modifiers.add(Attributes.ATTACK_DAMAGE, new AttributeModifier(id, Handles.ACACIA_DAMAGE, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
             modifiers.add(Attributes.ATTACK_KNOCKBACK, new AttributeModifier(id, Handles.ACACIA_KNOCKBACK, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
         }
+        if (wood.equals("poplar")) modifiers.add(Attributes.KNOCKBACK_RESISTANCE, new AttributeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "handle"),
+                Handles.POPLAR_KNOCKBACK, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.HAND);
         if (wood.equals("mangrove")) modifiers.add(Attributes.SUBMERGED_MINING_SPEED, new AttributeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("wrought", "handle"),
                 Handles.MANGROVE_SUBMERGED, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
         // the Pleiades that are plain bonuses: Maia's quickness, Taygeta's luck, Atlas standing fast
