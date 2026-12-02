@@ -125,6 +125,7 @@ public final class AnvilWork {
         Result r = blow(m, t, ingotsIn(piece), level.getRandom().nextDouble());
         if (r.cracked()) level.playSound(null, pos, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 0.5f, 1.7f);
         piece.set(Forge.METAL.get(), r.metal());
+        Forge.rename(piece, r.metal());
         slot(d).set(piece);
         hammer.hurtAndBreak(1, player, InteractionHand.MAIN_HAND.asEquipmentSlot());
         float pitch = 0.7f + 0.8f * r.metal().work();
@@ -195,7 +196,8 @@ public final class AnvilWork {
             pCrack = 0.5 * (ToolStats.BRITTLE - m.toughness()) / ToolStats.BRITTLE + 0.1;
             why = "too brittle to hammer cold";
         } else if (forge > 0 && Thermal.steel(m) != null) {
-            pCrack = forge * io.github.alexlacy.wrought.metal.Steel.hotCrack(io.github.alexlacy.wrought.metal.Alloy.normalise(m.composition()));
+            var iron = Thermal.iron(m); // the iron tears; the less of the piece it is, the less that matters
+            pCrack = forge * iron.share() * io.github.alexlacy.wrought.metal.Steel.hotCrack(iron.wt(), io.github.alexlacy.wrought.metal.Alloy.normalise(m.composition()));
             why = "it tears when worked hot";
         }
         if (wasCracked) return new Result(next, "Cracked through: the blow can't close it. Only remelting saves the metal");

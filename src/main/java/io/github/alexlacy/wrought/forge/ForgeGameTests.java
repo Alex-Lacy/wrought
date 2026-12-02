@@ -262,9 +262,22 @@ public final class ForgeGameTests {
         java.util.function.DoubleUnaryOperator tear = c -> io.github.alexlacy.wrought.metal.Steel.hotCrack(java.util.Map.of("FE", 100 - c, "C", c));
         check(helper, tear.applyAsDouble(0.8) == 0 && tear.applyAsDouble(2.0) > 0 && tear.applyAsDouble(2.0) < tear.applyAsDouble(2.2) && tear.applyAsDouble(3.5) == 0.5,
                 "hot tearing rises with carbon: " + tear.applyAsDouble(2.0) + " " + tear.applyAsDouble(2.2));
+        // iron in a mix: no switch at half, everything follows how much iron there is and the carbon that iron sees
+        Metal plainSteel = Metal.cast(java.util.Map.of("fe", 0.992, "c", 0.008), 0);
+        Metal half = Metal.cast(java.util.Map.of("fe", 0.498, "cu", 0.498, "c", 0.004), 0), third = Metal.cast(java.util.Map.of("fe", 0.298, "cu", 0.699, "c", 0.003), 0);
+        Metal nickel = Metal.cast(java.util.Map.of("fe", 0.692, "ni", 0.30, "c", 0.008), 0), manganese = Metal.cast(java.util.Map.of("fe", 0.872, "mn", 0.12, "c", 0.008), 0);
+        check(helper, Math.abs(Thermal.ironCarbon(plainSteel) - 0.8) < 1e-6 && Thermal.iron(plainSteel).share() > 0.999, "plain iron with carbon is read exactly as before");
+        check(helper, Math.abs(Thermal.ironCarbon(half) - 2 * half.carbonPct()) < 0.15, "half iron sees twice the carbon: " + Thermal.ironCarbon(half));
+        check(helper, !Double.isNaN(Thermal.hardensAbove(half)) && !Double.isNaN(Thermal.hardensAbove(third)), "a mix under half iron still hardens, as far as it has iron");
+        double hvPlain = plainSteel.quenched("water", 0.5f).properties().edgeHv(), hvHalf = half.quenched("water", 0.5f).properties().edgeHv(), hvThird = third.quenched("water", 0.5f).properties().edgeHv();
+        check(helper, hvPlain > hvHalf && hvHalf > hvThird && hvThird > Metal.pure("cu").properties().edgeHv(), "and its hardness fades smoothly with the iron: " + hvPlain + " " + hvHalf + " " + hvThird);
+        check(helper, Double.isNaN(Thermal.hardensAbove(nickel)) && Double.isNaN(Thermal.hardensAbove(manganese)) && Thermal.quench(nickel, 900, "water", 0.5f, 0.1, 1, 1).message().startsWith("It stays soft"),
+                "a lot of nickel or manganese holds iron soft however it is quenched");
+        check(helper, half.meltingRange()[0] < 1150 && half.meltingRange()[1] > half.meltingRange()[0] + 100, "beside copper, the copper melts first: " + java.util.Arrays.toString(half.meltingRange()));
+        check(helper, SparkTest.read(half).startsWith("A thin stream") && SparkTest.read(Metal.pure("cu")).equals("No sparks"), "sparks go with the iron: " + SparkTest.read(half));
         Metal broken = Metal.pure("cu").withFlaw(Metal.CRACKED);
         check(helper, AnvilWork.blow(broken, 20, 1, 1).metal().work() > 0 && AnvilWork.blow(broken, 20, 1, 1).metal().flaw().equals(Metal.CRACKED), "a cracked piece still takes the blow, and stays cracked");
-        check(helper, Forge.cake(Metal.pure("cu"), 9, 20, 0).getHoverName().getString().equals("Metal cake"), "pieces are named for what they are, not their mix");
+        check(helper, Forge.cake(Metal.pure("cu"), 9, 20, 0).getHoverName().getString().equals("Cast cake"), "pieces are named for what they are, not their mix");
         check(helper, Thermal.quench(Metal.cast(java.util.Map.of("cu", 1.0), 0), 800, "water", 0.15f, 1, 0, 0).metal().flaw().isEmpty(), "copper just cools");
 
         StringBuilder table = new StringBuilder("[wrought] steel balance (pickaxe head, oak):");

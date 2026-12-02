@@ -616,9 +616,9 @@ public class SmelterBlockEntity extends MeltBlockEntity {
             takePool(Math.min(n, poolNuggets() - 1));
             dross += n;
         }
-        if (temperature > 1400 && poolMetal().share("fe") > 0.5) {
-            double si = poolMetal().share("si");
-            if (si < 0.03) addToPool("si", (si + 0.00005 * (temperature - 1400) / 100));
+        if (temperature > 1400 && poolMetal().share("fe") > 0) { // iron picks silicon out of the lining, as much as there is iron
+            double si = poolMetal().share("si"), iron = poolMetal().share("fe");
+            if (si < 0.03 * iron) addToPool("si", (si + 0.00005 * iron * (temperature - 1400) / 100));
         }
         changed();
     }

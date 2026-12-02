@@ -350,9 +350,30 @@ public final class Forge {
         return s;
     }
 
-    /** Names a piece for what it is, never for its mix: "Metal pickaxe head". What the metal is shows in its colour and its tooltip. */
+    /**
+     * Names a piece by how it was made, never by its mix: "Cast pickaxe head" from the mould, "Forged pickaxe head" once
+     * it has been under the hammer. What the metal is shows in its colour and its tooltip.
+     */
     public static void name(ItemStack s, Metal m, String noun) {
-        s.set(DataComponents.ITEM_NAME, Component.literal("Metal " + noun.replace('_', ' ')));
+        s.set(DataComponents.ITEM_NAME, Component.literal(process(s, m) + " " + noun.replace('_', ' ')));
+    }
+
+    /** "Cast" or "Forged". A quenched piece no longer shows which in its metal, so its name is believed. */
+    static String process(ItemStack s, Metal m) {
+        if (m.finish() == MetalLook.Finish.FORGED || m.work() > 0) return "Forged";
+        if (m.finish() == MetalLook.Finish.CAST) return "Cast";
+        Component was = s.get(DataComponents.ITEM_NAME);
+        return was != null && was.getString().startsWith("Forged ") ? "Forged" : "Cast";
+    }
+
+    /** Brings a piece's name up to date after work on it, keeping what it is called. */
+    public static void rename(ItemStack s, Metal m) {
+        Component was = s.get(DataComponents.ITEM_NAME);
+        if (was == null) return;
+        String text = was.getString();
+        int space = text.indexOf(' ');
+        if (space < 0 || !(text.startsWith("Cast ") || text.startsWith("Forged "))) return;
+        s.set(DataComponents.ITEM_NAME, Component.literal(process(s, m) + text.substring(space)));
     }
 
     public static ItemStack handle(String wood) {
