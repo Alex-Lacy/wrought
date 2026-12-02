@@ -1,0 +1,76 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "wrought:block/small_crucible",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "wrought:block/small_crucible",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "wrought:block/small_crucible",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "wrought:block/small_crucible",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "content": "molten",
+        "fill": "0|1"
+      },
+      "apply": {
+        "model": "wrought:block/small_crucible_molten_1"
+      }
+    },
+    {
+      "when": {
+        "content": "molten",
+        "fill": "2"
+      },
+      "apply": {
+        "model": "wrought:block/small_crucible_molten_2"
+      }
+    },
+    {
+      "when": {
+        "content": "solid",
+        "fill": "0|1"
+      },
+      "apply": {
+        "model": "wrought:block/small_crucible_solid_1"
+      }
+    },
+    {
+      "when": {
+        "content": "solid",
+        "fill": "2"
+      },
+      "apply": {
+        "model": "wrought:block/small_crucible_solid_2"
+      }
+    }
+  ]
+}

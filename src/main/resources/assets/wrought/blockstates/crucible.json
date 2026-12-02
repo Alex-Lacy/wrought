@@ -1,0 +1,202 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "wrought:block/crucible",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "wrought:block/crucible",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "wrought:block/crucible",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "wrought:block/crucible",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "content": "molten",
+        "fill": "0|1"
+      },
+      "apply": {
+        "model": "wrought:block/crucible_molten_1"
+      }
+    },
+    {
+      "when": {
+        "content": "molten",
+        "fill": "2"
+      },
+      "apply": {
+        "model": "wrought:block/crucible_molten_2"
+      }
+    },
+    {
+      "when": {
+        "content": "molten",
+        "fill": "3"
+      },
+      "apply": {
+        "model": "wrought:block/crucible_molten_3"
+      }
+    },
+    {
+      "when": {
+        "content": "molten",
+        "fill": "4"
+      },
+      "apply": {
+        "model": "wrought:block/crucible_molten_4"
+      }
+    },
+    {
+      "when": {
+        "content": "molten",
+        "fill": "5"
+      },
+      "apply": {
+        "model": "wrought:block/crucible_molten_5"
+      }
+    },
+    {
+      "when": {
+        "content": "molten",
+        "fill": "6"
+      },
+      "apply": {
+        "model": "wrought:block/crucible_molten_6"
+      }
+    },
+    {
+      "when": {
+        "content": "molten",
+        "fill": "7"
+      },
+      "apply": {
+        "model": "wrought:block/crucible_molten_7"
+      }
+    },
+    {
+      "when": {
+        "content": "molten",
+        "fill": "8"
+      },
+      "apply": {
+        "model": "wrought:block/crucible_molten_8"
+      }
+    },
+    {
+      "when": {
+        "content": "molten",
+        "fill": "9"
+      },
+      "apply": {
+        "model": "wrought:block/crucible_molten_9"
+      }
+    },
+    {
+      "when": {
+        "content": "solid",
+        "fill": "0|1"
+      },
+      "apply": {
+        "model": "wrought:block/crucible_solid_1"
+      }
+    },
+    {
+      "when": {
+        "content": "solid",
+        "fill": "2"
+      },
+      "apply": {
+        "model": "wrought:block/crucible_solid_2"
+      }
+    },
+    {
+      "when": {
+        "content": "solid",
+        "fill": "3"
+      },
+      "apply": {
+        "model": "wrought:block/crucible_solid_3"
+      }
+    },
+    {
+      "when": {
+        "content": "solid",
+        "fill": "4"
+      },
+      "apply": {
+        "model": "wrought:block/crucible_solid_4"
+      }
+    },
+    {
+      "when": {
+        "content": "solid",
+        "fill": "5"
+      },
+      "apply": {
+        "model": "wrought:block/crucible_solid_5"
+      }
+    },
+    {
+      "when": {
+        "content": "solid",
+        "fill": "6"
+      },
+      "apply": {
+        "model": "wrought:block/crucible_solid_6"
+      }
+    },
+    {
+      "when": {
+        "content": "solid",
+        "fill": "7"
+      },
+      "apply": {
+        "model": "wrought:block/crucible_solid_7"
+      }
+    },
+    {
+      "when": {
+        "content": "solid",
+        "fill": "8"
+      },
+      "apply": {
+        "model": "wrought:block/crucible_solid_8"
+      }
+    },
+    {
+      "when": {
+        "content": "solid",
+        "fill": "9"
+      },
+      "apply": {
+        "model": "wrought:block/crucible_solid_9"
+      }
+    }
+  ]
+}

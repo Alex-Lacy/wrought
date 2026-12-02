@@ -1,0 +1,100 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "wrought:block/fire_bricks",
+    "bricks": "wrought:block/fire_bricks",
+    "taps": "wrought:block/smelter_taps_open",
+    "tuyere": "wrought:block/smelter_tuyere"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#bricks",
+          "cullface": "north"
+        },
+        "east": {
+          "texture": "#bricks",
+          "cullface": "east"
+        },
+        "south": {
+          "texture": "#bricks",
+          "cullface": "south"
+        },
+        "west": {
+          "texture": "#bricks",
+          "cullface": "west"
+        },
+        "up": {
+          "texture": "#bricks",
+          "cullface": "up"
+        },
+        "down": {
+          "texture": "#bricks",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        -0.01
+      ],
+      "to": [
+        16,
+        16,
+        -0.01
+      ],
+      "faces": {
+        "north": {
+          "texture": "#taps"
+        }
+      }
+    },
+    {
+      "from": [
+        16.01,
+        0,
+        0
+      ],
+      "to": [
+        16.01,
+        16,
+        16
+      ],
+      "faces": {
+        "east": {
+          "texture": "#tuyere"
+        }
+      }
+    },
+    {
+      "from": [
+        -0.01,
+        0,
+        0
+      ],
+      "to": [
+        -0.01,
+        16,
+        16
+      ],
+      "faces": {
+        "west": {
+          "texture": "#tuyere"
+        }
+      }
+    }
+  ]
+}

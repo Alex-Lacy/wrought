@@ -1,0 +1,86 @@
+package io.github.alexlacy.wrought.forge;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+/**
+ * A quarter of a smelter's shaft: what fire bricks become once the shaft above a smelter's base is complete. Each is
+ * one corner of the chimney, with a wall on its two outer sides and nothing inside, so the four of a layer make a
+ * hollow stack: what is tossed in at the top falls down the bore to the fire. Its facing is one outer side; the other
+ * is clockwise of it. It is fire bricks again the moment the stack around or under it is broken, and drops as them.
+ */
+public class SmelterShaftBlock extends Block {
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+    /** Wall thickness, in sixteenths. */
+    public static final int WALL = 4;
+    private static final VoxelShape[] SHAPES = new VoxelShape[4];
+
+    static {
+        for (Direction f : Direction.Plane.HORIZONTAL) SHAPES[f.get2DDataValue()] = Shapes.or(wall(f), wall(f.getClockWise()));
+    }
+
+    private static VoxelShape wall(Direction side) {
+        return switch (side) {
+            case NORTH -> Block.box(0, 0, 0, 16, 16, WALL);
+            case SOUTH -> Block.box(0, 0, 16 - WALL, 16, 16, 16);
+            case WEST -> Block.box(0, 0, 0, WALL, 16, 16);
+            default -> Block.box(16 - WALL, 0, 0, 16, 16, 16);
+        };
+    }
+
+    public SmelterShaftBlock(BlockBehaviour.Properties properties) {
+        super(properties);
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) {
+        b.add(FACING);
+    }
+
+    /** The corner whose outer sides are these two (which must be at right angles). */
+    public static BlockState corner(Direction a, Direction b) {
+        return Forge.SMELTER_SHAFT.get().defaultBlockState().setValue(FACING, a.getClockWise() == b ? a : b);
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return SHAPES[state.getValue(FACING).get2DDataValue()];
+    }
+
+    /** Still part of a stack: something of the smelter under it, and its two neighbours in the layer beside it. */
+    @Override
+    protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction direction, BlockPos neighbourPos,
+                                     BlockState neighbour, RandomSource random) {
+        Direction f = state.getValue(FACING);
+        boolean inner = direction == f.getOpposite() || direction == f.getCounterClockWise();
+        if (inner && !neighbour.is(this)) return Forge.FIRE_BRICKS.get().defaultBlockState();
+        if (direction == Direction.DOWN && !neighbour.is(this) && !neighbour.is(Forge.FIRE_BRICKS.get()) && !neighbour.is(Forge.SMELTER.get()))
+            return Forge.FIRE_BRICKS.get().defaultBlockState();
+        return state;
+    }
+
+    @Override
+    protected boolean propagatesSkylightDown(BlockState state) {
+        return true;
+    }
+
+    @Override
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData, net.minecraft.world.entity.player.Player player) {
+        return new ItemStack(Forge.FIRE_BRICKS_ITEM.get());
+    }
+}

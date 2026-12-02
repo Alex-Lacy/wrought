@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:nether_star",
+    [
+      "minecraft:feather",
+      "minecraft:sugar"
+    ]
+  ],
+  "result": {
+    "id": "wrought:maia_star"
+  }
+}

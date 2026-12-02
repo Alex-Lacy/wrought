@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "facing=north,lit=false": {
+      "model": "wrought:block/hearth",
+      "y": 0
+    },
+    "facing=north,lit=true": {
+      "model": "wrought:block/hearth_lit",
+      "y": 0
+    },
+    "facing=east,lit=false": {
+      "model": "wrought:block/hearth",
+      "y": 90
+    },
+    "facing=east,lit=true": {
+      "model": "wrought:block/hearth_lit",
+      "y": 90
+    },
+    "facing=south,lit=false": {
+      "model": "wrought:block/hearth",
+      "y": 180
+    },
+    "facing=south,lit=true": {
+      "model": "wrought:block/hearth_lit",
+      "y": 180
+    },
+    "facing=west,lit=false": {
+      "model": "wrought:block/hearth",
+      "y": 270
+    },
+    "facing=west,lit=true": {
+      "model": "wrought:block/hearth_lit",
+      "y": 270
+    }
+  }
+}

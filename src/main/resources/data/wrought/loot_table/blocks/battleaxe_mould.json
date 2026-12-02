@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "wrought:blocks/battleaxe_mould",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "wrought:battleaxe_mould",
+          "modifier": {
+            "type": "minecraft:copy_components",
+            "source": "block_entity",
+            "include": [
+              "wrought:pours"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "model": {
+    "type": "minecraft:condition",
+    "property": "minecraft:using_item",
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "wrought:item/forged_greatshield",
+      "tints": [
+        {
+          "type": "wrought:metal",
+          "channel": "handle",
+          "default": -4680609
+        },
+        {
+          "type": "wrought:metal",
+          "channel": "metal",
+          "default": -5658199
+        }
+      ]
+    },
+    "on_true": {
+      "type": "minecraft:model",
+      "model": "wrought:item/forged_greatshield_blocking",
+      "tints": [
+        {
+          "type": "wrought:metal",
+          "channel": "handle",
+          "default": -4680609
+        },
+        {
+          "type": "wrought:metal",
+          "channel": "metal",
+          "default": -5658199
+        }
+      ]
+    }
+  }
+}

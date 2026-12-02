@@ -1,0 +1,77 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "wrought:item/tool/scythe_handle",
+    "layer1": "wrought:item/tool/scythe_head"
+  },
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        55
+      ],
+      "translation": [
+        0,
+        5.8,
+        0.65
+      ],
+      "scale": [
+        1.105,
+        1.105,
+        1.105
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        -55
+      ],
+      "translation": [
+        0,
+        5.8,
+        0.65
+      ],
+      "scale": [
+        1.105,
+        1.105,
+        1.105
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        25
+      ],
+      "translation": [
+        1.13,
+        3.95,
+        1.13
+      ],
+      "scale": [
+        0.884,
+        0.884,
+        0.884
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        -25
+      ],
+      "translation": [
+        1.13,
+        3.95,
+        1.13
+      ],
+      "scale": [
+        0.884,
+        0.884,
+        0.884
+      ]
+    }
+  }
+}

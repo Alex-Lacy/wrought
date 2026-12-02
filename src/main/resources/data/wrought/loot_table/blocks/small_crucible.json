@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "wrought:blocks/small_crucible",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "wrought:small_crucible",
+          "modifier": {
+            "type": "minecraft:copy_components",
+            "source": "block_entity",
+            "include": [
+              "wrought:contents"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

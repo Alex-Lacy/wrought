@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "wrought_handle",
+  "ingredients": [
+    "minecraft:pale_oak_planks",
+    "minecraft:stick"
+  ],
+  "result": {
+    "id": "wrought:handle",
+    "count": 2,
+    "components": {
+      "wrought:handle": "pale_oak",
+      "minecraft:item_name": "Pale oak handle"
+    }
+  }
+}

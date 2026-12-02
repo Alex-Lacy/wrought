@@ -1,0 +1,80 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "wrought:block/pickaxe_mould",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "content": "molten|set"
+      },
+      "apply": {
+        "model": "wrought:block/pickaxe_mould_fill",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "wrought:block/pickaxe_mould",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "content": "molten|set"
+      },
+      "apply": {
+        "model": "wrought:block/pickaxe_mould_fill",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "wrought:block/pickaxe_mould",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "content": "molten|set"
+      },
+      "apply": {
+        "model": "wrought:block/pickaxe_mould_fill",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "wrought:block/pickaxe_mould",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "content": "molten|set"
+      },
+      "apply": {
+        "model": "wrought:block/pickaxe_mould_fill",
+        "y": 270
+      }
+    }
+  ]
+}

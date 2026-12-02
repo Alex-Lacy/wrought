@@ -1,0 +1,26 @@
+{
+  "textures": {
+    "particle": "wrought:block/molten",
+    "pool": "wrought:block/molten"
+  },
+  "elements": [
+    {
+      "from": [
+        4,
+        2,
+        4
+      ],
+      "to": [
+        12,
+        8.667,
+        12
+      ],
+      "faces": {
+        "up": {
+          "texture": "#pool",
+          "tintindex": 0
+        }
+      }
+    }
+  ]
+}

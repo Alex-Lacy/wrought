@@ -1,0 +1,13 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "wrought:item/handle",
+    "tints": [
+      {
+        "type": "wrought:metal",
+        "channel": "handle",
+        "default": -4680609
+      }
+    ]
+  }
+}

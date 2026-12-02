@@ -1,0 +1,33 @@
+name: Inspect vanilla
+# Decompiles Minecraft through ModDevGradle and prints the parts of the game the spikes hook into
+# (see tools/api-queries.txt). The report is in the log and in the api-report artifact.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'gradle.properties'
+      - 'tools/inspect-api.sh'
+      - 'tools/api-queries.txt'
+      - '.github/workflows/inspect.yml'
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Decompile Minecraft
+        run: ./gradlew createMinecraftArtifacts
+      - name: Inspect
+        run: |
+          xargs tools/inspect-api.sh < tools/api-queries.txt > build/api-report.md 2>&1 || true
+          echo '=====API-REPORT-START====='
+          cat build/api-report.md
+          echo '=====API-REPORT-END====='
+      - uses: actions/upload-artifact@v4
+        with:
+          name: api-report
+          path: build/api-report.md

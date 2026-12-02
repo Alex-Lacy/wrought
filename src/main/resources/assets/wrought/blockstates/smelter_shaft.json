@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "wrought:block/smelter_shaft",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "wrought:block/smelter_shaft",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "wrought:block/smelter_shaft",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "wrought:block/smelter_shaft",
+      "y": 270
+    }
+  }
+}

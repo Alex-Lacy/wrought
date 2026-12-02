@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#wrought:has_antarcticite",
+  "features": "wrought:antarcticite",
+  "step": "top_layer_modification"
+}

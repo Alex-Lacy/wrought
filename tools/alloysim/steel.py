@@ -76,7 +76,7 @@ def ideal_diameter(wt):
          (1 + 2.83 * _g(wt, "P")) * (1 - 0.62 * _g(wt, "S")))
     return D * f
 
-QUENCH_H = {"brine": 2.0, "water": 1.0, "oil": 0.35, "air": 0.02, "dark_water": 3.0, "brightwater": 0.6}
+QUENCH_H = {"brine": 2.0, "water": 1.0, "honey": 0.5, "oil": 0.35, "tallow": 0.3, "air": 0.02, "dark_water": 3.0, "brightwater": 3.0}
 
 def martensite_fraction(wt, quench, thickness_in):
     Dc = ideal_diameter(wt) * (QUENCH_H[quench] / (QUENCH_H[quench] + 0.6)) ** 0.6

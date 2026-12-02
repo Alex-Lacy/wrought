@@ -1,0 +1,6 @@
+{
+  "type": "wrought:assembly",
+  "base": "wrought:pickaxe_axe_head",
+  "result": "wrought:forged_pickaxe_axe",
+  "tanged": false
+}

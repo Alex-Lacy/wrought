@@ -1,0 +1,114 @@
+name: Build
+# Build, unit tests (with the metal-look and tool preview sheets), in-game tests, and a real NeoForge server that
+# generates a world and reports what lies under the bedrock floor. A push to main, or a manual run with release
+# ticked, publishes the jar as the next pre-release (v0.1.0-alpha.1, .2, ...).
+on:
+  push:
+    paths-ignore:
+      - 'tools/api-queries.txt'
+      - 'tools/inspect-api.sh'
+      - '.github/workflows/inspect.yml'
+      - 'docs/**'
+      - 'tools/alloysim/**'
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Publish this build as the next pre-release'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Pick the version
+        # A release gets the next pre-release number for this version, or the plain version once release_type is
+        # empty. Tags are never reused.
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || inputs.release
+        run: |
+          BASE=$(grep '^mod_version=' gradle.properties | cut -d= -f2)
+          TYPE=$(grep '^release_type=' gradle.properties | cut -d= -f2)
+          MC=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)
+          if [ -n "$TYPE" ]; then
+            N=$(( $(git tag -l "v${BASE}-${TYPE}.*" | sed "s/^v${BASE}-${TYPE}\.//" | grep -E '^[0-9]+$' | sort -n | tail -1) + 1 ))
+            VERSION="${BASE}-${TYPE}.${N}"
+          else
+            VERSION="${BASE}"
+          fi
+          if git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null; then echo "v${VERSION} is already released; bump mod_version" >&2; exit 1; fi
+          echo "RELEASE_VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "MOD_VERSION_FULL=${VERSION}+mc${MC}" >> "$GITHUB_ENV"
+          echo "Releasing ${VERSION}+mc${MC}"
+
+      - name: Sprite preview sheet
+        # Redraws the committed sprites and JSON (the build fails below if they differ) and a preview tinted as in game.
+        run: |
+          python3 tools/textures/sprites.py preview
+          python3 tools/textures/assets.py
+          git diff --exit-code --stat -- src/main/resources
+
+      - name: Build and run unit tests
+        run: ./gradlew build
+
+      - name: Run in-game tests (headless game test server)
+        run: ./gradlew runGameTestServer
+
+      - name: Generate a world on a real NeoForge server and check the floor
+        run: |
+          NEO=$(grep '^neo_version=' gradle.properties | cut -d= -f2)
+          JAR=$(ls build/libs/wrought-*.jar | grep -v -e sources -e javadoc | head -1)
+          rm -rf prod-server && mkdir prod-server && cd prod-server
+          curl -fsSLo installer.jar "https://maven.neoforged.net/releases/net/neoforged/neoforge/$NEO/neoforge-$NEO-installer.jar"
+          java -jar installer.jar --install-server . > install.log 2>&1 || { tail -30 install.log; exit 1; }
+          mkdir -p mods && cp "../$JAR" mods/
+          echo 'eula=true' > eula.txt
+          printf 'online-mode=false\nmax-tick-time=-1\nlevel-seed=20261127\n' > server.properties
+          # Start, wait for the world, report the floor around spawn, then stop.
+          (sleep 1; while ! grep -q 'Done (' logs/latest.log 2>/dev/null; do sleep 2; done; echo 'wrought floor 3'; sleep 5; echo stop) | timeout 10m ./run.sh nogui > server.log 2>&1 || true
+          grep -E 'Loading [0-9]+ mods|\[wrought\]|wrought' server.log | head -40
+          if grep -qiE 'Exception in server tick|Failed to load datapacks|Error loading registry' server.log; then grep -iE -B2 -A30 'Exception|Error' server.log | head -120; exit 1; fi
+          grep -q 'Done (' server.log || { tail -80 server.log; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wrought-spikes
+          path: |
+            build/libs/*.jar
+            build/look-preview.png
+            build/sprite-preview.png
+            prod-server/server.log
+
+      - name: Publish a downloadable build
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          JAR=$(ls build/libs/wrought-*.jar | grep -v -e sources -e javadoc | head -1)
+          TAG="v${RELEASE_VERSION}"
+          PREV=$(git tag --sort=-creatordate | grep -E '^v[0-9]' | grep -vx "$TAG" | head -1)
+          if [ -n "$PREV" ]; then RANGE="$PREV..$GITHUB_SHA"; else RANGE="-15 $GITHUB_SHA"; fi
+          CHANGES=$(git log --no-merges --pretty='- %s' $RANGE | grep -v -i '^- Inspect' | head -40)
+          PRE=$([ "$(grep '^release_type=' gradle.properties | cut -d= -f2)" != "" ] && echo --prerelease || true)
+          gh release create "$TAG" "$JAR" $PRE --target "$GITHUB_SHA" --title "Wrought ${RELEASE_VERSION}" \
+            --notes "## What's new${PREV:+ since $PREV}
+          $CHANGES
+
+          Built from ${GITHUB_SHA::7} (branch ${GITHUB_REF_NAME}). Unit tests and in-game tests passed, and the jar started a real NeoForge server.
+
+          Install: in a Minecraft 26.3 profile with NeoForge 26.3.0.118 (or newer 26.3.0.x), drop this jar into the mods folder. Look in the Wrought creative tab, or in JEI. Works alongside Dominion and Dark Torch. New worlds only (the overworld floor is 16 blocks deeper)."
+
