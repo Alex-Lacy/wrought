@@ -514,6 +514,17 @@ def _scatter(x, y):
     return (h ^ (h >> 15)) % 100
 
 
+def glow_rows(rows):
+    """The lit layer of a glowing head: the rim of the metal along its top and left, where the light catches, and its
+    brightest pixels, drawn full white so the glow's colour shows true. The rest of the head keeps its own shading."""
+    inside = interior(rows)
+    out = []
+    for y, r in enumerate(rows):
+        out.append("".join("4" if (x, y) in inside and (c == "4" or (x, y - 1) not in inside or (x - 1, y) not in inside) else "."
+                           for x, c in enumerate(r)))
+    return out
+
+
 def finish_rows(rows):
     """(speck rows, grain rows) for a sprite: its interior metal pixels shared out between the two layers."""
     n = len(rows)
@@ -1060,6 +1071,7 @@ def write_all():
         png(os.path.join(item, "tool", name + "_head.png"), rows, METAL)
         png(os.path.join(item, "tool", name + "_handle.png"), rows, WOOD)
         png(os.path.join(item, "part", name + ".png"), part_rows(name), METAL)
+        png(os.path.join(item, "tool", name + "_glow.png"), glow_rows(rows), METAL)
         for kind, sprite in (("tool", rows), ("part", part_rows(name))):
             for layer, marks in zip(("speck", "grain"), finish_rows(sprite)):
                 png(os.path.join(item, kind, "%s_%s.png" % (name, layer)), marks, METAL)
@@ -1067,6 +1079,7 @@ def write_all():
             big = draw.tool(name, 32)[0]
             png(os.path.join(item, "tool", name + "_head_32.png"), big, METAL)
             png(os.path.join(item, "tool", name + "_handle_32.png"), big, WOOD)
+            png(os.path.join(item, "tool", name + "_glow_32.png"), glow_rows(big), METAL)
             for layer, marks in zip(("speck", "grain"), finish_rows(big)):
                 png(os.path.join(item, "tool", "%s_%s_32.png" % (name, layer)), marks, METAL)
     for stamp, rows in STAMPS.items():
@@ -1074,6 +1087,7 @@ def write_all():
             png_rgb(os.path.join(item, "inlay", "%s_%s.png" % (stamp, layer)), [r.ljust(16, ".") for r in rows] + ["." * 16] * (16 - len(rows)),
                     {"M": 0xFFFFFF, "m": 0xC4C4C4} if layer == "main" else {"A": 0xFFFFFF})
     png(os.path.join(item, "tool", "greatshield_model.png"), shield_model_rows(), METAL | WOOD)
+    png(os.path.join(item, "tool", "greatshield_model_glow.png"), glow_rows(shield_model_rows()), METAL)
     for layer, marks in zip(("speck", "grain"), finish_rows(shield_model_rows())):
         png(os.path.join(item, "tool", "greatshield_model_%s.png" % layer), marks, METAL)
     png(os.path.join(item, "alloy_ingot.png"), INGOT, METAL)

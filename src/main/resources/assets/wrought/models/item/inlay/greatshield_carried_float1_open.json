@@ -57,9 +57,9 @@
         "north": {
           "texture": "#main",
           "uv": [
-            0,
-            0,
             1,
+            0,
+            0,
             1
           ],
           "tintindex": 0
@@ -91,9 +91,9 @@
         "north": {
           "texture": "#accent",
           "uv": [
-            0,
-            0,
             1,
+            0,
+            0,
             1
           ],
           "tintindex": 1

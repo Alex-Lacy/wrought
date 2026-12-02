@@ -116,9 +116,27 @@ def stamp_elements(stamp, at, n, depth=(7.4, 8.6)):
     els = []
     for i, layer in enumerate(("main", "accent")):
         f = {"texture": "#" + layer, "uv": [0, 0, size, size], "tintindex": i}
+        back = dict(f, uv=[size, 0, 0, size])      # seen from behind, so the stamp sits on the same pixels of the sprite
         els.append({"from": [round(x0, 3), round(y1 - size * u, 3), depth[0]], "to": [round(x0 + size * u, 3), round(y1, 3), depth[1]],
-                    "faces": {"north": f, "south": f}})
+                    "faces": {"north": back, "south": f}})
     return els
+
+
+def glowing(tool, variant, display, texture, elements=None):
+    """The lit layer of a glowing tool, as item-model entries: the head's lighter pixels in the glow's colour, giving
+    their own light, at full strength for a strong glow and dimmer for a faint one."""
+    entries = []
+    for strong, light in ((False, 7), (True, 15)):
+        name = "%s_%s_glow_%s" % (tool, variant, "strong" if strong else "faint")
+        f = {"texture": "#glow", "uv": [0, 0, 16, 16], "tintindex": 0}
+        els = elements or [{"from": [0, 0, 7.45], "to": [16, 16, 8.55], "faces": {"north": dict(f, uv=[16, 0, 0, 16]), "south": f}}]
+        write(os.path.join(ASSETS, "models/item/inlay", name + ".json"), {
+            "gui_light": "front", "display": display, "textures": {"particle": texture, "glow": texture},
+            "elements": [dict(e, light_emission=light) for e in els]})
+        entries.append({"type": "minecraft:condition", "property": "wrought:glows", "strong": strong,
+                        "on_true": {"type": "minecraft:model", "model": "wrought:item/inlay/" + name, "tints": [tint("glow", -1)]},
+                        "on_false": {"type": "minecraft:empty"}})
+    return entries
 
 
 def overlays(tool, variant, n, display, slots, depth=(7.4, 8.6), floats=None):
@@ -161,6 +179,7 @@ def tool_item(tool):
         "textures": {"layer0": "wrought:item/tool/%s_handle" % tool, "layer1": "wrought:item/tool/%s_head" % tool,
                      "layer2": "wrought:item/tool/%s_speck" % tool, "layer3": "wrought:item/tool/%s_grain" % tool}})
     icon = {"type": "minecraft:composite", "models": [{"type": "minecraft:model", "model": "wrought:item/forged_" + tool, "tints": tints}]
+            + glowing(tool, "icon", small, "wrought:item/tool/%s_glow" % tool)
             + overlays(tool, "icon", 16, small, sprites.slot_points(tool, 16))}
     if tool not in sprites.draw.BIG32:
         write(os.path.join(ASSETS, "items", "forged_%s.json" % tool), {"model": icon})
@@ -176,6 +195,7 @@ def tool_item(tool):
         "textures": {"layer0": "wrought:item/tool/%s_handle_32" % tool, "layer1": "wrought:item/tool/%s_head_32" % tool,
                      "layer2": "wrought:item/tool/%s_speck_32" % tool, "layer3": "wrought:item/tool/%s_grain_32" % tool}})
     in_hand = {"type": "minecraft:composite", "models": [{"type": "minecraft:model", "model": "wrought:item/forged_%s_held" % tool, "tints": tints}]
+               + glowing(tool, "held", big, "wrought:item/tool/%s_glow_32" % tool)
                + overlays(tool, "held", 32, big, pts, floats=around)}
     write(os.path.join(ASSETS, "items", "forged_%s.json" % tool), {"model": {
         "type": "minecraft:select", "property": "minecraft:display_context",
@@ -236,7 +256,7 @@ def shield(tool):
 
     def mirrored(side):                          # a north face shows its texture with x reversed
         return side == "north"
-    els = []
+    els, lit = [], []
     y = 0
     while y < len(span):
         y2 = y
@@ -249,6 +269,9 @@ def shield(tool):
         for side in ("east", "west", "up", "down"):
             faces[side] = {"texture": "#plate", "uv": rim, "tintindex": 1}
         els.append({"from": [fx0, top - y2, min(zf, zb)], "to": [fx1, top - y, max(zf, zb)], "faces": faces})
+        zl = zf + (-0.03 if north else 0.03)                # the lit layer of a glowing shield, over those
+        lit.append({"from": [fx0, top - y2, min(zl, zb)], "to": [fx1, top - y, max(zl, zb)],
+                    "faces": {SHIELD_FRONT: {"texture": "#glow", "uv": [px(x0), px(y), px(x1), px(y2)], "tintindex": 0}}})
         for i, layer in enumerate(("speck", "grain")):      # finish and grain, a hair proud of the face
             z = zf + (-0.02 if north else 0.02)
             els.append({"from": [fx0, top - y2, min(z, zb)], "to": [fx1, top - y, max(z, zb)],
@@ -301,6 +324,7 @@ def shield(tool):
                                                     "speck": "wrought:item/tool/greatshield_model_speck", "grain": "wrought:item/tool/greatshield_model_grain"},
             "elements": els})
         return {"type": "minecraft:composite", "models": [{"type": "minecraft:model", "model": "wrought:item/forged_%s_%s" % (tool, variant), "tints": tints}]
+                + glowing(tool, variant, display, "wrought:item/tool/greatshield_model_glow", lit)
                 + overlays(tool, variant, 16, display, place(sprites.SHIELD_SLOTS), proud, place(sprites.SHIELD_FLOATS))}
     write(os.path.join(ASSETS, "models/item", "forged_%s.json" % tool), {
         "parent": "minecraft:item/generated", "display": FLAT,
@@ -308,6 +332,7 @@ def shield(tool):
                      "layer2": "wrought:item/tool/%s_speck" % tool, "layer3": "wrought:item/tool/%s_grain" % tool}})
     icon = {"type": "minecraft:composite", "models": [{"type": "minecraft:model", "model": "wrought:item/forged_" + tool,
                                                        "tints": tints}]
+            + glowing(tool, "icon", FLAT, "wrought:item/tool/%s_glow" % tool)
             + overlays(tool, "icon", 16, FLAT, sprites.slot_points(tool, 16), floats=[(0, 0), (14, 0), (0, 13), (14, 13), (0, 4), (14, 4), (0, 8), (14, 8)])}
     write(os.path.join(ASSETS, "items", "forged_%s.json" % tool), {"model": {
         "type": "minecraft:select", "property": "minecraft:display_context",
