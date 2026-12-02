@@ -10,6 +10,7 @@ dark outline, light from the top left. Metal layers use 'K' (outline) and '1'..'
 import os, struct, sys, zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import math
 import draw
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -502,6 +503,32 @@ def slot_points(name, n=16):
     return sorted(picked, key=lambda q: (q[1], q[0]), reverse=True)
 
 
+# ----- finish and grain -----
+# Two sparse layers over a head, each a copy of some of its pixels, so that tinted like the metal they vanish. The
+# speck layer is the surface the making left: darker pits on a casting, bright facets where a hammer worked it. The
+# grain layer is wavy lines, tinted towards whatever was folded into the metal, the more of it the stronger.
+
+def _scatter(x, y):
+    h = (x * 73856093) ^ (y * 19349663) ^ 0x5BD1E995
+    h = (h ^ (h >> 13)) * 0x5BD1E995 & 0xFFFFFFFF
+    return (h ^ (h >> 15)) % 100
+
+
+def finish_rows(rows):
+    """(speck rows, grain rows) for a sprite: its interior metal pixels shared out between the two layers."""
+    n = len(rows)
+    k = n / 16
+    speck = [["."] * n for _ in range(n)]
+    grain = [["."] * n for _ in range(n)]
+    for (x, y) in interior(rows):
+        wave = math.sin((x + y) * 1.1 / k + 1.6 * math.sin((x - y) * 0.45 / k))
+        if wave > 0.72:
+            grain[y][x] = rows[y][x]
+        elif rows[y][x] != "4" and _scatter(x, y) < 22:
+            speck[y][x] = rows[y][x]
+    return ["".join(r) for r in speck], ["".join(r) for r in grain]
+
+
 # ----- other items -----
 
 INGOT = grid("""
@@ -954,6 +981,53 @@ def shield_model_rows():
     return ["".join(r) for r in rows]
 
 
+# ----- the setting bench -----
+# Made of copper over planks, and it looks it: a copper plate on top with a felt pad where the piece lies and a row
+# of sockets for the stones waiting to go in; plank sides under a copper edge, a drawer on the front.
+
+def setting_bench_pngs(block):
+    wood = {"d": 0x4E3A22, "w": 0x7A5A34, "l": 0x94703F, "e": 0x5F4729}
+    copper = {"C": 0xE69070, "c": 0xC6704E, "x": 0x8A4A34, "F": 0x2F5A3C, "f": 0x3C7049, "o": 0x4A2A1E, "s": 0xF4B89C}
+    pal = {**wood, **copper}
+    top = []
+    for y in range(16):
+        r = ""
+        for x in range(16):
+            if x in (0, 15) or y in (0, 15):
+                c = "x"
+            elif 3 <= x <= 9 and 3 <= y <= 12:
+                c = "F" if x in (3, 9) or y in (3, 12) else "f"                  # the felt pad
+            elif x in (12, 13) and y in (3, 4, 7, 8, 11, 12):
+                c = "o" if (x, y % 4) == (12, 3) or (x, y % 4) == (13, 0) else "x"   # sockets
+            else:
+                c = "C" if (x + y) % 7 == 0 else "s" if (x == 1 or y == 1) else "c"
+            r += c
+        top.append(r)
+
+    def side(front):
+        rows = []
+        for y in range(16):
+            r = ""
+            for x in range(16):
+                if y < 3:
+                    c = "sCx"[y] if y != 1 else "c"
+                    c = {0: "s", 1: "c", 2: "x"}[y]
+                elif x in (0, 1, 14, 15):
+                    c = "d" if x in (0, 15) else "e"                              # legs
+                elif front and 5 <= y <= 9 and 3 <= x <= 12:
+                    c = "d" if y in (5, 9) or x in (3, 12) else "c" if (y == 7 and x in (7, 8)) else "l"   # drawer and its copper pull
+                elif y in (4, 10, 15):
+                    c = "e"                                                       # board joints
+                else:
+                    c = "l" if (x * 3 + y * 5) % 11 == 0 else "w"
+                r += c
+            rows.append(r)
+        return rows
+    png_rgb(os.path.join(block, "setting_bench_top.png"), top, pal)
+    png_rgb(os.path.join(block, "setting_bench_front.png"), side(True), pal)
+    png_rgb(os.path.join(block, "setting_bench_side.png"), side(False), pal)
+
+
 # ----- PNG writing -----
 
 def png(path, rows, keep):
@@ -986,10 +1060,15 @@ def write_all():
         png(os.path.join(item, "tool", name + "_head.png"), rows, METAL)
         png(os.path.join(item, "tool", name + "_handle.png"), rows, WOOD)
         png(os.path.join(item, "part", name + ".png"), part_rows(name), METAL)
+        for kind, sprite in (("tool", rows), ("part", part_rows(name))):
+            for layer, marks in zip(("speck", "grain"), finish_rows(sprite)):
+                png(os.path.join(item, kind, "%s_%s.png" % (name, layer)), marks, METAL)
         if name in draw.BIG32:  # the art it is held with
             big = draw.tool(name, 32)[0]
             png(os.path.join(item, "tool", name + "_head_32.png"), big, METAL)
             png(os.path.join(item, "tool", name + "_handle_32.png"), big, WOOD)
+            for layer, marks in zip(("speck", "grain"), finish_rows(big)):
+                png(os.path.join(item, "tool", "%s_%s_32.png" % (name, layer)), marks, METAL)
     for stamp, rows in STAMPS.items():
         for layer in ("main", "accent"):
             png_rgb(os.path.join(item, "inlay", "%s_%s.png" % (stamp, layer)), [r.ljust(16, ".") for r in rows] + ["." * 16] * (16 - len(rows)),
@@ -1016,6 +1095,7 @@ def write_all():
                 png_rgb(os.path.join(block, name), TAPS, {**base, **(run if opened else plug), **(slag_run if slag else slag_plug)})
         png_rgb(os.path.join(block, "smelter_tuyere%s.png" % suffix), TUYERE, base)
     fire_bricks_png(os.path.join(block, "fire_bricks.png"))
+    setting_bench_pngs(block)
     hihiiro_ore_png(os.path.join(block, "hihiiro_ore.png"))
     png_rgb(os.path.join(item, "fire_brick.png"), BRICK_ITEM, FIRE_BRICK)
     png_rgb(os.path.join(item, "unfired_fire_brick.png"), BRICK_ITEM, UNFIRED_BRICK)
@@ -1318,6 +1398,24 @@ def setting_gui(path):
             frame(7 + col * 18, 129 + row * 18)
     for col in range(9):
         frame(7 + col * 18, 187)
+    # How the positions hang together, drawn under the slots: a groove from the piece out to each head slot, and from
+    # each head slot a dotted night-blue fork to the two floating slots a star set there would open.
+    groove, shine, night = (120, 120, 120), (226, 226, 226), (72, 80, 140)
+    cx, cy = 88, 64
+    for dx, dy in ((0, -1), (1, 0), (0, 1), (-1, 0)):
+        for step in range(9, 14):                              # piece to head slot
+            x, y = cx + dx * step, cy + dy * step
+            rect(x - (1 if dy else 0), y - (1 if dx else 0), x + (1 if dy else 0) + 1, y + (1 if dx else 0) + 1, groove)
+            px[y + (0 if dy else 2)][x + (2 if dy else 0)] = shine + (255,)
+        hx, hy = cx + dx * 22, cy + dy * 22                    # the head slot's centre
+        for step in range(10, 15, 2):                          # head slot out to the fork
+            px[hy + dy * step][hx + dx * step] = night + (255,)
+        fx, fy = hx + dx * 14, hy + dy * 14
+        for side in range(-11, 12, 2):                         # the fork's bar
+            px[fy + (side if dx else 0)][fx + (side if dy else 0)] = night + (255,)
+        for end in (-11, 11):                                  # and its two ends, into the floating slots
+            for step in range(0, 5, 2):
+                px[fy + (end if dx else 0) + dy * step][fx + (end if dy else 0) + dx * step] = night + (255,)
     frame(79, 55, inner=(120, 120, 128))                      # the piece
     v = 216
     frame(0, v)                                               # an open head slot

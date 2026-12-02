@@ -152,13 +152,14 @@ def overlays(tool, variant, n, display, slots, depth=(7.4, 8.6), floats=None):
 def tool_item(tool):
     """A forged tool's models and its item definition: icon art in the inventory, on the ground and in frames; for the
     big weapons 32 pixel art in the hand; inlays over either."""
-    tints = [tint("handle", OAK), tint("metal", GREY_METAL)]
+    tints = [tint("handle", OAK), tint("metal", GREY_METAL), tint("speck", GREY_METAL), tint("grain", GREY_METAL)]
     drawn = tool in sprites.draw.DRAWN
     grip = sprites.draw.tool(tool, 16)[1] if drawn else GRIP
     small = held(grip if drawn else GRIP)
     write(os.path.join(ASSETS, "models/item", "forged_%s.json" % tool), {
         "parent": "minecraft:item/generated", "display": small,
-        "textures": {"layer0": "wrought:item/tool/%s_handle" % tool, "layer1": "wrought:item/tool/%s_head" % tool}})
+        "textures": {"layer0": "wrought:item/tool/%s_handle" % tool, "layer1": "wrought:item/tool/%s_head" % tool,
+                     "layer2": "wrought:item/tool/%s_speck" % tool, "layer3": "wrought:item/tool/%s_grain" % tool}})
     icon = {"type": "minecraft:composite", "models": [{"type": "minecraft:model", "model": "wrought:item/forged_" + tool, "tints": tints}]
             + overlays(tool, "icon", 16, small, sprites.slot_points(tool, 16))}
     if tool not in sprites.draw.BIG32:
@@ -172,7 +173,8 @@ def tool_item(tool):
               ((-3, -9), (-3, 9), (4, -10), (4, 10), (10, -8), (10, 8), (-10, -8), (-10, 8))]
     write(os.path.join(ASSETS, "models/item", "forged_%s_held.json" % tool), {
         "parent": "minecraft:item/generated", "display": big,
-        "textures": {"layer0": "wrought:item/tool/%s_handle_32" % tool, "layer1": "wrought:item/tool/%s_head_32" % tool}})
+        "textures": {"layer0": "wrought:item/tool/%s_handle_32" % tool, "layer1": "wrought:item/tool/%s_head_32" % tool,
+                     "layer2": "wrought:item/tool/%s_speck_32" % tool, "layer3": "wrought:item/tool/%s_grain_32" % tool}})
     in_hand = {"type": "minecraft:composite", "models": [{"type": "minecraft:model", "model": "wrought:item/forged_%s_held" % tool, "tints": tints}]
                + overlays(tool, "held", 32, big, pts, floats=around)}
     write(os.path.join(ASSETS, "items", "forged_%s.json" % tool), {"model": {
@@ -192,8 +194,8 @@ def items(lang):
             for f in os.listdir(d):
                 os.remove(os.path.join(d, f))
     for tool, head in TOOLS.items():
-        item_model(head, "minecraft:item/generated", "wrought:item/part/" + tool)
-        item_def(head, "wrought:item/" + head, [tint("metal", GREY_METAL)])
+        item_model(head, "minecraft:item/generated", "wrought:item/part/" + tool, "wrought:item/part/%s_speck" % tool, "wrought:item/part/%s_grain" % tool)
+        item_def(head, "wrought:item/" + head, [tint("metal", GREY_METAL), tint("speck", GREY_METAL), tint("grain", GREY_METAL)])
         if tool == "greatshield":
             shield(tool)
         else:
@@ -297,8 +299,10 @@ def shield(tool):
                 + overlays(tool, variant, 16, display, place(sprites.SHIELD_SLOTS), proud, place(sprites.SHIELD_FLOATS))}
     write(os.path.join(ASSETS, "models/item", "forged_%s.json" % tool), {
         "parent": "minecraft:item/generated", "display": FLAT,
-        "textures": {"layer0": "wrought:item/tool/%s_handle" % tool, "layer1": "wrought:item/tool/%s_head" % tool}})
-    icon = {"type": "minecraft:composite", "models": [{"type": "minecraft:model", "model": "wrought:item/forged_" + tool, "tints": tints}]
+        "textures": {"layer0": "wrought:item/tool/%s_handle" % tool, "layer1": "wrought:item/tool/%s_head" % tool,
+                     "layer2": "wrought:item/tool/%s_speck" % tool, "layer3": "wrought:item/tool/%s_grain" % tool}})
+    icon = {"type": "minecraft:composite", "models": [{"type": "minecraft:model", "model": "wrought:item/forged_" + tool,
+                                                       "tints": tints + [tint("speck", GREY_METAL), tint("grain", GREY_METAL)]}]
             + overlays(tool, "icon", 16, FLAT, sprites.slot_points(tool, 16), floats=[(0, 0), (14, 0), (0, 13), (14, 13), (0, 4), (14, 4), (0, 8), (14, 8)])}
     write(os.path.join(ASSETS, "items", "forged_%s.json" % tool), {"model": {
         "type": "minecraft:select", "property": "minecraft:display_context",
@@ -446,17 +450,28 @@ def forge(lang):
     block_item("hearth")
     lang["block.wrought.hearth"] = "Forge hearth"
 
-    wood, leather, iron = "minecraft:block/spruce_planks", "minecraft:block/brown_wool", "minecraft:block/anvil"
+    # A smith's bellows: two boards that narrow to an iron nozzle, pleated leather between them, a grip on the top board
+    # at the wide end. Pressed, the pleats close up and the top board comes down.
+    wood, leather, iron = "minecraft:block/spruce_planks", "minecraft:block/brown_terracotta", "minecraft:block/anvil"
     for pressed in (False, True):
-        top = 6 if pressed else 10
+        pleats = 2 if pressed else 4
+        top = 2 + 2 * pleats
+
+        def board(y):
+            return [box([1, y, 6], [15, y + 2, 16], "#wood"), box([4, y, 2], [12, y + 2, 6], "#wood")]
+        els = board(0) + board(top)
+        for i in range(pleats):
+            inset = 1 if i % 2 == 0 else 2          # each fold steps in and out
+            els.append(box([1 + inset, 2 + 2 * i, 6], [15 - inset, 4 + 2 * i, 16 - inset], "#leather", "nesw"))
+            els.append(box([4 + inset, 2 + 2 * i, 2 + inset], [12 - inset, 4 + 2 * i, 6], "#leather", "new"))
+        els.append(box([6.5, 0, 0], [9.5, 2, 2], "#iron", "new ud"))                      # the nozzle
+        els.append(box([6, top + 2, 13], [7, top + 4, 15], "#iron", "nesw u"))            # the grip's two posts
+        els.append(box([9, top + 2, 13], [10, top + 4, 15], "#iron", "nesw u"))
+        els.append(box([5, top + 4, 13], [11, top + 5, 15], "#wood"))                     # and its bar
         write(os.path.join(ASSETS, "models/block/bellows%s.json" % ("_pressed" if pressed else "")), {
             "parent": "minecraft:block/block",
             "textures": {"particle": wood, "wood": wood, "leather": leather, "iron": iron},
-            "elements": [
-                box([1, 0, 1], [15, 2, 15], "#wood"),
-                box([2, 2, 2], [14, top, 14], "#leather", "nesw"),
-                box([1, top, 1], [15, top + 2, 15], "#wood"),
-                box([7, 0.5, 0], [9, 2.5, 1], "#iron", "new ud")]})
+            "elements": els})
     write(os.path.join(ASSETS, "blockstates/bellows.json"), {"variants": {
         "facing=%s,pressed=%s" % (f, str(p).lower()): {"model": "wrought:block/bellows" + ("_pressed" if p else ""), "y": y}
         for f, y in FACINGS for p in (False, True)}})
@@ -534,12 +549,12 @@ STARS = {"maia": (0xBFE6FF, ["minecraft:feather", "minecraft:sugar"]), "electra"
 
 
 def setting_bench(lang):
-    """The setting bench (a plain bench of vanilla textures until the visual pass) and the punch."""
+    """The setting bench (a jeweller's bench: a copper plate with a felt pad and a row of sockets, over planks with a drawer) and the punch."""
     write(os.path.join(ASSETS, "models/block/setting_bench.json"), {
         "parent": "minecraft:block/cube", "textures": {
-            "particle": "minecraft:block/spruce_planks", "up": "minecraft:block/smooth_stone", "down": "minecraft:block/spruce_planks",
-            "north": "minecraft:block/fletching_table_front", "south": "minecraft:block/fletching_table_front",
-            "east": "minecraft:block/fletching_table_side", "west": "minecraft:block/fletching_table_side"}})
+            "particle": "minecraft:block/spruce_planks", "up": "wrought:block/setting_bench_top", "down": "minecraft:block/spruce_planks",
+            "north": "wrought:block/setting_bench_front", "south": "wrought:block/setting_bench_front",
+            "east": "wrought:block/setting_bench_side", "west": "wrought:block/setting_bench_side"}})
     write(os.path.join(ASSETS, "blockstates/setting_bench.json"), {"variants": {"": {"model": "wrought:block/setting_bench"}}})
     block_item("setting_bench")
     lang["block.wrought.setting_bench"] = "Setting bench"

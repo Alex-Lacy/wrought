@@ -118,6 +118,8 @@
   },
   "textures": {
     "layer0": "wrought:item/tool/sledgehammer_handle",
-    "layer1": "wrought:item/tool/sledgehammer_head"
+    "layer1": "wrought:item/tool/sledgehammer_head",
+    "layer2": "wrought:item/tool/sledgehammer_speck",
+    "layer3": "wrought:item/tool/sledgehammer_grain"
   }
 }

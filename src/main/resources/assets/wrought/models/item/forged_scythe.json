@@ -118,6 +118,8 @@
   },
   "textures": {
     "layer0": "wrought:item/tool/scythe_handle",
-    "layer1": "wrought:item/tool/scythe_head"
+    "layer1": "wrought:item/tool/scythe_head",
+    "layer2": "wrought:item/tool/scythe_speck",
+    "layer3": "wrought:item/tool/scythe_grain"
   }
 }

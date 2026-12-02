@@ -41,10 +41,17 @@ def lineup(out):
 
 
 def gui(out):
-    g = Image.open(os.path.join(ASSETS, "wrought/textures/gui/setting_bench.png")).convert("RGBA").crop((0, 0, 176, 170))
-    g = g.resize((176 * 3, 170 * 3), Image.NEAREST)
+    """The setting screen as the game composes it: the panel, then a slot frame at every position (head slots plain,
+    floating slots night blue; here the lower and left floating slots are shown as a tool without stars there has them, crossed out)."""
+    tex = Image.open(os.path.join(ASSETS, "wrought/textures/gui/setting_bench.png")).convert("RGBA")
+    g = tex.crop((0, 0, 176, 212))
+    at = [(80, 34), (102, 56), (80, 78), (58, 56), (69, 14), (91, 14), (122, 45), (122, 67), (69, 98), (91, 98), (38, 45), (38, 67)]
+    for p, (x, y) in enumerate(at):
+        u = 0 if p < 4 else 18 if p < 8 else 36
+        g.paste(tex.crop((u, 216, u + 18, 234)), (x - 1, y - 1))
+    g = g.resize((176 * 3, 212 * 3), Image.NEAREST)
     W = Image.new("RGB", (g.width + 40, g.height + 80), BG); W.paste(g, (20, 56), g)
-    ImageDraw.Draw(W).text((14, 12), "Setting bench screen background (stand-in art)", font=font(22), fill=INK)
+    ImageDraw.Draw(W).text((14, 12), "Setting bench screen", font=font(22), fill=INK)
     p = os.path.join(out, "10-setting-screen.png"); W.save(p); return p
 
 

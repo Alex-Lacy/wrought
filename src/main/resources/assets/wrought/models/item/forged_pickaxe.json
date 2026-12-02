@@ -118,6 +118,8 @@
   },
   "textures": {
     "layer0": "wrought:item/tool/pickaxe_handle",
-    "layer1": "wrought:item/tool/pickaxe_head"
+    "layer1": "wrought:item/tool/pickaxe_head",
+    "layer2": "wrought:item/tool/pickaxe_speck",
+    "layer3": "wrought:item/tool/pickaxe_grain"
   }
 }

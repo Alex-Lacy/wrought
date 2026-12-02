@@ -118,6 +118,8 @@
   },
   "textures": {
     "layer0": "wrought:item/tool/naginata_handle",
-    "layer1": "wrought:item/tool/naginata_head"
+    "layer1": "wrought:item/tool/naginata_head",
+    "layer2": "wrought:item/tool/naginata_speck",
+    "layer3": "wrought:item/tool/naginata_grain"
   }
 }

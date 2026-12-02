@@ -50,6 +50,8 @@
   },
   "textures": {
     "layer0": "wrought:item/tool/greatshield_handle",
-    "layer1": "wrought:item/tool/greatshield_head"
+    "layer1": "wrought:item/tool/greatshield_head",
+    "layer2": "wrought:item/tool/greatshield_speck",
+    "layer3": "wrought:item/tool/greatshield_grain"
   }
 }

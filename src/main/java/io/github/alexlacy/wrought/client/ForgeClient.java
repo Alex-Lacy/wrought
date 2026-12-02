@@ -60,7 +60,8 @@ public final class ForgeClient {
         event.register(List.of(new PoolTint()), Forge.mouldBlocks().toArray(net.minecraft.world.level.block.Block[]::new));
     }
 
-    /** A piece's colour: "metal" (alloy colour plus glow), "handle" (wood), or "inlay3" and "accent3" (the inlay in position 3). */
+    /** A piece's colour: "metal" (alloy colour plus glow), "speck" and "grain" (the same, as its finish and its additives mark it),
+     * "handle" (wood), or "inlay3" and "accent3" (the inlay in position 3). */
     public record MetalTint(String channel, int fallback) implements ItemTintSource {
         public static final MapCodec<MetalTint> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                 Codec.STRING.fieldOf("channel").forGetter(MetalTint::channel),
@@ -81,6 +82,21 @@ public final class ForgeClient {
             Metal m = stack.get(Forge.METAL.get());
             if (m == null) return fallback;
             int rgb = m.colour();
+            if (channel.equals("speck") && !m.isQuenched()) {
+                // the surface the making left: a casting's sandy pits are darker, a hammered face has brighter facets
+                var lab = io.github.alexlacy.wrought.look.MetalLook.lab(rgb);
+                boolean cast = m.finish() == io.github.alexlacy.wrought.look.MetalLook.Finish.CAST;
+                rgb = io.github.alexlacy.wrought.look.MetalLook.rgb(lab.withL(Math.min(1, lab.l() * (cast ? 0.84 : 1.07))));
+            }
+            if (channel.equals("grain")) {
+                // what was folded in shows as lines in its own tint, stronger the more of it there is
+                double strength = io.github.alexlacy.wrought.look.MetalLook.patternLevel(m.inclusions());
+                if (strength > 0) {
+                    var lab = io.github.alexlacy.wrought.look.MetalLook.lab(rgb);
+                    var additive = io.github.alexlacy.wrought.look.MetalLook.lab(m.additiveRgb());
+                    rgb = io.github.alexlacy.wrought.look.MetalLook.rgb(lab.lerp(additive.withL((additive.l() + lab.l()) / 2 + 0.08), 0.35 + 0.55 * strength));
+                }
+            }
             if (m.isQuenched()) {
                 // temper colours over hardened steel; dark quench scale until it is tempered
                 int film = io.github.alexlacy.wrought.look.MetalLook.temperColour(m.temperC());

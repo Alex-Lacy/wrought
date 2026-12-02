@@ -118,6 +118,8 @@
   },
   "textures": {
     "layer0": "wrought:item/tool/oodachi_handle",
-    "layer1": "wrought:item/tool/oodachi_head"
+    "layer1": "wrought:item/tool/oodachi_head",
+    "layer2": "wrought:item/tool/oodachi_speck",
+    "layer3": "wrought:item/tool/oodachi_grain"
   }
 }

@@ -406,7 +406,7 @@ def inlay_table():
 _INLAYS = None
 
 
-def resolve_item(name, context, inlays=(), using=False, metal=(0xA9, 0xAD, 0xB1), wood=(0xB8, 0x94, 0x5F)):
+def resolve_item(name, context, inlays=(), using=False, metal=(0xA9, 0xAD, 0xB1), wood=(0xB8, 0x94, 0x5F), cast=False, grain=None):
     """The models an item shows as, in order, each with its tints: [(model ref, [rgb or None, ...])]."""
     global _INLAYS
     _INLAYS = _INLAYS or inlay_table()
@@ -416,6 +416,8 @@ def resolve_item(name, context, inlays=(), using=False, metal=(0xA9, 0xAD, 0xB1)
         if t.get("type") == "wrought:metal":
             ch = t["channel"]
             if ch == "metal": return metal
+            if ch == "speck": return tuple(min(255, int(c * (0.80 if cast else 1.09))) for c in metal)   # near ForgeClient's lightness step
+            if ch == "grain": return metal if grain is None else tuple(int(m + (g - m) * grain[1]) for m, g in zip(metal, grain[0]))
             if ch == "handle": return wood
             for key, idx in (("inlay", 1), ("accent", 2)):
                 if ch.startswith(key):

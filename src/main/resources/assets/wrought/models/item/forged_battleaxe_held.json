@@ -118,6 +118,8 @@
   },
   "textures": {
     "layer0": "wrought:item/tool/battleaxe_handle_32",
-    "layer1": "wrought:item/tool/battleaxe_head_32"
+    "layer1": "wrought:item/tool/battleaxe_head_32",
+    "layer2": "wrought:item/tool/battleaxe_speck_32",
+    "layer3": "wrought:item/tool/battleaxe_grain_32"
   }
 }

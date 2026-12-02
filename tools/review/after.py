@@ -100,7 +100,18 @@ def materials(out, before):
     return sheet("Materials", ("before, then " if before else "") + "after (large, hotbar size), shown in bronze", rows, os.path.join(out, "after-04-materials.png"))
 
 
+def finish(out):
+    tree(NOW)
+    rows = []
+    for label, state in (("cast", dict(cast=True)), ("forged", dict()), ("forged, additive folded in", dict(grain=((40, 40, 48), 0.7))),
+                         ("cast bronze", dict(cast=True, metal=(200, 138, 74)))):
+        rows.append((label, [im for n in ("forged_sword", "forged_pickaxe", "forged_greatsword", "sword_blade", "forged_greatshield")
+                             for im in (item_icon(n, k=8, **state), item_icon(n, k=2, **state))]))
+    return sheet("Finish and grain", "the surface says how a piece was made: pits on a casting, bright facets from the hammer, lines from an additive",
+                 rows, os.path.join(out, "after-06-finish.png"))
+
+
 if __name__ == "__main__":
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
     before = os.path.join(sys.argv[2], "src/main/resources/assets") if len(sys.argv) > 2 else None
-    print(icons(out, before)); print(in_hand(out, before)); print(shield(out, before)); print(materials(out, before))
+    print(icons(out, before)); print(in_hand(out, before)); print(shield(out, before)); print(materials(out, before)); print(finish(out))

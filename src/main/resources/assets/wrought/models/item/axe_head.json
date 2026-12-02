@@ -1,6 +1,8 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "wrought:item/part/axe"
+    "layer0": "wrought:item/part/axe",
+    "layer1": "wrought:item/part/axe_speck",
+    "layer2": "wrought:item/part/axe_grain"
   }
 }

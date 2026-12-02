@@ -118,6 +118,8 @@
   },
   "textures": {
     "layer0": "wrought:item/tool/hoe_handle",
-    "layer1": "wrought:item/tool/hoe_head"
+    "layer1": "wrought:item/tool/hoe_head",
+    "layer2": "wrought:item/tool/hoe_speck",
+    "layer3": "wrought:item/tool/hoe_grain"
   }
 }
