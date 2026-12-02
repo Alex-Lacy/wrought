@@ -112,11 +112,17 @@ def shield(tool):
         "firstperson_lefthand": {"rotation": [0, 90, -10], "translation": [1.13, 1.2, 1.13], "scale": [1.1, 1.1, 1.1]}}
     write(path, model)
     blocking = dict(model)
+    # Raised across the body, face to the front, as vanilla's shield is. Vanilla's own numbers can't be copied: its
+    # shield is modelled from the cube's corner and this sprite sits in the cube's middle, so these are its rotations
+    # with the translation worked out to put the plate's centre where vanilla's is, a little further out so the bigger
+    # plate clears the arm. The left hand is left out so the game mirrors the right.
     blocking["display"] = {
-        "thirdperson_righthand": {"rotation": [0, 90, 0], "translation": [-4, 4, 3], "scale": [1.6, 1.6, 1.6]},
-        "thirdperson_lefthand": {"rotation": [0, 90, 0], "translation": [-4, 4, 3], "scale": [1.6, 1.6, 1.6]},
-        "firstperson_righthand": {"rotation": [0, -90, 0], "translation": [-5, 2.5, -1], "scale": [1.3, 1.3, 1.3]},
-        "firstperson_lefthand": {"rotation": [0, 90, 0], "translation": [-5, 2.5, -1], "scale": [1.3, 1.3, 1.3]}}
+        "thirdperson_righthand": {"rotation": [45, 155, 0], "translation": [1.4, -0.6, -1.7], "scale": [1.5, 1.5, 1.5]},
+        # First person: the game turns anything that blocks and isn't vanilla's ShieldItem as a sword held across
+        # (FirstPersonHandsAndItemsRenderer, case BLOCK: translate(-0.1414, 0.08, 0.1414), rotate X -102.25,
+        # Y 13.365, Z 78.05) before this transform. These numbers are the wanted pose, rotation [0, 180, -5] and
+        # translation [-4.2, -0.8, -2.9], with that turn undone.
+        "firstperson_righthand": {"rotation": [-50.49, 71.07, 123.38], "translation": [5.02, 2.77, -1.36], "scale": [1.25, 1.25, 1.25]}}
     write(os.path.join(ASSETS, "models/item", "forged_%s_blocking.json" % tool), blocking)
     tints = [tint("handle", OAK), tint("metal", GREY_METAL)]
     write(os.path.join(ASSETS, "items", "forged_%s.json" % tool), {"model": {
@@ -176,7 +182,7 @@ def crucible():
 
 
 def small_crucible(lang):
-    """The small crucible: 8 wide, 8 tall, walls 1 thick, with a line inside at the one-ingot level."""
+    """The small crucible: 8 wide, 8 tall, walls 1 thick, holding three ingots, with lines inside at one and two."""
     tex = {"particle": "minecraft:block/terracotta", "wall": "minecraft:block/terracotta", "inside": "minecraft:block/brown_terracotta",
            "line": "minecraft:block/black_terracotta"}
     els = [
@@ -187,18 +193,19 @@ def small_crucible(lang):
         box([11, 1, 5], [12, 8, 11], {"north": "#wall", "south": "#wall", "east": "#wall", "west": "#inside", "up": "#wall", "down": "#wall"}),
         box([7, 7, 3], [9, 8, 4], "#wall", "nesw ud"),  # spout
         {"from": [5, 1.01, 5], "to": [11, 1.01, 11], "faces": {"up": face("#inside")}},
-        {"from": [5, 4, 10.99], "to": [11, 4.4, 10.99], "faces": {"north": face("#line")}},  # the one-ingot line
-        {"from": [5, 4, 5.01], "to": [11, 4.4, 5.01], "faces": {"south": face("#line")}},
     ]
+    for y in (3, 5):  # the one-ingot and two-ingot lines; three ingots fill it
+        els.append({"from": [5, y, 10.99], "to": [11, y + 0.4, 10.99], "faces": {"north": face("#line")}})
+        els.append({"from": [5, y, 5.01], "to": [11, y + 0.4, 5.01], "faces": {"south": face("#line")}})
     write(os.path.join(ASSETS, "models/block/small_crucible.json"), {"parent": "minecraft:block/block", "ambientocclusion": False,
                                                                      "textures": tex, "elements": els})
     parts = [{"when": {"facing": f}, "apply": {"model": "wrought:block/small_crucible", "y": y}} for f, y in FACINGS]
     for content, texture in (("molten", "wrought:block/molten"), ("solid", "wrought:block/solid_metal")):
-        for fill in (1, 2):
+        for fill in (1, 2, 3):
             write(os.path.join(ASSETS, "models/block/small_crucible_%s_%d.json" % (content, fill)), {
                 "textures": {"particle": texture, "pool": texture},
-                "elements": [{"from": [5, 1, 5], "to": [11, 1 + 3 * fill, 11], "faces": {"up": face("#pool", 0)}}]})
-            parts.append({"when": {"content": content, "fill": "0|1" if fill == 1 else "2"},
+                "elements": [{"from": [5, 1, 5], "to": [11, 1 + 2 * fill, 11], "faces": {"up": face("#pool", 0)}}]})
+            parts.append({"when": {"content": content, "fill": "0|1" if fill == 1 else str(fill)},
                           "apply": {"model": "wrought:block/small_crucible_%s_%d" % (content, fill)}})
     write(os.path.join(ASSETS, "blockstates/small_crucible.json"), {"multipart": parts})
     block_item("small_crucible")
@@ -361,6 +368,7 @@ def setting_bench(lang):
     block_item("setting_bench")
     lang["block.wrought.setting_bench"] = "Setting bench"
     lang["container.wrought.setting_bench"] = "Setting bench"
+    lang["container.wrought.smelter"] = "Smelter"
     item_model("inlay_punch", "minecraft:item/handheld", "wrought:item/inlay_punch")
     write(os.path.join(ASSETS, "items", "inlay_punch.json"), {"model": {"type": "minecraft:model", "model": "wrought:item/inlay_punch"}})
     lang["item.wrought.inlay_punch"] = "Inlay punch"
@@ -514,8 +522,7 @@ def main():
     path = os.path.join(ASSETS, "lang/en_us.json")
     lang = json.load(open(path))
     for k in [k for k in lang if k.startswith("item.wrought.forged_") or k.endswith(("_head", "_blade")) or k == "item.wrought.metal_sample"]:
-        if k != "item.wrought.antarcticite_blade":
-            del lang[k]
+        del lang[k]
     items(lang)
     crucible()
     small_crucible(lang)

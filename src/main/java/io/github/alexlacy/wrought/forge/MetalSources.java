@@ -215,6 +215,37 @@ public final class MetalSources {
         return origin == null || ore == null ? null : SIGNATURES.get(origin + "/" + ore);
     }
 
+    /**
+     * Whether the raw ore in a crafting grid is of more than one kind: signed ore from different places, or signed
+     * among plain. Such a grid can't be packed into a block, which holds one signature (see the recipe mixins).
+     */
+    public static boolean mixedOre(net.minecraft.world.item.crafting.CraftingInput input) {
+        ItemStack first = null;
+        for (ItemStack s : input.items()) {
+            if (!isRawOre(s)) continue;
+            if (first == null) first = s;
+            else if (!java.util.Objects.equals(first.get(Forge.ORIGIN.get()), s.get(Forge.ORIGIN.get())) || !java.util.Objects.equals(first.get(Forge.METAL.get()), s.get(Forge.METAL.get()))) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Raw ore packed into a block, or a block broken back into ore, keeps its signature: what comes out of the grid
+     * carries what went in. (A block set down in the world is a plain block, and gives plain ore.)
+     */
+    public static void carry(net.minecraft.world.item.crafting.CraftingInput input, ItemStack result) {
+        if (result.isEmpty() || !isRawOre(result) || mixedOre(input)) return;
+        for (ItemStack s : input.items()) {
+            if (!isRawOre(s)) continue;
+            String origin = s.get(Forge.ORIGIN.get());
+            Metal metal = s.get(Forge.METAL.get());
+            if (origin == null || metal == null || ore(s.getItem()) == null || !ore(s.getItem()).equals(ore(result.getItem()))) return;
+            result.set(Forge.ORIGIN.get(), origin);
+            result.set(Forge.METAL.get(), metal);
+            return;
+        }
+    }
+
     /** The tooltip note for a signed raw ore ("Mined in stony peaks: carries arsenic, ..."), or null. */
     public static String note(ItemStack s) {
         String origin = s.get(Forge.ORIGIN.get());

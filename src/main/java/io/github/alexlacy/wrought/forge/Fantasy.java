@@ -102,6 +102,20 @@ public final class Fantasy {
         return composition.getOrDefault("fe", 0.0) + composition.getOrDefault(MITHRIL, 0.0) + composition.getOrDefault(HIHIIROKANE, 0.0) + composition.getOrDefault(NETHERITE, 0.0);
     }
 
+    /**
+     * The composition as the alloy model should see it. The model knows only the real metals, so on its own it would
+     * put all of the piece's carbon into the iron; but the advanced metals take carbon as iron does, so iron gets only
+     * its share of it. A piece with no made-up metal in it is returned as it is.
+     */
+    public static Map<String, Double> forModel(Map<String, Double> composition) {
+        double carbon = composition.getOrDefault("c", 0.0), all = ferrous(composition), iron = composition.getOrDefault("fe", 0.0);
+        if (carbon <= 0 || all <= iron) return composition;
+        Map<String, Double> out = new LinkedHashMap<>(composition);
+        if (iron <= 0) out.remove("c");
+        else out.put("c", carbon * iron / all);
+        return out;
+    }
+
     /** How far a quench hardens the advanced metal in this piece, 0 to 1, from the carbon in it (wt%). */
     public static double response(Map<String, Double> composition, double carbonPct) {
         Kind k = kind(composition);
@@ -117,14 +131,7 @@ public final class Fantasy {
     /** Attack damage the advanced metal in this piece adds beyond what hardness and weight give, by its share of the metal. */
     public static double edge(Map<String, Double> composition) {
         Kind k = kind(composition);
-        if (k == null) return 0;
-        double advanced = 0, all = 0;
-        for (var e : composition.entrySet()) {
-            if (Additives.isKey(e.getKey()) || e.getKey().equals("c") || e.getKey().equals("p") || e.getKey().equals("s")) continue;
-            all += e.getValue();
-            if (isKey(e.getKey())) advanced += e.getValue();
-        }
-        return all <= 0 ? 0 : k.edge * advanced / all;
+        return k == null ? 0 : k.edge * share(composition);
     }
 
     /** The whole batch turned to mithril: every metal in it, with its carbon and whatever else is dissolved in it left as it was. */
@@ -181,6 +188,6 @@ public final class Fantasy {
         double f = share(composition);
         double lower = Double.isNaN(k.critical) ? 0 : CARBON_MELTS * Math.min(4, 100 * composition.getOrDefault("c", 0.0));
         if (f >= 0.9999 || Double.isNaN(rest[0])) return new double[]{k.solidus - lower, k.liquidus - lower};
-        return new double[]{Math.round(f * k.solidus + (1 - f) * rest[0]), Math.round(f * k.liquidus + (1 - f) * rest[1])};
+        return new double[]{Math.round(f * (k.solidus - lower) + (1 - f) * rest[0]), Math.round(f * (k.liquidus - lower) + (1 - f) * rest[1])};
     }
 }

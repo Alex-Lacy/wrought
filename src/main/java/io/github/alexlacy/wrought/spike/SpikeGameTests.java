@@ -48,7 +48,7 @@ public final class SpikeGameTests {
     }
 
     static void antarcticite(GameTestHelper helper) {
-        ItemStack blade = new ItemStack(Spikes.ANTARCTICITE_BLADE.get());
+        ItemStack blade = new ItemStack(io.github.alexlacy.wrought.forge.Forge.ANTARCTICITE.get());
         for (int i = 0; i < Antarcticite.MELT_SECONDS - 1; i++) Antarcticite.step(blade, Antarcticite.Climate.WARM);
         check(helper, !Antarcticite.slushy(blade), "not slushy yet after " + (Antarcticite.MELT_SECONDS - 1) + " warm seconds");
         Antarcticite.step(blade, Antarcticite.Climate.WARM);

@@ -63,10 +63,10 @@ public final class Forge {
     /** Nuggets of metal in a cake. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> AMOUNT = COMPONENTS.register("amount",
             () -> new DataComponentType.Builder<Integer>().persistent(Codec.intRange(1, 1000)).networkSynchronized(ByteBufCodecs.VAR_INT).build());
-    /** How charred a tool's handle is, from fitting a hot head (0 to 1). */
     /** Uses left on the handle's finish (see {@link Handles}). */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> FINISH = COMPONENTS.register("finish",
             () -> new DataComponentType.Builder<Integer>().persistent(com.mojang.serialization.Codec.intRange(0, 100000)).networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
+    /** How charred a tool's handle is, from fitting a hot head (0 to 1). */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> SCORCH = COMPONENTS.register("scorch",
             () -> new DataComponentType.Builder<Float>().persistent(Codec.floatRange(0, 1)).networkSynchronized(ByteBufCodecs.FLOAT).build());
     /** Pours a mould has taken, kept on the item so breaking and replacing it doesn't make it new. */
@@ -159,6 +159,8 @@ public final class Forge {
     public static final DeferredItem<BlockItem> SETTING_BENCH_ITEM = ITEMS.registerSimpleBlockItem(SETTING_BENCH);
     public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<SettingMenu>> SETTING_MENU = MENUS.register("setting_bench",
             () -> new net.minecraft.world.inventory.MenuType<>(SettingMenu::new, net.minecraft.world.flag.FeatureFlags.VANILLA_SET));
+    public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<SmelterMenu>> SMELTER_MENU = MENUS.register("smelter",
+            () -> new net.minecraft.world.inventory.MenuType<>(SmelterMenu::new, net.minecraft.world.flag.FeatureFlags.VANILLA_SET));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SmelterBlockEntity>> SMELTER_BE = BLOCK_ENTITIES.register("smelter",
             () -> new BlockEntityType<>(SmelterBlockEntity::new, SMELTER.get()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HearthBlockEntity>> HEARTH_BE = BLOCK_ENTITIES.register("hearth",
@@ -184,7 +186,6 @@ public final class Forge {
     public static final DeferredItem<Item> HANDLE_ITEM = ITEMS.registerItem("handle", Item::new);
     /** Knocks one inlay out at the setting bench, destroying it. */
     public static final DeferredItem<Item> PUNCH = ITEMS.registerItem("inlay_punch", Item::new, p -> p.durability(64));
-    /** Inlay pieces that are made, not found (see {@link Inlays}). */
     /** Salt cementation (see {@link Cementation}): the pot, the pot packed with metal and cement, and the cement afterwards, which holds the silver. */
     public static final DeferredItem<Item> CEMENTATION_POT = ITEMS.registerItem("cementation_pot", Item::new, p -> p.stacksTo(16));
     public static final DeferredItem<PartItem> PACKED_POT = ITEMS.registerItem("packed_cementation_pot", p -> new PartItem(null, p), p -> p.stacksTo(1));
@@ -214,6 +215,7 @@ public final class Forge {
     /** The secret sword (see {@link Nothing}). */
     public static final DeferredItem<Item> RETURN_TO_NOTHING = ITEMS.registerItem("return_to_nothing", Item::new,
             p -> p.stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant().component(DataComponents.ATTRIBUTE_MODIFIERS, Nothing.attributes()));
+    /** Inlay pieces that are made, not found (see {@link Inlays}). */
     public static final DeferredItem<Item> MUTED_SHRIEKER = ITEMS.registerItem("muted_shrieker", Item::new);
     public static final DeferredItem<Item> FEATHER_CHARM = ITEMS.registerItem("feather_charm", Item::new);
     public static final DeferredItem<Item> FERTILIZER_CHARM = ITEMS.registerItem("fertilizer_charm", Item::new);
@@ -287,6 +289,7 @@ public final class Forge {
         gameBus.addListener(Inlays::onRespawn);
         gameBus.addListener(Inlays::onSilkTouch);
         gameBus.addListener(Inlays::onBreak);
+        gameBus.addListener(Inlays::onHide);
         gameBus.addListener(Inlays::onBreakSpeed);
         gameBus.addListener(Inlays::onMending);
         gameBus.addListener(Inlays::onPickupXp);
@@ -306,7 +309,6 @@ public final class Forge {
         gameBus.addListener(Additives::onPlayerTick);
         gameBus.addListener(Additives::onMeetMerchant);
         gameBus.addListener(Cementation::onUse);
-        gameBus.addListener(Inlays::onGrindstone);
         gameBus.addListener(Inlays::onAnvil);
         gameBus.addListener(Handles::onPlayerTick);
         gameBus.addListener(Frost::onEntityTick);
@@ -373,7 +375,7 @@ public final class Forge {
         }
         ToolStats stats = ToolStats.of(m, wood, scorch).withInlays(tool);
         if (registries != null) stats.apply(tool, type, wood, registries);
-        else stats.apply(tool, type, "oak", null);
+        else stats.apply(tool, type, wood, null);
     }
 
     /** A short line over the hotbar, or (overlay false) a reading in chat, where long text wraps and stays. */

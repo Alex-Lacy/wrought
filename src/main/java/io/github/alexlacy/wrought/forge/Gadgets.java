@@ -130,21 +130,28 @@ public final class Gadgets {
 
     /** How bright a glow gem is. */
     public static final int GLOW = 12;
+    /** How bright a heart of the sea is, with its holder's head under water. */
+    public static final int SEA_GLOW = 10;
     /** Where each holder's light block stands. */
     private static final Map<UUID, GlobalPos> LIGHTS = new ConcurrentHashMap<>();
 
     /** How bright the tool in the player's main hand is: a glow gem's light, or the fainter glow of glowstone in the metal. */
     private static int glow(Player player) {
         if (!player.isAlive() || player.isSpectator() || !(player.getMainHandItem().getItem() instanceof ForgedToolItem)) return 0;
-        for (Inlays.Inlay i : Inlays.of(player.getMainHandItem())) if (i.glows()) return GLOW;
+        int sea = 0;
+        for (Inlays.Inlay i : Inlays.of(player.getMainHandItem())) {
+            if (i.glows()) return GLOW;
+            if (i == Inlays.Inlay.HEART_OF_THE_SEA && player.level().getFluidState(BlockPos.containing(player.getEyePosition())).is(net.minecraft.tags.FluidTags.WATER)) sea = SEA_GLOW;
+        }
         Metal metal = player.getMainHandItem().get(Forge.METAL.get());
-        return Math.max(Additives.glow(metal), metal != null && metal.quench().equals("brightwater") ? Quenching.BRIGHTWATER_GLOW : 0);
+        return Math.max(Math.max(sea, Additives.glow(metal)), metal != null && metal.quench().equals("brightwater") ? Quenching.BRIGHTWATER_GLOW : 0);
     }
 
     /**
      * A glow gem's light is a vanilla light block that follows its holder: set in the air at head height, taken away
-     * when the holder moves on, puts the tool away, leaves or dies. It only ever replaces air, and only a light block
-     * is ever taken away, so it can't eat or leave anything else. Underwater there is no air to hold it, and no light.
+     * when the holder moves on, puts the tool away, leaves or dies. It only ever replaces air or still water (a light
+     * block holds water, and gives it back when it goes), and only a light block is ever taken away, so it can't eat
+     * or leave anything else.
      */
     static void carryLight(ServerPlayer player) {
         GlobalPos was = LIGHTS.get(player.getUUID());
@@ -155,8 +162,11 @@ public final class Gadgets {
             douse(player.level().getServer().getLevel(was.dimension()), was.pos());
             LIGHTS.remove(player.getUUID());
         }
-        if (now == null || !player.level().getBlockState(now.pos()).isAir()) return;
-        player.level().setBlock(now.pos(), Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, glow), 3);
+        if (now == null) return;
+        BlockState there = player.level().getBlockState(now.pos());
+        boolean water = there.is(Blocks.WATER) && there.getFluidState().isSource();
+        if (!there.isAir() && !water) return;
+        player.level().setBlock(now.pos(), Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, glow).setValue(LightBlock.WATERLOGGED, water), 3);
         LIGHTS.put(player.getUUID(), now);
     }
 
@@ -357,7 +367,7 @@ public final class Gadgets {
     /** As Frost Walker: still water under and around a holder on the ground turns to frosted ice, which melts again by itself. */
     static void frostWalk(Player player) {
         if (!player.onGround() || !(player.getMainHandItem().getItem() instanceof ForgedToolItem)
-                || Inlays.count(player.getMainHandItem(), Inlays.Inlay.ANTARCTICITE) == 0 || !Inlays.cold(player)) return;
+                || !Inlays.held(player).contains(Inlays.Inlay.ANTARCTICITE) || !Inlays.cold(player)) return;
         Level level = player.level();
         BlockState ice = Blocks.FROSTED_ICE.defaultBlockState();
         BlockPos feet = player.blockPosition();

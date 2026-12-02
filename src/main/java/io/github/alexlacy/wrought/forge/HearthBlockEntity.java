@@ -90,8 +90,10 @@ public class HearthBlockEntity extends BlockEntity {
                 level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.4f, 0.8f);
             } else target = IDLE + (FULL_BLAST - IDLE) * be.blast;
         }
+        // a cold, dead hearth has nothing left to change: it must not mark its chunk for saving four times a second
+        boolean idle = !be.lit && be.blast == 0 && Math.abs(be.temperature - target) < 0.05;
         double tau = target > be.temperature ? 8 : 30;
-        be.temperature = target + (be.temperature - target) * Math.exp(-dt / tau);
+        be.temperature = idle ? target : target + (be.temperature - target) * Math.exp(-dt / tau);
         if (be.lit && level instanceof ServerLevel sl) {
             var rnd = level.getRandom();
             double x = pos.getX() + 0.5, y = pos.getY() + 1.02, z = pos.getZ() + 0.5;
@@ -103,7 +105,7 @@ public class HearthBlockEntity extends BlockEntity {
         }
         BlockState next = state.setValue(HearthBlock.LIT, be.lit).setValue(HearthBlock.HEAT, Heat.level(be.temperature));
         if (next != state) level.setBlock(pos, next, 3);
-        be.setChanged();
+        if (!idle) be.setChanged();
     }
 
     public Component status() {

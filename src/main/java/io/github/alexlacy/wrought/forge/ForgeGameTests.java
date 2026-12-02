@@ -421,24 +421,31 @@ public final class ForgeGameTests {
         bench.clicked(SettingMenu.TOOL, 0, click, smith);
         check(helper, bench.getCarried().isEmpty() && bench.piece().is(Forge.TOOLS.get(ToolType.GREATSWORD).get()), "the piece lies in the middle");
         great = bench.piece();
+        ItemStack bare = new ItemStack(Forge.HEADS.get(ToolType.GREATSWORD).get());
+        bare.set(Forge.METAL.get(), bronze);
+        check(helper, !bench.getSlot(SettingMenu.TOOL).mayPlace(bare) && bench.getSlot(SettingMenu.TOOL).mayPlace(great), "the bench takes a finished tool, not a bare head");
         bench.setCarried(new ItemStack(Items.DIAMOND, 3));
         bench.clicked(SettingMenu.FIRST_INLAY + 3, 0, click, smith);
         check(helper, bench.getCarried().getCount() == 3 && Inlays.of(great).isEmpty(), "a nine-ingot head has no fourth slot");
         bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
-        check(helper, bench.getCarried().getCount() == 2 && Inlays.positions(great)[2] == Inlays.Inlay.DIAMOND && great.getMaxDamage() == plainLife + 250,
-                "a diamond goes in the slot chosen, one from the stack, and works at once");
+        check(helper, bench.getCarried().getCount() == 2 && bench.laid(2) && bench.pending() && Inlays.of(great).isEmpty() && great.getMaxDamage() == plainLife,
+                "a diamond lies in the slot chosen, one from the stack, and the tool is not touched");
         bench.clicked(SettingMenu.FIRST_INLAY, 0, click, smith);
-        check(helper, bench.getCarried().getCount() == 2 && Inlays.count(great, Inlays.Inlay.DIAMOND) == 1, "the same inlay doesn't go in twice");
-        bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
-        check(helper, bench.getCarried().getCount() == 2 && bench.getCarried().is(Items.DIAMOND) && Inlays.count(great, Inlays.Inlay.DIAMOND) == 1,
-                "a set inlay doesn't come back out by hand, or swap");
+        check(helper, bench.getCarried().getCount() == 2 && !bench.laid(0), "the same inlay doesn't go in twice, laid or set");
+        // until confirm it comes back out: a mistake costs nothing
         bench.setCarried(ItemStack.EMPTY);
+        bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
+        check(helper, bench.getCarried().is(Items.DIAMOND) && !bench.laid(2) && !bench.pending() && Inlays.of(great).isEmpty(), "a laid inlay is picked up again");
+        check(helper, !bench.clickMenuButton(smith, SettingMenu.CONFIRM), "with nothing laid there is nothing to confirm");
+        bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
+        check(helper, bench.clickMenuButton(smith, SettingMenu.CONFIRM) && !bench.pending() && bench.getCarried().isEmpty()
+                        && Inlays.positions(great)[2] == Inlays.Inlay.DIAMOND && great.getMaxDamage() == plainLife + 250, "confirm sets it, and it works at once");
         bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
         bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, net.minecraft.world.inventory.ContainerInput.QUICK_MOVE, smith);
         bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, net.minecraft.world.inventory.ContainerInput.THROW, smith);
         bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, net.minecraft.world.inventory.ContainerInput.SWAP, smith);
         check(helper, bench.getCarried().isEmpty() && !smith.getInventory().contains(new ItemStack(Items.DIAMOND)) && Inlays.count(great, Inlays.Inlay.DIAMOND) == 1,
-                "not with an empty hand, a shift-click, a throw or a hotbar key");
+                "once set it doesn't come out with an empty hand, a shift-click, a throw or a hotbar key");
 
         // Subaru: a star opens two floating slots under it; floating slots take no stars
         bench.setCarried(new ItemStack(Items.QUARTZ));
@@ -447,21 +454,35 @@ public final class ForgeGameTests {
         bench.setCarried(new ItemStack(Items.NETHER_STAR, 3));
         bench.clicked(SettingMenu.FIRST_INLAY, 0, click, smith);
         bench.clicked(SettingMenu.FIRST_INLAY + 1, 0, click, smith);
-        check(helper, bench.getCarried().getCount() == 1 && Inlays.count(great, Inlays.Inlay.NETHER_STAR) == 2 && Inlays.free(great) == 4, "two stars in two head slots open four floating slots");
+        check(helper, bench.getCarried().getCount() == 1 && Inlays.count(great, Inlays.Inlay.NETHER_STAR) == 0 && bench.open(Inlays.HEAD_SLOTS), "two stars laid: not in the tool yet, but their floating slots show");
         bench.clicked(SettingMenu.FIRST_INLAY + Inlays.HEAD_SLOTS, 0, click, smith);
         check(helper, bench.getCarried().getCount() == 1, "a floating slot takes no star");
         bench.setCarried(new ItemStack(Items.QUARTZ));
         bench.clicked(SettingMenu.FIRST_INLAY + Inlays.HEAD_SLOTS + 1, 0, click, smith);
-        check(helper, bench.getCarried().isEmpty() && Inlays.positions(great)[Inlays.HEAD_SLOTS + 1] == Inlays.Inlay.NETHER_QUARTZ, "quartz floats under the first star");
+        check(helper, bench.getCarried().isEmpty() && bench.laid(Inlays.HEAD_SLOTS + 1) && !bench.getSlot(SettingMenu.FIRST_INLAY).mayPickup(smith)
+                && bench.getSlot(SettingMenu.FIRST_INLAY + 1).mayPickup(smith), "quartz lies under the first laid star, which then stays put; the other star can still be taken back");
+        bench.clickMenuButton(smith, SettingMenu.CONFIRM);
+        check(helper, Inlays.count(great, Inlays.Inlay.NETHER_STAR) == 2 && Inlays.free(great) == 3 && Inlays.positions(great)[Inlays.HEAD_SLOTS + 1] == Inlays.Inlay.NETHER_QUARTZ,
+                "confirm sets the stars first and then what floats under them");
 
-        // the punch
+        // the punch: it marks, and confirm knocks out
         ItemStack punch = new ItemStack(Forge.PUNCH.get());
         bench.setCarried(punch);
         bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
+        check(helper, bench.marked(2) && Inlays.count(great, Inlays.Inlay.DIAMOND) == 1 && punch.getDamageValue() == 0, "a punch only marks the diamond");
+        bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
+        check(helper, !bench.marked(2), "and a second click takes the mark off");
+        bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
+        bench.clickMenuButton(smith, SettingMenu.CONFIRM);
         check(helper, Inlays.count(great, Inlays.Inlay.DIAMOND) == 0 && great.getMaxDamage() == plainLife && punch.getDamageValue() == 1 && !bench.getSlot(SettingMenu.FIRST_INLAY + 2).hasItem(),
-                "a punch knocks the diamond out, and it is gone");
+                "confirm knocks the diamond out, and it is gone");
         bench.clicked(SettingMenu.FIRST_INLAY, 0, click, smith);
+        bench.clickMenuButton(smith, SettingMenu.CONFIRM);
         check(helper, Inlays.count(great, Inlays.Inlay.NETHER_STAR) == 1 && Inlays.count(great, Inlays.Inlay.NETHER_QUARTZ) == 0, "punching a star out takes what floated under it");
+        // closing with something laid gives it back
+        bench.setCarried(new ItemStack(Items.NETHER_STAR));
+        bench.clicked(SettingMenu.FIRST_INLAY, 0, click, smith);
+        check(helper, bench.laid(0) && bench.getCarried().isEmpty(), "a star laid and not confirmed");
         bench.setCarried(ItemStack.EMPTY);
         bench.removed(smith);
         // (the piece goes back to a real player's inventory; the test's stand-in player can't be handed items)
@@ -469,6 +490,7 @@ public final class ForgeGameTests {
                 && level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(benchAt).inflate(3)).stream()
                         .noneMatch(e -> e.getItem().is(Items.NETHER_STAR) || e.getItem().is(Items.DIAMOND) || e.getItem().is(Items.QUARTZ)),
                 "closing the bench empties it, and the inlays shown around the piece drop nothing");
+        check(helper, smith.getInventory().contains(new ItemStack(Items.NETHER_STAR)) && Inlays.count(great, Inlays.Inlay.NETHER_STAR) == 1, "the unconfirmed star is back in the inventory, not in the tool and not lost");
         level.setBlock(benchAt, Blocks.AIR.defaultBlockState(), 3);
 
         // the sledgehammer's square: stone around stone, but not obsidian, not a furnace, not dirt
@@ -505,22 +527,23 @@ public final class ForgeGameTests {
         return total;
     }
 
-    /** The small crucible: two ingots, and what is in it goes with it when it is picked up, cooling on the way. */
+    /** The small crucible: three ingots, and what is in it goes with it when it is picked up, cooling on the way. */
     static void smallCrucible(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
         level.setBlock(at, Forge.SMALL_CRUCIBLE.get().defaultBlockState(), 3);
         var be = (CrucibleBlockEntity) level.getBlockEntity(at);
-        check(helper, be.small() && be.capacity() == 18, "it holds two ingots");
+        check(helper, be.small() && be.capacity() == 27, "it holds three ingots");
         check(helper, be.collectComponents().get(Forge.CONTENTS.get()) == null, "empty, it is a plain item");
         check(helper, be.accept(MetalSources.of(new ItemStack(Items.COPPER_INGOT)).orElseThrow()) && be.accept(MetalSources.of(new ItemStack(Items.GOLD_INGOT)).orElseThrow())
-                && !be.accept(MetalSources.of(new ItemStack(Items.COPPER_NUGGET)).orElseThrow()), "two ingots fill it");
+                && be.accept(MetalSources.of(new ItemStack(Items.GOLD_INGOT)).orElseThrow())
+                && !be.accept(MetalSources.of(new ItemStack(Items.COPPER_NUGGET)).orElseThrow()), "three ingots fill it");
         hold(helper, be, 1150, 5);
-        check(helper, be.poolNuggets() == 18 && be.poolState() == MeltBlockEntity.PoolState.MOLTEN, "they melt together: " + be.status().getString());
+        check(helper, be.poolNuggets() == 27 && be.poolState() == MeltBlockEntity.PoolState.MOLTEN, "they melt together: " + be.status().getString());
         ItemStack carried = new ItemStack(Forge.SMALL_CRUCIBLE_ITEM.get());
         carried.applyComponents(be.collectComponents());
         MeltBlockEntity.Contents c = carried.get(Forge.CONTENTS.get());
-        check(helper, c != null && c.nuggets() == 18 && c.celsius() > 1100, "picked up, the item holds the melt");
+        check(helper, c != null && c.nuggets() == 27 && c.celsius() > 1100, "picked up, the item holds the melt");
         level.removeBlock(at, false);
         check(helper, level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(1)).stream()
                 .noneMatch(e -> e.getItem().is(Forge.METAL_CAKE.get())), "and breaking it spills nothing, so the metal isn't doubled");
@@ -529,14 +552,14 @@ public final class ForgeGameTests {
         level.setBlock(to, Forge.SMALL_CRUCIBLE.get().defaultBlockState(), 3);
         var placed = (CrucibleBlockEntity) level.getBlockEntity(to);
         placed.applyComponentsFromItemStack(carried);
-        check(helper, placed.poolNuggets() == 18 && placed.temperature() > 1100 && placed.poolMetal().share("au") > 0.45, "set down again at once, it is still molten: " + placed.temperature());
+        check(helper, placed.poolNuggets() == 27 && placed.temperature() > 1100 && placed.poolMetal().share("au") > 0.45, "set down again at once, it is still molten: " + placed.temperature());
         check(helper, SparkTest.read(Metal.pure("cu")).startsWith("No sparks") && SparkTest.read(Metal.cast(java.util.Map.of("fe", 0.992, "c", 0.008), 0)).contains("high-carbon")
                 && SparkTest.read(Metal.cast(java.util.Map.of("fe", 0.96, "c", 0.04), 0)).contains("cast iron"), "the spark test tells copper, steel and cast iron apart");
         // a minute in the hand and it has set
         ItemStack later = carried.copy();
         later.set(Forge.CONTENTS.get(), new MeltBlockEntity.Contents(c.pieces(), c.pool(), c.dross(), c.carbon(), c.carbonSulfur(), c.inclusions(), c.celsius(), c.since() - 20 * 60));
         placed.applyComponentsFromItemStack(later);
-        check(helper, placed.poolNuggets() == 18 && placed.poolState() == MeltBlockEntity.PoolState.FROZEN, "carried for a minute, it has set: " + placed.temperature());
+        check(helper, placed.poolNuggets() == 27 && placed.poolState() == MeltBlockEntity.PoolState.FROZEN, "carried for a minute, it has set: " + placed.temperature());
         helper.succeed();
     }
 
@@ -568,6 +591,23 @@ public final class ForgeGameTests {
         level.setBlock(at.east().above(2), brick, 3);
         be.survey();
         check(helper, be.height == 2 && level.getBlockState(at.east().above(2)).is(Forge.SMELTER_SHAFT.get()), "rebuilt, it is whole and hollow again");
+        // what shows down the bore: the layer holding the top of the contents carries it, on all four corners
+        var shaftOne = at.east().above(1);
+        be.show();
+        check(helper, level.getBlockState(shaftOne).getValue(SmelterShaftBlock.SURFACE) == SmelterShaftBlock.Surface.NONE && SmelterBlockEntity.under(level, at.east().above(2)) == be,
+                "an empty, cold shaft shows nothing, and a shaft block finds its smelter");
+        var seen = new SmelterBlockEntity(at, level.getBlockState(at)); // a stand-in with the same shaft, so the real one's contents stay as they were
+        seen.setLevel(level);
+        seen.survey();
+        for (int i = 0; i < 20; i++) seen.accept(MetalSources.smelted(new ItemStack(Items.COPPER_INGOT)).orElseThrow()); // 180 nuggets: a layer and a quarter
+        seen.show();
+        var top = level.getBlockState(at.east().above(2));
+        check(helper, top.getValue(SmelterShaftBlock.SURFACE) == SmelterShaftBlock.Surface.CHARGE && top.getValue(SmelterShaftBlock.LEVEL) == 1
+                && level.getBlockState(at.above(2)).getValue(SmelterShaftBlock.SURFACE) == SmelterShaftBlock.Surface.CHARGE
+                && level.getBlockState(shaftOne).getValue(SmelterShaftBlock.SURFACE) == SmelterShaftBlock.Surface.NONE,
+                "twenty ingots stand a quarter up the second layer, as unmelted charge: " + top);
+        be.survey(); // the real smelter looks its shaft over once a second
+        check(helper, level.getBlockState(at.east().above(2)).getValue(SmelterShaftBlock.SURFACE) == SmelterShaftBlock.Surface.NONE, "emptied, the shaft is bare again");
         var tossed = new net.minecraft.world.entity.item.ItemEntity(level, at.getX() + 1.0, at.getY() + 1.3, at.getZ() + 1.0, new ItemStack(Items.CHARCOAL));
         level.addFreshEntity(tossed);
         for (int i = 0; i < 25; i++) SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
@@ -696,6 +736,14 @@ public final class ForgeGameTests {
         for (int i = 0; i < 20 * 20; i++) SmelterBlockEntity.serverTick(level, at, level.getBlockState(at), be);
         check(helper, be.vented && be.fumes == 0, "and clear once there is a way out: " + be.fumes);
         for (BlockPos p : shell) level.removeBlock(p, false);
+        // with the smelter itself gone, every layer is plain bricks again, not only the one that stood on it
+        if (level.getBlockEntity(at) instanceof SmelterBlockEntity standing && standing.height >= 2) {
+            level.destroyBlock(at, false);
+            boolean hollow = false;
+            for (int up = 1; up <= 2; up++) for (BlockPos q : new BlockPos[]{at.above(up), at.east().above(up), at.south().above(up), at.south().east().above(up)})
+                hollow |= level.getBlockState(q).is(Forge.SMELTER_SHAFT.get());
+            check(helper, !hollow && level.getBlockState(at.east().above(2)).is(Forge.FIRE_BRICKS.get()), "breaking the smelter leaves no hollow shaft standing");
+        } else check(helper, false, "the smelter should still be standing at the end of its test");
         helper.succeed();
     }
 
@@ -725,6 +773,25 @@ public final class ForgeGameTests {
         ItemStack tool = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get());
         check(helper, !tool.has(net.minecraft.core.component.DataComponents.REPAIRABLE) && !tool.has(net.minecraft.core.component.DataComponents.ENCHANTABLE),
                 "forged tools aren't repaired with ingots or enchanted");
+
+        // found by the code audit
+        Metal cleanCopper = Metal.cast(java.util.Map.of("cu", 1.0), 0), dirtyCopper = Metal.cast(java.util.Map.of("cu", 1.0), 0.05f);
+        check(helper, MouldShape.INGOT.casting(cleanCopper, 20, 0).is(Items.COPPER_INGOT) && MouldShape.INGOT.casting(dirtyCopper, 20, 0).is(Forge.ALLOY_INGOT.get()),
+                "a clean pour of copper is a copper ingot; a dirty one keeps its dross and stays an alloy ingot");
+        var enchantments = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        var fortune = enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.FORTUNE);
+        ItemStack head = new ItemStack(Forge.HEADS.get(ToolType.PICKAXE).get());
+        head.set(Forge.METAL.get(), Metal.cast(java.util.Map.of("cu", 1.0), 0));
+        Inlays.force(head, 0, Inlays.Inlay.LAPIS_LAZULI);
+        ItemStack set = new ItemStack(Forge.TOOLS.get(ToolType.PICKAXE).get());
+        Forge.finishTool(set, ToolType.PICKAXE, Metal.cast(java.util.Map.of("cu", 1.0), 0), "oak", level.registryAccess());
+        Inlays.force(set, 0, Inlays.Inlay.LAPIS_LAZULI);
+        check(helper, head.getEnchantmentLevel(fortune) == 0 && set.getEnchantmentLevel(fortune) == Inlays.LAPIS_LEVELS, "an inlay works from a finished tool, not from a bare head in the hand");
+        for (Inlays.Inlay i : Inlays.Inlay.values()) check(helper, Inlays.Inlay.byId(i.id()) == i, "every inlay is found again by the id it is stored under");
+        // carbon in a mixed piece is shared between the iron and the advanced metal, not all counted into the iron
+        var half = java.util.Map.of("fe", 0.4975, Fantasy.MITHRIL, 0.4975, "c", 0.005);
+        check(helper, Math.abs(Fantasy.forModel(half).get("c") - 0.0025) < 1e-9 && Fantasy.forModel(java.util.Map.of("fe", 0.99, "c", 0.01)).get("c") == 0.01
+                && !Fantasy.forModel(java.util.Map.of(Fantasy.MITHRIL, 0.99, "c", 0.01)).containsKey("c"), "iron gets only its share of a mixed piece's carbon");
         helper.succeed();
     }
 
@@ -774,6 +841,26 @@ public final class ForgeGameTests {
         temperate.set(Forge.ORIGIN.get(), "temperate");
         check(helper, MetalSources.note(tin).startsWith("Mined in dripstone caves: carries tin") && MetalSources.note(temperate).startsWith("From temperate country: carries phosphorus")
                 && MetalSources.of(tin).orElseThrow().metal().share("sn") > 0.02, "tooltips name the place or the country: " + MetalSources.note(temperate));
+        // raw ore blocks keep the ore's signature, both ways; ore that isn't all alike can't be packed together
+        var packLevel = helper.getLevel();
+        ItemStack signedOre = new ItemStack(Items.RAW_COPPER);
+        signedOre.set(Forge.METAL.get(), Metal.cast(stony.composition(), 0));
+        signedOre.set(Forge.ORIGIN.get(), "stony_peaks");
+        java.util.function.Function<java.util.List<ItemStack>, ItemStack> craft = in -> {
+            var grid = in.size() == 9 ? net.minecraft.world.item.crafting.CraftingInput.of(3, 3, in) : net.minecraft.world.item.crafting.CraftingInput.of(1, 1, in);
+            return packLevel.recipeAccess().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, grid, packLevel).map(r -> r.value().assemble(grid)).orElse(ItemStack.EMPTY);
+        };
+        ItemStack plainBlock = craft.apply(java.util.Collections.nCopies(9, new ItemStack(Items.RAW_COPPER)));
+        check(helper, plainBlock.is(Items.RAW_COPPER_BLOCK) && !plainBlock.has(Forge.ORIGIN.get()), "nine plain raw copper make a plain block");
+        ItemStack signedBlock = craft.apply(java.util.Collections.nCopies(9, signedOre));
+        check(helper, signedBlock.is(Items.RAW_COPPER_BLOCK) && "stony_peaks".equals(signedBlock.get(Forge.ORIGIN.get()))
+                && MetalSources.of(signedBlock).orElseThrow().metal().share("as") > 0.01, "nine signed raw copper make a block that keeps the arsenic: " + signedBlock);
+        ItemStack back = craft.apply(java.util.List.of(signedBlock));
+        check(helper, back.is(Items.RAW_COPPER) && back.getCount() == 9 && "stony_peaks".equals(back.get(Forge.ORIGIN.get()))
+                && ItemStack.isSameItemSameComponents(back, signedOre), "and the block gives the same ore back, so it stacks with the rest: " + back);
+        java.util.List<ItemStack> mixed = new java.util.ArrayList<>(java.util.Collections.nCopies(8, new ItemStack(Items.RAW_COPPER)));
+        mixed.add(signedOre);
+        check(helper, craft.apply(mixed).isEmpty(), "ore that isn't all from one place doesn't pack into a block");
         helper.succeed();
     }
 
@@ -940,6 +1027,38 @@ public final class ForgeGameTests {
         dummy.setPos(stood.x, stood.y + 30, stood.z);
         Abilities.release(ultra, knight, 6 + Abilities.CHARGE);
         check(helper, fresh.getHealth() < fresh.getMaxHealth(), "held long enough from the crouch, the heavy blow lands");
+        // the attack button is what looses it: block and crouch held, then strike
+        Abilities.rest(knight, Abilities.HEAVY_BLOW, 0);
+        knight.stopUsingItem();
+        fresh.discard();
+        fresh = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 1, 0));
+        fresh.setPos(stood.x, stood.y, stood.z);
+        check(helper, !Abilities.strike(knight), "with nothing held up, the attack button is a plain swing");
+        knight.setShiftKeyDown(false);
+        Abilities.startUse(knight, Abilities.HEAVY_BLOW);
+        knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        check(helper, !Abilities.strike(knight), "standing in the guard, it does nothing");
+        knight.setShiftKeyDown(true);
+        check(helper, Abilities.strike(knight) && fresh.getHealth() == fresh.getMaxHealth() && knight.isUsingItem(), "struck before the wind-up is done, the blow waits");
+        Abilities.useTick(knight, ToolType.ULTRA_GREATSWORD, Abilities.CHARGE - 1);
+        check(helper, fresh.getHealth() == fresh.getMaxHealth(), "and still waits a tick short");
+        Abilities.useTick(knight, ToolType.ULTRA_GREATSWORD, Abilities.CHARGE);
+        check(helper, fresh.getHealth() < fresh.getMaxHealth() && !knight.isUsingItem() && Abilities.resting(knight, Abilities.HEAVY_BLOW),
+                "and goes the moment it is ready, ending the guard");
+        Abilities.rest(knight, Abilities.HEAVY_BLOW, 0);
+        fresh.discard();
+        fresh = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 1, 0));
+        fresh.setPos(stood.x, stood.y, stood.z);
+        Abilities.startUse(knight, Abilities.HEAVY_BLOW);
+        knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        Abilities.strike(knight);
+        Abilities.letGo(knight);
+        knight.stopUsingItem();
+        knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        Abilities.useTick(knight, ToolType.ULTRA_GREATSWORD, Abilities.CHARGE);
+        check(helper, fresh.getHealth() == fresh.getMaxHealth(), "letting go of the block calls a waiting blow off");
+        Abilities.rest(knight, Abilities.HEAVY_BLOW, 0);
+        knight.stopUsingItem();
         fresh.discard();
         dummy.setPos(stood.x, stood.y, stood.z);
         Abilities.rest(knight, Abilities.HEAVY_BLOW, 0);
@@ -1011,6 +1130,18 @@ public final class ForgeGameTests {
         check(helper, dummy.getHealth() < dummy.getMaxHealth() && Abilities.resting(knight, Abilities.DRAW_CUT) && !knight.getCooldowns().isOnCooldown(oodachi) && knight.getDeltaMovement().horizontalDistance() > 1,
                 "the draw cut dashes and cuts what is in the line: " + (dummy.getMaxHealth() - dummy.getHealth()));
         knight.stopUsingItem();
+        knight.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        Abilities.rest(knight, Abilities.DRAW_CUT, 0);
+        var inLine = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 1, 0)); // the first is still reeling
+        inLine.setPos(dummy.getX(), dummy.getY(), dummy.getZ());
+        Abilities.startUse(knight, Abilities.DRAW_CUT);
+        knight.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        check(helper, Abilities.strike(knight) && inLine.getHealth() == inLine.getMaxHealth(), "struck before the draw settles, the cut waits");
+        Abilities.useTick(knight, ToolType.OODACHI, Abilities.DRAW);
+        check(helper, inLine.getHealth() < inLine.getMaxHealth() && !knight.isUsingItem() && Abilities.resting(knight, Abilities.DRAW_CUT),
+                "and goes when it has: " + inLine.getHealth() + " " + knight.isUsingItem() + " " + Abilities.resting(knight, Abilities.DRAW_CUT));
+        inLine.discard();
+        Abilities.rest(knight, Abilities.DRAW_CUT, 0);
         knight.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
 
         // the greatshield planted: rooted, and it stops a blow from behind
@@ -1360,6 +1491,33 @@ public final class ForgeGameTests {
         check(helper, Inlays.hidden(seer), "Merope hides a holder crouched on the ground");
         seer.setShiftKeyDown(false);
         check(helper, !Inlays.hidden(seer), "and only then");
+        // from other players too: while hidden they are told the holder wears and holds nothing, and it ends the tick the holder stands up
+        @SuppressWarnings("removal") var sneak = helper.makeMockServerPlayerInLevel(); // a player with a connection: hiding sends packets
+        sneak.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 1, 1.5)));
+        sneak.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword.apply(new Inlays.Inlay[]{Inlays.Inlay.MEROPE}));
+        sneak.setShiftKeyDown(true);
+        sneak.setOnGround(true);
+        Inlays.onHide(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(sneak));
+        check(helper, Inlays.concealed(sneak) && sneak.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY), "Merope's holder is concealed from players while crouched");
+        sneak.setOnGround(false);
+        Inlays.onHide(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(sneak));
+        check(helper, !Inlays.concealed(sneak) && !sneak.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY), "and shown again the moment they leave the ground");
+        // a heart of the sea lights the water its holder's head is in, and gives the water back
+        BlockPos pool = helper.absolutePos(new BlockPos(1, 2, 1));
+        var wasThere = level.getBlockState(pool);
+        level.setBlock(pool, Blocks.WATER.defaultBlockState(), 3);
+        sneak.setShiftKeyDown(false);
+        sneak.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword.apply(new Inlays.Inlay[]{Inlays.Inlay.HEART_OF_THE_SEA}));
+        sneak.setPos(pool.getX() + 0.5, pool.getY() + 0.5 - sneak.getEyeHeight(), pool.getZ() + 0.5);
+        sneak.baseTick();
+        Gadgets.carryLight(sneak);
+        check(helper, level.getBlockState(pool).is(Blocks.LIGHT) && level.getBlockState(pool).getValue(net.minecraft.world.level.block.LightBlock.WATERLOGGED)
+                && level.getBlockState(pool).getValue(net.minecraft.world.level.block.LightBlock.LEVEL) == Gadgets.SEA_GLOW, "a heart of the sea glows under water: " + level.getBlockState(pool));
+        sneak.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        Gadgets.carryLight(sneak);
+        check(helper, level.getBlockState(pool).is(Blocks.WATER), "and the water is water again when the light moves on");
+        level.setBlock(pool, wasThere, 3);
+        level.getServer().getPlayerList().remove(sneak);
 
         // amethyst hears ore, but not coal or stone
         BlockPos centre = helper.absolutePos(new BlockPos(1, 2, 1));
@@ -1774,14 +1932,10 @@ public final class ForgeGameTests {
         ItemStack copper = tool.apply(Metal.cast(java.util.Map.of("cu", 0.5, "au", 0.5), 0), ToolType.GREATSHIELD);
         for (int p = 0; p < 4; p++) Inlays.force(copper, p, new Inlays.Inlay[]{Inlays.Inlay.LAPIS_LAZULI, Inlays.Inlay.PHOSPHOPHYLLITE, Inlays.Inlay.ENDER_PEARL, Inlays.Inlay.NAUTILUS_SHELL}[p]);
         check(helper, !Nothing.is(copper), "the head must be gold");
-        // the grindstone strips inlays; the anvil only renames
-        var grind = new net.neoforged.neoforge.event.GrindstoneEvent.OnPlaceItem(pick, ItemStack.EMPTY, -1);
-        Inlays.onGrindstone(grind);
-        check(helper, !grind.getOutput().isEmpty() && !grind.getOutput().has(Forge.INLAYS.get()) && grind.getOutput().get(Forge.METAL.get()).equals(pick.get(Forge.METAL.get()))
-                && pick.has(Forge.INLAYS.get()), "a grindstone grinds the inlays off a tool and leaves the metal");
-        var both = new net.neoforged.neoforge.event.GrindstoneEvent.OnPlaceItem(pick, four, -1);
-        Inlays.onGrindstone(both);
-        check(helper, both.getOutput().isEmpty() && !pick.isCombineRepairable(), "two tools don't merge");
+        // the grindstone leaves inlays alone (only the punch takes one out), and two tools never merge in it
+        var grind = net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.GrindstoneEvent.OnPlaceItem(pick, ItemStack.EMPTY, -1));
+        check(helper, grind.getOutput().isEmpty() && pick.has(Forge.INLAYS.get()), "a grindstone doesn't touch a tool's inlays");
+        check(helper, !pick.isCombineRepairable(), "two tools don't merge");
         ItemStack white = Nothing.sword();
         check(helper, MetalSources.of(white).isEmpty() && Inlays.typeOf(white) == null && !(white.getItem() instanceof ForgedToolItem), "it is its own item: no remelting, no bench");
         smith.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, white);

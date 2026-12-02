@@ -58,11 +58,14 @@ public enum MouldShape {
     }
 
     /**
-     * A full casting: the head or blade, or an ingot. An ingot of near-pure copper or gold (99.5% or better) comes out
-     * as the plain vanilla ingot.
+     * A full casting: the head or blade, or an ingot. An ingot of near-pure copper or gold (99.5% or better), poured
+     * clean, comes out as the plain vanilla ingot.
      */
+    /** Inclusions (by volume) a casting may carry and still pass for a vanilla ingot. */
+    public static final double CLEAN = 0.002;
+
     public ItemStack casting(Metal m, double celsius, long now) {
-        if (tool == null) {
+        if (tool == null && m.inclusions() <= CLEAN) { // a dirty pour stays an alloy ingot: a vanilla ingot would forget its dross
             if (m.share("cu") >= 0.995) return new ItemStack(Items.COPPER_INGOT);
             if (m.share("au") >= 0.995) return new ItemStack(Items.GOLD_INGOT);
         }

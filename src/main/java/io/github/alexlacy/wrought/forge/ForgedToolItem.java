@@ -34,7 +34,7 @@ public class ForgedToolItem extends Item {
     /**
      * Right-click moves of the biggest pieces (see {@link Abilities}): the ultra greatsword guards, or sneaking winds
      * up a heavy blow; the oodachi parries, or sneaking settles into a draw cut; the greatshield blocks, or sneaking is
-     * planted.
+     * planted. The heavy blow and the draw cut go on the attack button while block and crouch are held.
      */
     @Override
     public net.minecraft.world.InteractionResult use(net.minecraft.world.level.Level level, net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand) {
@@ -69,8 +69,7 @@ public class ForgedToolItem extends Item {
     @Override
     public boolean releaseUsing(net.minecraft.world.item.ItemStack stack, net.minecraft.world.level.Level level, net.minecraft.world.entity.LivingEntity user, int remainingTime) {
         int used = getUseDuration(stack, user) - remainingTime;
-        if (type == ToolType.ULTRA_GREATSWORD) Abilities.release(stack, user, used);
-        if (type == ToolType.OODACHI) Abilities.drawCut(stack, user, used);
+        if (type == ToolType.ULTRA_GREATSWORD || type == ToolType.OODACHI) Abilities.letGo(user); // the blow goes on the attack button, not on letting go
         if (type == ToolType.GREATSHIELD) Abilities.lift(user);
         return super.releaseUsing(stack, level, user, remainingTime);
     }

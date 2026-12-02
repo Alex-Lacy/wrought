@@ -31,7 +31,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * The smelter's base block (see {@link SmelterBlockEntity}): the corner of the shaft that has the taps on its front.
  * Use ore, metal or fuel on it (or toss them in at the top) to charge it, flint and steel to light it, an empty hand to
- * read it, and sneak-use with an empty hand to open or plug a tap: the slag tap aiming at its upper half, the metal tap
+ * look inside (see {@link SmelterMenu}), and sneak-use with an empty hand to open or plug a tap: the slag tap aiming at its upper half, the metal tap
  * at its lower half.
  */
 public class SmelterBlock extends BaseEntityBlock {
@@ -127,7 +127,9 @@ public class SmelterBlock extends BaseEntityBlock {
                 Forge.say(player, Component.literal(be.metalNuggets() == 0 ? "Tap open, but the smelter is empty" : "Tap open, but nothing runs: the charge isn't molten yet"), true);
         } else {
             be.survey();
-            Forge.say(player, be.status(), false);
+            if (be.height == 0) Forge.say(player, be.status(), false); // nothing to look into yet: say how it is built
+            else player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, p) -> new SmelterMenu(id,
+                    net.minecraft.world.inventory.ContainerLevelAccess.create(level, pos), SmelterMenu.of(be)), Component.translatable("container.wrought.smelter")));
         }
         return InteractionResult.SUCCESS;
     }

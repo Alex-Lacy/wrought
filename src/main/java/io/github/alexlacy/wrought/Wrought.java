@@ -10,9 +10,10 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
 
 /**
- * Wrought, a forging mod. This build holds a first look at forged tools and their heads (tool package; no forging
- * yet) and the feasibility spikes for its hardest parts (see docs/spikes.md): generated metal looks, a floor lowered
- * under the bedrock for hihiirokane, and antarcticite that melts.
+ * Wrought, a forging mod: metal is melted, alloyed, cast, worked and heat-treated, and what a piece can do comes from
+ * what is in it (see the forge package, and the metal package for the alloy model). The spike package holds what grew
+ * out of the early feasibility spikes and is still in use: the hihiirokane ore under the lowered floor, and
+ * antarcticite's climate.
  */
 @Mod(Wrought.MODID)
 public class Wrought {

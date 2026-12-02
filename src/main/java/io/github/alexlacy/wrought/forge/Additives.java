@@ -93,6 +93,11 @@ public final class Additives {
         return element.startsWith(PREFIX);
     }
 
+    /** Every additive's key in a composition. */
+    public static java.util.Set<String> keys() {
+        return java.util.Collections.unmodifiableSet(BY_KEY.keySet());
+    }
+
     public static Additive byKey(String element) {
         return BY_KEY.get(element);
     }
@@ -280,7 +285,7 @@ public final class Additives {
     /** Lapis is fortune and looting; scutes and diamond are unbreaking. */
     public static void onEnchantmentLevel(net.neoforged.neoforge.event.enchanting.GetEnchantmentLevelEvent event) {
         Metal m = event.getStack().get(Forge.METAL.get());
-        if (m == null) return;
+        if (m == null || !(event.getStack().typeHolder().value() instanceof ForgedToolItem)) return; // an ingot or a bare head in the hand is not a tool
         int fortune = fortune(m), unbreaking = unbreaking(m);
         if (fortune > 0) for (var key : List.of(net.minecraft.world.item.enchantment.Enchantments.FORTUNE, net.minecraft.world.item.enchantment.Enchantments.LOOTING))
             if (event.isTargetting(key)) event.getHolder(key).ifPresent(h -> event.getEnchantments().set(h, event.getEnchantments().getLevel(h) + fortune));
@@ -340,12 +345,15 @@ public final class Additives {
 
     /**
      * The emerald additive: when a trading screen opens, each price drops by the discount (at least one emerald stays),
-     * the same way a hero of the village is charged less. Vanilla clears these again when trading stops.
+     * the same way a hero of the village is charged less. A villager clears these again when trading stops; for any other
+     * merchant it is done here.
      */
     public static void onPlayerTick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (!(player.containerMenu instanceof net.minecraft.world.inventory.MerchantMenu menu)) {
-            DISCOUNTED.remove(player);
+            if (DISCOUNTED.remove(player) != null && MET.get(player) instanceof net.minecraft.world.entity.npc.villager.AbstractVillager left
+                    && !(left instanceof net.minecraft.world.entity.npc.villager.Villager) && left.getTradingPlayer() == null)
+                for (var offer : left.getOffers()) offer.resetSpecialPriceDiff(); // only a villager clears these itself
             return;
         }
         Integer done = DISCOUNTED.get(player);
@@ -355,6 +363,9 @@ public final class Additives {
         var merchant = MET.get(player);
         if (discount <= 0 || merchant == null || merchant.getTradingPlayer() != player) return;
         var offers = merchant.getOffers();
+        // a villager wipes its special prices when trading starts and stops; a wandering trader never does, so the
+        // discount would pile up every time the screen was opened
+        if (!(merchant instanceof net.minecraft.world.entity.npc.villager.Villager)) for (var offer : offers) offer.resetSpecialPriceDiff();
         for (var offer : offers) offer.addToSpecialPriceDiff(-(int) Math.floor(discount * offer.getBaseCostA().getCount()));
         int level = merchant instanceof net.minecraft.world.entity.npc.villager.Villager villager ? villager.getVillagerData().level() : 1;
         player.sendMerchantOffers(menu.containerId, offers, level, merchant.getVillagerXp(), merchant.showProgressBar(), merchant.canRestock());

@@ -38,9 +38,22 @@ public final class ToolKey {
         }
     }
 
+    /** The attack button pressed while block and crouch are held: the heavy blow or the draw cut (vanilla drops attack clicks while an item is in use). */
+    public record Strike() implements CustomPacketPayload {
+        public static final Type<Strike> TYPE = new Type<>(Wrought.id("strike"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Strike> CODEC = StreamCodec.unit(new Strike());
+
+        @Override
+        public Type<Strike> type() {
+            return TYPE;
+        }
+    }
+
     public static void register(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent event) {
         event.registrar("1").playToServer(Press.TYPE, Press.CODEC, (press, context) -> {
             if (context.player() instanceof ServerPlayer player) handle(player, press.down());
+        }).playToServer(Strike.TYPE, Strike.CODEC, (strike, context) -> {
+            if (context.player() instanceof ServerPlayer player && player.isAlive() && !player.isSpectator()) Abilities.strike(player);
         });
     }
 

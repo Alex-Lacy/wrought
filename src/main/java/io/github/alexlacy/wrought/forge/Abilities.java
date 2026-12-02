@@ -323,7 +323,7 @@ public final class Abilities {
     }
 
     /**
-     * The draw cut, on letting go of a settled draw: a dash of about three blocks and a cut through everything along
+     * The draw cut, from a settled draw: a dash of about three blocks and a cut through everything along
      * {@link #DRAW_LENGTH} blocks ahead, then a long rest. Each target goes through the usual attack checks.
      */
     public static void drawCut(ItemStack stack, LivingEntity user, int used) {
@@ -414,14 +414,59 @@ public final class Abilities {
             return;
         }
         if (type == ToolType.ULTRA_GREATSWORD) follow(user, HEAVY_BLOW, used);
-        if (type == ToolType.OODACHI ? held(user, used) != DRAW || !sneakUsing(user, ToolType.OODACHI) : held(user, used) != CHARGE || !charging(user)) return;
         if (!(user.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        int wind = type == ToolType.OODACHI ? DRAW : CHARGE;
+        if (!sneakUsing(user, type)) {
+            QUEUED.remove(user);
+            return;
+        }
+        if (held(user, used) >= wind && QUEUED.contains(user) && user instanceof Player player) { // struck early: it goes the moment it is ready
+            loose(player, type, used);
+            return;
+        }
+        if (held(user, used) != wind) return;
         user.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.GLOWING, 8, 0, false, false, false));
         level.playSound(null, user.getX(), user.getY(), user.getZ(), SoundEvents.TRIDENT_RETURN, user.getSoundSource(), 0.9f, 0.6f);
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.ENCHANTED_HIT, user.getX(), user.getY(1.0), user.getZ(), 12, 0.3, 0.4, 0.3, 0.1);
     }
 
-    /** Letting go: a full charge strikes whatever is in reach ahead for {@link #HEAVY} times the blow, with more knockback; a short one does nothing. */
+    /** Who has struck before the wind-up was done: the move goes as soon as it is. */
+    private static final java.util.Set<LivingEntity> QUEUED = java.util.Collections.newSetFromMap(java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>()));
+
+    /**
+     * The attack button while block and crouch are held with an ultra greatsword or an oodachi: the heavy blow or the
+     * draw cut. Wound up, it goes at once; struck early, it goes the moment the wind-up is done. Letting go of the
+     * block instead calls it off.
+     */
+    public static boolean strike(Player player) {
+        if (!player.isUsingItem() || !player.isShiftKeyDown() || player.getUsedItemHand() != net.minecraft.world.InteractionHand.MAIN_HAND
+                || !(player.getUseItem().getItem() instanceof ForgedToolItem tool)) return false;
+        ToolType type = tool.type();
+        if (type != ToolType.ULTRA_GREATSWORD && type != ToolType.OODACHI) return false;
+        if (resting(player, type == ToolType.OODACHI ? DRAW_CUT : HEAVY_BLOW)) return false;
+        int used = player.getTicksUsingItem();
+        if (CHARGING.add(player)) SINCE.put(player, used); // the wind-up had not been counted yet: it starts here
+        if (held(player, used) >= (type == ToolType.OODACHI ? DRAW : CHARGE)) loose(player, type, used);
+        else QUEUED.add(player);
+        return true;
+    }
+
+    private static void loose(Player player, ToolType type, int used) {
+        QUEUED.remove(player);
+        ItemStack stack = player.getUseItem();
+        if (type == ToolType.OODACHI) drawCut(stack, player, used);
+        else release(stack, player, used);
+        player.stopUsingItem();
+    }
+
+    /** Letting go of the block without striking: the wind-up is dropped. */
+    public static void letGo(LivingEntity user) {
+        CHARGING.remove(user);
+        SINCE.remove(user);
+        QUEUED.remove(user);
+    }
+
+    /** The heavy blow, if the wind-up is done: it strikes whatever is in reach ahead for {@link #HEAVY} times the blow, with more knockback. */
     public static void release(ItemStack stack, LivingEntity user, int used) {
         boolean charged = CHARGING.remove(user) && held(user, used) >= CHARGE;
         SINCE.remove(user);

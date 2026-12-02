@@ -54,7 +54,7 @@ diamond level (700 HV) on purpose: that is left for alloyed and crucible steels.
 
 ## Small crucible and spark test
 
-The **small crucible** (three bricks in a V) holds two ingots, with a line inside at one. It works like the block
+The **small crucible** (three bricks in a V) holds three ingots (the smallest tool head), with lines inside at one and two. It works like the block
 crucible but heats faster, breaks at a touch, and keeps its contents on the item: fill it anywhere, carry it to the
 hearth, carry it hot to the mould, set it down facing the mould and sneak-use to pour. What is in it keeps cooling
 while you carry it (about 20 seconds before it sets), and reheating melts it again.
@@ -304,11 +304,11 @@ is in the main hand. These work so far (numbers are placeholders for the balance
 | Obsidian | The tool, as an item, survives fire, lava and explosions |
 | Slime ball | Its hits deal no knockback (the weapon holds on to the target) |
 | Totem of undying | In the main hand it saves you from dying, as a totem does, then cracks. A cracked totem holds its slot until punched out |
-| Heart of the sea | Water breathing while held |
+| Heart of the sea | Water breathing while held, and it lights the water around your head |
 | Shulker shell (nacre) | 20% chance a hit levitates the target for 2 s |
 | Lapis lazuli | Fortune and looting +2, on top of anything else |
 | Gilded blackstone | Piglin brutes don't attack the holder unless struck |
-| Crying obsidian | The tool stays with you through death |
+| Crying obsidian | The finished tool stays with you through death |
 | Redstone | 8% of blocks broken set off 4 s of haste II; 25% of hits leave the target with no hit delay |
 | Ominous bottle | Illagers within 10 blocks lose their nerve (25% a second each) and run for 4 s |
 | Sculk shrieker or sensor | Shrieks, for the holder alone, while a monster is within 8 blocks |
@@ -335,7 +335,7 @@ is in the main hand. These work so far (numbers are placeholders for the balance
 | Alcyone (star + ghast tear) | Regeneration I while held |
 | Celaeno (star + creaking heart) | Ability key: what you look at within 8 blocks is held in place 3 s (a boss half a second) by chains and roots that come up around it, and glows while held; rests 8 s |
 | Taygeta (star + rabbit's foot) | 15% chance to dodge a blow or shot; fortune +1, luck +1 |
-| Merope (no recipe) | Crouched on the ground, nothing that looks for you finds you, and you are invisible. Armour and held items still show to players for now |
+| Merope (no recipe) | Crouched on the ground, nothing that looks for you finds you, and you are invisible to players too: armour, held items and name tag are hidden. Jumping or falling shows you for that moment |
 | Atlas (star + obsidian) | Explosions don't harm you and nothing knocks you back |
 | Pleione (star + heart of the sea) | Water breathing, and dolphin's grace in water |
 | Amethyst shard | Chimes softly, for the holder only, while ore or crystal is within 3 blocks (not coal or redstone). The glow is left for the visual pass |
@@ -344,14 +344,16 @@ On-hit effects need a direct blow with the tool; arrows and other indirect damag
 
 ### The setting bench
 
-Inlays are set at the **setting bench** (two copper ingots over four planks). Put a head or a finished tool in the
-middle. Around it are its four possible head slots, and beyond each the two floating slots a star there would open;
-positions the piece doesn't have are crossed out. Drop an inlay into the slot you want: it is set at once, one item
-from the stack, no levels. The slot you pick is remembered on the tool (for the look, later). Each inlay goes in a
-tool only once.
+Inlays are set at the **setting bench** (two copper ingots over four planks). Put a finished tool in the middle (a
+bare head is refused). Around it are its four possible head slots, and beyond each the two floating slots a star
+there would open; positions the tool doesn't have are crossed out. Lay an inlay in the slot you want, one item from
+the stack, no levels. **Nothing happens to the tool until you press Confirm**: a laid inlay is ringed in green and can
+be picked up again, and taking the tool away or closing the bench gives it back. The slot you pick is remembered on
+the tool (for the look, later). Each inlay goes in a tool only once.
 
-Nothing set comes back out by hand. To remove one, click it with an **inlay punch** (iron ingot over a stick, 64
-uses) on the cursor: that one inlay is knocked out and destroyed. The anvil and grindstone no longer touch inlays.
+Once confirmed, nothing comes back out by hand. To remove one, click it with an **inlay punch** (iron ingot over a
+stick, 64 uses) on the cursor: it is ringed in red (click again to take the mark off), and Confirm knocks it out and
+destroys it. The anvil and grindstone don't touch inlays.
 
 The **tool ability key** (default R, rebindable under Controls, Wrought) works the active inlays: riptide, the eye of
 ender and Celaeno. A tool holds only one of them. The worked stars (the Pleiades) take a head slot each, like Subaru,
@@ -368,17 +370,19 @@ show as orbs of their colour; none of that is drawn yet. The bench block and its
 
 The **ultra greatsword** and **oodachi** take both hands: with one in the main hand, nothing in the off hand can be
 used. The ultra greatsword's right-click raises it as a guard that blocks like a shield (it wears the sword).
-Sneak and hold right-click to wind up a heavy blow: after a second and a half you flash, and letting go strikes
-what is in reach ahead for double damage with extra knockback, then the heavy blow rests a second and a half. Let go
-early and nothing happens.
+Hold right-click and crouch to wind up a heavy blow, then left-click: it strikes what is in reach ahead for double
+damage with extra knockback, then the heavy blow rests a second and a half. The wind-up takes a second and a half
+(you flash when it is done); click sooner and the blow goes the moment it is ready. Let go of right-click without
+clicking and nothing happens.
 
 The **oodachi**'s and the **naginata**'s right-click is a parry: for 0.3 s a melee blow or a projectile that reaches
 you is turned aside. A parried blow is answered at once with a counter for your full attack damage, and arrows and
 the like coming at you from ahead within 4 blocks are sent back at whoever shot them. A parry that meets
 something has no wait, and for one second your next swing reaches 1.5 blocks further and is a sure critical. A parry
 that meets nothing locks the parry out for five seconds; swings and the draw cut are not held back. Sneak and hold right-click to settle into a draw (you flash after one
-second); letting go dashes you about three blocks and cuts everything along four blocks ahead for one and a half
-times your damage, then the draw cut rests six seconds.
+second), then left-click: you dash about three blocks and cut everything along four blocks ahead for one and a half
+times your damage, then the draw cut rests six seconds. Click before the draw has settled and the cut goes the
+moment it has; let go without clicking and nothing happens.
 
 Each move keeps its own wait. None of them holds back plain swings or the weapon's other moves.
 
