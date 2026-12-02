@@ -64,6 +64,9 @@ public final class ForgeClient {
     /** A piece's colour: "metal" (alloy colour plus glow), "speck" and "grain" (the same, as its finish and its additives mark it),
      * "glow" (its lit layer, where it glows), "handle" (wood), or "inlay3" and "accent3" (the inlay in position 3). */
     public record MetalTint(String channel, int fallback) implements ItemTintSource {
+        /** How much of its lightness and of its colour unpolished metal keeps. */
+        public static final double DULL_LIGHT = 0.85, DULL_COLOUR = 0.45;
+
         public static final MapCodec<MetalTint> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                 Codec.STRING.fieldOf("channel").forGetter(MetalTint::channel),
                 Codec.INT.optionalFieldOf("default", -1).forGetter(MetalTint::fallback)).apply(i, MetalTint::new));
@@ -113,6 +116,14 @@ public final class ForgeClient {
                 var lab = io.github.alexlacy.wrought.look.MetalLook.lab(rgb);
                 rgb = io.github.alexlacy.wrought.look.MetalLook.rgb(film >= 0 ? lab.lerp(io.github.alexlacy.wrought.look.MetalLook.lab(film), 0.6)
                         : lab.withL(lab.l() * 0.7));
+            }
+            // not polished yet (see Polish): the metal keeps its hue but is greyer and darker, as it comes off the mould or
+            // the anvil. Ingots and cakes have no polish step and are never dulled.
+            boolean piece = stack.getItem() instanceof io.github.alexlacy.wrought.forge.ForgedToolItem
+                    || stack.getItem() instanceof io.github.alexlacy.wrought.forge.PartItem part && part.type() != null;
+            if (piece && !io.github.alexlacy.wrought.forge.Polish.polished(stack)) {
+                var lab = io.github.alexlacy.wrought.look.MetalLook.lab(rgb);
+                rgb = io.github.alexlacy.wrought.look.MetalLook.rgb(new io.github.alexlacy.wrought.look.MetalLook.Lab(lab.l() * DULL_LIGHT, lab.a() * DULL_COLOUR, lab.b() * DULL_COLOUR));
             }
             // a glow (a glow gem, mithril's shine, hihiirokane's red, glowstone) leans the whole head a little towards its
             // colour; the light itself is the "glow" channel's emissive layer, above

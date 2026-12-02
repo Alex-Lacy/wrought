@@ -413,8 +413,12 @@ def inlay_table():
 _INLAYS = None
 
 
-def resolve_item(name, context, inlays=(), using=False, metal=(0xA9, 0xAD, 0xB1), wood=(0xB8, 0x94, 0x5F), cast=False, grain=None, glow=None):
+def resolve_item(name, context, inlays=(), using=False, metal=(0xA9, 0xAD, 0xB1), wood=(0xB8, 0x94, 0x5F), cast=False, grain=None, glow=None, polished=True):
     # glow: (rgb, strength) as forge/Glow gives it
+    # polished=False dulls the metal about as ForgeClient does for a piece not yet polished
+    if not polished:
+        g = 0.3 * metal[0] + 0.59 * metal[1] + 0.11 * metal[2]
+        metal = tuple(int((g + (v - g) * 0.45) * 0.82) for v in metal)
     """The models an item shows as, in order, each with its tints: [(model ref, [rgb or None, ...])]."""
     global _INLAYS
     _INLAYS = _INLAYS or inlay_table()
