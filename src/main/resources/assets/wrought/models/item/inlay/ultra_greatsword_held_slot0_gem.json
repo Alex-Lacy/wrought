@@ -1,0 +1,194 @@
+{
+  "gui_light": "front",
+  "display": {
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        2,
+        0
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "head": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        0,
+        13,
+        7
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        80
+      ],
+      "translation": [
+        0.0,
+        9.76,
+        -2.8
+      ],
+      "scale": [
+        1.7,
+        1.7,
+        1.7
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        -80
+      ],
+      "translation": [
+        0.0,
+        9.76,
+        -2.8
+      ],
+      "scale": [
+        1.7,
+        1.7,
+        1.7
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        25
+      ],
+      "translation": [
+        1.13,
+        8.01,
+        3.39
+      ],
+      "scale": [
+        1.36,
+        1.36,
+        1.36
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        -25
+      ],
+      "translation": [
+        1.13,
+        8.01,
+        3.39
+      ],
+      "scale": [
+        1.36,
+        1.36,
+        1.36
+      ]
+    }
+  },
+  "textures": {
+    "particle": "wrought:item/inlay/gem32_main",
+    "main": "wrought:item/inlay/gem32_main",
+    "accent": "wrought:item/inlay/gem32_accent"
+  },
+  "elements": [
+    {
+      "from": [
+        6.5,
+        6.0,
+        7.4
+      ],
+      "to": [
+        8.5,
+        8.0,
+        8.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#main",
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "tintindex": 0
+        },
+        "south": {
+          "texture": "#main",
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        6.5,
+        6.0,
+        7.4
+      ],
+      "to": [
+        8.5,
+        8.0,
+        8.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#accent",
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "tintindex": 1
+        },
+        "south": {
+          "texture": "#accent",
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "tintindex": 1
+        }
+      }
+    }
+  ]
+}

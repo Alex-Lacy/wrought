@@ -9,11 +9,14 @@ dark outline, light from the top left. Metal layers use 'K' (outline) and '1'..'
 """
 import os, struct, sys, zlib
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import draw
+
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 TEX = os.path.join(ROOT, "src/main/resources/assets/wrought/textures")
 
-GREY = {"K": 0x262626, "1": 0x707070, "2": 0x9C9C9C, "3": 0xC8C8C8, "4": 0xF0F0F0,
-        "k": 0x2E2E2E, "a": 0x7E7E7E, "b": 0xA8A8A8, "c": 0xD2D2D2}
+GREY = {"K": 0x3C3C3C, "1": 0x707070, "2": 0x9C9C9C, "3": 0xC8C8C8, "4": 0xF0F0F0,
+        "k": 0x3E3E3E, "a": 0x7E7E7E, "b": 0xA8A8A8, "c": 0xD2D2D2}
 METAL = set("K1234")
 WOOD = set("kabc")
 
@@ -452,11 +455,51 @@ TANGED_GRIP_START = {"sword": (2, 13), "katana": (2, 14), "dagger": (3, 13), "gr
 
 
 def tool_rows(name):
+    """A tool's 16 pixel sprite: drawn from shapes (draw.py) where it has been redrawn that way, else its typed grid."""
+    if name in draw.DRAWN:
+        return draw.tool(name, 16)[0]
     head, length = TOOLS[name]
     if name in TANGED_GRIP_START:
         x0, y0 = TANGED_GRIP_START[name]
         return compose(head, handle(length, x0, y0))
     return compose(head, handle(length))
+
+
+def part_rows(name):
+    """A head or blade on its own, in the middle of its icon (and of its mould)."""
+    if name == "greatshield":
+        return GREATSHIELD
+    return draw.head_only(tool_rows(name))
+
+
+def interior(rows):
+    """Metal pixels of a sprite that aren't outline."""
+    return {(x, y) for y, r in enumerate(rows) for x, c in enumerate(r) if c in "1234"}
+
+
+def slot_points(name, n=16):
+    """Where a tool's inlay slots sit on its sprite, as the top-left pixel of each: given with the shape for drawn tools,
+    else spread along the head as far apart as they will go."""
+    count = 4 if name in ("ultra_greatsword", "oodachi", "greatshield") else 3 if name in ("sledgehammer", "greatsword", "naginata") else 2
+    if name in draw.DRAWN:
+        rows, _, pts = draw.tool(name, n)
+        inside = interior(rows)
+        out = []
+        for (x, y) in pts[:count]:
+            best = min(inside, key=lambda q: (q[0] - x) ** 2 + (q[1] - y) ** 2)
+            out.append(best)
+        return out
+    rows = tool_rows(name)
+    inside = interior(rows)
+    fits = [q for q in sorted(inside) if all((q[0] + dx, q[1] + dy) in inside for dx in (0, 1) for dy in (0, 1))] or sorted(inside)
+    cx = sum(q[0] for q in fits) / len(fits); cy = sum(q[1] for q in fits) / len(fits)
+    picked = [min(fits, key=lambda q: (q[0] - cx) ** 2 + (q[1] - cy) ** 2)] if count % 2 else []
+    while len(picked) < count:
+        if not picked:
+            picked.append(max(fits, key=lambda q: (q[0] - cx) ** 2 + (q[1] - cy) ** 2))
+            continue
+        picked.append(max(fits, key=lambda q: min((q[0] - a) ** 2 + (q[1] - b) ** 2 for a, b in picked)))
+    return sorted(picked, key=lambda q: (q[1], q[0]), reverse=True)
 
 
 # ----- other items -----
@@ -538,35 +581,9 @@ HANDLE = grid("""
 """)
 
 def hammer_rows():
-    """A smith's cross-peen hammer: a block of a head set square across the top of the haft, one end a flat face, the other drawn to a peen."""
-    head, shade = {}, {1: "4", 0: "3", -1: "2"}
-    for x in range(16):
-        for y in range(16):
-            d, t = x - y - 4, x + y
-            if 13 <= t <= 23 and abs(d) <= 2:  # the body and the face
-                head[(x, y)] = "4" if d == 2 else "3" if d == 1 else "2" if d == 0 else "1"
-            elif 9 <= t <= 12 and abs(d) <= (1 if t >= 11 else 0):  # the peen, tapering
-                head[(x, y)] = shade[d]
-    haft = {}
-    for x in range(1, 9):
-        for y in range(16):
-            if x + y in (15, 16) and x - y <= 1 and (x, y) not in head:
-                haft[(x, y)] = "a" if x + y == 16 else ("c" if x % 3 == 0 else "b")
-    rows = [["."] * 16 for _ in range(16)]
-    near = ((1, 0), (-1, 0), (0, 1), (0, -1))
-    for (x, y), c in haft.items():
-        rows[y][x] = c
-        for dx, dy in near:
-            q = (x + dx, y + dy)
-            if q not in haft and q not in head and 0 <= q[0] < 16 and 0 <= q[1] < 16:
-                rows[q[1]][q[0]] = "k"
-    for (x, y), c in head.items():
-        rows[y][x] = c
-        for dx, dy in near:
-            q = (x + dx, y + dy)
-            if q not in head and q not in haft and 0 <= q[0] < 16 and 0 <= q[1] < 16:
-                rows[q[1]][q[0]] = "K"
-    return ["".join(r) for r in rows]
+    """A smith's cross-peen hammer (see draw.smithing_hammer)."""
+    shapes, bend, wrap, _, _ = draw.smithing_hammer(0.5, 1.0)
+    return draw.raster(16, shapes, bend, wrap)
 
 
 HAMMER = hammer_rows()
@@ -660,7 +677,7 @@ def _greatshield(x, y):
 WIDE_MOULDS = {"ultra_greatsword": wide(_ultra_greatsword), "oodachi": wide(_oodachi), "greatshield": wide(_greatshield)}
 
 # mould shape id -> grid of what it casts
-MOULDS = {"ingot": INGOT, **{name: rows for name, (rows, _) in TOOLS.items() if name not in WIDE_MOULDS}}
+MOULDS = {"ingot": INGOT, **{name: part_rows(name) for name in TOOLS if name not in WIDE_MOULDS}}
 for _name, _rows in WIDE_MOULDS.items():
     MOULDS[_name + "_left"] = [r[:16] for r in _rows]
     MOULDS[_name + "_right"] = [r[16:] for r in _rows]
@@ -864,6 +881,70 @@ def png_rgb(path, rows, palette):
     write_png(path, 16, 16, raw)
 
 
+# ----- inlays -----
+# Small stamps laid over a head where its slots are: 'M' and 'm' take the inlay's colour, 'A' its accent. A strip runs
+# along the blade, a gem is a cut stone, a star is a nether star (plain or worked). A floating inlay is an orb, and a
+# floating slot still empty is a faint point of light: together they are the constellation a star opens. The stamps
+# ending in 32 are for the 32 pixel art big weapons are held with.
+STAMPS = {
+    "strip": ["..M", ".A.", "m.."],
+    "gem": ["AM", "Mm"],
+    "star": [".M.", "MAM", ".m."],
+    "orb": ["AM", "Mm"],
+    "open": ["A"],
+    "strip32": ["....M", "...M.", "..A..", ".m...", "m...."],
+    "gem32": [".M.", "MAM", "mMm", ".m."],
+    "star32": ["..M..", "..M..", "MMAMM", "..m..", "..m.."],
+    "orb32": [".MM.", "MAMM", "MMMm", ".mm."],
+    "open32": [".A.", "AAA", ".A."],
+}
+# where the floating slots hang, as pixels on the 16 and the 32 pixel canvas: two by each star, off the blade's edge
+CONSTELLATION = {16: [(4, 1), (7, 2), (2, 3), (5, 4), (9, 0), (1, 6), (3, 8), (0, 0)],
+                 32: [(13, 6), (16, 9), (10, 3), (14, 1), (19, 4), (8, 8), (11, 12), (20, 0)]}
+
+
+# ----- the greatshield in the hand -----
+# Held, the greatshield is a model with thickness, not a sprite: a tall plate 16 pixels by 26 with a raised boss, a rim,
+# a rib down the middle, and a wooden grip behind. One 32 pixel texture holds its front (left half), its back (right
+# half), the boss and the grip. SHIELD_SPAN gives the plate's left and right edge on each of its rows, top row first.
+SHIELD_SPAN = [(2, 14), (1, 15)] + [(0, 16)] * 15 + [(1, 15)] * 3 + [(2, 14)] * 2 + [(3, 13), (4, 12), (5, 11), (7, 9)]
+SHIELD_BOSS = (6, 9, 10, 13)       # left, top, right, bottom on the plate, in pixels
+SHIELD_SLOTS = [(3, 4), (11, 4), (3, 15), (11, 15)]
+SHIELD_FLOATS = [(1, -3), (13, -3), (3, -5), (11, -5), (5, -6), (9, -6), (7, -8), (7, -4)]
+
+
+def shield_model_rows():
+    rows = [["."] * 32 for _ in range(32)]
+    inside = {(x, y) for y, (a, b) in enumerate(SHIELD_SPAN) for x in range(a, b)}
+
+    def edge(x, y, d=1):
+        return any((x + dx, y + dy) not in inside for dx in range(-d, d + 1) for dy in range(-d, d + 1))
+    for (x, y) in inside:
+        if edge(x, y):
+            front = "K"
+        elif edge(x, y, 2):
+            front = "4" if x + y < 14 else "2"          # the rim, lit from the top left
+        elif x in (7, 8):
+            front = "4" if x == 7 else "2"              # the rib
+        elif y in (6, 17):
+            front = "2"                                 # two bands across
+        else:
+            front = "3" if x + y * 0.6 < 20 else "2"
+        if front == "3" and (x, y) in ((3, 3), (12, 3), (3, 20), (12, 20)):
+            front = "1"                                 # rivets
+        rows[y][x] = front
+        rows[y][31 - x] = "K" if edge(x, y) else "1" if (x in (7, 8) or y in (6, 17)) else "2"
+    x0, y0, x1, y1 = SHIELD_BOSS
+    for y, r in enumerate(("4433", "4332", "3322", "3221")):
+        for x, c in enumerate(r):
+            rows[27 + y][x] = c
+    for x in range(8):
+        rows[27][8 + x] = "c" if 0 < x < 7 else "k"
+        rows[28][8 + x] = "b" if 0 < x < 7 else "k"
+        rows[29][8 + x] = "a" if 0 < x < 7 else "k"
+    return ["".join(r) for r in rows]
+
+
 # ----- PNG writing -----
 
 def png(path, rows, keep):
@@ -877,7 +958,7 @@ def png(path, rows, keep):
                 raw += struct.pack(">BBBB", v >> 16 & 255, v >> 8 & 255, v & 255, 255)
             else:
                 raw += b"\x00\x00\x00\x00"
-    write_png(path, 16, 16, raw)
+    write_png(path, len(rows[0]), len(rows), raw)
 
 
 def write_png(path, w, h, raw):
@@ -895,7 +976,16 @@ def write_all():
         rows = tool_rows(name)
         png(os.path.join(item, "tool", name + "_head.png"), rows, METAL)
         png(os.path.join(item, "tool", name + "_handle.png"), rows, WOOD)
-        png(os.path.join(item, "part", name + ".png"), TOOLS[name][0], METAL)
+        png(os.path.join(item, "part", name + ".png"), part_rows(name), METAL)
+        if name in draw.BIG32:  # the art it is held with
+            big = draw.tool(name, 32)[0]
+            png(os.path.join(item, "tool", name + "_head_32.png"), big, METAL)
+            png(os.path.join(item, "tool", name + "_handle_32.png"), big, WOOD)
+    for stamp, rows in STAMPS.items():
+        for layer in ("main", "accent"):
+            png_rgb(os.path.join(item, "inlay", "%s_%s.png" % (stamp, layer)), [r.ljust(16, ".") for r in rows] + ["." * 16] * (16 - len(rows)),
+                    {"M": 0xFFFFFF, "m": 0xC4C4C4} if layer == "main" else {"A": 0xFFFFFF})
+    png(os.path.join(item, "tool", "greatshield_model.png"), shield_model_rows(), METAL | WOOD)
     png(os.path.join(item, "alloy_ingot.png"), INGOT, METAL)
     png(os.path.join(item, "metal_cake.png"), CAKE, METAL)
     png(os.path.join(item, "slag.png"), SLAG, METAL)
@@ -1238,7 +1328,7 @@ def preview(path, scale=8):
     """Every sprite tinted with a few metals and woods, scaled up, for checking by eye."""
     metals = [0xC8754A, 0xE7BE4B, 0xD9DCDF, 0xA9ADB1]
     woods = [0xB8945F, 0x4F3220, 0xE3B3AD]
-    sprites = [tool_rows(n) for n in TOOLS] + [TOOLS[n][0] for n in TOOLS] + [INGOT, CAKE, SLAG, HANDLE, HAMMER]
+    sprites = [tool_rows(n) for n in TOOLS] + [part_rows(n) for n in TOOLS] + [INGOT, CAKE, SLAG, HANDLE, HAMMER]
     cols = len(sprites)
     W, H = cols * 17 * scale, len(metals) * 17 * scale
     img = [[(40, 40, 46, 255)] * W for _ in range(H)]

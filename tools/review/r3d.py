@@ -77,7 +77,7 @@ LIGHTS = [(np.array([0.35, 0.85, 0.4]), 0.4), (np.array([-0.5, 0.3, -0.8]), 0.2)
 
 def shade(n):
     n = n / (np.linalg.norm(n) + 1e-9)
-    b = 0.6
+    b = 0.6 if LIGHTS else 1.0
     for l, w in LIGHTS:
         b += w * max(0.0, float(n @ (l / np.linalg.norm(l))))
     return min(1.0, b)
@@ -187,11 +187,14 @@ def tint_rgb(v):
 
 
 def sprite_layers(model, tints):
-    """The flat item's layers composited: a 16x16x4 array (0..255), each layer multiplied by its tint."""
-    out = np.zeros((16, 16, 4))
+    """The flat item's layers composited: an n by n by 4 array (0..255), each layer multiplied by its tint."""
+    out = None
     i = 0
     while "layer%d" % i in model["textures"]:
-        t = texture(model["textures"]["layer%d" % i])[:16, :16]
+        t = texture(model["textures"]["layer%d" % i])
+        t = t[:t.shape[1]]
+        if out is None:
+            out = np.zeros(t.shape)
         if i < len(tints) and tints[i] is not None:
             t = t.copy(); t[:, :, :3] *= np.array(tints[i], float) / 255
         a = t[:, :, 3:4] / 255
@@ -219,6 +222,8 @@ def add_flat_item(scene, sprite, m):
 
 def display_matrix(model, context, left=False):
     d = model["display"].get(context)
+    if d is None and context.endswith("_lefthand"):
+        d = model["display"].get(context.replace("_lefthand", "_righthand"))
     if d is None:
         return T(-.5, -.5, -.5)
     rx, ry, rz = d.get("rotation", [0, 0, 0]); tx, ty, tz = d.get("translation", [0, 0, 0])
@@ -276,6 +281,7 @@ DEG = 180 / math.pi
 POSES = {
     "idle": {"right_arm": (-0.31415927 * DEG, 0, 0)},                                   # ArmPose.ITEM
     "block": {"right_arm": (-0.9424779 * DEG, -30, 0)},                                 # ArmPose.BLOCK
+    "twohand": {"right_arm": ((-math.pi / 2 + 0.1) * DEG, -0.3 * DEG, 0), "left_arm": (-1.5 * DEG, 0.6 * DEG, 0)},   # ArmPose.CROSSBOW_HOLD
     "idle_left": {"left_arm": (-0.31415927 * DEG, 0, 0)},
     "block_left": {"left_arm": (-0.9424779 * DEG, 30, 0)},
 }
@@ -382,3 +388,117 @@ def add_block_model(scene, model_ref, at=(0, 0, 0), y=0, tints=None, m=None):
                     elif side == "up": q = [(A0, y1, B0), (A0, y1, B1), (A1, y1, B1), (A1, y1, B0)]
                     else: q = [(A0, y0, B0), (A1, y0, B0), (A1, y0, B1), (A0, y0, B1)]
                     scene.quad(q, tuple(rgb), base, c[3] / 255 if c[3] < 250 else 1.0)
+
+
+# ----- whole items: definitions with composites, selects and conditions -----
+
+def inlay_table():
+    """id -> (style, colour, accent, is a star), read from Inlays.java so previews use the game's own colours."""
+    import re
+    src = open(os.path.join(ROOT, "src/main/java/io/github/alexlacy/wrought/forge/Inlays.java")).read()
+    out = {}
+    for m in re.finditer(r'^\s+([A-Z_]+)\("[^"]*",\s*"(?:[^"\\]|\\.)*",\s*Style\.(\w+),\s*0x([0-9A-Fa-f]+),\s*0x([0-9A-Fa-f]+),\s*"([^"]+)"', src, re.M):
+        name, style, col, acc, item = m.groups()
+        out[name.lower()] = (style.lower(), tint_rgb(int(col, 16)), tint_rgb(int(acc, 16)), name == "NETHER_STAR" or item.endswith("_star"))
+    return out
+
+
+_INLAYS = None
+
+
+def resolve_item(name, context, inlays=(), using=False, metal=(0xA9, 0xAD, 0xB1), wood=(0xB8, 0x94, 0x5F)):
+    """The models an item shows as, in order, each with its tints: [(model ref, [rgb or None, ...])]."""
+    global _INLAYS
+    _INLAYS = _INLAYS or inlay_table()
+    pos = list(inlays) + [None] * 12
+
+    def tint(t):
+        if t.get("type") == "wrought:metal":
+            ch = t["channel"]
+            if ch == "metal": return metal
+            if ch == "handle": return wood
+            for key, idx in (("inlay", 1), ("accent", 2)):
+                if ch.startswith(key):
+                    i = pos[int(ch[len(key):])]
+                    return _INLAYS[i][idx] if i else (255, 255, 255)
+        v = t.get("default", t.get("value", -1))
+        return tint_rgb(v) if isinstance(v, int) else None
+
+    def walk(d):
+        ty = d["type"].replace("minecraft:", "")
+        if ty == "model":
+            return [(d["model"], [tint(t) for t in d.get("tints", [])])]
+        if ty == "empty":
+            return []
+        if ty == "composite":
+            return [x for sub in d["models"] for x in walk(sub)]
+        if ty == "select":
+            for c in d["cases"]:
+                when = c["when"] if isinstance(c["when"], list) else [c["when"]]
+                if context in when:
+                    return walk(c["model"])
+            return walk(d["fallback"])
+        if ty == "condition":
+            prop = d["property"].replace("minecraft:", "")
+            if prop == "using_item":
+                ok = using
+            elif prop == "wrought:inlay":
+                p, style = d["position"], d["style"]
+                i = pos[p]
+                if p < 4:
+                    ok = i is not None and ("star" if _INLAYS[i][3] else _INLAYS[i][0]) == style
+                else:
+                    star = pos[(p - 4) // 2]
+                    ok = (style == "orb" and i is not None) or (style == "open" and i is None and star is not None and _INLAYS[star][3])
+            else:
+                ok = False
+            return walk(d["on_true"] if ok else d["on_false"])
+        return []
+    return walk(json.load(open(os.path.join(ASSETS, "wrought/items", name + ".json")))["model"])
+
+
+def add_item(scene, name, pre, context, left=False, **state):
+    """Every model of an item, each under its own display transform, after the matrix `pre`."""
+    for ref, tints in resolve_item(name, context, **state):
+        model = load_model(ref)
+        m = pre @ display_matrix(model, context, left)
+        if "elements" in model:
+            add_block_model(scene, ref, tints=[t or (255, 255, 255) for t in tints] or None, m=m)
+        else:
+            add_flat_item(scene, sprite_layers(model, tints), m)
+
+
+def item_icon(name, k=8, **state):
+    """The inventory icon, drawn flat from the front, k screen pixels to a sprite pixel of a 16 pixel icon."""
+    sc = Scene()
+    add_item(sc, name, T(0, 0, 0), "gui", **state)
+    size = (16 * k, 16 * k)
+
+    def project(pts):
+        return np.c_[(pts[:, 0] + 0.5) * size[0], (0.5 - pts[:, 1]) * size[1], pts[:, 2]]
+    global LIGHTS
+    keep = LIGHTS; LIGHTS = []
+    try:
+        img = render(sc, project, size, bg=(139, 139, 139), ss=2)
+    finally:
+        LIGHTS = keep
+    return img
+
+
+def held_item(name, pose_name="idle", left=False, both=False, **state):
+    sc = Scene()
+    pose = dict(POSES[pose_name + ("_left" if left else "")])
+    add_player(sc, pose)
+    ctx = "thirdperson_lefthand" if left else "thirdperson_righthand"
+    add_item(sc, name, hand_matrix(pose, left), ctx, left, **state)
+    return sc
+
+
+def first_person_item(name, blocking=False, left=False, **state):
+    sc = Scene()
+    i = -1 if left else 1
+    m = T(i * 0.56, -0.52, -0.72)
+    if blocking:
+        m = mul(m, T(i * -0.14142136, 0.08, 0.14142136), R("x", -102.25), R("y", i * 13.365), R("z", i * 78.05))
+    add_item(sc, name, m, "firstperson_lefthand" if left else "firstperson_righthand", left, **state)
+    return sc

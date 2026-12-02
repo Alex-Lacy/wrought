@@ -1,17 +1,372 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "wrought:item/forged_shovel_hoe",
-    "tints": [
+    "type": "minecraft:composite",
+    "models": [
       {
-        "type": "wrought:metal",
-        "channel": "handle",
-        "default": -4680609
+        "type": "minecraft:model",
+        "model": "wrought:item/forged_shovel_hoe",
+        "tints": [
+          {
+            "type": "wrought:metal",
+            "channel": "handle",
+            "default": -4680609
+          },
+          {
+            "type": "wrought:metal",
+            "channel": "metal",
+            "default": -5658199
+          }
+        ]
       },
       {
-        "type": "wrought:metal",
-        "channel": "metal",
-        "default": -5658199
+        "type": "minecraft:condition",
+        "property": "wrought:inlay",
+        "position": 0,
+        "style": "strip",
+        "on_true": {
+          "type": "minecraft:model",
+          "model": "wrought:item/inlay/shovel_hoe_icon_slot0_strip",
+          "tints": [
+            {
+              "type": "wrought:metal",
+              "channel": "inlay0",
+              "default": -1
+            },
+            {
+              "type": "wrought:metal",
+              "channel": "accent0",
+              "default": -1
+            }
+          ]
+        },
+        "on_false": {
+          "type": "minecraft:empty"
+        }
+      },
+      {
+        "type": "minecraft:condition",
+        "property": "wrought:inlay",
+        "position": 0,
+        "style": "gem",
+        "on_true": {
+          "type": "minecraft:model",
+          "model": "wrought:item/inlay/shovel_hoe_icon_slot0_gem",
+          "tints": [
+            {
+              "type": "wrought:metal",
+              "channel": "inlay0",
+              "default": -1
+            },
+            {
+              "type": "wrought:metal",
+              "channel": "accent0",
+              "default": -1
+            }
+          ]
+        },
+        "on_false": {
+          "type": "minecraft:empty"
+        }
+      },
+      {
+        "type": "minecraft:condition",
+        "property": "wrought:inlay",
+        "position": 0,
+        "style": "star",
+        "on_true": {
+          "type": "minecraft:model",
+          "model": "wrought:item/inlay/shovel_hoe_icon_slot0_star",
+          "tints": [
+            {
+              "type": "wrought:metal",
+              "channel": "inlay0",
+              "default": -1
+            },
+            {
+              "type": "wrought:metal",
+              "channel": "accent0",
+              "default": -1
+            }
+          ]
+        },
+        "on_false": {
+          "type": "minecraft:empty"
+        }
+      },
+      {
+        "type": "minecraft:condition",
+        "property": "wrought:inlay",
+        "position": 1,
+        "style": "strip",
+        "on_true": {
+          "type": "minecraft:model",
+          "model": "wrought:item/inlay/shovel_hoe_icon_slot1_strip",
+          "tints": [
+            {
+              "type": "wrought:metal",
+              "channel": "inlay1",
+              "default": -1
+            },
+            {
+              "type": "wrought:metal",
+              "channel": "accent1",
+              "default": -1
+            }
+          ]
+        },
+        "on_false": {
+          "type": "minecraft:empty"
+        }
+      },
+      {
+        "type": "minecraft:condition",
+        "property": "wrought:inlay",
+        "position": 1,
+        "style": "gem",
+        "on_true": {
+          "type": "minecraft:model",
+          "model": "wrought:item/inlay/shovel_hoe_icon_slot1_gem",
+          "tints": [
+            {
+              "type": "wrought:metal",
+              "channel": "inlay1",
+              "default": -1
+            },
+            {
+              "type": "wrought:metal",
+              "channel": "accent1",
+              "default": -1
+            }
+          ]
+        },
+        "on_false": {
+          "type": "minecraft:empty"
+        }
+      },
+      {
+        "type": "minecraft:condition",
+        "property": "wrought:inlay",
+        "position": 1,
+        "style": "star",
+        "on_true": {
+          "type": "minecraft:model",
+          "model": "wrought:item/inlay/shovel_hoe_icon_slot1_star",
+          "tints": [
+            {
+              "type": "wrought:metal",
+              "channel": "inlay1",
+              "default": -1
+            },
+            {
+              "type": "wrought:metal",
+              "channel": "accent1",
+              "default": -1
+            }
+          ]
+        },
+        "on_false": {
+          "type": "minecraft:empty"
+        }
+      },
+      {
+        "type": "minecraft:condition",
+        "property": "wrought:inlay",
+        "position": 4,
+        "style": "orb",
+        "on_true": {
+          "type": "minecraft:model",
+          "model": "wrought:item/inlay/shovel_hoe_icon_float0_orb",
+          "tints": [
+            {
+              "type": "wrought:metal",
+              "channel": "inlay4",
+              "default": -1
+            },
+            {
+              "type": "wrought:metal",
+              "channel": "accent4",
+              "default": -1
+            }
+          ]
+        },
+        "on_false": {
+          "type": "minecraft:empty"
+        }
+      },
+      {
+        "type": "minecraft:condition",
+        "property": "wrought:inlay",
+        "position": 4,
+        "style": "open",
+        "on_true": {
+          "type": "minecraft:model",
+          "model": "wrought:item/inlay/shovel_hoe_icon_float0_open",
+          "tints": [
+            {
+              "type": "wrought:metal",
+              "channel": "inlay4",
+              "default": -1
+            },
+            {
+              "type": "wrought:metal",
+              "channel": "accent4",
+              "default": -1
+            }
+          ]
+        },
+        "on_false": {
+          "type": "minecraft:empty"
+        }
+      },
+      {
+        "type": "minecraft:condition",
+        "property": "wrought:inlay",
+        "position": 5,
+        "style": "orb",
+        "on_true": {
+          "type": "minecraft:model",
+          "model": "wrought:item/inlay/shovel_hoe_icon_float1_orb",
+          "tints": [
+            {
+              "type": "wrought:metal",
+              "channel": "inlay5",
+              "default": -1
+            },
+            {
+              "type": "wrought:metal",
+              "channel": "accent5",
+              "default": -1
+            }
+          ]
+        },
+        "on_false": {
+          "type": "minecraft:empty"
+        }
+      },
+      {
+        "type": "minecraft:condition",
+        "property": "wrought:inlay",
+        "position": 5,
+        "style": "open",
+        "on_true": {
+          "type": "minecraft:model",
+          "model": "wrought:item/inlay/shovel_hoe_icon_float1_open",
+          "tints": [
+            {
+              "type": "wrought:metal",
+              "channel": "inlay5",
+              "default": -1
+            },
+            {
+              "type": "wrought:metal",
+              "channel": "accent5",
+              "default": -1
+            }
+          ]
+        },
+        "on_false": {
+          "type": "minecraft:empty"
+        }
+      },
+      {
+        "type": "minecraft:condition",
+        "property": "wrought:inlay",
+        "position": 6,
+        "style": "orb",
+        "on_true": {
+          "type": "minecraft:model",
+          "model": "wrought:item/inlay/shovel_hoe_icon_float2_orb",
+          "tints": [
+            {
+              "type": "wrought:metal",
+              "channel": "inlay6",
+              "default": -1
+            },
+            {
+              "type": "wrought:metal",
+              "channel": "accent6",
+              "default": -1
+            }
+          ]
+        },
+        "on_false": {
+          "type": "minecraft:empty"
+        }
+      },
+      {
+        "type": "minecraft:condition",
+        "property": "wrought:inlay",
+        "position": 6,
+        "style": "open",
+        "on_true": {
+          "type": "minecraft:model",
+          "model": "wrought:item/inlay/shovel_hoe_icon_float2_open",
+          "tints": [
+            {
+              "type": "wrought:metal",
+              "channel": "inlay6",
+              "default": -1
+            },
+            {
+              "type": "wrought:metal",
+              "channel": "accent6",
+              "default": -1
+            }
+          ]
+        },
+        "on_false": {
+          "type": "minecraft:empty"
+        }
+      },
+      {
+        "type": "minecraft:condition",
+        "property": "wrought:inlay",
+        "position": 7,
+        "style": "orb",
+        "on_true": {
+          "type": "minecraft:model",
+          "model": "wrought:item/inlay/shovel_hoe_icon_float3_orb",
+          "tints": [
+            {
+              "type": "wrought:metal",
+              "channel": "inlay7",
+              "default": -1
+            },
+            {
+              "type": "wrought:metal",
+              "channel": "accent7",
+              "default": -1
+            }
+          ]
+        },
+        "on_false": {
+          "type": "minecraft:empty"
+        }
+      },
+      {
+        "type": "minecraft:condition",
+        "property": "wrought:inlay",
+        "position": 7,
+        "style": "open",
+        "on_true": {
+          "type": "minecraft:model",
+          "model": "wrought:item/inlay/shovel_hoe_icon_float3_open",
+          "tints": [
+            {
+              "type": "wrought:metal",
+              "channel": "inlay7",
+              "default": -1
+            },
+            {
+              "type": "wrought:metal",
+              "channel": "accent7",
+              "default": -1
+            }
+          ]
+        },
+        "on_false": {
+          "type": "minecraft:empty"
+        }
       }
     ]
   }

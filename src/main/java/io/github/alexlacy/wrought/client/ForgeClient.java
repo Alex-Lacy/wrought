@@ -60,7 +60,7 @@ public final class ForgeClient {
         event.register(List.of(new PoolTint()), Forge.mouldBlocks().toArray(net.minecraft.world.level.block.Block[]::new));
     }
 
-    /** A piece's colour: "metal" (alloy colour plus glow) or "handle" (wood). */
+    /** A piece's colour: "metal" (alloy colour plus glow), "handle" (wood), or "inlay3" and "accent3" (the inlay in position 3). */
     public record MetalTint(String channel, int fallback) implements ItemTintSource {
         public static final MapCodec<MetalTint> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                 Codec.STRING.fieldOf("channel").forGetter(MetalTint::channel),
@@ -71,6 +71,12 @@ public final class ForgeClient {
             if (channel.equals("handle")) {
                 String wood = stack.get(Forge.HANDLE.get());
                 return wood == null ? fallback : 0xFF000000 | WOOD.getOrDefault(wood, 0xB8945F);
+            }
+            if (channel.startsWith("inlay") || channel.startsWith("accent")) {
+                // an inlay overlay: the colour, or the accent, of what sits in that position (a pale star-white for an empty floating slot)
+                boolean accent = channel.startsWith("accent");
+                var inlay = InlayLook.at(stack, Integer.parseInt(channel.substring(accent ? 6 : 5)));
+                return 0xFF000000 | (inlay == null ? 0xE8F0FF : accent ? inlay.accent : inlay.colour);
             }
             Metal m = stack.get(Forge.METAL.get());
             if (m == null) return fallback;

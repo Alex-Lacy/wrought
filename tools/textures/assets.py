@@ -5,7 +5,10 @@ Run from the repository root, after sprites.py:
 
 Everything it writes is generated; edit this script, not the JSON.
 """
-import json, os
+import json, math, os, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sprites
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 ASSETS = os.path.join(ROOT, "src/main/resources/assets/wrought")
@@ -63,25 +66,138 @@ def cap(s):
     return s[0].upper() + s[1:]
 
 
+# Vanilla's display settings for a flat item and for a hand-held one (models/item/generated.json and handheld.json),
+# written out because the inlay overlays below are models of their own and must sit exactly where the tool does.
+FLAT = {"ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [0.5, 0.5, 0.5]},
+        "head": {"rotation": [0, 180, 0], "translation": [0, 13, 7], "scale": [1, 1, 1]},
+        "fixed": {"rotation": [0, 180, 0], "scale": [1, 1, 1]}}
+GRIP = (3, 13)   # the pixel of a vanilla tool's sprite the hand closes on
+
+
+def _rot(deg_y, deg_z, v):
+    """Ry(deg_y) * Rz(deg_z) * v, as the game applies a display rotation with no x turn."""
+    x, y, z = v
+    c, s_ = math.cos(math.radians(deg_z)), math.sin(math.radians(deg_z))
+    x, y = c * x - s_ * y, s_ * x + c * y
+    c, s_ = math.cos(math.radians(deg_y)), math.sin(math.radians(deg_y))
+    return (c * x + s_ * z, y, -s_ * x + c * z)
+
+
+def held(grip=GRIP, n=16, k=1.0, lift=0.0):
+    """Display settings that hold a sprite as vanilla holds a tool, with the hand on pixel `grip` of its n by n art and
+    the art k times a vanilla tool's size (2 for 32 pixel art keeps vanilla's pixel size). `lift` turns the point forward and
+    down in third person, in degrees (for the two-handed hold)."""
+    out = dict(FLAT)
+
+    def one(rz, base, scale):
+        gv = ((GRIP[0] + 0.5) / 16 - 0.5, 0.5 - (GRIP[1] + 0.5) / 16, 0)
+        gp = ((grip[0] + 0.5) / n - 0.5, 0.5 - (grip[1] + 0.5) / n, 0)
+        a = _rot(-90, rz, tuple(scale * c for c in gv))
+        b_ = _rot(-90, rz, tuple(scale * k * c for c in gp))
+        t = [round(base[i] + 16 * (a[i] - b_[i]), 2) + 0.0 for i in range(3)]
+        sc = [round(scale * k, 3)] * 3
+        return ({"rotation": [0, -90, rz], "translation": t, "scale": sc},
+                {"rotation": [0, 90, -rz], "translation": t, "scale": sc})
+    out["thirdperson_righthand"], out["thirdperson_lefthand"] = one(55 + lift, (0, 4.0, 0.5), 0.85)
+    out["firstperson_righthand"], out["firstperson_lefthand"] = one(25, (1.13, 3.2, 1.13), 0.68)
+    return out
+
+
+def inlay_tint(position):
+    return [{"type": "wrought:metal", "channel": "inlay%d" % position, "default": -1},
+            {"type": "wrought:metal", "channel": "accent%d" % position, "default": -1}]
+
+
+def stamp_elements(stamp, at, n, depth=(7.4, 8.6)):
+    """Two quads, front and back, just proud of the sprite's faces, showing a stamp with its top left on pixel `at`."""
+    size = max(len(sprites.STAMPS[stamp]), max(len(r) for r in sprites.STAMPS[stamp]))
+    u = 16 / n
+    x0, y1 = at[0] * u, 16 - at[1] * u
+    els = []
+    for i, layer in enumerate(("main", "accent")):
+        f = {"texture": "#" + layer, "uv": [0, 0, size, size], "tintindex": i}
+        els.append({"from": [round(x0, 3), round(y1 - size * u, 3), depth[0]], "to": [round(x0 + size * u, 3), round(y1, 3), depth[1]],
+                    "faces": {"north": f, "south": f}})
+    return els
+
+
+def overlays(tool, variant, n, display, slots, depth=(7.4, 8.6), floats=None):
+    """The inlay models of one tool's sprite and the item-model entries that show them: a strip, gem or star in each
+    head slot, and by the head the constellation of floating slots (an orb where one is filled, a point of light where
+    a star has opened one and it is still empty)."""
+    big = "32" if n == 32 else ""
+    entries = []
+
+    def model(name, stamp, at):
+        write(os.path.join(ASSETS, "models/item/inlay", "%s_%s_%s.json" % (tool, variant, name)), {
+            "gui_light": "front", "display": display,
+            "textures": {"particle": "wrought:item/inlay/%s_main" % stamp, "main": "wrought:item/inlay/%s_main" % stamp, "accent": "wrought:item/inlay/%s_accent" % stamp},
+            "elements": stamp_elements(stamp, at, n, depth)})
+        return "wrought:item/inlay/%s_%s_%s" % (tool, variant, name)
+
+    def shown(position, style, ref):
+        return {"type": "minecraft:condition", "property": "wrought:inlay", "position": position, "style": style,
+                "on_true": {"type": "minecraft:model", "model": ref, "tints": inlay_tint(position)}, "on_false": {"type": "minecraft:empty"}}
+    for i, at in enumerate(slots):
+        for style in ("strip", "gem", "star"):
+            size = len(sprites.STAMPS[style + big])
+            centred = (at[0] - (size - 1) // 2 + (0 if n == 32 else 0), at[1] - (size - 1) // 2)
+            entries.append(shown(i, style, model("slot%d_%s" % (i, style), style + big, centred if size > 2 else at)))
+    for j, at in enumerate((floats or sprites.CONSTELLATION[n])[:2 * len(slots)]):
+        for style in ("orb", "open"):
+            entries.append(shown(4 + j, style, model("float%d_%s" % (j, style), style + big, at)))
+    return entries
+
+
+def tool_item(tool):
+    """A forged tool's models and its item definition: icon art in the inventory, on the ground and in frames; for the
+    big weapons 32 pixel art in the hand; inlays over either."""
+    tints = [tint("handle", OAK), tint("metal", GREY_METAL)]
+    drawn = tool in sprites.draw.DRAWN
+    grip = sprites.draw.tool(tool, 16)[1] if drawn else GRIP
+    small = held(grip if drawn else GRIP)
+    write(os.path.join(ASSETS, "models/item", "forged_%s.json" % tool), {
+        "parent": "minecraft:item/generated", "display": small,
+        "textures": {"layer0": "wrought:item/tool/%s_handle" % tool, "layer1": "wrought:item/tool/%s_head" % tool}})
+    icon = {"type": "minecraft:composite", "models": [{"type": "minecraft:model", "model": "wrought:item/forged_" + tool, "tints": tints}]
+            + overlays(tool, "icon", 16, small, sprites.slot_points(tool, 16))}
+    if tool not in sprites.draw.BIG32:
+        write(os.path.join(ASSETS, "items", "forged_%s.json" % tool), {"model": icon})
+        return
+    big = held(sprites.draw.tool(tool, 32)[1], 32, 2.0, TWO_HANDED.get(tool, 0))
+    pts = sprites.slot_points(tool, 32)
+    cx, cy = sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts)
+    # the constellation hangs either side of the head: steps along the weapon (a) and out from it (b)
+    around = [(round(cx + (a + b) * 0.707), round(cy + (b - a) * 0.707)) for a, b in
+              ((-3, -9), (-3, 9), (4, -10), (4, 10), (10, -8), (10, 8), (-10, -8), (-10, 8))]
+    write(os.path.join(ASSETS, "models/item", "forged_%s_held.json" % tool), {
+        "parent": "minecraft:item/generated", "display": big,
+        "textures": {"layer0": "wrought:item/tool/%s_handle_32" % tool, "layer1": "wrought:item/tool/%s_head_32" % tool}})
+    in_hand = {"type": "minecraft:composite", "models": [{"type": "minecraft:model", "model": "wrought:item/forged_%s_held" % tool, "tints": tints}]
+               + overlays(tool, "held", 32, big, pts, floats=around)}
+    write(os.path.join(ASSETS, "items", "forged_%s.json" % tool), {"model": {
+        "type": "minecraft:select", "property": "minecraft:display_context",
+        "cases": [{"when": ["gui", "ground", "fixed", "on_shelf"], "model": icon}], "fallback": in_hand}})
+
+
+# Weapons that take both hands are held as a crossbow is (ForgeClient gives them that arm pose), arms out in front,
+# so their point is tipped back up by this much to sit as a guard rather than straight overhead.
+TWO_HANDED = {"oodachi": 25, "ultra_greatsword": 25}
+
+
 def items(lang):
+    for stale in ("models/item/inlay",):
+        d = os.path.join(ASSETS, stale)
+        if os.path.isdir(d):
+            for f in os.listdir(d):
+                os.remove(os.path.join(d, f))
     for tool, head in TOOLS.items():
         item_model(head, "minecraft:item/generated", "wrought:item/part/" + tool)
         item_def(head, "wrought:item/" + head, [tint("metal", GREY_METAL)])
-        item_model("forged_" + tool, "minecraft:item/handheld", "wrought:item/tool/%s_handle" % tool, "wrought:item/tool/%s_head" % tool)
-        if tool in BIG:  # the same pose as a vanilla tool, scaled up and pushed out so the grip stays in the hand
-            k = BIG[tool]
-            path = os.path.join(ASSETS, "models/item", "forged_%s.json" % tool)
-            model = json.load(open(path))
-            model["display"] = {
-                "thirdperson_righthand": {"rotation": [0, -90, 55], "translation": [0, round(4.0 * k + 2 * (k - 1), 2), round(0.5 * k, 2)], "scale": [round(0.85 * k, 3)] * 3},
-                "thirdperson_lefthand": {"rotation": [0, 90, -55], "translation": [0, round(4.0 * k + 2 * (k - 1), 2), round(0.5 * k, 2)], "scale": [round(0.85 * k, 3)] * 3},
-                "firstperson_righthand": {"rotation": [0, -90, 25], "translation": [1.13, round(3.2 + 2.5 * (k - 1), 2), 1.13], "scale": [round(0.68 * k, 3)] * 3},
-                "firstperson_lefthand": {"rotation": [0, 90, -25], "translation": [1.13, round(3.2 + 2.5 * (k - 1), 2), 1.13], "scale": [round(0.68 * k, 3)] * 3}}
-            write(path, model)
         if tool == "greatshield":
             shield(tool)
         else:
-            item_def("forged_" + tool, "wrought:item/forged_" + tool, [tint("handle", OAK), tint("metal", GREY_METAL)])
+            tool_item(tool)
         lang["item.wrought." + head] = cap(head.replace("_", " "))
         lang["item.wrought.forged_" + tool] = "Forged " + tool
     for name, label in (("alloy_ingot", "Alloy ingot"), ("metal_cake", "Metal cake"), ("slag", "Slag")):
@@ -100,35 +216,95 @@ def items(lang):
     lang["item.wrought.smithing_hammer"] = "Smithing hammer"
 
 
+CARRY = [0, 90, 90]
+FIRST_CARRY = {"rotation": [0, 180, 5], "translation": [-1, -1, -3], "scale": [0.85, 0.85, 0.85]}
+SHIELD_FRONT = "south"   # the face of the model cube that is turned away from the arm when the shield is carried
+
+
 def shield(tool):
-    """A shield is carried flat to the front, and brought up and across while it blocks (the item is a flat sprite for now)."""
-    path = os.path.join(ASSETS, "models/item", "forged_%s.json" % tool)
-    model = json.load(open(path))
-    model["parent"] = "minecraft:item/generated"
-    model["display"] = {
-        "thirdperson_righthand": {"rotation": [0, 90, 0], "translation": [2, 2, 1], "scale": [1.5, 1.5, 1.5]},
-        "thirdperson_lefthand": {"rotation": [0, 90, 0], "translation": [2, 2, 1], "scale": [1.5, 1.5, 1.5]},
-        "firstperson_righthand": {"rotation": [0, -90, 10], "translation": [1.13, 1.2, 1.13], "scale": [1.1, 1.1, 1.1]},
-        "firstperson_lefthand": {"rotation": [0, 90, -10], "translation": [1.13, 1.2, 1.13], "scale": [1.1, 1.1, 1.1]}}
-    write(path, model)
-    blocking = dict(model)
+    """The greatshield: its flat icon in the inventory and on the ground; in the hand a plate with thickness, a boss and
+    a grip, carried at the side and brought up across the body while it blocks. Inlays sit on its face, and the
+    constellation over its top edge."""
+    span, top = sprites.SHIELD_SPAN, 21          # the plate's top edge in model units; it hangs 26 down from there
+    north = SHIELD_FRONT == "north"
+    zf, zb = (7.0, 8.0) if north else (9.0, 8.0)   # front and back face of the plate
+    back = "south" if north else "north"
+    px = lambda v: round(v / 2, 3)               # a pixel of the 32 pixel texture as a uv
+    rim = [0, px(5), px(1), px(6)]
+
+    def mirrored(side):                          # a north face shows its texture with x reversed
+        return side == "north"
+    els = []
+    y = 0
+    while y < len(span):
+        y2 = y
+        while y2 < len(span) and span[y2] == span[y]:
+            y2 += 1
+        x0, x1 = span[y]
+        fx0, fx1 = (16 - x1, 16 - x0) if mirrored(SHIELD_FRONT) else (x0, x1)      # model x of the plate's columns
+        faces = {SHIELD_FRONT: {"texture": "#plate", "uv": [px(x0), px(y), px(x1), px(y2)], "tintindex": 1},
+                 back: {"texture": "#plate", "uv": [px(32 - x1), px(y), px(32 - x0), px(y2)], "tintindex": 1}}
+        for side in ("east", "west", "up", "down"):
+            faces[side] = {"texture": "#plate", "uv": rim, "tintindex": 1}
+        els.append({"from": [fx0, top - y2, min(zf, zb)], "to": [fx1, top - y, max(zf, zb)], "faces": faces})
+        y = y2
+    bx0, by0, bx1, by1 = sprites.SHIELD_BOSS
+    out = -1 if north else 1
+    boss = {"texture": "#plate", "uv": [0, px(27), px(4), px(31)], "tintindex": 1}
+    side = {"texture": "#plate", "uv": [px(3), px(28), px(4), px(30)], "tintindex": 1}
+    els.append({"from": [bx0, top - by1, min(zf, zf + out)], "to": [bx1, top - by0, max(zf, zf + out)],
+                "faces": {SHIELD_FRONT: boss, "east": side, "west": side, "up": side, "down": side}})
+    wood = {"texture": "#plate", "uv": [px(8), px(27), px(16), px(30)], "tintindex": 0}
+    end = {"texture": "#plate", "uv": [px(8), px(27), px(9), px(30)], "tintindex": 0}
+    g0, g1 = (zb + 1.5, zb + 3) if north else (zb - 3, zb - 1.5)
+    p0, p1 = (zb, zb + 1.5) if north else (zb - 1.5, zb)
+    els.append({"from": [4, top - 12.5, g0], "to": [12, top - 9.5, g1], "faces": {f: wood for f in ("north", "south", "up", "down")} | {"east": end, "west": end}})
+    for x in (4, 10.5):
+        els.append({"from": [x, top - 12, p0], "to": [x + 1.5, top - 10, p1], "faces": {f: end for f in ("east", "west", "up", "down")}})
+    # Carried: upright at the side of the arm, face outward, the hand on the grip (the same point of the hand a vanilla
+    # tool's handle sits in). The left hand is left out so the game mirrors the right.
+    hand = [c + d / 16 for c, d in zip(_rot(-90, 55, (0.85 * ((GRIP[0] + 0.5) / 16 - 0.5), 0.85 * (0.5 - (GRIP[1] + 0.5) / 16), 0)), (0, 4.0, 0.5))]
+    grip = ((8 - 8) / 16, (top - 11 - 8) / 16, ((g0 + g1) / 2 - 8) / 16)
+
+    def on_grip(rot, scale, off=(0, 0, 0)):
+        x, y, z = (scale * c for c in grip)
+        rx, ry, rz = (math.radians(r) for r in rot)
+        x, y = math.cos(rz) * x - math.sin(rz) * y, math.sin(rz) * x + math.cos(rz) * y
+        x, z = math.cos(ry) * x + math.sin(ry) * z, -math.sin(ry) * x + math.cos(ry) * z
+        y, z = math.cos(rx) * y - math.sin(rx) * z, math.sin(rx) * y + math.cos(rx) * z
+        return {"rotation": rot, "translation": [round(16 * (h - c) + o, 2) + 0.0 for h, c, o in zip(hand, (x, y, z), off)], "scale": [scale] * 3}
+    carried = {"thirdperson_righthand": on_grip(CARRY, 1), "firstperson_righthand": FIRST_CARRY}
     # Raised across the body, face to the front, as vanilla's shield is. Vanilla's own numbers can't be copied: its
-    # shield is modelled from the cube's corner and this sprite sits in the cube's middle, so these are its rotations
+    # shield is modelled from the cube's corner and this plate sits in the cube's middle, so these are its rotations
     # with the translation worked out to put the plate's centre where vanilla's is, a little further out so the bigger
     # plate clears the arm. The left hand is left out so the game mirrors the right.
-    blocking["display"] = {
-        "thirdperson_righthand": {"rotation": [45, 155, 0], "translation": [1.4, -0.6, -1.7], "scale": [1.5, 1.5, 1.5]},
+    blocking = {
+        "thirdperson_righthand": on_grip([45, 155, 0], 1),
         # First person: the game turns anything that blocks and isn't vanilla's ShieldItem as a sword held across
         # (FirstPersonHandsAndItemsRenderer, case BLOCK: translate(-0.1414, 0.08, 0.1414), rotate X -102.25,
         # Y 13.365, Z 78.05) before this transform. These numbers are the wanted pose, rotation [0, 180, -5] and
         # translation [-4.2, -0.8, -2.9], with that turn undone.
-        "firstperson_righthand": {"rotation": [-50.49, 71.07, 123.38], "translation": [5.02, 2.77, -1.36], "scale": [1.25, 1.25, 1.25]}}
-    write(os.path.join(ASSETS, "models/item", "forged_%s_blocking.json" % tool), blocking)
+        "firstperson_righthand": {"rotation": [-50.49, 71.07, 123.38], "translation": [5.02, 2.77, -1.36], "scale": [0.85, 0.85, 0.85]}}
     tints = [tint("handle", OAK), tint("metal", GREY_METAL)]
+    proud = (zf - 0.04, zf + 0.5) if north else (zf - 0.5, zf + 0.04)
+    place = lambda pts: [((16 - q[0] - 3 if mirrored(SHIELD_FRONT) else q[0]), q[1] - (top - 16)) for q in pts]
+
+    def state(variant, display):
+        write(os.path.join(ASSETS, "models/item", "forged_%s_%s.json" % (tool, variant)), {
+            "gui_light": "front", "display": display, "textures": {"particle": "wrought:item/tool/greatshield_model", "plate": "wrought:item/tool/greatshield_model"},
+            "elements": els})
+        return {"type": "minecraft:composite", "models": [{"type": "minecraft:model", "model": "wrought:item/forged_%s_%s" % (tool, variant), "tints": tints}]
+                + overlays(tool, variant, 16, display, place(sprites.SHIELD_SLOTS), proud, place(sprites.SHIELD_FLOATS))}
+    write(os.path.join(ASSETS, "models/item", "forged_%s.json" % tool), {
+        "parent": "minecraft:item/generated", "display": FLAT,
+        "textures": {"layer0": "wrought:item/tool/%s_handle" % tool, "layer1": "wrought:item/tool/%s_head" % tool}})
+    icon = {"type": "minecraft:composite", "models": [{"type": "minecraft:model", "model": "wrought:item/forged_" + tool, "tints": tints}]
+            + overlays(tool, "icon", 16, FLAT, sprites.slot_points(tool, 16), floats=[(0, 0), (14, 0), (0, 13), (14, 13), (0, 4), (14, 4), (0, 8), (14, 8)])}
     write(os.path.join(ASSETS, "items", "forged_%s.json" % tool), {"model": {
-        "type": "minecraft:condition", "property": "minecraft:using_item",
-        "on_false": {"type": "minecraft:model", "model": "wrought:item/forged_" + tool, "tints": tints},
-        "on_true": {"type": "minecraft:model", "model": "wrought:item/forged_%s_blocking" % tool, "tints": tints}}})
+        "type": "minecraft:select", "property": "minecraft:display_context",
+        "cases": [{"when": ["gui", "ground", "fixed", "on_shelf"], "model": icon}],
+        "fallback": {"type": "minecraft:condition", "property": "minecraft:using_item",
+                     "on_false": state("carried", carried), "on_true": state("blocking", blocking)}}})
 
 
 def face(tex, tintindex=None, cull=None, uv=None):
