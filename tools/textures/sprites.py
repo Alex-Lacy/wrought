@@ -1074,6 +1074,8 @@ def write_all():
             png_rgb(os.path.join(item, "inlay", "%s_%s.png" % (stamp, layer)), [r.ljust(16, ".") for r in rows] + ["." * 16] * (16 - len(rows)),
                     {"M": 0xFFFFFF, "m": 0xC4C4C4} if layer == "main" else {"A": 0xFFFFFF})
     png(os.path.join(item, "tool", "greatshield_model.png"), shield_model_rows(), METAL | WOOD)
+    for layer, marks in zip(("speck", "grain"), finish_rows(shield_model_rows())):
+        png(os.path.join(item, "tool", "greatshield_model_%s.png" % layer), marks, METAL)
     png(os.path.join(item, "alloy_ingot.png"), INGOT, METAL)
     png(os.path.join(item, "metal_cake.png"), CAKE, METAL)
     png(os.path.join(item, "slag.png"), SLAG, METAL)

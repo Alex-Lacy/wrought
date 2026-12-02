@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
-/** The setting bench: where inlays are set into a head or a finished tool, and punched out (see {@link SettingMenu}). It holds nothing itself. */
+/** The setting bench: where inlays are set into a finished tool (never a loose head), and punched out (see {@link SettingMenu}). It holds nothing itself. */
 public class SettingBenchBlock extends Block {
     private static final Component TITLE = Component.translatable("container.wrought.setting_bench");
 

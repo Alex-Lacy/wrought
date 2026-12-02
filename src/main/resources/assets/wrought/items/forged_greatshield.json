@@ -762,6 +762,16 @@
                 "type": "wrought:metal",
                 "channel": "metal",
                 "default": -5658199
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "speck",
+                "default": -5658199
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "grain",
+                "default": -5658199
               }
             ]
           },
@@ -1482,6 +1492,16 @@
               {
                 "type": "wrought:metal",
                 "channel": "metal",
+                "default": -5658199
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "speck",
+                "default": -5658199
+              },
+              {
+                "type": "wrought:metal",
+                "channel": "grain",
                 "default": -5658199
               }
             ]

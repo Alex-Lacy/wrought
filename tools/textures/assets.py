@@ -249,6 +249,10 @@ def shield(tool):
         for side in ("east", "west", "up", "down"):
             faces[side] = {"texture": "#plate", "uv": rim, "tintindex": 1}
         els.append({"from": [fx0, top - y2, min(zf, zb)], "to": [fx1, top - y, max(zf, zb)], "faces": faces})
+        for i, layer in enumerate(("speck", "grain")):      # finish and grain, a hair proud of the face
+            z = zf + (-0.02 if north else 0.02)
+            els.append({"from": [fx0, top - y2, min(z, zb)], "to": [fx1, top - y, max(z, zb)],
+                        "faces": {SHIELD_FRONT: {"texture": "#" + layer, "uv": [px(x0), px(y), px(x1), px(y2)], "tintindex": 2 + i}}})
         y = y2
     bx0, by0, bx1, by1 = sprites.SHIELD_BOSS
     out = -1 if north else 1
@@ -287,13 +291,14 @@ def shield(tool):
         # Y 13.365, Z 78.05) before this transform. These numbers are the wanted pose, rotation [0, 180, -5] and
         # translation [-4.2, -0.8, -2.9], with that turn undone.
         "firstperson_righthand": {"rotation": [-50.49, 71.07, 123.38], "translation": [5.02, 2.77, -1.36], "scale": [0.85, 0.85, 0.85]}}
-    tints = [tint("handle", OAK), tint("metal", GREY_METAL)]
+    tints = [tint("handle", OAK), tint("metal", GREY_METAL), tint("speck", GREY_METAL), tint("grain", GREY_METAL)]
     proud = (zf - 0.04, zf + 0.5) if north else (zf - 0.5, zf + 0.04)
     place = lambda pts: [((16 - q[0] - 3 if mirrored(SHIELD_FRONT) else q[0]), q[1] - (top - 16)) for q in pts]
 
     def state(variant, display):
         write(os.path.join(ASSETS, "models/item", "forged_%s_%s.json" % (tool, variant)), {
-            "gui_light": "front", "display": display, "textures": {"particle": "wrought:item/tool/greatshield_model", "plate": "wrought:item/tool/greatshield_model"},
+            "gui_light": "front", "display": display, "textures": {"particle": "wrought:item/tool/greatshield_model", "plate": "wrought:item/tool/greatshield_model",
+                                                    "speck": "wrought:item/tool/greatshield_model_speck", "grain": "wrought:item/tool/greatshield_model_grain"},
             "elements": els})
         return {"type": "minecraft:composite", "models": [{"type": "minecraft:model", "model": "wrought:item/forged_%s_%s" % (tool, variant), "tints": tints}]
                 + overlays(tool, variant, 16, display, place(sprites.SHIELD_SLOTS), proud, place(sprites.SHIELD_FLOATS))}
@@ -302,7 +307,7 @@ def shield(tool):
         "textures": {"layer0": "wrought:item/tool/%s_handle" % tool, "layer1": "wrought:item/tool/%s_head" % tool,
                      "layer2": "wrought:item/tool/%s_speck" % tool, "layer3": "wrought:item/tool/%s_grain" % tool}})
     icon = {"type": "minecraft:composite", "models": [{"type": "minecraft:model", "model": "wrought:item/forged_" + tool,
-                                                       "tints": tints + [tint("speck", GREY_METAL), tint("grain", GREY_METAL)]}]
+                                                       "tints": tints}]
             + overlays(tool, "icon", 16, FLAT, sprites.slot_points(tool, 16), floats=[(0, 0), (14, 0), (0, 13), (14, 13), (0, 4), (14, 4), (0, 8), (14, 8)])}
     write(os.path.join(ASSETS, "items", "forged_%s.json" % tool), {"model": {
         "type": "minecraft:select", "property": "minecraft:display_context",
