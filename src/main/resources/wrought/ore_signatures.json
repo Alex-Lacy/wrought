@@ -2,77 +2,484 @@
   "_about": "Default trace signatures for raw iron, copper and gold in every vanilla overworld biome (Wrought design thread, 2 Dec 2026). Lookup order: overrides[biome][ore], then bands[biome_band[biome]][ore], then fallback (unknown or modded biomes: pick the band from the biome's temperature, frozen < 0.15, boreal < 0.5, temperate < 0.9, otherwise wet if downfall >= 0.8 else arid; caves and oceans by tag). Compositions are mass fractions and sum to 1. Dross: 2 clean, 3 medium, 4 dirty. Elements used are all in Metal.NAMES. Real-geology analogue in each note.",
   "bands": {
     "frozen": {
-      "iron":   {"composition": {"fe": 0.995, "ni": 0.003, "co": 0.001, "s": 0.001}, "dross": 3, "note": "nickel and a little cobalt (cold-country sulfide iron): tougher in the cold"},
-      "copper": {"composition": {"cu": 0.985, "ni": 0.012, "s": 0.003}, "dross": 3, "note": "nickel: pale, heading towards white copper"},
-      "gold":   {"composition": {"au": 0.85, "ag": 0.15}, "dross": 2, "note": "plenty of silver: pale gold"}
+      "iron": {
+        "composition": {
+          "fe": 0.995,
+          "ni": 0.003,
+          "co": 0.001,
+          "s": 0.001
+        },
+        "dross": 3,
+        "note": "nickel and a little cobalt (cold-country sulfide iron): tougher in the cold"
+      },
+      "copper": {
+        "composition": {
+          "cu": 0.985,
+          "ni": 0.012,
+          "s": 0.003
+        },
+        "dross": 3,
+        "note": "nickel: pale, heading towards white copper"
+      },
+      "gold": {
+        "composition": {
+          "au": 0.85,
+          "ag": 0.15
+        },
+        "dross": 2,
+        "note": "plenty of silver: pale gold"
+      }
     },
     "boreal": {
-      "iron":   {"composition": {"fe": 0.996, "mn": 0.004}, "dross": 2, "note": "a little manganese: clean northern magnetite"},
-      "copper": {"composition": {"cu": 0.99, "fe": 0.005, "s": 0.005}, "dross": 3, "note": "iron and sulfur (chalcopyrite)"},
-      "gold":   {"composition": {"au": 0.9, "ag": 0.08, "cu": 0.02}, "dross": 2, "note": "silver and a touch of copper"}
+      "iron": {
+        "composition": {
+          "fe": 0.996,
+          "mn": 0.004
+        },
+        "dross": 2,
+        "note": "a little manganese: clean northern magnetite"
+      },
+      "copper": {
+        "composition": {
+          "cu": 0.99,
+          "fe": 0.005,
+          "s": 0.005
+        },
+        "dross": 3,
+        "note": "iron and sulfur (chalcopyrite)"
+      },
+      "gold": {
+        "composition": {
+          "au": 0.9,
+          "ag": 0.08,
+          "cu": 0.02
+        },
+        "dross": 2,
+        "note": "silver and a touch of copper"
+      }
     },
     "temperate": {
-      "iron":   {"composition": {"fe": 0.995, "p": 0.004, "si": 0.001}, "dross": 3, "note": "phosphorus (bog iron): hard but cold-brittle, etches bright"},
-      "copper": {"composition": {"cu": 0.99, "as": 0.01}, "dross": 2, "note": "a little arsenic: slightly harder copper"},
-      "gold":   {"composition": {"au": 0.92, "ag": 0.08}, "dross": 2, "note": "river gold with a little silver"}
+      "iron": {
+        "composition": {
+          "fe": 0.995,
+          "p": 0.004,
+          "si": 0.001
+        },
+        "dross": 3,
+        "note": "phosphorus (bog iron): hard but cold-brittle, etches bright"
+      },
+      "copper": {
+        "composition": {
+          "cu": 0.99,
+          "as": 0.01
+        },
+        "dross": 2,
+        "note": "a little arsenic: slightly harder copper"
+      },
+      "gold": {
+        "composition": {
+          "au": 0.92,
+          "ag": 0.08
+        },
+        "dross": 2,
+        "note": "river gold with a little silver"
+      }
     },
     "wet": {
-      "iron":   {"composition": {"fe": 0.99, "ni": 0.006, "cr": 0.003, "s": 0.001}, "dross": 4, "note": "nickel and chromium (laterite iron, like the Luwu iron of kris blades): rust-resistant, tough, but dirty"},
-      "copper": {"composition": {"cu": 0.975, "fe": 0.01, "s": 0.015}, "dross": 4, "note": "sulfur and iron: sulfide copper, lots of dross"},
-      "gold":   {"composition": {"au": 0.95, "ag": 0.05}, "dross": 2, "note": "very pure jungle placer gold"}
+      "iron": {
+        "composition": {
+          "fe": 0.99,
+          "ni": 0.006,
+          "cr": 0.003,
+          "s": 0.001
+        },
+        "dross": 4,
+        "note": "nickel and chromium (laterite iron, like the Luwu iron of kris blades): rust-resistant, tough, but dirty"
+      },
+      "copper": {
+        "composition": {
+          "cu": 0.975,
+          "fe": 0.01,
+          "s": 0.015
+        },
+        "dross": 4,
+        "note": "sulfur and iron: sulfide copper, lots of dross"
+      },
+      "gold": {
+        "composition": {
+          "au": 0.95,
+          "ag": 0.05
+        },
+        "dross": 2,
+        "note": "very pure jungle placer gold"
+      }
     },
     "arid": {
-      "iron":   {"composition": {"fe": 0.992, "si": 0.006, "ti": 0.002}, "dross": 3, "note": "silicon and a trace of titanium (red hematite)"},
-      "copper": {"composition": {"cu": 0.995, "ag": 0.005}, "dross": 2, "note": "native copper with a trace of silver: clean and soft"},
-      "gold":   {"composition": {"au": 0.9, "ag": 0.06, "cu": 0.04}, "dross": 2, "note": "silver and copper: warm-toned gold"}
+      "iron": {
+        "composition": {
+          "fe": 0.992,
+          "si": 0.006,
+          "ti": 0.002
+        },
+        "dross": 3,
+        "note": "silicon and a trace of titanium (red hematite)"
+      },
+      "copper": {
+        "composition": {
+          "cu": 0.995,
+          "ag": 0.005
+        },
+        "dross": 2,
+        "note": "native copper with a trace of silver: clean and soft"
+      },
+      "gold": {
+        "composition": {
+          "au": 0.9,
+          "ag": 0.06,
+          "cu": 0.04
+        },
+        "dross": 2,
+        "note": "silver and copper: warm-toned gold"
+      }
     },
     "sea": {
-      "iron":   {"composition": {"fe": 0.985, "ti": 0.01, "v": 0.005}, "dross": 3, "note": "titanium and vanadium (ironsand, the source of tamahagane): hard, fine-grained steel"},
-      "copper": {"composition": {"cu": 0.97, "mn": 0.015, "ni": 0.01, "co": 0.005}, "dross": 3, "note": "manganese, nickel and cobalt (seabed nodules)"},
-      "gold":   {"composition": {"au": 0.88, "ag": 0.12}, "dross": 2, "note": "silver-rich beach gold"}
+      "iron": {
+        "composition": {
+          "fe": 0.985,
+          "ti": 0.01,
+          "v": 0.005
+        },
+        "dross": 3,
+        "note": "titanium and vanadium (ironsand, the source of tamahagane): hard, fine-grained steel"
+      },
+      "copper": {
+        "composition": {
+          "cu": 0.97,
+          "mn": 0.015,
+          "ni": 0.01,
+          "co": 0.005
+        },
+        "dross": 3,
+        "note": "manganese, nickel and cobalt (seabed nodules)"
+      },
+      "gold": {
+        "composition": {
+          "au": 0.88,
+          "ag": 0.12
+        },
+        "dross": 2,
+        "note": "silver-rich beach gold"
+      }
     }
   },
   "biome_band": {
-    "frozen_ocean": "sea", "deep_frozen_ocean": "sea", "cold_ocean": "sea", "deep_cold_ocean": "sea", "ocean": "sea", "deep_ocean": "sea",
-    "lukewarm_ocean": "sea", "deep_lukewarm_ocean": "sea", "warm_ocean": "sea", "beach": "sea", "snowy_beach": "sea", "stony_shore": "sea",
-    "frozen_peaks": "frozen", "grove": "frozen", "ice_spikes": "frozen", "jagged_peaks": "frozen", "snowy_plains": "frozen", "snowy_slopes": "frozen",
-    "snowy_taiga": "frozen", "frozen_river": "frozen",
-    "dappled_forest": "boreal", "old_growth_pine_taiga": "boreal", "old_growth_spruce_taiga": "boreal", "taiga": "boreal", "windswept_forest": "boreal",
-    "windswept_gravelly_hills": "boreal", "windswept_hills": "boreal",
-    "birch_forest": "temperate", "cherry_grove": "temperate", "dark_forest": "temperate", "flower_forest": "temperate", "forest": "temperate",
-    "meadow": "temperate", "old_growth_birch_forest": "temperate", "pale_garden": "temperate", "plains": "temperate", "stony_peaks": "temperate",
-    "sunflower_plains": "temperate", "river": "temperate",
-    "bamboo_jungle": "wet", "jungle": "wet", "mangrove_swamp": "wet", "mushroom_fields": "wet", "sparse_jungle": "wet", "swamp": "wet",
-    "badlands": "arid", "desert": "arid", "eroded_badlands": "arid", "savanna": "arid", "savanna_plateau": "arid", "windswept_savanna": "arid",
+    "frozen_ocean": "sea",
+    "deep_frozen_ocean": "sea",
+    "cold_ocean": "sea",
+    "deep_cold_ocean": "sea",
+    "ocean": "sea",
+    "deep_ocean": "sea",
+    "lukewarm_ocean": "sea",
+    "deep_lukewarm_ocean": "sea",
+    "warm_ocean": "sea",
+    "beach": "sea",
+    "snowy_beach": "sea",
+    "stony_shore": "sea",
+    "frozen_peaks": "frozen",
+    "grove": "frozen",
+    "ice_spikes": "frozen",
+    "jagged_peaks": "frozen",
+    "snowy_plains": "frozen",
+    "snowy_slopes": "frozen",
+    "snowy_taiga": "frozen",
+    "frozen_river": "frozen",
+    "dappled_forest": "boreal",
+    "old_growth_pine_taiga": "boreal",
+    "old_growth_spruce_taiga": "boreal",
+    "taiga": "boreal",
+    "windswept_forest": "boreal",
+    "windswept_gravelly_hills": "boreal",
+    "windswept_hills": "boreal",
+    "birch_forest": "temperate",
+    "cherry_grove": "temperate",
+    "dark_forest": "temperate",
+    "flower_forest": "temperate",
+    "forest": "temperate",
+    "meadow": "temperate",
+    "old_growth_birch_forest": "temperate",
+    "pale_garden": "temperate",
+    "plains": "temperate",
+    "stony_peaks": "temperate",
+    "sunflower_plains": "temperate",
+    "river": "temperate",
+    "bamboo_jungle": "wet",
+    "jungle": "wet",
+    "mangrove_swamp": "wet",
+    "mushroom_fields": "wet",
+    "sparse_jungle": "wet",
+    "swamp": "wet",
+    "badlands": "arid",
+    "desert": "arid",
+    "eroded_badlands": "arid",
+    "savanna": "arid",
+    "savanna_plateau": "arid",
+    "windswept_savanna": "arid",
     "wooded_badlands": "arid",
-    "dripstone_caves": "cave", "lush_caves": "cave", "deep_dark": "cave"
+    "dripstone_caves": "cave",
+    "lush_caves": "cave",
+    "deep_dark": "cave",
+    "sulfur_caves": "cave"
   },
   "overrides": {
-    "windswept_hills":   {"iron":   {"composition": {"fe": 0.994, "mn": 0.006}, "dross": 2, "note": "a little manganese: clean mountain iron, the best base for steel"}},
-    "badlands":          {"iron":   {"composition": {"fe": 0.99, "si": 0.008, "ti": 0.002}, "dross": 3, "note": "silicon and a trace of titanium (red hematite)"}},
-    "swamp":             {"iron":   {"composition": {"fe": 0.996, "p": 0.004}, "dross": 4, "note": "phosphorus (bog iron): hard but brittle in the cold"}},
-    "stony_peaks":       {"copper": {"composition": {"cu": 0.975, "as": 0.025}, "dross": 2, "note": "arsenic, which hardens it (arsenical bronze)"}},
-    "mangrove_swamp":    {"copper": {"composition": {"cu": 0.96, "fe": 0.02, "s": 0.02}, "dross": 4, "note": "sulfur and iron, and a lot of dross"}},
-    "windswept_savanna": {"copper": {"composition": {"cu": 0.985, "co": 0.015}, "dross": 3, "note": "cobalt (copper belt ore): a blue-tinged, harder copper"}},
-    "jagged_peaks":      {"gold":   {"composition": {"au": 0.75, "ag": 0.25}, "dross": 2, "note": "a lot of silver: pale, soft, close to electrum"}},
-    "wooded_badlands":   {"gold":   {"composition": {"au": 0.92, "cu": 0.08}, "dross": 2, "note": "copper: red gold, harder than pure gold"}},
-    "old_growth_pine_taiga": {"iron": {"composition": {"fe": 0.995, "mn": 0.004, "cr": 0.001}, "dross": 2, "note": "manganese and a trace of chromium: clean, slightly tougher steel base"}},
-    "mushroom_fields":   {"iron":   {"composition": {"fe": 0.94, "ni": 0.055, "co": 0.005}, "dross": 2, "note": "a lot of nickel (like meteoric iron, the 'sky iron' of the ancients): naturally tough and bright"}},
-    "pale_garden":       {"iron":   {"composition": {"fe": 0.997, "mn": 0.002, "p": 0.001}, "dross": 2, "note": "unusually clean, pale iron"}},
-    "dripstone_caves":   {"iron":   {"composition": {"fe": 0.993, "mn": 0.004, "si": 0.003}, "dross": 3, "note": "manganese and silicon (karst iron)"},
-                          "copper": {"composition": {"cu": 0.97, "sn": 0.03}, "dross": 3, "note": "tin (a rare natural bronze ore): the only natural tin source"},
-                          "gold":   {"composition": {"au": 0.85, "ag": 0.14, "as": 0.01}, "dross": 3, "note": "silver and a trace of arsenic"}},
-    "lush_caves":        {"iron":   {"composition": {"fe": 0.996, "p": 0.002, "mn": 0.002}, "dross": 3, "note": "a little phosphorus and manganese"},
-                          "copper": {"composition": {"cu": 0.99, "as": 0.005, "ag": 0.005}, "dross": 2, "note": "a little arsenic and silver"},
-                          "gold":   {"composition": {"au": 0.93, "ag": 0.07}, "dross": 2, "note": "clean gold with a little silver"}},
-    "deep_dark":         {"iron":   {"composition": {"fe": 0.99, "v": 0.006, "cr": 0.004}, "dross": 3, "note": "vanadium and chromium: the trace that makes wootz-style banding, the best steel ore"},
-                          "copper": {"composition": {"cu": 0.975, "ag": 0.02, "as": 0.005}, "dross": 3, "note": "a lot of silver: a bright, faintly pale copper"},
-                          "gold":   {"composition": {"au": 0.7, "ag": 0.3}, "dross": 2, "note": "natural electrum: almost a third silver"}}
+    "windswept_hills": {
+      "iron": {
+        "composition": {
+          "fe": 0.994,
+          "mn": 0.006
+        },
+        "dross": 2,
+        "note": "a little manganese: clean mountain iron, the best base for steel"
+      }
+    },
+    "badlands": {
+      "iron": {
+        "composition": {
+          "fe": 0.99,
+          "si": 0.008,
+          "ti": 0.002
+        },
+        "dross": 3,
+        "note": "silicon and a trace of titanium (red hematite)"
+      }
+    },
+    "swamp": {
+      "iron": {
+        "composition": {
+          "fe": 0.996,
+          "p": 0.004
+        },
+        "dross": 4,
+        "note": "phosphorus (bog iron): hard but brittle in the cold"
+      }
+    },
+    "stony_peaks": {
+      "copper": {
+        "composition": {
+          "cu": 0.975,
+          "as": 0.025
+        },
+        "dross": 2,
+        "note": "arsenic, which hardens it (arsenical bronze)"
+      }
+    },
+    "mangrove_swamp": {
+      "copper": {
+        "composition": {
+          "cu": 0.96,
+          "fe": 0.02,
+          "s": 0.02
+        },
+        "dross": 4,
+        "note": "sulfur and iron, and a lot of dross"
+      }
+    },
+    "windswept_savanna": {
+      "copper": {
+        "composition": {
+          "cu": 0.985,
+          "co": 0.015
+        },
+        "dross": 3,
+        "note": "cobalt (copper belt ore): a blue-tinged, harder copper"
+      }
+    },
+    "jagged_peaks": {
+      "gold": {
+        "composition": {
+          "au": 0.75,
+          "ag": 0.25
+        },
+        "dross": 2,
+        "note": "a lot of silver: pale, soft, close to electrum"
+      }
+    },
+    "wooded_badlands": {
+      "gold": {
+        "composition": {
+          "au": 0.92,
+          "cu": 0.08
+        },
+        "dross": 2,
+        "note": "copper: red gold, harder than pure gold"
+      }
+    },
+    "old_growth_pine_taiga": {
+      "iron": {
+        "composition": {
+          "fe": 0.995,
+          "mn": 0.004,
+          "cr": 0.001
+        },
+        "dross": 2,
+        "note": "manganese and a trace of chromium: clean, slightly tougher steel base"
+      }
+    },
+    "mushroom_fields": {
+      "iron": {
+        "composition": {
+          "fe": 0.94,
+          "ni": 0.055,
+          "co": 0.005
+        },
+        "dross": 2,
+        "note": "a lot of nickel (like meteoric iron, the 'sky iron' of the ancients): naturally tough and bright"
+      }
+    },
+    "pale_garden": {
+      "iron": {
+        "composition": {
+          "fe": 0.997,
+          "mn": 0.002,
+          "p": 0.001
+        },
+        "dross": 2,
+        "note": "unusually clean, pale iron"
+      }
+    },
+    "dripstone_caves": {
+      "iron": {
+        "composition": {
+          "fe": 0.993,
+          "mn": 0.004,
+          "si": 0.003
+        },
+        "dross": 3,
+        "note": "manganese and silicon (karst iron)"
+      },
+      "copper": {
+        "composition": {
+          "cu": 0.97,
+          "sn": 0.03
+        },
+        "dross": 3,
+        "note": "tin (a rare natural bronze ore): the only natural tin source"
+      },
+      "gold": {
+        "composition": {
+          "au": 0.85,
+          "ag": 0.14,
+          "as": 0.01
+        },
+        "dross": 3,
+        "note": "silver and a trace of arsenic"
+      }
+    },
+    "lush_caves": {
+      "iron": {
+        "composition": {
+          "fe": 0.996,
+          "p": 0.002,
+          "mn": 0.002
+        },
+        "dross": 3,
+        "note": "a little phosphorus and manganese"
+      },
+      "copper": {
+        "composition": {
+          "cu": 0.99,
+          "as": 0.005,
+          "ag": 0.005
+        },
+        "dross": 2,
+        "note": "a little arsenic and silver"
+      },
+      "gold": {
+        "composition": {
+          "au": 0.93,
+          "ag": 0.07
+        },
+        "dross": 2,
+        "note": "clean gold with a little silver"
+      }
+    },
+    "deep_dark": {
+      "iron": {
+        "composition": {
+          "fe": 0.99,
+          "v": 0.006,
+          "cr": 0.004
+        },
+        "dross": 3,
+        "note": "vanadium and chromium: the trace that makes wootz-style banding, the best steel ore"
+      },
+      "copper": {
+        "composition": {
+          "cu": 0.975,
+          "ag": 0.02,
+          "as": 0.005
+        },
+        "dross": 3,
+        "note": "a lot of silver: a bright, faintly pale copper"
+      },
+      "gold": {
+        "composition": {
+          "au": 0.7,
+          "ag": 0.3
+        },
+        "dross": 2,
+        "note": "natural electrum: almost a third silver"
+      }
+    },
+    "sulfur_caves": {
+      "iron": {
+        "composition": {
+          "fe": 0.985,
+          "s": 0.015
+        },
+        "dross": 4,
+        "note": "a lot of sulfur (pyrite iron): cracks when hot unless the smelter's draft burns it off"
+      },
+      "copper": {
+        "composition": {
+          "cu": 0.95,
+          "fe": 0.02,
+          "s": 0.03
+        },
+        "dross": 4,
+        "note": "heavy sulfur and iron: the dirtiest copper, smelter only"
+      },
+      "gold": {
+        "composition": {
+          "au": 0.9,
+          "ag": 0.06,
+          "as": 0.03,
+          "s": 0.01
+        },
+        "dross": 3,
+        "note": "arsenic and sulfur (refractory gold): poisonous fumes when smelted indoors"
+      }
+    }
   },
   "fallback_plain": {
-    "iron":   {"composition": {"fe": 1.0}, "dross": 2},
-    "copper": {"composition": {"cu": 1.0}, "dross": 2},
-    "gold":   {"composition": {"au": 0.9, "ag": 0.1}, "dross": 2}
+    "iron": {
+      "composition": {
+        "fe": 1.0
+      },
+      "dross": 2
+    },
+    "copper": {
+      "composition": {
+        "cu": 1.0
+      },
+      "dross": 2
+    },
+    "gold": {
+      "composition": {
+        "au": 0.9,
+        "ag": 0.1
+      },
+      "dross": 2
+    }
   },
   "notes": [
     "Underground ore usually sits in a cave biome when one generates there (dripstone caves, lush caves, deep dark), so those biomes get their own signatures; elsewhere underground ore takes the surface biome's signature, as vanilla reports it.",

@@ -94,3 +94,6 @@ Any ore not listed for a biome here comes from its band.
 | Deep dark | Iron | Fe 99.0%, V 0.6%, Cr 0.4% | 3 | vanadium and chromium: the trace that makes wootz-style banding, the best steel ore |
 | Deep dark | Copper | Cu 97.5%, Ag 2.0%, As 0.5% | 3 | a lot of silver: a bright, faintly pale copper |
 | Deep dark | Gold | Au 70.0%, Ag 30.0% | 2 | natural electrum: almost a third silver |
+| Sulfur caves | Iron | Fe 98.5%, S 1.5% | 4 | a lot of sulfur (pyrite iron): cracks when hot unless the smelter's draft burns it off |
+| Sulfur caves | Copper | Cu 95.0%, Fe 2.0%, S 3.0% | 4 | heavy sulfur and iron: the dirtiest copper, smelter only |
+| Sulfur caves | Gold | Au 90.0%, Ag 6.0%, As 3.0%, S 1.0% | 3 | arsenic and sulfur (refractory gold): poisonous fumes when smelted indoors |
