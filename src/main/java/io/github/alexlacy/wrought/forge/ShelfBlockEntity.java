@@ -88,7 +88,9 @@ public class ShelfBlockEntity extends BlockEntity {
             Heat h = s.get(Forge.HEAT.get());
             double current = h == null ? Heat.AIR : h.at(now);
             double target = be.placeTemperature(i);
-            double next = target > current ? target + (current - target) * Math.exp(-0.5 / TAU[i]) : current;
+            // the fire slot follows the fire both ways, so an overshoot settles within seconds of easing off; the ledge only
+            // ever heats, and keeps the hottest heat (what tempering goes by)
+            double next = i == 0 || target > current ? target + (current - target) * Math.exp(-0.5 / TAU[i]) : current;
             if (h == null && target < Heat.COLD) continue; // cold piece by a cold hearth: nothing happens
             if (s.is(Forge.PACKED_POT.get())) { // a cementation pot bakes; what is inside is not worked by the heat
                 Cementation.bake(s, next);

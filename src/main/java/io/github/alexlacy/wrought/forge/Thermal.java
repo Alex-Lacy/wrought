@@ -134,7 +134,7 @@ public final class Thermal {
         if (celsius < crit) return m.isQuenched() ? new Quench(m, "", false) : new Quench(m, String.format(Locale.ROOT, "Too cool to harden: it was at %.0f C. Heat it past %.0f C first", celsius, crit), false);
         double ms = 539 - 423 * carbon - 30.4 * wt.getOrDefault("MN", 0.0) - 17.7 * wt.getOrDefault("NI", 0.0) - 12.1 * wt.getOrDefault("CR", 0.0);
         double risk = clamp((320 - ms) / 260, 0, 1);
-        double overheat = clamp((celsius - crit - 150) / 300, 0, 1); // quenching from far above critical adds stress
+        double overheat = clamp((celsius - crit - 200) / 300, 0, 1); // quenching from far above critical adds stress
         double pCrack = part * Math.min(0.95, (0.6 * risk + 0.2 * overheat) * severity * Math.sqrt(section / Metal.SECTION)
                 + (wt.getOrDefault("P", 0.0) > 0.1 ? 0.15 : 0));
         double pWarp = part * Math.min(0.9, (0.1 + 0.4 * risk + 0.2 * overheat) * severity * warpiness);

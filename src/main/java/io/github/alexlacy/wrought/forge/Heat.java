@@ -20,13 +20,26 @@ public record Heat(float celsius, long since) {
             ByteBufCodecs.FLOAT, Heat::celsius, ByteBufCodecs.VAR_LONG, Heat::since, Heat::new);
 
     public static final double AIR = 20;
-    /** Cooling time constant of a loose piece in air, in ticks (30 s: a head poured at 1,100 C stops glowing in about half a minute). */
-    public static final double TAU_TICKS = 600;
+    /**
+     * Cooling time constants of a loose piece in air, in ticks: 60 s while it glows (so there is time to carry it from
+     * the fire to the anvil or the quench), 25 s once it is below a glow (a pour still goes cold in about two minutes).
+     */
+    public static final double TAU_TICKS = 1200, TAU_DARK_TICKS = 500;
+    /** Where a cooling piece changes from the glowing rate to the dark one. */
+    public static final double GLOWING = 475;
     /** Below this it counts as cold (the component goes, pieces stack, handles can be fitted). */
     public static final double COLD = 60;
 
     public double at(long gameTime) {
-        return cool(celsius, Math.max(0, gameTime - since), TAU_TICKS);
+        return coolPiece(celsius, Math.max(0, gameTime - since));
+    }
+
+    /** A loose piece cooling in air for this many ticks: slowly while it glows, faster below that (exact, in closed form). */
+    public static double coolPiece(double from, double ticks) {
+        if (from <= GLOWING) return cool(from, ticks, TAU_DARK_TICKS);
+        double toDark = TAU_TICKS * Math.log((from - AIR) / (GLOWING - AIR));
+        if (ticks <= toDark) return cool(from, ticks, TAU_TICKS);
+        return cool(GLOWING, ticks - toDark, TAU_DARK_TICKS);
     }
 
     public static double cool(double from, double ticks, double tau) {
