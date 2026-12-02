@@ -219,6 +219,8 @@ public final class Forge {
     public static final DeferredItem<Item> MUTED_SHRIEKER = ITEMS.registerItem("muted_shrieker", Item::new);
     public static final DeferredItem<Item> FEATHER_CHARM = ITEMS.registerItem("feather_charm", Item::new);
     public static final DeferredItem<Item> FERTILIZER_CHARM = ITEMS.registerItem("fertilizer_charm", Item::new);
+    /** Set in a pickaxe at mining level 7, it mines the bedrock floor (see {@link Bedrock}). */
+    public static final DeferredItem<Item> BEDROCK_CHARM = ITEMS.registerItem("bedrock_charm", Item::new, p -> p.rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant());
     public static final DeferredItem<Item> GUNPOWDER_INJECTOR = ITEMS.registerItem("gunpowder_injector", Item::new);
     public static final Map<net.minecraft.world.item.DyeColor, DeferredItem<Item>> GLOW_GEMS = new EnumMap<>(net.minecraft.world.item.DyeColor.class);
     /** The Pleiades: a nether star worked with one more thing (Merope is found, not crafted). */
@@ -508,7 +510,7 @@ public final class Forge {
         }
         ToolStats st = shaped ? ToolStats.of(m, wood, s.getOrDefault(SCORCH.get(), 0f)).withInlays(s) : null;
         if (st != null) {
-            add.add(Component.literal(String.format(Locale.ROOT, "%sines like %s, %d uses. %s", tool ? "M" : "As a tool: m", st.level().label, st.durability(), quality(m, st)))
+            add.add(Component.literal(String.format(Locale.ROOT, "%s%s, %d uses. %s", tool ? "" : "As a tool: ", tool ? st.level().label() : st.level().label().toLowerCase(Locale.ROOT), st.durability(), quality(m, st)))
                     .withStyle(m.flaw().isEmpty() ? ChatFormatting.GRAY : m.flaw().equals(Metal.CRACKED) ? ChatFormatting.RED : ChatFormatting.YELLOW));
             for (Inlays.Inlay i : Inlays.of(s)) add.add(Component.literal(i.label + ": " + i.effect
                     + (i == Inlays.Inlay.GUNPOWDER_INJECTOR ? " (" + s.getOrDefault(INJECTOR_USES.get(), Gadgets.INJECTOR_MAX) + " uses left)" : "")).withStyle(ChatFormatting.AQUA));
@@ -539,7 +541,7 @@ public final class Forge {
                 + (m.temperC() >= 100 ? String.format(Locale.ROOT, ", tempered at %d C (%s)", m.temperC(), io.github.alexlacy.wrought.metal.Steel.temperColour(m.temperC())) : ", not tempered");
         if (m.inclusions() > 0.001f) how += String.format(Locale.ROOT, ", %.1f%% inclusions", m.inclusions() * 100);
         add.add(Component.literal(how).withStyle(ChatFormatting.GRAY));
-        if (st != null) add.add(Component.literal(String.format(Locale.ROOT, "Edge %.0f HV, toughness %.2f", st.edgeHv(), st.toughness())).withStyle(ChatFormatting.GRAY));
+        if (st != null) add.add(Component.literal(String.format(Locale.ROOT, "%s. Edge %.0f HV, toughness %.2f", st.level().match(), st.edgeHv(), st.toughness())).withStyle(ChatFormatting.GRAY));
         if (m.flaw().equals(Metal.CRACKED)) add.add(Component.literal("Cracked: remelt it").withStyle(ChatFormatting.RED));
         if (m.flaw().equals(Metal.WARPED)) add.add(Component.literal("Warped: heat it and hammer it true").withStyle(ChatFormatting.YELLOW));
         for (String flaw : m.properties().flaws()) add.add(Component.literal(capital(flaw)).withStyle(ChatFormatting.DARK_RED));

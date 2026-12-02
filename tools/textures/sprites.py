@@ -1109,6 +1109,7 @@ def write_all():
     png_rgb(os.path.join(item, "muted_shrieker.png"), MUTED_SHRIEKER, SCULK)
     png_rgb(os.path.join(item, "feather_charm.png"), FEATHER_CHARM, CHARM)
     png_rgb(os.path.join(item, "fertilizer_charm.png"), FERTILIZER_CHARM, CHARM)
+    png_rgb(os.path.join(item, "bedrock_charm.png"), BEDROCK_CHARM, BEDROCK)
     png_rgb(os.path.join(item, "gunpowder_injector.png"), INJECTOR, STEEL)
     png(os.path.join(item, "glow_gem.png"), GLOW_GEM, METAL)
     png(os.path.join(item, "star.png"), STAR, METAL)
@@ -1208,6 +1209,28 @@ FERTILIZER_CHARM = grid("""
 11|....K211112K....|
 12|....K111111K....|
 13|.....KKKKKK.....|
+14|................|
+15|................|
+""")
+
+# A small sphere of bedrock: vanilla bedrock's greys, mottled, lit from the top left.
+BEDROCK = {"K": 0x1E1E1E, "1": 0x333333, "2": 0x4A4A4A, "3": 0x6B6B6B, "4": 0x8C8C8C, "5": 0xB0B0B0}
+
+BEDROCK_CHARM = grid("""
+0 |................|
+1 |................|
+2 |................|
+3 |......KKKK......|
+4 |....KK4532KK....|
+5 |...K43543212K...|
+6 |...K54232321K...|
+7 |..K3432212221K..|
+8 |..K4321321211K..|
+9 |..K2312122121K..|
+10|...K21211211K...|
+11|...K12121111K...|
+12|....KK1111KK....|
+13|......KKKK......|
 14|................|
 15|................|
 """)
