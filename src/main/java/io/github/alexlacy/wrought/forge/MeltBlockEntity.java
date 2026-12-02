@@ -156,6 +156,20 @@ public abstract class MeltBlockEntity extends BlockEntity {
 
     // ----- contents -----
 
+    /** The solid pieces, oldest first (read-only; on a client, what was last sent). */
+    public List<Piece> pieces() {
+        return java.util.Collections.unmodifiableList(pieces);
+    }
+
+    public int dross() {
+        return dross;
+    }
+
+    /** Charcoal or coal floating on top, in nuggets of carbon. */
+    public double carbon() {
+        return carbon;
+    }
+
     public int poolNuggets() {
         double t = 0;
         for (double v : pool.values()) t += v;

@@ -377,6 +377,8 @@ def crucible():
     ]
     write(os.path.join(ASSETS, "models/block/crucible.json"), {"parent": "minecraft:block/block", "ambientocclusion": False,
                                                                "textures": tex, "elements": els})
+    # what is inside (pieces, the pool, its crust, dross and fuel) is drawn by CrucibleRenderer, not by the blockstate;
+    # these pool models are kept only for the offline review scenes (tools/review)
     for content, texture in (("molten", "wrought:block/molten"), ("solid", "wrought:block/solid_metal")):
         for fill in range(1, 10):
             top = 2 + fill * 10 / 9
@@ -385,10 +387,6 @@ def crucible():
                 "elements": [{"from": [4, 2, 4], "to": [12, round(top, 3), 12], "faces": {"up": face("#pool", 0)}}]})
     parts = [{"when": {"facing": f}, "apply": {"model": "wrought:block/crucible", "y": y}}
              for f, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))]
-    for content in ("molten", "solid"):
-        for fill in range(1, 10):
-            fills = "0|1" if fill == 1 else str(fill)
-            parts.append({"when": {"content": content, "fill": fills}, "apply": {"model": "wrought:block/crucible_%s_%d" % (content, fill)}})
     write(os.path.join(ASSETS, "blockstates/crucible.json"), {"multipart": parts})
     write(os.path.join(ASSETS, "items/crucible.json"), {"model": {"type": "minecraft:model", "model": "wrought:block/crucible"}})
 
@@ -411,14 +409,13 @@ def small_crucible(lang):
         els.append({"from": [5, y, 5.01], "to": [11, y + 0.4, 5.01], "faces": {"south": face("#line")}})
     write(os.path.join(ASSETS, "models/block/small_crucible.json"), {"parent": "minecraft:block/block", "ambientocclusion": False,
                                                                      "textures": tex, "elements": els})
-    parts = [{"when": {"facing": f}, "apply": {"model": "wrought:block/small_crucible", "y": y}} for f, y in FACINGS]
+    # contents are drawn by CrucibleRenderer; the pool models stay for the offline review scenes
     for content, texture in (("molten", "wrought:block/molten"), ("solid", "wrought:block/solid_metal")):
         for fill in (1, 2, 3):
             write(os.path.join(ASSETS, "models/block/small_crucible_%s_%d.json" % (content, fill)), {
                 "textures": {"particle": texture, "pool": texture},
                 "elements": [{"from": [5, 1, 5], "to": [11, 1 + 2 * fill, 11], "faces": {"up": face("#pool", 0)}}]})
-            parts.append({"when": {"content": content, "fill": "0|1" if fill == 1 else str(fill)},
-                          "apply": {"model": "wrought:block/small_crucible_%s_%d" % (content, fill)}})
+    parts = [{"when": {"facing": f}, "apply": {"model": "wrought:block/small_crucible", "y": y}} for f, y in FACINGS]
     write(os.path.join(ASSETS, "blockstates/small_crucible.json"), {"multipart": parts})
     block_item("small_crucible")
     lang["block.wrought.small_crucible"] = "Small crucible"

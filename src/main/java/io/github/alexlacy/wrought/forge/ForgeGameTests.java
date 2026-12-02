@@ -48,6 +48,7 @@ public final class ForgeGameTests {
         add(event, env, "mithril_and_hihiirokane_by_their_share", ForgeGameTests::metalEffects);
         add(event, env, "raking_the_smelter_and_polishing", ForgeGameTests::rakeAndPolish);
         add(event, env, "crucible_clicks_one_tuyere_and_coal_smoke", ForgeGameTests::playtestFixes);
+        add(event, env, "melt_display_light_and_sync", ForgeGameTests::meltDisplay);
         add(event, env, "quench_liquids_finishes_and_woods", ForgeGameTests::liquidsAndHandles);
         add(event, env, "antarcticite_heads_and_the_white_sword", ForgeGameTests::secrets);
     }
@@ -1912,6 +1913,39 @@ public final class ForgeGameTests {
         var smelted = MetalSources.smelted(new ItemStack(Items.COAL)).orElseThrow();
         check(helper, CoalSmoke.share(coal.carbon(), coal.sulfur()) == 1 && Math.abs(CoalSmoke.share(smelted.carbon(), smelted.sulfur() / MetalSources.SMELTER_SULFUR) - 1) < 1e-9 && CoalSmoke.share(1, 0) == 0 && CoalSmoke.share(2, MetalSources.COAL_SULFUR) == 0.5,
                 "the share of coal in a fuel bed is read from its sulfur");
+        helper.succeed();
+    }
+
+    /** What the melt display needs from the server: light rising with heat, the smelter's mouth glowing, and the contents sent to clients. */
+    static void meltDisplay(GameTestHelper helper) {
+        var level = helper.getLevel();
+        check(helper, Heat.light(0) == 0 && Heat.light(1) == 3 && Heat.light(7) == 15, "light rises with the glow to 15 white-hot");
+        BlockPos potAt = helper.absolutePos(new BlockPos(0, 1, 0));
+        level.setBlock(potAt, Forge.CRUCIBLE.get().defaultBlockState(), 3);
+        check(helper, level.getBlockState(potAt).setValue(CrucibleBlock.HEAT, 7).getLightEmission() == 15
+                && level.getBlockState(potAt).getLightEmission() == 0, "a white-hot crucible gives light 15, a cold one none");
+
+        BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
+        level.setBlock(at, Forge.SMELTER.get().defaultBlockState().setValue(SmelterBlock.FACING, Direction.NORTH), 3);
+        var be = (SmelterBlockEntity) level.getBlockEntity(at);
+        BlockState brick = Forge.FIRE_BRICKS.get().defaultBlockState();
+        for (int y = 0; y <= 2; y++)
+            for (BlockPos p : new BlockPos[]{at, at.south(), at.east(), at.south().east()})
+                if (y > 0 || !p.equals(at)) level.setBlock(p.above(y), brick, 3);
+        be.survey();
+        for (int i = 0; i < 12; i++) be.accept(MetalSources.smelted(new ItemStack(Items.RAW_IRON)).orElseThrow(), new ItemStack(Items.RAW_IRON));
+        be.accept(MetalSources.smelted(new ItemStack(Items.CHARCOAL)).orElseThrow());
+        be.temperature = 1250;
+        be.show();
+        var mouth = level.getBlockState(at.above(2));
+        check(helper, mouth.getValue(SmelterShaftBlock.HEAT) == Heat.level(1250) && mouth.getLightEmission() == Heat.light(Heat.level(1250))
+                && level.getBlockState(at.above(1)).getValue(SmelterShaftBlock.HEAT) == 0, "the top layer glows with the shaft's heat, the one below doesn't: " + mouth);
+        var tag = be.getUpdateTag(level.registryAccess());
+        var seen = new SmelterBlockEntity(at, level.getBlockState(at));
+        seen.setLevel(level); // a stand-in, read as a client would read the update
+        seen.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess(), tag));
+        check(helper, seen.pieces().size() == SmelterBlockEntity.SHOWN_PIECES && seen.pieces().getLast().source().is(Items.RAW_IRON) && seen.carbon() == 1
+                && seen.height() == 2 && Math.abs(seen.temperature() - 1250) < 1e-9, "the update carries the top nine pieces as their items, the fuel, the height and the heat");
         helper.succeed();
     }
 

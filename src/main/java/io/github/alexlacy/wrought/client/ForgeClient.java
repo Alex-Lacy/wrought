@@ -49,6 +49,12 @@ public final class ForgeClient {
     }
 
     @SubscribeEvent
+    public static void renderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(Forge.CRUCIBLE_BE.get(), CrucibleRenderer::new);
+        event.registerBlockEntityRenderer(Forge.SMELTER_BE.get(), SmelterRenderer::new);
+    }
+
+    @SubscribeEvent
     public static void screens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {
         event.register(Forge.SETTING_MENU.get(), SettingScreen::new);
         event.register(Forge.SMELTER_MENU.get(), SmelterScreen::new);

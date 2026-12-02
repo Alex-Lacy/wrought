@@ -100,8 +100,8 @@ public class CrucibleBlockEntity extends MeltBlockEntity {
         if (be.temperature > COAL_SMOKES && be.carbon > 0 && CoalSmoke.share(be.carbon, be.carbonSulfur) >= CoalSmoke.SHOWS && level.getRandom().nextInt(6) == 0)
             CoalSmoke.puff((ServerLevel) level, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 1, 0.15);
         be.updateState(state);
-        // the client shows the glow from the temperature, so it is sent as it drifts; a crucible at rest sends and saves nothing
-        if (be.dirty || (be.tick % 40 == 0 && !(Math.abs(be.temperature - be.sentTemperature) < 1))) {
+        // the client draws the glow from the temperature, so it is sent each time the heat crosses a 25 C step; a crucible at rest sends and saves nothing
+        if (be.dirty || Math.floor(be.temperature / 25) != Math.floor(be.sentTemperature / 25)) {
             be.dirty = false;
             be.sentTemperature = be.temperature;
             be.setChanged();
