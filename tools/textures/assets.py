@@ -121,8 +121,8 @@ def shield(tool):
         # First person: the game turns anything that blocks and isn't vanilla's ShieldItem as a sword held across
         # (FirstPersonHandsAndItemsRenderer, case BLOCK: translate(-0.1414, 0.08, 0.1414), rotate X -102.25,
         # Y 13.365, Z 78.05) before this transform. These numbers are the wanted pose, rotation [0, 180, -5] and
-        # translation [-4.2, -5.8, -2.9], with that turn undone.
-        "firstperson_righthand": {"rotation": [-50.49, 71.07, 123.38], "translation": [6.29, 1.88, -6.11], "scale": [1.25, 1.25, 1.25]}}
+        # translation [-4.2, -0.8, -2.9], with that turn undone.
+        "firstperson_righthand": {"rotation": [-50.49, 71.07, 123.38], "translation": [5.02, 2.77, -1.36], "scale": [1.25, 1.25, 1.25]}}
     write(os.path.join(ASSETS, "models/item", "forged_%s_blocking.json" % tool), blocking)
     tints = [tint("handle", OAK), tint("metal", GREY_METAL)]
     write(os.path.join(ASSETS, "items", "forged_%s.json" % tool), {"model": {
