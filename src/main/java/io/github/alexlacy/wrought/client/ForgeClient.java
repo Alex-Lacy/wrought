@@ -51,6 +51,7 @@ public final class ForgeClient {
     @SubscribeEvent
     public static void screens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {
         event.register(Forge.SETTING_MENU.get(), SettingScreen::new);
+        event.register(Forge.SMELTER_MENU.get(), SmelterScreen::new);
     }
 
     @SubscribeEvent

@@ -156,7 +156,7 @@ public class CrucibleBlockEntity extends MeltBlockEntity {
         return Component.literal(sb.toString());
     }
 
-    static String ingots(int nuggets) {
+    public static String ingots(int nuggets) {
         return nuggets % 9 == 0 ? String.valueOf(nuggets / 9) : String.format(Locale.ROOT, "%.1f", nuggets / 9.0);
     }
 

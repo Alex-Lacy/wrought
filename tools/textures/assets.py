@@ -361,6 +361,7 @@ def setting_bench(lang):
     block_item("setting_bench")
     lang["block.wrought.setting_bench"] = "Setting bench"
     lang["container.wrought.setting_bench"] = "Setting bench"
+    lang["container.wrought.smelter"] = "Smelter"
     item_model("inlay_punch", "minecraft:item/handheld", "wrought:item/inlay_punch")
     write(os.path.join(ASSETS, "items", "inlay_punch.json"), {"model": {"type": "minecraft:model", "model": "wrought:item/inlay_punch"}})
     lang["item.wrought.inlay_punch"] = "Inlay punch"

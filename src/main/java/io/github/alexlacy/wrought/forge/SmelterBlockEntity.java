@@ -553,6 +553,11 @@ public class SmelterBlockEntity extends MeltBlockEntity {
 
     // ----- what the player reads and gets back -----
 
+    /** Whether its fumes are gathering in a room with no way out. */
+    boolean fumesTrapped() {
+        return fumes > 0 && room.length > 0;
+    }
+
     public Component status() {
         if (height == 0) return Component.literal("Smelter: not built yet. It is one corner of a two-by-two base of fire bricks (taps facing out), with one to five "
                 + "two-by-two layers of fire bricks on top");

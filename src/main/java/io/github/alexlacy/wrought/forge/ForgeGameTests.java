@@ -421,24 +421,31 @@ public final class ForgeGameTests {
         bench.clicked(SettingMenu.TOOL, 0, click, smith);
         check(helper, bench.getCarried().isEmpty() && bench.piece().is(Forge.TOOLS.get(ToolType.GREATSWORD).get()), "the piece lies in the middle");
         great = bench.piece();
+        ItemStack bare = new ItemStack(Forge.HEADS.get(ToolType.GREATSWORD).get());
+        bare.set(Forge.METAL.get(), bronze);
+        check(helper, !bench.getSlot(SettingMenu.TOOL).mayPlace(bare) && bench.getSlot(SettingMenu.TOOL).mayPlace(great), "the bench takes a finished tool, not a bare head");
         bench.setCarried(new ItemStack(Items.DIAMOND, 3));
         bench.clicked(SettingMenu.FIRST_INLAY + 3, 0, click, smith);
         check(helper, bench.getCarried().getCount() == 3 && Inlays.of(great).isEmpty(), "a nine-ingot head has no fourth slot");
         bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
-        check(helper, bench.getCarried().getCount() == 2 && Inlays.positions(great)[2] == Inlays.Inlay.DIAMOND && great.getMaxDamage() == plainLife + 250,
-                "a diamond goes in the slot chosen, one from the stack, and works at once");
+        check(helper, bench.getCarried().getCount() == 2 && bench.laid(2) && bench.pending() && Inlays.of(great).isEmpty() && great.getMaxDamage() == plainLife,
+                "a diamond lies in the slot chosen, one from the stack, and the tool is not touched");
         bench.clicked(SettingMenu.FIRST_INLAY, 0, click, smith);
-        check(helper, bench.getCarried().getCount() == 2 && Inlays.count(great, Inlays.Inlay.DIAMOND) == 1, "the same inlay doesn't go in twice");
-        bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
-        check(helper, bench.getCarried().getCount() == 2 && bench.getCarried().is(Items.DIAMOND) && Inlays.count(great, Inlays.Inlay.DIAMOND) == 1,
-                "a set inlay doesn't come back out by hand, or swap");
+        check(helper, bench.getCarried().getCount() == 2 && !bench.laid(0), "the same inlay doesn't go in twice, laid or set");
+        // until confirm it comes back out: a mistake costs nothing
         bench.setCarried(ItemStack.EMPTY);
+        bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
+        check(helper, bench.getCarried().is(Items.DIAMOND) && !bench.laid(2) && !bench.pending() && Inlays.of(great).isEmpty(), "a laid inlay is picked up again");
+        check(helper, !bench.clickMenuButton(smith, SettingMenu.CONFIRM), "with nothing laid there is nothing to confirm");
+        bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
+        check(helper, bench.clickMenuButton(smith, SettingMenu.CONFIRM) && !bench.pending() && bench.getCarried().isEmpty()
+                        && Inlays.positions(great)[2] == Inlays.Inlay.DIAMOND && great.getMaxDamage() == plainLife + 250, "confirm sets it, and it works at once");
         bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
         bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, net.minecraft.world.inventory.ContainerInput.QUICK_MOVE, smith);
         bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, net.minecraft.world.inventory.ContainerInput.THROW, smith);
         bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, net.minecraft.world.inventory.ContainerInput.SWAP, smith);
         check(helper, bench.getCarried().isEmpty() && !smith.getInventory().contains(new ItemStack(Items.DIAMOND)) && Inlays.count(great, Inlays.Inlay.DIAMOND) == 1,
-                "not with an empty hand, a shift-click, a throw or a hotbar key");
+                "once set it doesn't come out with an empty hand, a shift-click, a throw or a hotbar key");
 
         // Subaru: a star opens two floating slots under it; floating slots take no stars
         bench.setCarried(new ItemStack(Items.QUARTZ));
@@ -447,21 +454,35 @@ public final class ForgeGameTests {
         bench.setCarried(new ItemStack(Items.NETHER_STAR, 3));
         bench.clicked(SettingMenu.FIRST_INLAY, 0, click, smith);
         bench.clicked(SettingMenu.FIRST_INLAY + 1, 0, click, smith);
-        check(helper, bench.getCarried().getCount() == 1 && Inlays.count(great, Inlays.Inlay.NETHER_STAR) == 2 && Inlays.free(great) == 4, "two stars in two head slots open four floating slots");
+        check(helper, bench.getCarried().getCount() == 1 && Inlays.count(great, Inlays.Inlay.NETHER_STAR) == 0 && bench.open(Inlays.HEAD_SLOTS), "two stars laid: not in the tool yet, but their floating slots show");
         bench.clicked(SettingMenu.FIRST_INLAY + Inlays.HEAD_SLOTS, 0, click, smith);
         check(helper, bench.getCarried().getCount() == 1, "a floating slot takes no star");
         bench.setCarried(new ItemStack(Items.QUARTZ));
         bench.clicked(SettingMenu.FIRST_INLAY + Inlays.HEAD_SLOTS + 1, 0, click, smith);
-        check(helper, bench.getCarried().isEmpty() && Inlays.positions(great)[Inlays.HEAD_SLOTS + 1] == Inlays.Inlay.NETHER_QUARTZ, "quartz floats under the first star");
+        check(helper, bench.getCarried().isEmpty() && bench.laid(Inlays.HEAD_SLOTS + 1) && !bench.getSlot(SettingMenu.FIRST_INLAY).mayPickup(smith)
+                && bench.getSlot(SettingMenu.FIRST_INLAY + 1).mayPickup(smith), "quartz lies under the first laid star, which then stays put; the other star can still be taken back");
+        bench.clickMenuButton(smith, SettingMenu.CONFIRM);
+        check(helper, Inlays.count(great, Inlays.Inlay.NETHER_STAR) == 2 && Inlays.free(great) == 3 && Inlays.positions(great)[Inlays.HEAD_SLOTS + 1] == Inlays.Inlay.NETHER_QUARTZ,
+                "confirm sets the stars first and then what floats under them");
 
-        // the punch
+        // the punch: it marks, and confirm knocks out
         ItemStack punch = new ItemStack(Forge.PUNCH.get());
         bench.setCarried(punch);
         bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
+        check(helper, bench.marked(2) && Inlays.count(great, Inlays.Inlay.DIAMOND) == 1 && punch.getDamageValue() == 0, "a punch only marks the diamond");
+        bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
+        check(helper, !bench.marked(2), "and a second click takes the mark off");
+        bench.clicked(SettingMenu.FIRST_INLAY + 2, 0, click, smith);
+        bench.clickMenuButton(smith, SettingMenu.CONFIRM);
         check(helper, Inlays.count(great, Inlays.Inlay.DIAMOND) == 0 && great.getMaxDamage() == plainLife && punch.getDamageValue() == 1 && !bench.getSlot(SettingMenu.FIRST_INLAY + 2).hasItem(),
-                "a punch knocks the diamond out, and it is gone");
+                "confirm knocks the diamond out, and it is gone");
         bench.clicked(SettingMenu.FIRST_INLAY, 0, click, smith);
+        bench.clickMenuButton(smith, SettingMenu.CONFIRM);
         check(helper, Inlays.count(great, Inlays.Inlay.NETHER_STAR) == 1 && Inlays.count(great, Inlays.Inlay.NETHER_QUARTZ) == 0, "punching a star out takes what floated under it");
+        // closing with something laid gives it back
+        bench.setCarried(new ItemStack(Items.NETHER_STAR));
+        bench.clicked(SettingMenu.FIRST_INLAY, 0, click, smith);
+        check(helper, bench.laid(0) && bench.getCarried().isEmpty(), "a star laid and not confirmed");
         bench.setCarried(ItemStack.EMPTY);
         bench.removed(smith);
         // (the piece goes back to a real player's inventory; the test's stand-in player can't be handed items)
@@ -469,6 +490,7 @@ public final class ForgeGameTests {
                 && level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(benchAt).inflate(3)).stream()
                         .noneMatch(e -> e.getItem().is(Items.NETHER_STAR) || e.getItem().is(Items.DIAMOND) || e.getItem().is(Items.QUARTZ)),
                 "closing the bench empties it, and the inlays shown around the piece drop nothing");
+        check(helper, smith.getInventory().contains(new ItemStack(Items.NETHER_STAR)) && Inlays.count(great, Inlays.Inlay.NETHER_STAR) == 1, "the unconfirmed star is back in the inventory, not in the tool and not lost");
         level.setBlock(benchAt, Blocks.AIR.defaultBlockState(), 3);
 
         // the sledgehammer's square: stone around stone, but not obsidian, not a furnace, not dirt
@@ -801,20 +823,26 @@ public final class ForgeGameTests {
         temperate.set(Forge.ORIGIN.get(), "temperate");
         check(helper, MetalSources.note(tin).startsWith("Mined in dripstone caves: carries tin") && MetalSources.note(temperate).startsWith("From temperate country: carries phosphorus")
                 && MetalSources.of(tin).orElseThrow().metal().share("sn") > 0.02, "tooltips name the place or the country: " + MetalSources.note(temperate));
-        // signed ore can't be packed into a block, which would forget its signature; plain ore can
+        // raw ore blocks keep the ore's signature, both ways; ore that isn't all alike can't be packed together
         var packLevel = helper.getLevel();
         ItemStack signedOre = new ItemStack(Items.RAW_COPPER);
         signedOre.set(Forge.METAL.get(), Metal.cast(stony.composition(), 0));
         signedOre.set(Forge.ORIGIN.get(), "stony_peaks");
-        java.util.function.Function<ItemStack, ItemStack> pack = ore -> {
-            var grid = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, java.util.Collections.nCopies(9, ore));
+        java.util.function.Function<java.util.List<ItemStack>, ItemStack> craft = in -> {
+            var grid = in.size() == 9 ? net.minecraft.world.item.crafting.CraftingInput.of(3, 3, in) : net.minecraft.world.item.crafting.CraftingInput.of(1, 1, in);
             return packLevel.recipeAccess().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, grid, packLevel).map(r -> r.value().assemble(grid)).orElse(ItemStack.EMPTY);
         };
-        check(helper, pack.apply(new ItemStack(Items.RAW_COPPER)).is(Items.RAW_COPPER_BLOCK), "nine plain raw copper make a block");
-        check(helper, pack.apply(signedOre).isEmpty(), "nine signed raw copper don't");
+        ItemStack plainBlock = craft.apply(java.util.Collections.nCopies(9, new ItemStack(Items.RAW_COPPER)));
+        check(helper, plainBlock.is(Items.RAW_COPPER_BLOCK) && !plainBlock.has(Forge.ORIGIN.get()), "nine plain raw copper make a plain block");
+        ItemStack signedBlock = craft.apply(java.util.Collections.nCopies(9, signedOre));
+        check(helper, signedBlock.is(Items.RAW_COPPER_BLOCK) && "stony_peaks".equals(signedBlock.get(Forge.ORIGIN.get()))
+                && MetalSources.of(signedBlock).orElseThrow().metal().share("as") > 0.01, "nine signed raw copper make a block that keeps the arsenic: " + signedBlock);
+        ItemStack back = craft.apply(java.util.List.of(signedBlock));
+        check(helper, back.is(Items.RAW_COPPER) && back.getCount() == 9 && "stony_peaks".equals(back.get(Forge.ORIGIN.get()))
+                && ItemStack.isSameItemSameComponents(back, signedOre), "and the block gives the same ore back, so it stacks with the rest: " + back);
         java.util.List<ItemStack> mixed = new java.util.ArrayList<>(java.util.Collections.nCopies(8, new ItemStack(Items.RAW_COPPER)));
         mixed.add(signedOre);
-        check(helper, MetalSources.signedOre(net.minecraft.world.item.crafting.CraftingInput.of(3, 3, mixed)), "nor does a grid with one signed piece among plain ones");
+        check(helper, craft.apply(mixed).isEmpty(), "ore that isn't all from one place doesn't pack into a block");
         helper.succeed();
     }
 

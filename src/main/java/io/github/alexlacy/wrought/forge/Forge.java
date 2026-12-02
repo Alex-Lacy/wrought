@@ -159,6 +159,8 @@ public final class Forge {
     public static final DeferredItem<BlockItem> SETTING_BENCH_ITEM = ITEMS.registerSimpleBlockItem(SETTING_BENCH);
     public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<SettingMenu>> SETTING_MENU = MENUS.register("setting_bench",
             () -> new net.minecraft.world.inventory.MenuType<>(SettingMenu::new, net.minecraft.world.flag.FeatureFlags.VANILLA_SET));
+    public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<SmelterMenu>> SMELTER_MENU = MENUS.register("smelter",
+            () -> new net.minecraft.world.inventory.MenuType<>(SmelterMenu::new, net.minecraft.world.flag.FeatureFlags.VANILLA_SET));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SmelterBlockEntity>> SMELTER_BE = BLOCK_ENTITIES.register("smelter",
             () -> new BlockEntityType<>(SmelterBlockEntity::new, SMELTER.get()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HearthBlockEntity>> HEARTH_BE = BLOCK_ENTITIES.register("hearth",

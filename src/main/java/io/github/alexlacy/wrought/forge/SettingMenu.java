@@ -14,17 +14,22 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The setting bench's menu. The tool or head lies in the middle; around it are its four possible head slots and,
- * beyond each, the two floating slots a star there would open. The player puts each inlay in the slot of their
- * choice, and it is set at once. Nothing set comes back out by hand: the only way is to click it with a punch on the
- * cursor, which destroys that one inlay (and, under a star, whatever floats there).
+ * The setting bench's menu. A finished tool lies in the middle (a bare head is refused: only a finished tool is
+ * inlaid); around it are its four possible head slots and, beyond each, the two floating slots a star there would open.
  *
- * <p>The inlay slots are a view of the piece's {@code wrought:inlays} component, not storage: what they show is
- * written into the piece the moment it is placed, and they are emptied without dropping anything when the piece
- * leaves. That is what keeps the bench from making or losing items.
+ * <p>Nothing done here touches the tool until the confirm button is pressed. An inlay put in a slot only lies there,
+ * and can be picked up again; a set inlay clicked with a punch on the cursor is only marked. Confirm sets every laid
+ * inlay and knocks out every marked one, which destroys it (and, under a star, whatever floats there) and wears the
+ * punch. Taking the tool away or closing the bench first gives the laid inlays back and forgets the marks, so a
+ * misplaced nether star costs nothing.
+ *
+ * <p>The slots of inlays already set are a view of the tool's {@code wrought:inlays} component, not storage: they are
+ * emptied without dropping anything when the tool leaves. Only the laid, unconfirmed inlays are real items.
  */
 public class SettingMenu extends AbstractContainerMenu {
     public static final int TOOL = 0, FIRST_INLAY = 1, FIRST_INVENTORY = FIRST_INLAY + Inlays.POSITIONS;
+    /** The confirm button's id (see {@link #clickMenuButton}). */
+    public static final int CONFIRM = 0;
     /** Where the piece lies, and each position around it (left, top), for the menu and the screen alike. */
     public static final int TOOL_X = 80, TOOL_Y = 56;
     public static final int[][] AT = {
@@ -34,7 +39,10 @@ public class SettingMenu extends AbstractContainerMenu {
     public static final int INVENTORY_Y = 130;
 
     private final ContainerLevelAccess access;
+    private final Player owner;
     private final Container inlays = new SimpleContainer(Inlays.POSITIONS);
+    /** One bit a position: an inlay laid there and not yet confirmed, and a set inlay marked for the punch. Kept in step with the screen. */
+    private final net.minecraft.world.inventory.DataSlot laid = net.minecraft.world.inventory.DataSlot.standalone(), marked = net.minecraft.world.inventory.DataSlot.standalone();
     private boolean loading;
     private final Container tool = new SimpleContainer(1) {
         @Override
@@ -51,10 +59,13 @@ public class SettingMenu extends AbstractContainerMenu {
     public SettingMenu(int id, Inventory inventory, ContainerLevelAccess access) {
         super(Forge.SETTING_MENU.get(), id);
         this.access = access;
+        this.owner = inventory.player;
+        addDataSlot(laid);
+        addDataSlot(marked);
         addSlot(new Slot(tool, 0, TOOL_X, TOOL_Y) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return Inlays.typeOf(stack) != null;
+                return stack.getItem() instanceof ForgedToolItem;
             }
 
             @Override
@@ -73,10 +84,57 @@ public class SettingMenu extends AbstractContainerMenu {
         return tool.getItem(0);
     }
 
-    /** Shows the piece's inlays in the slots around it. */
+    /** Whether an inlay lies in this position waiting for confirm. */
+    public boolean laid(int position) {
+        return (laid.get() >> position & 1) != 0;
+    }
+
+    /** Whether the set inlay in this position is marked to be punched out on confirm. */
+    public boolean marked(int position) {
+        return (marked.get() >> position & 1) != 0;
+    }
+
+    /** Whether the tool has this position, counting a star that is laid but not yet confirmed. */
+    public boolean open(int position) {
+        return !piece().isEmpty() && Inlays.usable(preview(), position);
+    }
+
+    /** Whether confirm would do anything. */
+    public boolean pending() {
+        return laid.get() != 0 || marked.get() != 0;
+    }
+
+    private boolean server() {
+        return !owner.level().isClientSide();
+    }
+
+    /** The tool as it would be with everything laid on the bench set: what a further inlay is judged against. */
+    private ItemStack preview() {
+        ItemStack preview = piece().copy();
+        for (int p = 0; p < Inlays.POSITIONS; p++) {
+            Inlays.Inlay inlay = laid(p) ? Inlays.from(inlays.getItem(p)) : null;
+            if (inlay != null) Inlays.force(preview, p, inlay);
+        }
+        return preview;
+    }
+
+    /** Hands the laid inlays back and forgets the marks: nothing was confirmed. */
+    private void giveBack() {
+        if (!server()) return;
+        for (int p = 0; p < Inlays.POSITIONS; p++) {
+            if (!laid(p)) continue;
+            ItemStack back = inlays.removeItemNoUpdate(p);
+            if (!back.isEmpty() && server()) owner.getInventory().placeItemBackInInventory(back, net.minecraft.util.Prediction.SERVER_ONLY);
+        }
+        laid.set(0);
+        marked.set(0);
+    }
+
+    /** Shows the piece's inlays in the slots around it. A change of piece gives back whatever was laid for the last one. */
     private void load() {
-        if (loading) return;
+        if (loading || !server()) return; // the screen's side is told what lies where
         loading = true;
+        giveBack();
         Inlays.Inlay[] now = Inlays.positions(piece());
         for (int p = 0; p < Inlays.POSITIONS; p++) inlays.setItem(p, now[p] == null || piece().isEmpty() ? ItemStack.EMPTY : new ItemStack(now[p].item()));
         loading = false;
@@ -90,16 +148,20 @@ public class SettingMenu extends AbstractContainerMenu {
             this.position = position;
         }
 
-        /** Only into an empty position the piece really has; an occupied one must never accept, or vanilla would swap the old inlay onto the cursor. */
+        /** Only into an empty position the tool would really have; an occupied one must never accept, or vanilla would swap the old inlay onto the cursor. */
         @Override
         public boolean mayPlace(ItemStack stack) {
             Inlays.Inlay inlay = Inlays.from(stack);
-            return inlay != null && !hasItem() && !piece().isEmpty() && Inlays.canSet(piece(), position, inlay);
+            return inlay != null && !hasItem() && !piece().isEmpty() && Inlays.canSet(preview(), position, inlay);
         }
 
+        /** Only what was laid and not confirmed comes back out; a laid star stays while something is laid in the slots it would open. */
         @Override
         public boolean mayPickup(Player player) {
-            return false;
+            if (!laid(position)) return false;
+            if (position < Inlays.HEAD_SLOTS && Inlays.from(getItem()) == Inlays.Inlay.NETHER_STAR)
+                for (int f = Inlays.HEAD_SLOTS + position * Inlays.PER_STAR; f < Inlays.HEAD_SLOTS + (position + 1) * Inlays.PER_STAR; f++) if (laid(f)) return false;
+            return true;
         }
 
         @Override
@@ -110,47 +172,92 @@ public class SettingMenu extends AbstractContainerMenu {
         @Override
         public void set(ItemStack stack) {
             super.set(stack);
-            if (loading || stack.isEmpty()) return;
-            Inlays.Inlay inlay = Inlays.from(stack);
-            if (inlay == null || !Inlays.set(piece(), position, inlay)) {
-                load(); // not something this position takes after all: show what is really there
-                return;
-            }
-            if (Nothing.is(piece())) { // the last piece of the secret: it is no longer a tool with inlays
-                tool.setItem(0, Nothing.sword());
-                access.execute((level, pos) -> level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 1f, 0.5f));
-            }
-            tool.setChanged();
-            access.execute((level, pos) -> level.playSound(null, pos, SoundEvents.SMITHING_TABLE_USE, SoundSource.BLOCKS, 0.6f, 1.4f));
+            if (!loading && !stack.isEmpty() && server()) laid.set(laid.get() | 1 << position); // it lies there; the tool is not touched
         }
     }
 
-    /** A click on a set inlay with a punch on the cursor knocks that inlay out, for good. */
+    /** A slot emptied by hand is no longer laid. */
+    @Override
+    public void broadcastChanges() {
+        if (server()) {
+            int still = laid.get();
+            for (int p = 0; p < Inlays.POSITIONS; p++) if (laid(p) && inlays.getItem(p).isEmpty()) still &= ~(1 << p);
+            if (still != laid.get()) laid.set(still);
+        }
+        super.broadcastChanges();
+    }
+
+    /** A click on a set inlay with a punch on the cursor marks it to be knocked out (or takes the mark off again). */
     @Override
     public void clicked(int slotIndex, int button, ContainerInput input, Player player) {
         if (input == ContainerInput.PICKUP && slotIndex >= FIRST_INLAY && slotIndex < FIRST_INVENTORY && getCarried().is(Forge.PUNCH.get())
-                && getSlot(slotIndex).hasItem() && !piece().isEmpty()) {
-            if (!Inlays.remove(piece(), slotIndex - FIRST_INLAY).isEmpty()) {
-                tool.setChanged();
-                if (player.level() instanceof ServerLevel level) {
-                    getCarried().hurtAndBreak(1, level, player, item -> {});
-                    access.execute((l, pos) -> l.playSound(null, pos, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.4f, 1.8f));
-                }
+                && getSlot(slotIndex).hasItem() && !piece().isEmpty() && !laid(slotIndex - FIRST_INLAY)) {
+            if (server()) {
+                marked.set(marked.get() ^ 1 << slotIndex - FIRST_INLAY);
+                access.execute((l, pos) -> l.playSound(null, pos, SoundEvents.STONE_HIT, SoundSource.BLOCKS, 0.4f, 1.6f));
             }
             return;
         }
         super.clicked(slotIndex, button, input, player);
+        if (server()) broadcastChanges(); // keeps the laid bits right between clicks, not only once a tick
     }
 
-    /** Shift-click moves the piece on and off the bench. Inlays are placed by hand, in the slot the player chooses. */
+    /** The punch that will do the knocking out: on the cursor, or anywhere in the player's inventory. */
+    private ItemStack punch(Player player) {
+        if (getCarried().is(Forge.PUNCH.get())) return getCarried();
+        var inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) if (inventory.getItem(i).is(Forge.PUNCH.get())) return inventory.getItem(i);
+        return ItemStack.EMPTY;
+    }
+
+    /** Confirm: only now is the tool changed. Marked inlays are punched out first, then every laid inlay is set. */
+    @Override
+    public boolean clickMenuButton(Player player, int id) {
+        if (id != CONFIRM || piece().isEmpty() || !pending()) return false;
+        if (!server()) return true;
+        ItemStack piece = piece();
+        boolean punched = false, set = false;
+        for (int p = 0; p < Inlays.POSITIONS; p++) {
+            if (!marked(p)) continue;
+            ItemStack punch = punch(player);
+            if (punch.isEmpty()) {
+                Forge.say(player, net.minecraft.network.chat.Component.literal("Knocking an inlay out takes a punch"), true);
+                break;
+            }
+            if (Inlays.remove(piece, p).isEmpty()) continue;
+            if (player.level() instanceof ServerLevel level) punch.hurtAndBreak(1, level, player, item -> {});
+            punched = true;
+        }
+        marked.set(0);
+        for (int p = 0; p < Inlays.POSITIONS; p++) { // head slots come first, so a star is set before what floats under it
+            if (!laid(p)) continue;
+            ItemStack item = inlays.removeItemNoUpdate(p);
+            Inlays.Inlay inlay = Inlays.from(item);
+            if (inlay != null && Inlays.set(piece, p, inlay)) set = true;
+            else if (!item.isEmpty()) player.getInventory().placeItemBackInInventory(item, net.minecraft.util.Prediction.SERVER_ONLY); // it no longer fits (its star was punched out): back to the player
+        }
+        laid.set(0);
+        if (Nothing.is(piece)) { // the last piece of the secret: it is no longer a tool with inlays
+            tool.setItem(0, Nothing.sword());
+            access.execute((level, pos) -> level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 1f, 0.5f));
+        }
+        tool.setChanged();
+        if (punched) access.execute((l, pos) -> l.playSound(null, pos, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.4f, 1.8f));
+        if (set) access.execute((l, pos) -> l.playSound(null, pos, SoundEvents.SMITHING_TABLE_USE, SoundSource.BLOCKS, 0.6f, 1.4f));
+        broadcastChanges();
+        return true;
+    }
+
+    /** Shift-click moves the tool on and off the bench, and a laid inlay back to the inventory. Inlays are laid by hand, in the slot the player chooses. */
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
         Slot slot = getSlot(index);
-        if (!slot.hasItem() || (index >= FIRST_INLAY && index < FIRST_INVENTORY)) return ItemStack.EMPTY;
+        if (!slot.hasItem()) return ItemStack.EMPTY;
+        if (index >= FIRST_INLAY && index < FIRST_INVENTORY && !slot.mayPickup(player)) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem(), before = stack.copy();
-        if (index == TOOL) {
+        if (index < FIRST_INVENTORY) {
             if (!moveItemStackTo(stack, FIRST_INVENTORY, slots.size(), true)) return ItemStack.EMPTY;
-        } else if (Inlays.typeOf(stack) == null || getSlot(TOOL).hasItem() || !moveItemStackTo(stack, TOOL, TOOL + 1, false)) {
+        } else if (!(stack.getItem() instanceof ForgedToolItem) || getSlot(TOOL).hasItem() || !moveItemStackTo(stack, TOOL, TOOL + 1, false)) {
             return ItemStack.EMPTY;
         }
         if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY);
@@ -159,11 +266,12 @@ public class SettingMenu extends AbstractContainerMenu {
         return before;
     }
 
-    /** The piece goes back to the player. The inlay slots only showed what is in it, so they are emptied, not dropped. */
+    /** The piece and anything laid but not confirmed go back to the player. The other inlay slots only showed what is in the tool, so they are emptied, not dropped. */
     @Override
     public void removed(Player player) {
         super.removed(player);
         loading = true;
+        giveBack();
         inlays.clearContent();
         access.execute((level, pos) -> clearContainer(player, tool));
         loading = false;

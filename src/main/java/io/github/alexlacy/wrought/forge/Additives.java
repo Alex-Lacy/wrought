@@ -93,6 +93,11 @@ public final class Additives {
         return element.startsWith(PREFIX);
     }
 
+    /** Every additive's key in a composition. */
+    public static java.util.Set<String> keys() {
+        return java.util.Collections.unmodifiableSet(BY_KEY.keySet());
+    }
+
     public static Additive byKey(String element) {
         return BY_KEY.get(element);
     }

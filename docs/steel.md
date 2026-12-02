@@ -344,14 +344,16 @@ On-hit effects need a direct blow with the tool; arrows and other indirect damag
 
 ### The setting bench
 
-Inlays are set at the **setting bench** (two copper ingots over four planks). Put a head or a finished tool in the
-middle. Around it are its four possible head slots, and beyond each the two floating slots a star there would open;
-positions the piece doesn't have are crossed out. Drop an inlay into the slot you want: it is set at once, one item
-from the stack, no levels. The slot you pick is remembered on the tool (for the look, later). Each inlay goes in a
-tool only once.
+Inlays are set at the **setting bench** (two copper ingots over four planks). Put a finished tool in the middle (a
+bare head is refused). Around it are its four possible head slots, and beyond each the two floating slots a star
+there would open; positions the tool doesn't have are crossed out. Lay an inlay in the slot you want, one item from
+the stack, no levels. **Nothing happens to the tool until you press Confirm**: a laid inlay is ringed in green and can
+be picked up again, and taking the tool away or closing the bench gives it back. The slot you pick is remembered on
+the tool (for the look, later). Each inlay goes in a tool only once.
 
-Nothing set comes back out by hand. To remove one, click it with an **inlay punch** (iron ingot over a stick, 64
-uses) on the cursor: that one inlay is knocked out and destroyed. The anvil and grindstone no longer touch inlays.
+Once confirmed, nothing comes back out by hand. To remove one, click it with an **inlay punch** (iron ingot over a
+stick, 64 uses) on the cursor: it is ringed in red (click again to take the mark off), and Confirm knocks it out and
+destroys it. The anvil and grindstone don't touch inlays.
 
 The **tool ability key** (default R, rebindable under Controls, Wrought) works the active inlays: riptide, the eye of
 ender and Celaeno. A tool holds only one of them. The worked stars (the Pleiades) take a head slot each, like Subaru,
