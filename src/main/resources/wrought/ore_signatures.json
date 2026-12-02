@@ -150,7 +150,7 @@
           "v": 0.005
         },
         "dross": 3,
-        "note": "titanium and vanadium (ironsand, the source of tamahagane): hard, fine-grained steel"
+        "note": "titanium and vanadium (ironsand): hard and fine-grained once it takes carbon"
       },
       "copper": {
         "composition": {
@@ -238,7 +238,7 @@
           "mn": 0.006
         },
         "dross": 2,
-        "note": "a little manganese: clean mountain iron, the best base for steel"
+        "note": "a little manganese: clean mountain iron that takes carbon well"
       }
     },
     "badlands": {
@@ -269,7 +269,7 @@
           "as": 0.025
         },
         "dross": 2,
-        "note": "arsenic, which hardens it (arsenical bronze)"
+        "note": "arsenic, which hardens it"
       }
     },
     "mangrove_swamp": {
@@ -300,7 +300,7 @@
           "ag": 0.25
         },
         "dross": 2,
-        "note": "a lot of silver: pale, soft, close to electrum"
+        "note": "a lot of silver: pale and soft"
       }
     },
     "wooded_badlands": {
@@ -321,7 +321,7 @@
           "cr": 0.001
         },
         "dross": 2,
-        "note": "manganese and a trace of chromium: clean, slightly tougher steel base"
+        "note": "manganese and a trace of chromium: clean, and a little tougher once it takes carbon"
       }
     },
     "mushroom_fields": {
@@ -362,7 +362,7 @@
           "sn": 0.03
         },
         "dross": 3,
-        "note": "tin (a rare natural bronze ore): the only natural tin source"
+        "note": "tin: the only natural tin source"
       },
       "gold": {
         "composition": {
@@ -410,7 +410,7 @@
           "cr": 0.004
         },
         "dross": 3,
-        "note": "vanadium and chromium: the trace that makes wootz-style banding, the best steel ore"
+        "note": "vanadium and chromium: shows banding once it takes carbon, and holds the keenest edge"
       },
       "copper": {
         "composition": {
@@ -427,7 +427,7 @@
           "ag": 0.3
         },
         "dross": 2,
-        "note": "natural electrum: almost a third silver"
+        "note": "almost a third silver"
       }
     },
     "sulfur_caves": {
