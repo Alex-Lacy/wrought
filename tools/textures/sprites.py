@@ -1098,6 +1098,10 @@ def write_all():
         png_rgb(os.path.join(block, "smelter_tuyere%s.png" % suffix), TUYERE, base)
     fire_bricks_png(os.path.join(block, "fire_bricks.png"))
     setting_bench_pngs(block)
+    # what lies in a smelter's shaft, seen down the bore: unmelted charge (ore and charcoal lumps), the fire bed and the slag crust
+    png_rgb(os.path.join(block, "shaft_charge.png"), noise(31, "K1K2K13K"), {"K": 0x17140F, "1": 0x2C2620, "2": 0x6A5A4A, "3": 0x8C7C6C})
+    png_rgb(os.path.join(block, "shaft_fire.png"), noise(57, "K1122123"), {"K": 0x3A1A10, "1": 0x8A2A0E, "2": 0xE0661A, "3": 0xFFC24A})
+    png_rgb(os.path.join(block, "shaft_slag.png"), noise(43, "K112K1"), {"K": 0x2A211A, "1": 0x4A3C30, "2": 0x6A5644})
     hihiiro_ore_png(os.path.join(block, "hihiiro_ore.png"))
     png_rgb(os.path.join(item, "fire_brick.png"), BRICK_ITEM, FIRE_BRICK)
     png_rgb(os.path.join(item, "unfired_fire_brick.png"), BRICK_ITEM, UNFIRED_BRICK)

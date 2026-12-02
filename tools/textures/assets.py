@@ -497,19 +497,41 @@ def forge(lang):
     lang["block.wrought.forge_shelf"] = "Forge shelf"
 
 
+# Whether SmelterShaftBlock has its surface and level properties yet (the blockstate may only name properties the block has).
+SHAFT_SURFACE = False
+
+
 def smelter(lang):
     """Fire bricks, and the smelter's base: a fire-brick cube with the taps on its front and a tuyere in each side."""
     fb = "wrought:block/fire_bricks"
     write(os.path.join(ASSETS, "models/block/fire_bricks.json"), {"parent": "minecraft:block/cube_all", "textures": {"all": fb}})
     write(os.path.join(ASSETS, "blockstates/fire_bricks.json"), {"variants": {"": {"model": "wrought:block/fire_bricks"}}})
     block_item("fire_bricks")
-    # a quarter of the hollow shaft: walls on its north and east sides (the blockstate turns it), brick inside and out
+    # a quarter of the hollow shaft: walls on its north and east sides (the blockstate turns it), brick inside and out.
+    # Down the bore lies whatever the top of the contents is: the fire bed, unmelted charge, the pool (tinted as the
+    # alloy, glowing with its heat) or the slag floating on it, at the height it has reached in this block.
+    walls = [{"from": [0, 0, 0], "to": [16, 16, 4], "faces": {d: {"texture": "#all"} for d in ("north", "south", "east", "west", "up", "down")}},
+             {"from": [12, 0, 4], "to": [16, 16, 16], "faces": {d: {"texture": "#all"} for d in ("south", "east", "west", "up", "down")}}]
+    lying = {"fire": ("wrought:block/shaft_fire", 15, None), "charge": ("wrought:block/shaft_charge", 0, None),
+             "metal": ("wrought:block/molten", 12, 0), "slag": ("wrought:block/shaft_slag", 0, None)}
+    shaft_states = {"surface=none": "wrought:block/smelter_shaft"}
     write(os.path.join(ASSETS, "models/block/smelter_shaft.json"), {
-        "render_type": "minecraft:cutout", "textures": {"particle": fb, "all": fb},
-        "elements": [{"from": [0, 0, 0], "to": [16, 16, 4], "faces": {d: {"texture": "#all"} for d in ("north", "south", "east", "west", "up", "down")}},
-                     {"from": [12, 0, 4], "to": [16, 16, 16], "faces": {d: {"texture": "#all"} for d in ("south", "east", "west", "up", "down")}}]})
-    write(os.path.join(ASSETS, "blockstates/smelter_shaft.json"), {"variants": {
-        "facing=%s" % f: {"model": "wrought:block/smelter_shaft", "y": y} for f, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}})
+        "render_type": "minecraft:cutout", "textures": {"particle": fb, "all": fb}, "elements": walls})
+    for surface, (tex, glow, tintindex) in lying.items():
+        for level in ((1,) if surface == "fire" else (1, 2, 3, 4)):
+            h = 0.5 if surface == "fire" else min(4 * level, 15.5)
+            top = {"from": [0, h, 4], "to": [12, h, 16], "faces": {"up": face("#lying", tintindex)}}
+            if glow:
+                top["light_emission"] = glow
+            name = "smelter_shaft_%s_%d" % (surface, level)
+            write(os.path.join(ASSETS, "models/block/%s.json" % name), {
+                "render_type": "minecraft:cutout", "textures": {"particle": fb, "all": fb, "lying": tex}, "elements": walls + [top]})
+            shaft_states["surface=%s" % surface if surface == "fire" else "surface=%s,level=%d" % (surface, level)] = "wrought:block/" + name
+    if SHAFT_SURFACE:
+        variants = {"facing=%s,%s" % (f, key): {"model": model, "y": y} for f, y in FACINGS for key, model in shaft_states.items()}
+    else:
+        variants = {"facing=%s" % f: {"model": "wrought:block/smelter_shaft", "y": y} for f, y in FACINGS}
+    write(os.path.join(ASSETS, "blockstates/smelter_shaft.json"), {"variants": variants})
     lang["block.wrought.smelter_shaft"] = "Smelter shaft"
     lang["block.wrought.fire_bricks"] = "Fire bricks"
     def suffix(lit, slag, opened):
