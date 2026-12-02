@@ -45,42 +45,88 @@ public final class MetalSources {
     /** Raw copper and gold signatures by biome (design doc, "Ore signatures by location"). */
     record Signature(Map<String, Double> composition, int dross, String note) {}
 
-    private static final Map<String, Signature> COPPER = Map.of(
-            "stony_peaks", new Signature(Map.of("cu", 0.975, "as", 0.025), 2, "arsenic, which hardens it (arsenical bronze)"),
-            "mangrove_swamp", new Signature(Map.of("cu", 0.96, "fe", 0.02, "s", 0.02), 4, "sulfur and iron, and a lot of dross"));
-    private static final Map<String, Signature> GOLD = Map.of(
-            "jagged_peaks", new Signature(Map.of("au", 0.75, "ag", 0.25), 2, "a lot of silver: pale, soft, close to electrum"),
-            "wooded_badlands", new Signature(Map.of("au", 0.92, "cu", 0.08), 2, "copper: red gold, harder than pure gold"));
-    private static final Map<String, Signature> IRON = Map.of(
-            "windswept_hills", new Signature(Map.of("fe", 0.994, "mn", 0.006), 2, "a little manganese: clean mountain iron, the best base for steel"),
-            "badlands", new Signature(Map.of("fe", 0.990, "si", 0.008, "ti", 0.002), 3, "silicon and a trace of titanium (red hematite)"),
-            "swamp", new Signature(Map.of("fe", 0.996, "p", 0.004), 4, "phosphorus (bog iron): hard but brittle in the cold"));
+    /**
+     * Every biome's ore, from {@code wrought/ore_signatures.json}: six climate bands (frozen, boreal, temperate, wet,
+     * arid, sea) each with an iron, a copper and a gold, the band of every vanilla biome, and biomes with ore of their
+     * own. Keyed "origin/ore", where the origin is a biome with ore of its own or else a band.
+     */
+    private static final Map<String, Signature> SIGNATURES = new java.util.HashMap<>();
+    private static final Map<String, String> BANDS = new java.util.HashMap<>();
+    /** How a band reads on a raw ore's tooltip. */
+    private static final Map<String, String> BAND_LABELS = Map.of("frozen", "From frozen country", "boreal", "From the northern forests", "temperate", "From temperate country",
+            "wet", "From the wet lowlands", "arid", "From dry country", "sea", "From the sea and its shores");
+
+    static {
+        try (var in = MetalSources.class.getResourceAsStream("/wrought/ore_signatures.json")) {
+            if (in == null) throw new IllegalStateException("wrought/ore_signatures.json is missing");
+            var root = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            for (String group : new String[]{"bands", "overrides"})
+                for (var origin : root.getAsJsonObject(group).entrySet())
+                    for (var ore : origin.getValue().getAsJsonObject().entrySet()) {
+                        var o = ore.getValue().getAsJsonObject();
+                        Map<String, Double> mix = new java.util.LinkedHashMap<>();
+                        for (var e : o.getAsJsonObject("composition").entrySet()) mix.put(e.getKey(), e.getValue().getAsDouble());
+                        SIGNATURES.put(origin.getKey() + "/" + ore.getKey(), new Signature(Map.copyOf(mix), o.get("dross").getAsInt(), o.get("note").getAsString()));
+                    }
+            for (var e : root.getAsJsonObject("biome_band").entrySet()) BANDS.put(e.getKey(), e.getValue().getAsString());
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    private static String ore(Item raw) {
+        return raw == Items.RAW_COPPER || raw == Items.RAW_COPPER_BLOCK ? "copper" : raw == Items.RAW_IRON || raw == Items.RAW_IRON_BLOCK ? "iron"
+                : raw == Items.RAW_GOLD || raw == Items.RAW_GOLD_BLOCK ? "gold" : null;
+    }
+
     static final Signature PLAIN_IRON = new Signature(Map.of("fe", 1.0), 2, "");
     static final Signature PLAIN_COPPER = new Signature(Map.of("cu", 1.0), 2, "");
     static final Signature PLAIN_HIHIIROKANE = new Signature(Map.of(Fantasy.HIHIIROKANE, 1.0), 2, "");
     static final Signature PLAIN_GOLD = new Signature(Map.of("au", 0.9, "ag", 0.1), 2, "");
 
-    /** The signature a raw ore item mined in this biome carries, or null for none (plain ore). */
-    static Signature signature(Item raw, ResourceKey<Biome> biome) {
-        String b = biome.identifier().getNamespace().equals("minecraft") ? biome.identifier().getPath() : "";
-        if (raw == Items.RAW_COPPER) return COPPER.get(b);
-        if (raw == Items.RAW_GOLD) return GOLD.get(b);
-        if (raw == Items.RAW_IRON) return IRON.get(b);
-        return null;
+    /**
+     * Where a raw ore mined in this biome counts as coming from: the biome itself when it has ore of its own, else its
+     * climate band, else null (plain ore). Ore of one band is all alike, so it stacks whichever biome it came out of.
+     */
+    static String origin(Item raw, ResourceKey<Biome> biome) {
+        String ore = ore(raw);
+        if (ore == null || !biome.identifier().getNamespace().equals("minecraft")) return null;
+        String b = biome.identifier().getPath();
+        if (SIGNATURES.containsKey(b + "/" + ore)) return b;
+        String band = BANDS.get(b);
+        return band != null && SIGNATURES.containsKey(band + "/" + ore) ? band : null;
     }
 
-    /** Tags raw copper and gold with the signature of the biome they were mined in. */
+    /** The same for any biome: one the table doesn't list (another mod's, or a new vanilla one) is placed in a band by its climate. */
+    static String origin(Item raw, net.minecraft.core.Holder<Biome> biome) {
+        String ore = ore(raw);
+        if (ore == null) return null;
+        var key = biome.unwrapKey().orElse(null);
+        String known = key == null ? null : origin(raw, key);
+        if (known != null) return known;
+        float t = biome.value().getBaseTemperature();
+        return biome.is(net.minecraft.tags.BiomeTags.IS_OCEAN) || biome.is(net.minecraft.tags.BiomeTags.IS_BEACH) || biome.is(net.minecraft.tags.BiomeTags.IS_RIVER) ? "sea"
+                : t < 0.15f ? "frozen" : t < 0.5f ? "boreal" : t < 0.9f ? "temperate" : biome.value().hasPrecipitation() ? "wet" : "arid";
+    }
+
+    /** The signature a raw ore item mined in this biome carries, or null for none (plain ore). */
+    static Signature signature(Item raw, ResourceKey<Biome> biome) {
+        String origin = origin(raw, biome);
+        return origin == null ? null : SIGNATURES.get(origin + "/" + ore(raw));
+    }
+
+    /** Tags raw iron, copper and gold with the signature of where they were mined. */
     public static void onBlockDrops(BlockDropsEvent event) {
         ServerLevel level = event.getLevel();
         BlockPos pos = event.getPos();
-        var biome = level.getBiome(pos).unwrapKey().orElse(null);
-        if (biome == null) return;
+        var biome = level.getBiome(pos);
         for (var drop : event.getDrops()) {
             ItemStack s = drop.getItem();
-            Signature sig = signature(s.getItem(), biome);
+            String origin = origin(s.getItem(), biome);
+            Signature sig = origin == null ? null : SIGNATURES.get(origin + "/" + ore(s.getItem()));
             if (sig != null && !s.has(Forge.METAL.get())) {
                 s.set(Forge.METAL.get(), Metal.cast(sig.composition(), 0));
-                s.set(Forge.ORIGIN.get(), biome.identifier().getPath());
+                s.set(Forge.ORIGIN.get(), origin);
             }
         }
     }
@@ -165,10 +211,8 @@ public final class MetalSources {
     }
 
     private static Signature signatureOf(ItemStack s) {
-        String origin = s.get(Forge.ORIGIN.get());
-        if (origin == null) return null;
-        Item item = s.getItem();
-        return (item == Items.RAW_COPPER || item == Items.RAW_COPPER_BLOCK ? COPPER : item == Items.RAW_IRON || item == Items.RAW_IRON_BLOCK ? IRON : GOLD).get(origin);
+        String origin = s.get(Forge.ORIGIN.get()), ore = ore(s.getItem());
+        return origin == null || ore == null ? null : SIGNATURES.get(origin + "/" + ore);
     }
 
     /** Whether any raw ore in a crafting grid carries a signature: such ore can't be packed into a block (see ShapedRecipeMixin). */
@@ -180,9 +224,10 @@ public final class MetalSources {
     /** The tooltip note for a signed raw ore ("Mined in stony peaks: carries arsenic, ..."), or null. */
     public static String note(ItemStack s) {
         String origin = s.get(Forge.ORIGIN.get());
-        if (origin == null) return null;
         Signature sig = signatureOf(s);
-        return sig == null ? null : "Mined in " + origin.replace('_', ' ') + ": carries " + sig.note() + ". Too distinct to pack into a block";
+        if (sig == null) return null;
+        String band = BAND_LABELS.get(origin);
+        return (band != null ? band : "Mined in " + origin.replace('_', ' ')) + ": carries " + sig.note() + ". Too distinct to pack into a block";
     }
 
 }
