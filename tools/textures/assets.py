@@ -498,7 +498,7 @@ def forge(lang):
 
 
 # Whether SmelterShaftBlock has its surface and level properties yet (the blockstate may only name properties the block has).
-SHAFT_SURFACE = False
+SHAFT_SURFACE = True
 
 
 def smelter(lang):
@@ -513,7 +513,7 @@ def smelter(lang):
     walls = [{"from": [0, 0, 0], "to": [16, 16, 4], "faces": {d: {"texture": "#all"} for d in ("north", "south", "east", "west", "up", "down")}},
              {"from": [12, 0, 4], "to": [16, 16, 16], "faces": {d: {"texture": "#all"} for d in ("south", "east", "west", "up", "down")}}]
     lying = {"fire": ("wrought:block/shaft_fire", 15, None), "charge": ("wrought:block/shaft_charge", 0, None),
-             "metal": ("wrought:block/molten", 12, 0), "slag": ("wrought:block/shaft_slag", 0, None)}
+             "metal": ("wrought:block/molten", 6, 0), "slag": ("wrought:block/shaft_slag", 0, None)}
     shaft_states = {"surface=none": "wrought:block/smelter_shaft"}
     write(os.path.join(ASSETS, "models/block/smelter_shaft.json"), {
         "render_type": "minecraft:cutout", "textures": {"particle": fb, "all": fb}, "elements": walls})

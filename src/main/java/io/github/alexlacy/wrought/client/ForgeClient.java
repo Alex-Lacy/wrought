@@ -58,6 +58,7 @@ public final class ForgeClient {
     public static void blockTints(RegisterColorHandlersEvent.BlockTintSources event) {
         event.register(List.of(new PoolTint()), Forge.CRUCIBLE.get(), Forge.SMALL_CRUCIBLE.get());
         event.register(List.of(new PoolTint()), Forge.mouldBlocks().toArray(net.minecraft.world.level.block.Block[]::new));
+        event.register(List.of(new PoolTint()), Forge.SMELTER_SHAFT.get());
     }
 
     /** A piece's colour: "metal" (alloy colour plus glow), "speck" and "grain" (the same, as its finish and its additives mark it),
@@ -127,6 +128,9 @@ public final class ForgeClient {
             var be = level.getBlockEntity(pos);
             if (be instanceof CrucibleBlockEntity c) return 0xFF000000 | Heat.tint(c.clientColour(), c.temperature());
             if (be instanceof MouldBlockEntity m) return 0xFF000000 | Heat.tint(m.colour(), m.temperature());
+            // a smelter's shaft: the pool lying in its bore, coloured as the smelter under it says
+            var smelter = io.github.alexlacy.wrought.forge.SmelterBlockEntity.under(level, pos);
+            if (smelter != null) return 0xFF000000 | Heat.tint(smelter.clientColour(), smelter.temperature());
             return color(state);
         }
 
