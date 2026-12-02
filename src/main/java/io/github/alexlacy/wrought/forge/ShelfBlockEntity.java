@@ -112,10 +112,8 @@ public class ShelfBlockEntity extends BlockEntity {
             }
             changed = true;
         }
-        if (changed || be.tick % 100 == 0) {
-            be.setChanged();
-            be.show();
-        }
+        if (changed) be.setChanged();
+        if (changed || be.tick % 100 == 0) be.show(); // the periodic look only repairs the displays: nothing to save
     }
 
     public Component status() {

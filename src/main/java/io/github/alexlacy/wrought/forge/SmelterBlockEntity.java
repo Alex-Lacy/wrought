@@ -72,6 +72,8 @@ public class SmelterBlockEntity extends MeltBlockEntity {
     private boolean roomKnown;
     /** Air blocks a room can have and still hold the fumes in; anything bigger counts as the open air. */
     static final int ROOM_CAP = 600;
+    /** The most fumes a room holds, per air block: twice what already poisons at the stronger level, so a room clears in under a minute once the fire is out. */
+    static final double FUMES_CAP = 2;
     /** Metal burnt into the slag by overheating, not yet a whole nugget. */
     private double burnt;
     private int spilled;
@@ -122,6 +124,7 @@ public class SmelterBlockEntity extends MeltBlockEntity {
             }
         }
         if (best != height || bestSide != side) {
+            if (side != null && bestSide != side) brickUp(side); // the stack that stood there is no longer this smelter's
             height = best;
             side = bestSide;
             changed();
@@ -147,6 +150,20 @@ public class SmelterBlockEntity extends MeltBlockEntity {
                     BlockState want = SmelterShaftBlock.corner((Direction) c[1], (Direction) c[2]);
                     if (now != want) level.setBlock(q, want, 2 | 16); // no shape updates: the layer isn't whole until all four are set
                 } else if (now.is(Forge.SMELTER_SHAFT.get())) level.setBlock(q, Forge.FIRE_BRICKS.get().defaultBlockState(), 2 | 16);
+            }
+        }
+    }
+
+    /**
+     * Turns every hollow quarter over the base on that side back into fire bricks. A quarter only notices its own
+     * layer and the block under it, so without this the second layer and up would stay hollow over a broken base.
+     */
+    private void brickUp(Direction s) {
+        if (level == null) return;
+        for (int up = 1; up <= MAX_HEIGHT + 1; up++) {
+            for (Object[] c : layer(up, s)) {
+                BlockPos q = (BlockPos) c[0];
+                if (level.getBlockState(q).is(Forge.SMELTER_SHAFT.get())) level.setBlock(q, Forge.FIRE_BRICKS.get().defaultBlockState(), 2 | 16);
             }
         }
     }
@@ -252,7 +269,7 @@ public class SmelterBlockEntity extends MeltBlockEntity {
     private void absorbTossed(ServerLevel level) {
         double[] t = top();
         AABB mouth = new AABB(t[0] - 1, worldPosition.getY() + 1, t[2] - 1, t[0] + 1, t[1] + 0.6, t[2] + 1); // the whole bore, and the rim
-        if (lit && tick % 10 == 0) { // whatever falls down a burning shaft burns
+        if (lit) { // whatever falls down a burning shaft burns
             AABB bore = new AABB(t[0] - 0.7, worldPosition.getY() + 1, t[2] - 0.7, t[0] + 0.7, t[1], t[2] + 0.7);
             for (net.minecraft.world.entity.LivingEntity e : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, bore)) {
                 e.igniteForSeconds(6);
@@ -400,7 +417,7 @@ public class SmelterBlockEntity extends MeltBlockEntity {
     private void fume(ServerLevel level) {
         if (lit && (tick % 100 == 0 || !roomKnown)) findRoom(level);
         if (!lit || vented) fumes *= vented ? 0.5 : 0.97;
-        else fumes += 80 * burnRate();
+        else fumes = Math.min(fumes + 80 * burnRate(), FUMES_CAP * Math.max(1, room.length)); // as thick as it gets: it must also clear again
         if (fumes < 0.05) {
             fumes = 0;
             return;
@@ -570,6 +587,7 @@ public class SmelterBlockEntity extends MeltBlockEntity {
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         if (level == null) return;
+        if (side != null) brickUp(side);
         dropSlag();
         finishSpill((ServerLevel) level, state);
         for (ItemStack s : contentsAsItems()) Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, s);

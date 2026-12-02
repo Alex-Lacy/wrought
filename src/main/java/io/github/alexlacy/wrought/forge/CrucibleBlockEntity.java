@@ -35,6 +35,7 @@ public class CrucibleBlockEntity extends MeltBlockEntity {
     public static final int CAPACITY = 81;
     private int tick;
     private boolean dirty;
+    private double sentTemperature = Double.NaN;
 
     public CrucibleBlockEntity(BlockPos pos, BlockState state) {
         super(Forge.CRUCIBLE_BE.get(), pos, state);
@@ -93,8 +94,10 @@ public class CrucibleBlockEntity extends MeltBlockEntity {
             ((ServerLevel) level).sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 1, 0.15, 0, 0.15, 0);
         }
         be.updateState(state);
-        if (be.dirty || be.tick % 40 == 0) {
+        // the client shows the glow from the temperature, so it is sent as it drifts; a crucible at rest sends and saves nothing
+        if (be.dirty || (be.tick % 40 == 0 && !(Math.abs(be.temperature - be.sentTemperature) < 1))) {
             be.dirty = false;
+            be.sentTemperature = be.temperature;
             be.setChanged();
             level.sendBlockUpdated(pos, state, level.getBlockState(pos), 2);
         }
