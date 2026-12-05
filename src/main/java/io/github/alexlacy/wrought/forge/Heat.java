@@ -69,6 +69,11 @@ public record Heat(float celsius, long since) {
         return MetalLook.rgb(MetalLook.lab(metalRgb).lerp(MetalLook.lab(g), k));
     }
 
+    /** Block light for a heat level: none cold, rising with the glow to 15 when white-hot. */
+    public static int light(int level) {
+        return level <= 0 ? 0 : Math.min(15, 2 * level + 1);
+    }
+
     /** 0 (no glow) to 7 (white), for block states and light. */
     public static int level(double c) {
         if (c < 475) return 0;

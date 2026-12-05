@@ -35,60 +35,6 @@
         "model": "wrought:block/small_crucible",
         "y": 270
       }
-    },
-    {
-      "when": {
-        "content": "molten",
-        "fill": "0|1"
-      },
-      "apply": {
-        "model": "wrought:block/small_crucible_molten_1"
-      }
-    },
-    {
-      "when": {
-        "content": "molten",
-        "fill": "2"
-      },
-      "apply": {
-        "model": "wrought:block/small_crucible_molten_2"
-      }
-    },
-    {
-      "when": {
-        "content": "molten",
-        "fill": "3"
-      },
-      "apply": {
-        "model": "wrought:block/small_crucible_molten_3"
-      }
-    },
-    {
-      "when": {
-        "content": "solid",
-        "fill": "0|1"
-      },
-      "apply": {
-        "model": "wrought:block/small_crucible_solid_1"
-      }
-    },
-    {
-      "when": {
-        "content": "solid",
-        "fill": "2"
-      },
-      "apply": {
-        "model": "wrought:block/small_crucible_solid_2"
-      }
-    },
-    {
-      "when": {
-        "content": "solid",
-        "fill": "3"
-      },
-      "apply": {
-        "model": "wrought:block/small_crucible_solid_3"
-      }
     }
   ]
 }

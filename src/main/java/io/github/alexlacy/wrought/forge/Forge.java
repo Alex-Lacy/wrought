@@ -97,11 +97,11 @@ public final class Forge {
 
     public static final DeferredBlock<CrucibleBlock> CRUCIBLE = BLOCKS.registerBlock("crucible", CrucibleBlock::new,
             p -> p.strength(1.5f, 6f).sound(SoundType.DECORATED_POT).mapColor(MapColor.TERRACOTTA_ORANGE).noOcclusion()
-                    .lightLevel(s -> s.getValue(CrucibleBlock.HEAT) * 2));
+                    .lightLevel(s -> Heat.light(s.getValue(CrucibleBlock.HEAT))));
     public static final DeferredItem<BlockItem> CRUCIBLE_ITEM = ITEMS.registerSimpleBlockItem(CRUCIBLE);
     public static final DeferredBlock<SmallCrucibleBlock> SMALL_CRUCIBLE = BLOCKS.registerBlock("small_crucible", SmallCrucibleBlock::new,
             p -> p.strength(0.1f, 6f).sound(SoundType.DECORATED_POT).mapColor(MapColor.TERRACOTTA_ORANGE).noOcclusion()
-                    .lightLevel(s -> s.getValue(CrucibleBlock.HEAT) * 2));
+                    .lightLevel(s -> Heat.light(s.getValue(CrucibleBlock.HEAT))));
     public static final DeferredItem<BlockItem> SMALL_CRUCIBLE_ITEM = ITEMS.registerSimpleBlockItem(SMALL_CRUCIBLE);
     public static final Map<MouldShape, DeferredBlock<MouldBlock>> MOULDS = new EnumMap<>(MouldShape.class);
     public static final Map<MouldShape, DeferredItem<BlockItem>> MOULD_ITEMS = new EnumMap<>(MouldShape.class);
@@ -151,10 +151,11 @@ public final class Forge {
     public static final DeferredItem<BlockItem> FIRE_BRICKS_ITEM = ITEMS.registerSimpleBlockItem(FIRE_BRICKS);
     public static final DeferredBlock<SmelterShaftBlock> SMELTER_SHAFT = BLOCKS.registerBlock("smelter_shaft", SmelterShaftBlock::new,
             p -> p.strength(2f, 6f).sound(SoundType.STONE).mapColor(MapColor.SAND).requiresCorrectToolForDrops().noOcclusion()
-                    .isSuffocating((s, l, q) -> false).isViewBlocking((s, l, q, a) -> false));
+                    .isSuffocating((s, l, q) -> false).isViewBlocking((s, l, q, a) -> false)
+                    .lightLevel(s -> Heat.light(s.getValue(SmelterShaftBlock.HEAT))));
     public static final DeferredBlock<SmelterBlock> SMELTER = BLOCKS.registerBlock("smelter", SmelterBlock::new,
             p -> p.strength(2f, 6f).sound(SoundType.STONE).mapColor(MapColor.SAND).requiresCorrectToolForDrops()
-                    .lightLevel(s -> s.getValue(SmelterBlock.LIT) ? Math.max(9, s.getValue(SmelterBlock.HEAT) * 2) : s.getValue(SmelterBlock.HEAT)));
+                    .lightLevel(s -> s.getValue(SmelterBlock.LIT) ? Math.max(9, Heat.light(s.getValue(SmelterBlock.HEAT))) : Heat.light(s.getValue(SmelterBlock.HEAT))));
     public static final DeferredItem<BlockItem> SMELTER_ITEM = ITEMS.registerSimpleBlockItem(SMELTER);
     /** Where inlays are set and punched out. */
     public static final DeferredBlock<SettingBenchBlock> SETTING_BENCH = BLOCKS.registerBlock("setting_bench", SettingBenchBlock::new,

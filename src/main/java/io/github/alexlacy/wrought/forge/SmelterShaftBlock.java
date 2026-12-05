@@ -34,6 +34,10 @@ public class SmelterShaftBlock extends Block {
     public static final net.minecraft.world.level.block.state.properties.IntegerProperty LEVEL =
             net.minecraft.world.level.block.state.properties.IntegerProperty.create("level", 1, 4);
 
+    /** The heat glowing out of the open top: set on the top layer only (0 to 7, as {@link Heat#level}), and it lights the mouth. */
+    public static final net.minecraft.world.level.block.state.properties.IntegerProperty HEAT =
+            net.minecraft.world.level.block.state.properties.IntegerProperty.create("heat", 0, 7);
+
     public enum Surface implements net.minecraft.util.StringRepresentable {
         /** Nothing in this block. */
         NONE,
@@ -71,12 +75,12 @@ public class SmelterShaftBlock extends Block {
 
     public SmelterShaftBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(SURFACE, Surface.NONE).setValue(LEVEL, 1));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(SURFACE, Surface.NONE).setValue(LEVEL, 1).setValue(HEAT, 0));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) {
-        b.add(FACING, SURFACE, LEVEL);
+        b.add(FACING, SURFACE, LEVEL, HEAT);
     }
 
     /** The corner whose outer sides are these two (which must be at right angles). */

@@ -149,6 +149,7 @@ public class SmelterBlockEntity extends MeltBlockEntity {
                 if (up <= height) {
                     BlockState want = SmelterShaftBlock.corner((Direction) c[1], (Direction) c[2]);
                     if (up == surfaceLayer()) want = want.setValue(SmelterShaftBlock.SURFACE, surface()).setValue(SmelterShaftBlock.LEVEL, surfaceLevel());
+                    if (up == height) want = want.setValue(SmelterShaftBlock.HEAT, Heat.level(temperature)); // the mouth glows with the heat
                     if (now != want) level.setBlock(q, want, 2 | 16); // no shape updates: the layer isn't whole until all four are set
                 } else if (now.is(Forge.SMELTER_SHAFT.get())) level.setBlock(q, Forge.FIRE_BRICKS.get().defaultBlockState(), 2 | 16);
             }
@@ -187,31 +188,67 @@ public class SmelterBlockEntity extends MeltBlockEntity {
     }
 
     /** What the shaft last showed, and the colour and heat last sent to clients, so both are redone only on a change. */
-    private int shown = -1, sentColour = -1, sentHeat = Integer.MIN_VALUE;
+    private int shown = -1, sentColour = -1, sentHeat = Integer.MIN_VALUE, sentLook;
 
     /** Keeps the shaft's blocks and the clients' picture of the pool in step with the contents. */
     void show() {
-        int now = surface().ordinal() << 8 | surfaceLayer() << 4 | surfaceLevel();
+        int now = Heat.level(temperature) << 12 | surface().ordinal() << 8 | surfaceLayer() << 4 | surfaceLevel();
         if (now != shown) {
             shown = now;
             hollow();
         }
-        int colour = pool.isEmpty() ? 0x808080 : poolMetal().colour(), heat = (int) Math.round(temperature / 25);
-        if (colour != sentColour || heat != sentHeat) { // the shaft's tint reads both from this block on the client
+        int colour = pool.isEmpty() ? 0x808080 : poolMetal().colour(), heat = (int) Math.floor(temperature / 25);
+        int look = java.util.Objects.hash(pieces.size(), pieces.isEmpty() ? 0 : pieces.getLast().nuggets(), poolNuggets() / 9, dross / 9, (int) Math.ceil(carbon), open);
+        if (colour != sentColour || heat != sentHeat || look != sentLook) { // the shaft's tint and the renderer read these from this block on the client
             sentColour = colour;
             sentHeat = heat;
+            sentLook = look;
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
         }
     }
 
-    /** Clients need only what they draw: the pool's colour, the heat and the height. */
+    /** Unmelted metal in the whole charge, as last sent to this client (which is sent only the top pieces). */
+    private int clientSolid;
+
+    /** Unmelted nuggets, on a client as the server last said. */
+    public int shownSolid() {
+        return level != null && level.isClientSide() ? clientSolid : solidNuggets();
+    }
+
+    /** The side of the base the shaft stands on (towards the second column), or null with no shaft. */
+    public @org.jspecify.annotations.Nullable Direction side() {
+        return side;
+    }
+
+    public int height() {
+        return height;
+    }
+
+    public boolean tapOpen() {
+        return open;
+    }
+
+    /** Pieces of the charge a client is sent to draw: the top of it. */
+    public static final int SHOWN_PIECES = 9;
+
+    /**
+     * Clients need only what they draw: the pool's colour and amount, the heat, the height and which way the shaft
+     * stands, the top of the charge (its last pieces, as their items), the dross and the fuel, and the taps.
+     */
     @Override
     public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
-        var tag = new net.minecraft.nbt.CompoundTag();
-        tag.putInt("colour", pool.isEmpty() ? 0x808080 : poolMetal().colour());
-        tag.putDouble("temperature", temperature);
-        tag.putInt("height", height);
-        return tag;
+        var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, registries);
+        out.putInt("colour", pool.isEmpty() ? 0x808080 : poolMetal().colour());
+        out.store("temperature", com.mojang.serialization.Codec.DOUBLE, temperature);
+        out.putInt("height", height);
+        if (side != null) out.putInt("side", side.get3DDataValue());
+        out.store("pieces", com.mojang.serialization.Codec.list(Piece.CODEC), java.util.List.copyOf(pieces.subList(Math.max(0, pieces.size() - SHOWN_PIECES), pieces.size())));
+        out.putInt("solid", solidNuggets());
+        out.store("pool", com.mojang.serialization.Codec.unboundedMap(com.mojang.serialization.Codec.STRING, com.mojang.serialization.Codec.DOUBLE), java.util.Map.copyOf(pool));
+        out.putInt("dross", dross);
+        out.store("carbon", com.mojang.serialization.Codec.DOUBLE, carbon);
+        out.putBoolean("open", open);
+        return out.buildResult();
     }
 
     /** The pool's colour as last sent to this client. */
@@ -705,6 +742,10 @@ public class SmelterBlockEntity extends MeltBlockEntity {
         wear = in.read("wear", com.mojang.serialization.Codec.DOUBLE).orElse(0.0);
         fumes = in.read("fumes", com.mojang.serialization.Codec.DOUBLE).orElse(0.0);
         blast = in.read("blast", com.mojang.serialization.Codec.DOUBLE).orElse(0.0);
+        if (level != null && level.isClientSide()) {
+            side = in.getInt("side").map(Direction::from3DDataValue).orElse(null);
+            clientSolid = in.getIntOr("solid", solidNuggets());
+        }
         if (level != null && level.isClientSide()) { // the shaft's tint is baked into its chunk: redraw it when the colour or heat changes
             for (int up = 1; up <= MAX_HEIGHT; up++) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
                 BlockPos q = worldPosition.offset(dx, up, dz);
