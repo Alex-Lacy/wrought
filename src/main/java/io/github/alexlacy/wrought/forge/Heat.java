@@ -36,7 +36,7 @@ public record Heat(float celsius, long since) {
     /** Smith's names for heat colours, by the lowest temperature at which each shows. */
     private static final Object[][] GLOW = {
             {475, "a faint red", 0x5A1408}, {550, "blood red", 0x8E1C0C}, {650, "cherry red", 0xC22A0E}, {750, "bright cherry red", 0xE04A12},
-            {850, "orange", 0xF27A1A}, {950, "yellow-orange", 0xFFA531}, {1050, "yellow", 0xFFD25A}, {1200, "white", 0xFFF3C8}};
+            {850, "orange", 0xF27A1A}, {950, "yellow-orange", 0xFFA531}, {1050, "yellow", 0xFFD25A}, {1175, "pale yellow", 0xFFE89A}, {1300, "white", 0xFFF6DC}};
 
     /** "glowing cherry red", "too hot to touch", "warm" or "cold". */
     public static String describe(double c) {
