@@ -17,7 +17,7 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
 /**
- * The hearth's fire. Fuel is counted in seconds of idle burning; the blast (0 to 1) from a bellows decays in a few
+ * The hearth's fire. Fuel is counted in seconds of idle burning; the blast (0 to 1) from a bellows decays over several
  * seconds, raises the fire's temperature from about 850 C towards 1,600 C and burns fuel up to three times as fast.
  * The firebox heats quickly (8 s) and cools slowly (30 s), so a hot forge stays useful for a little while after the
  * fuel runs out.
@@ -26,6 +26,11 @@ public class HearthBlockEntity extends BlockEntity {
     public static final double IDLE = 850, FULL_BLAST = 1600;
     /** Seconds of idle burning it can hold: 16 pieces of charcoal. */
     public static final int MAX_FUEL = 16 * 80;
+    /**
+     * Blast one bellows stroke adds, and how fast it dies down (time constant, seconds). A torch clock with 4, 6, 8 or
+     * 10 repeaters at full delay holds the fire at about 1,410 / 1,240 / 1,160 / 1,100 C; fewer drive it near full blast.
+     */
+    public static final double STROKE = 0.3, BLAST_TAU = 8;
 
     double fuel;
     /** Of the fuel, the seconds that are coal: it smokes yellow. */
@@ -90,13 +95,13 @@ public class HearthBlockEntity extends BlockEntity {
 
     /** One stroke of a bellows. */
     public void pump() {
-        blast = Math.min(1, blast + 0.3);
+        blast = Math.min(1, blast + STROKE);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, HearthBlockEntity be) {
         if (++be.tick % 5 != 0) return;
         double dt = 0.25;
-        be.blast *= Math.exp(-dt / 4);
+        be.blast *= Math.exp(-dt / BLAST_TAU);
         if (be.blast < 0.01) be.blast = 0;
         double target = Heat.AIR;
         if (be.lit) {

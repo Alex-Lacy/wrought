@@ -83,10 +83,10 @@ public abstract class MeltBlockEntity extends BlockEntity {
 
     /**
      * Cooling time constant of a vessel off the heat, in seconds: a fuller pot holds its heat longer. Set so that metal
-     * a little over its melting point stays pourable for about 20 s in a small crucible and 30 s in a full block one.
+     * a little over its melting point stays pourable for about 30 s in a small crucible and 45 s in a full block one.
      */
     static double coolingSeconds(int nuggets) {
-        return 150 + 1.5 * nuggets;
+        return 240 + 2.0 * nuggets;
     }
 
     /** Everything inside as it is now, or null if there is nothing. */

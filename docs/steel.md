@@ -6,8 +6,11 @@ The forge, carbon, quenching and tempering. The smelter has its own page, [smelt
 
 1. **Forge.** Three blocks. The **hearth** (8 bricks around a campfire) burns charcoal or coal: add fuel by hand, light
    it with flint and steel, read it with an empty hand. It idles around 850 C. A **bellows** (planks, leather, a copper
-   ingot or iron nugget) set against the hearth blows it towards 1,600 C; the blast dies down in a few seconds, so hold
-   use to keep pumping, and fuel burns up to three times as fast. A **forge shelf** (6 bricks) set against the hearth
+   ingot or iron nugget) set against the hearth blows it towards 1,600 C; each stroke adds a little blast that dies down
+   over several seconds, so the pumping rhythm sets the heat, and fuel burns up to three times as fast. A redstone
+   clock (a torch loop with repeaters at full delay) holds the fire at about 1,410 / 1,240 / 1,160 / 1,100 C with
+   4 / 6 / 8 / 10 repeaters, and near full blast with 1 to 3;
+   with no pumping it settles back to 850 C. The place in the fire follows the hearth down as well as up. A **forge shelf** (6 bricks) set against the hearth
    holds two pieces: the place nearest the hearth is in the fire (85% of the hearth's heat), the other is a warm ledge
    (22%: about 200 C at idle, up to about 350 C at full blast).
 2. **Steel in the crucible.** Set the crucible on top of the hearth. Pure iron melts at 1,538 C, which the forge
@@ -57,7 +60,8 @@ diamond level (700 HV) on purpose: that is left for alloyed and crucible steels.
 The **small crucible** (three bricks in a V) holds three ingots (the smallest tool head), with lines inside at one and two. It works like the block
 crucible but heats faster, breaks at a touch, and keeps its contents on the item: fill it anywhere, carry it to the
 hearth, carry it hot to the mould, set it down facing the mould and sneak-use to pour. What is in it keeps cooling
-while you carry it (about 20 seconds before it sets), and reheating melts it again.
+while you carry it (from a hot fire, roughly 15 seconds before it sets), and reheating melts it again. A piece out of
+the fire cools slowly while it glows (about a minute to lose most of its glow) and faster once dark.
 
 **Spark test:** sneak-use a piece on a vanilla grindstone. Iron throws long plain streaks, more carbon makes them
 burst, cast iron gives short dull red sparks, and other metals give none. It costs nothing and tells you the band.

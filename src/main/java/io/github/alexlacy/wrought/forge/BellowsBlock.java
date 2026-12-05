@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A bellows: set it with its nozzle against a hearth and use it to pump. Each stroke adds to the hearth's blast,
- * which dies down again in a few seconds, so a hot fire needs steady pumping (holding use pumps about twice a second).
+ * which dies down over several seconds, so a hot fire needs steady pumping (holding use pumps about twice a second).
  * Against a smelter's tuyere (the outer side of its base corner) it drives the shaft the same way; a smelter takes one bellows. Aimed at a crucible instead, it blows air across the melt, which burns carbon out of molten iron (fining cast iron
  * down to steel).
  */

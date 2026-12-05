@@ -49,6 +49,7 @@ public final class ForgeGameTests {
         add(event, env, "raking_the_smelter_and_polishing", ForgeGameTests::rakeAndPolish);
         add(event, env, "crucible_clicks_one_tuyere_and_coal_smoke", ForgeGameTests::playtestFixes);
         add(event, env, "melt_display_light_and_sync", ForgeGameTests::meltDisplay);
+        add(event, env, "heat_ladder_and_cooling", ForgeGameTests::heatLadder);
         add(event, env, "quench_liquids_finishes_and_woods", ForgeGameTests::liquidsAndHandles);
         add(event, env, "antarcticite_heads_and_the_white_sword", ForgeGameTests::secrets);
     }
@@ -595,11 +596,11 @@ public final class ForgeGameTests {
         check(helper, placed.poolNuggets() == 27 && placed.temperature() > 1100 && placed.poolMetal().share("au") > 0.45, "set down again at once, it is still molten: " + placed.temperature());
         check(helper, SparkTest.read(Metal.pure("cu")).startsWith("No sparks") && SparkTest.read(Metal.cast(java.util.Map.of("fe", 0.992, "c", 0.008), 0)).contains("high in carbon")
                 && SparkTest.read(Metal.cast(java.util.Map.of("fe", 0.96, "c", 0.04), 0)).contains("too much carbon"), "the spark test tells copper, steel and cast iron apart");
-        // a minute in the hand and it has set
+        // three minutes in the hand and it has set
         ItemStack later = carried.copy();
-        later.set(Forge.CONTENTS.get(), new MeltBlockEntity.Contents(c.pieces(), c.pool(), c.dross(), c.carbon(), c.carbonSulfur(), c.inclusions(), c.celsius(), c.since() - 20 * 60));
+        later.set(Forge.CONTENTS.get(), new MeltBlockEntity.Contents(c.pieces(), c.pool(), c.dross(), c.carbon(), c.carbonSulfur(), c.inclusions(), c.celsius(), c.since() - 20 * 180));
         placed.applyComponentsFromItemStack(later);
-        check(helper, placed.poolNuggets() == 27 && placed.poolState() == MeltBlockEntity.PoolState.FROZEN, "carried for a minute, it has set: " + placed.temperature());
+        check(helper, placed.poolNuggets() == 27 && placed.poolState() == MeltBlockEntity.PoolState.FROZEN, "carried for three minutes, it has set: " + placed.temperature());
         helper.succeed();
     }
 
@@ -1946,6 +1947,53 @@ public final class ForgeGameTests {
         seen.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess(), tag));
         check(helper, seen.pieces().size() == SmelterBlockEntity.SHOWN_PIECES && seen.pieces().getLast().source().is(Items.RAW_IRON) && seen.carbon() == 1
                 && seen.height() == 2 && Math.abs(seen.temperature() - 1250) < 1e-9, "the update carries the top nine pieces as their items, the fuel, the height and the heat");
+        helper.succeed();
+    }
+
+    /**
+     * The heat balance: a torch clock with 4, 6, 8 or 10 repeaters holds the hearth at its own rung, the fire slot follows
+     * the fire down as well as up, a glowing piece cools slowly and a dark one faster, and a crucible keeps its heat longer.
+     */
+    static void heatLadder(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos hearthAt = helper.absolutePos(new BlockPos(1, 1, 1)), shelfAt = hearthAt.north();
+        level.setBlock(hearthAt, Forge.HEARTH.get().defaultBlockState(), 3);
+        level.setBlock(shelfAt, Forge.SHELF.get().defaultBlockState().setValue(ShelfBlock.FACING, Direction.SOUTH), 3);
+        var hearth = (HearthBlockEntity) level.getBlockEntity(hearthAt);
+        var shelf = (ShelfBlockEntity) level.getBlockEntity(shelfAt);
+        hearth.addFuel(HearthBlockEntity.MAX_FUEL);
+        hearth.light();
+        // a torch loop with N repeaters at full delay pulses every 0.2 * (4N + 1) s; each pulse is a stroke
+        int[] repeaters = {4, 6, 8, 10};
+        double[] expect = {1413, 1244, 1157, 1104};
+        for (int n = 0; n < 4; n++) {
+            int period = 4 * (4 * repeaters[n] + 1);
+            for (int t = 0; t < 20 * 150; t++) {
+                if (t % period == 0) hearth.pump();
+                HearthBlockEntity.serverTick(level, hearthAt, level.getBlockState(hearthAt), hearth);
+                hearth.fuel = HearthBlockEntity.MAX_FUEL;
+            }
+            check(helper, Math.abs(hearth.temperature() - expect[n]) < 25, repeaters[n] + " repeaters hold the fire near " + expect[n] + " C: " + hearth.temperature());
+        }
+        // the fire slot comes down with the fire
+        ItemStack copper = new ItemStack(Forge.HEADS.get(ToolType.AXE).get());
+        copper.set(Forge.METAL.get(), Metal.cast(java.util.Map.of("cu", 1.0), 0));
+        copper.set(Forge.HEAT.get(), new Heat(1000, level.getGameTime()));
+        shelf.put(0, copper);
+        for (int t = 0; t < 20 * 20; t++) {
+            HearthBlockEntity.serverTick(level, hearthAt, level.getBlockState(hearthAt), hearth); // no pumping: back towards 850
+            ShelfBlockEntity.serverTick(level, shelfAt, level.getBlockState(shelfAt), shelf);
+        }
+        double slot = shelf.items[0].get(Forge.HEAT.get()).at(level.getGameTime());
+        check(helper, Math.abs(slot - 0.85 * hearth.temperature()) < 40, "the piece in the fire eases down with it: " + slot + " by a fire at " + hearth.temperature());
+
+        // a loose piece: a minute's time constant while it glows, 25 s once dark, continuous where they meet
+        check(helper, Math.abs(Heat.coolPiece(1100, 600) - (Heat.AIR + 1080 * Math.exp(-0.5))) < 1e-6, "glowing, it cools on a minute's time constant");
+        double toDark = Heat.TAU_TICKS * Math.log((1100 - Heat.AIR) / (Heat.GLOWING - Heat.AIR));
+        check(helper, Math.abs(Heat.coolPiece(1100, toDark) - Heat.GLOWING) < 1e-6 && Math.abs(Heat.coolPiece(1100, toDark + 500) - (Heat.AIR + (Heat.GLOWING - Heat.AIR) * Math.exp(-1))) < 1e-6,
+                "and below a glow 25 s");
+        check(helper, Heat.coolPiece(1100, 20 * 150) < 100, "a pour still goes cold in a couple of minutes: " + Heat.coolPiece(1100, 20 * 150));
+        check(helper, MeltBlockEntity.coolingSeconds(81) == 402 && MeltBlockEntity.coolingSeconds(27) == 294, "crucibles cool slower: 402 s full, 294 s for the small one");
         helper.succeed();
     }
 
