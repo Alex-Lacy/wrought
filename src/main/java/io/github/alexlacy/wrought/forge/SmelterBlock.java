@@ -100,7 +100,7 @@ public class SmelterBlock extends BaseEntityBlock {
             return InteractionResult.SUCCESS;
         }
         var charge = be.chargeOf(stack);
-        if (charge.isPresent()) {
+        if (charge.isPresent() && hand == InteractionHand.MAIN_HAND) {
             if (!level.isClientSide()) {
                 be.survey();
                 if (be.accept(charge.get(), stack)) {

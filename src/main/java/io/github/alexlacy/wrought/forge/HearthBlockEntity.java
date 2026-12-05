@@ -28,6 +28,8 @@ public class HearthBlockEntity extends BlockEntity {
     public static final int MAX_FUEL = 16 * 80;
 
     double fuel;
+    /** Of the fuel, the seconds that are coal: it smokes yellow. */
+    double coal;
     boolean lit;
     double blast;
     double temperature = Heat.AIR;
@@ -45,9 +47,19 @@ public class HearthBlockEntity extends BlockEntity {
         return 0;
     }
 
+    /** Coal (and coal pieces and blocks), as opposed to charcoal. */
+    public static boolean isCoal(ItemStack s) {
+        return s.is(Items.COAL) || s.is(Items.COAL_BLOCK) || s.is(Forge.COAL_PIECE.get());
+    }
+
     public boolean addFuel(int seconds) {
+        return addFuel(seconds, false);
+    }
+
+    public boolean addFuel(int seconds, boolean isCoal) {
         if (fuel + seconds > MAX_FUEL) return false;
         fuel += seconds;
+        if (isCoal) coal += seconds;
         setChanged();
         return true;
     }
@@ -57,6 +69,11 @@ public class HearthBlockEntity extends BlockEntity {
         lit = true;
         setChanged();
         return true;
+    }
+
+    /** Share of the fuel that is coal. */
+    public double coalShare() {
+        return fuel <= 0 ? 0 : Math.min(1, coal / fuel);
     }
 
     public boolean lit() {
@@ -83,7 +100,9 @@ public class HearthBlockEntity extends BlockEntity {
         if (be.blast < 0.01) be.blast = 0;
         double target = Heat.AIR;
         if (be.lit) {
+            double was = be.fuel;
             be.fuel -= dt * (1 + 2 * be.blast);
+            be.coal = be.fuel > 0 ? be.coal * be.fuel / was : 0; // coal and charcoal burn down together
             if (be.fuel <= 0) {
                 be.fuel = 0;
                 be.lit = false;
@@ -100,6 +119,7 @@ public class HearthBlockEntity extends BlockEntity {
             boolean covered = !level.getBlockState(pos.above()).isAir();
             if (!covered && rnd.nextInt(3) == 0) sl.sendParticles(ParticleTypes.FLAME, x, y, z, 1 + (int) (3 * be.blast), 0.2, 0.05, 0.2, 0.01);
             if (!covered && rnd.nextInt(6) == 0) sl.sendParticles(ParticleTypes.SMOKE, x, y + 0.2, z, 1, 0.15, 0.1, 0.15, 0.01);
+            if (!covered && be.coalShare() >= CoalSmoke.SHOWS && rnd.nextInt(4) == 0) CoalSmoke.puff(sl, x, y + 0.2, z, 1, 0.2);
             if (be.blast > 0.4 && rnd.nextInt(4) == 0) sl.sendParticles(ParticleTypes.LAVA, x, y, z, 1, 0.25, 0, 0.25, 0);
             if (be.tick % 40 == 0) level.playSound(null, pos, SoundEvents.BLASTFURNACE_FIRE_CRACKLE, SoundSource.BLOCKS, 0.5f + 0.5f * (float) be.blast, 0.8f + 0.4f * (float) be.blast);
         }
@@ -124,6 +144,7 @@ public class HearthBlockEntity extends BlockEntity {
     protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
         fuel = in.read("fuel", Codec.DOUBLE).orElse(0.0);
+        coal = in.read("coal", Codec.DOUBLE).orElse(0.0);
         lit = in.getBooleanOr("lit", false);
         blast = in.read("blast", Codec.DOUBLE).orElse(0.0);
         temperature = in.read("temperature", Codec.DOUBLE).orElse(Heat.AIR);
@@ -133,6 +154,7 @@ public class HearthBlockEntity extends BlockEntity {
     protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
         out.store("fuel", Codec.DOUBLE, fuel);
+        out.store("coal", Codec.DOUBLE, coal);
         out.putBoolean("lit", lit);
         out.store("blast", Codec.DOUBLE, blast);
         out.store("temperature", Codec.DOUBLE, temperature);

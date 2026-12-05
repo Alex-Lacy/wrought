@@ -273,6 +273,7 @@ public final class Forge {
         gameBus.addListener(MetalSources::onBlockDrops);
         gameBus.addListener(AnvilWork::onRightClickBlock);
         gameBus.addListener(SparkTest::onRightClickBlock);
+        gameBus.addListener(CrucibleBlock::onRightClickBlock);
         gameBus.addListener(Polish::onLogout);
         gameBus.addListener(Inlays::onDamage);
         gameBus.addListener(Inlays::onHit);

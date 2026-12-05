@@ -81,6 +81,9 @@ public class CrucibleBlockEntity extends MeltBlockEntity {
         return Heat.AIR;
     }
 
+    /** Heat above which coal floating on the melt smoulders. */
+    static final double COAL_SMOKES = 500;
+
     public static void serverTick(Level level, BlockPos pos, BlockState state, CrucibleBlockEntity be) {
         if (++be.tick % 5 != 0) return;
         double target = sourceTemperature(level, pos.below());
@@ -93,6 +96,9 @@ public class CrucibleBlockEntity extends MeltBlockEntity {
         if (be.poolState() == PoolState.MOLTEN && level.getRandom().nextInt(8) == 0) {
             ((ServerLevel) level).sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 1, 0.15, 0, 0.15, 0);
         }
+        // coal on the melt burns off with a yellowish smoke
+        if (be.temperature > COAL_SMOKES && be.carbon > 0 && CoalSmoke.share(be.carbon, be.carbonSulfur) >= CoalSmoke.SHOWS && level.getRandom().nextInt(6) == 0)
+            CoalSmoke.puff((ServerLevel) level, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 1, 0.15);
         be.updateState(state);
         // the client shows the glow from the temperature, so it is sent as it drifts; a crucible at rest sends and saves nothing
         if (be.dirty || (be.tick % 40 == 0 && !(Math.abs(be.temperature - be.sentTemperature) < 1))) {
@@ -116,7 +122,13 @@ public class CrucibleBlockEntity extends MeltBlockEntity {
                         SoundSource.BLOCKS, 0.4f, 1.4f);
             }
             if (s.isEmpty()) e.discard();
-            else e.setItem(s);
+            else {
+                // what the pot won't take is tipped back out behind it, so it can't lie in wait and slip in later
+                e.setItem(s);
+                Direction back = getBlockState().getValue(CrucibleBlock.FACING).getOpposite();
+                e.setPos(worldPosition.getX() + 0.5 + 0.8 * back.getStepX(), worldPosition.getY() + 0.9, worldPosition.getZ() + 0.5 + 0.8 * back.getStepZ());
+                e.setDeltaMovement(0.1 * back.getStepX(), 0.15, 0.1 * back.getStepZ());
+            }
         }
     }
 

@@ -248,6 +248,11 @@ public class SmelterBlockEntity extends MeltBlockEntity {
         }
     }
 
+    /** The side of the base corner the tuyere faces out of (away from the shaft), or null before there is a shaft. */
+    public @org.jspecify.annotations.Nullable Direction tuyere() {
+        return side == null ? null : side.getOpposite();
+    }
+
     /** Whether this block is one of the four of the smelter's base. */
     public boolean base(BlockPos pos) {
         if (height == 0 || side == null) return false;
@@ -477,6 +482,7 @@ public class SmelterBlockEntity extends MeltBlockEntity {
         double[] t = top();
         var rnd = level.getRandom();
         if (rnd.nextInt(2) == 0) level.sendParticles(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, t[0], t[1] + 0.2, t[2], 0, (rnd.nextDouble() - 0.5) * 0.02, 1, (rnd.nextDouble() - 0.5) * 0.02, 0.06 + 0.04 * blast);
+        if (carbon > 0 && CoalSmoke.share(carbon, carbonSulfur / MetalSources.SMELTER_SULFUR) >= CoalSmoke.SHOWS && rnd.nextInt(2) == 0) CoalSmoke.puff(level, t[0], t[1] + 0.3, t[2], 2, 0.4);
         if (blast > 0.15) level.sendParticles(ParticleTypes.FLAME, t[0], t[1] + 0.1, t[2], 2 + (int) (6 * blast), 0.3, 0.15, 0.3, 0.02);
         if (blast > 0.5 && rnd.nextInt(3) == 0) level.sendParticles(ParticleTypes.LAVA, t[0], t[1] + 0.1, t[2], 1, 0.3, 0, 0.3, 0);
         if (tick % 40 == 0) level.playSound(null, worldPosition, SoundEvents.BLASTFURNACE_FIRE_CRACKLE, SoundSource.BLOCKS, 0.7f + 0.6f * (float) blast, 0.6f + 0.3f * (float) blast);

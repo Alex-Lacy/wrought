@@ -41,6 +41,8 @@ public final class MetalSources {
 
     /** Sulfur in coal, as a share of its carbon: why coal-smelted iron was poor until coke. */
     static final double COAL_SULFUR = 0.02;
+    /** Share of a fuel's sulfur that stays in a smelter's fuel bed: the rest goes up the shaft. */
+    static final double SMELTER_SULFUR = 0.3;
 
     /** Raw copper and gold signatures by biome (design doc, "Ore signatures by location"). */
     record Signature(Map<String, Double> composition, int dross, String note) {}
@@ -194,7 +196,7 @@ public final class MetalSources {
         if (c.isEmpty()) return c;
         Charge charge = c.get();
         if (charge.transmutes()) return c;
-        if (charge.carbon() > 0) return Optional.of(new Charge(charge.metal(), 0, charge.dross(), charge.carbon(), charge.sulfur() * 0.3));
+        if (charge.carbon() > 0) return Optional.of(new Charge(charge.metal(), 0, charge.dross(), charge.carbon(), charge.sulfur() * SMELTER_SULFUR));
         if (!isRawOre(s)) return c;
         int nuggets = s.is(Items.RAW_COPPER_BLOCK) || s.is(Items.RAW_GOLD_BLOCK) || s.is(Items.RAW_IRON_BLOCK) ? 81 : 9;
         Signature sig = signatureOf(s);
