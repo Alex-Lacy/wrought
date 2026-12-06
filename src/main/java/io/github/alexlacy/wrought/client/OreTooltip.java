@@ -9,6 +9,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
@@ -18,6 +19,11 @@ import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
  */
 public final class OreTooltip {
     private OreTooltip() {}
+
+    /** "Iron 40%", with the element's name from the lang file. */
+    static MutableComponent element(String symbol, double share) {
+        return Component.translatable(OreSummary.elementKey(symbol)).append(" " + OreSummary.percent(share));
+    }
 
     static void onTooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
@@ -30,7 +36,9 @@ public final class OreTooltip {
         OreType type = ore.value();
         List<Component> add = new ArrayList<>();
         add.add(Component.translatable(OreType.translationKey(ore.key())).withStyle(ChatFormatting.GRAY));
-        add.add(Component.literal(OreSummary.line(type)).withStyle(ChatFormatting.GRAY));
+        MutableComponent line = element(type.metal().symbol(), type.metalShare());
+        for (var t : OreSummary.notableTraces(type)) line.append(" · ").append(element(t.getKey(), t.getValue()));
+        add.add(line.withStyle(ChatFormatting.GRAY));
         if (event.getFlags().hasShiftDown()) {
             type.minerals().entrySet().stream()
                     .sorted(java.util.Map.Entry.<String, Double>comparingByValue().reversed())

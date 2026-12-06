@@ -28,7 +28,12 @@ public final class OreSummary {
         return out.size() > 3 ? out.subList(0, 3) : out;
     }
 
-    /** "Fe 59.5% · Mn 0.30%". */
+    /** Lang key for an element's name, such as {@code element.wrought.fe} for "Iron". */
+    public static String elementKey(String symbol) {
+        return "element.wrought." + symbol.toLowerCase(Locale.ROOT);
+    }
+
+    /** The tooltip's second line with symbols, for logs: "Fe 59.5% · Mn 0.30%". The tooltip shows element names. */
     public static String line(OreType ore) {
         StringBuilder sb = new StringBuilder(ore.metal().symbol()).append(' ').append(percent(ore.metalShare()));
         for (var e : notableTraces(ore)) sb.append(" · ").append(e.getKey()).append(' ').append(percent(e.getValue()));
