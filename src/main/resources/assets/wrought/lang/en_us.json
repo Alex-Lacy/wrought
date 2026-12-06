@@ -100,5 +100,9 @@
   "element.wrought.te": "Tellurium",
   "element.wrought.w": "Tungsten",
   "element.wrought.au": "Gold",
-  "element.wrought.pb": "Lead"
+  "element.wrought.pb": "Lead",
+  "tooltip.wrought.ore.metal_minerals": "%s minerals (%s)",
+  "tooltip.wrought.ore.waste_rock": "Waste rock (%s)",
+  "tooltip.wrought.ore.water": "Water %s",
+  "tooltip.wrought.ore.traces": "Traces: %s"
 }

@@ -90,7 +90,10 @@ public final class OreGameTests {
         for (var o : ores) {
             double sum = o.value().elements().values().stream().mapToDouble(Double::doubleValue).sum();
             check(helper, Math.abs(sum - 1) < 0.001, o.key() + " elements sum to " + sum);
-            Wrought.LOGGER.info("[wrought] ore type {}: {}", o.key().identifier().getPath(), OreSummary.line(o.value()));
+            Wrought.LOGGER.info("[wrought] ore type {}: {} | {} minerals {} | waste {} | water {} | traces {}", o.key().identifier().getPath(), OreSummary.line(o.value()),
+                    o.value().metal().symbol(), OreSummary.percent(OreSummary.total(OreSummary.metalMinerals(o.value()))),
+                    OreSummary.percent(OreSummary.total(OreSummary.wasteRock(o.value()))), OreSummary.percent(OreSummary.water(o.value())), o.value().traces());
+            check(helper, !OreSummary.metalMinerals(o.value()).isEmpty(), o.key() + " has no mineral carrying its metal");
             check(helper, o.value().metalShare() > 0.05, o.key() + " has almost no " + o.value().metal().getSerializedName());
         }
         var grades = access.lookupOrThrow(MetalGrade.REGISTRY).listElements().toList();

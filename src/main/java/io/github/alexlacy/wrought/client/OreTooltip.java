@@ -14,7 +14,8 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
 /**
- * Raw ore shows its ore type and a brief breakdown under its name; holding Shift lists every mineral and trace. Vanilla
+ * Raw ore shows its ore type and a brief breakdown under its name. Holding Shift shows the full assay: the minerals that
+ * carry the metal, the waste rock, free water and traces, every share of the whole lump. Vanilla
  * ingots, nuggets and blocks get nothing for now.
  */
 public final class OreTooltip {
@@ -23,6 +24,12 @@ public final class OreTooltip {
     /** "Iron 40%", with the element's name from the lang file. */
     static MutableComponent element(String symbol, double share) {
         return Component.translatable(OreSummary.elementKey(symbol)).append(" " + OreSummary.percent(share));
+    }
+
+    /** "  Goethite 64%", indented under its group. */
+    static Component mineral(String id, double share) {
+        return Component.literal("  ").append(Component.translatable("mineral.wrought." + id))
+                .append(" " + OreSummary.percent(share)).withStyle(ChatFormatting.DARK_GRAY);
     }
 
     static void onTooltip(ItemTooltipEvent event) {
@@ -40,14 +47,25 @@ public final class OreTooltip {
         for (var t : OreSummary.notableTraces(type)) line.append(" · ").append(element(t.getKey(), t.getValue()));
         add.add(line.withStyle(ChatFormatting.GRAY));
         if (event.getFlags().hasShiftDown()) {
-            type.minerals().entrySet().stream()
-                    .sorted(java.util.Map.Entry.<String, Double>comparingByValue().reversed())
-                    .forEach(m -> add.add(Component.literal("  ")
-                            .append(Component.translatable("mineral.wrought." + m.getKey()))
-                            .append(" " + OreSummary.percent(m.getValue())).withStyle(ChatFormatting.DARK_GRAY)));
-            type.traces().entrySet().stream()
-                    .sorted(java.util.Map.Entry.<String, Double>comparingByValue().reversed())
-                    .forEach(t -> add.add(Component.literal("  " + t.getKey() + " " + OreSummary.percent(t.getValue())).withStyle(ChatFormatting.DARK_GRAY)));
+            // Every share is of the whole lump; the metal sits inside its minerals, not beside them.
+            var metal = OreSummary.metalMinerals(type);
+            add.add(Component.translatable("tooltip.wrought.ore.metal_minerals",
+                    Component.translatable(OreSummary.elementKey(type.metal().symbol())), OreSummary.percent(OreSummary.total(metal))).withStyle(ChatFormatting.GRAY));
+            metal.forEach(m -> add.add(mineral(m.getKey(), m.getValue())));
+            var waste = OreSummary.wasteRock(type);
+            if (!waste.isEmpty()) {
+                add.add(Component.translatable("tooltip.wrought.ore.waste_rock", OreSummary.percent(OreSummary.total(waste))).withStyle(ChatFormatting.GRAY));
+                waste.forEach(m -> add.add(mineral(m.getKey(), m.getValue())));
+            }
+            if (OreSummary.water(type) > 0)
+                add.add(Component.translatable("tooltip.wrought.ore.water", OreSummary.percent(OreSummary.water(type))).withStyle(ChatFormatting.GRAY));
+            if (!type.traces().isEmpty()) {
+                StringBuilder traces = new StringBuilder();
+                type.traces().entrySet().stream()
+                        .sorted(java.util.Map.Entry.<String, Double>comparingByValue().reversed())
+                        .forEach(t -> traces.append(traces.isEmpty() ? "" : " · ").append(t.getKey()).append(' ').append(OreSummary.percent(t.getValue())));
+                add.add(Component.translatable("tooltip.wrought.ore.traces", traces.toString()).withStyle(ChatFormatting.GRAY));
+            }
         }
         List<Component> tip = event.getToolTip();
         tip.addAll(Math.min(1, tip.size()), add);
