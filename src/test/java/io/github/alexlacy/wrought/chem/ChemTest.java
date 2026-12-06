@@ -64,7 +64,11 @@ class ChemTest {
         var grades = files("metal_grade");
         assertEquals(3, grades.size());
         for (var e : grades.entrySet())
-            assertNull(Assay.problem(Map.of(), fractions(e.getValue(), "composition"), e.getValue().get("slag").getAsDouble()), e.getKey());
+            {
+                assertNull(Assay.problem(Map.of(), fractions(e.getValue(), "composition"), 0), e.getKey());
+                double slag = e.getValue().get("slag").getAsDouble();
+                assertTrue(slag >= 0 && slag <= 1, e.getKey());
+            }
     }
 
     @Test

@@ -10,8 +10,8 @@ import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
 
 /**
- * A fixed metal composition, such as trade iron: element mass fractions of the piece plus the slag it carries, which
- * together sum to 1. Datapack registry {@code wrought:metal_grade}, synced to clients; files live in
+ * A fixed metal composition, such as trade iron: element mass fractions of the metal itself, summing to 1, plus the slag
+ * it carries as a separate share of the whole piece (0 to 1). Datapack registry {@code wrought:metal_grade}, synced to clients; files live in
  * {@code data/<ns>/wrought/metal_grade/}. Vanilla ingots, nuggets and blocks map to a grade through the item data map
  * {@code wrought:metal_grade} (see {@link OreData#ITEM_GRADE}).
  */
@@ -29,7 +29,7 @@ public record MetalGrade(Metal metal, Map<String, Double> composition, double sl
     }
 
     private static DataResult<MetalGrade> validate(MetalGrade grade) {
-        String problem = Assay.problem(Map.of(), grade.composition, grade.slag);
+        String problem = Assay.problem(Map.of(), grade.composition, 0);
         return problem == null ? DataResult.success(grade) : DataResult.error(() -> "Bad Wrought metal grade: " + problem);
     }
 

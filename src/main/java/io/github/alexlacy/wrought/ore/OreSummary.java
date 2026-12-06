@@ -9,7 +9,7 @@ import java.util.Map;
 public final class OreSummary {
     private OreSummary() {}
 
-    /** Share of the whole lump above which a trace is worth showing. Copper counts only in iron and gold ores. */
+    /** Share of the whole lump at or above which a trace is worth showing. Copper counts only in iron and gold ores. */
     static final Map<String, Double> NOTABLE = Map.ofEntries(
             Map.entry("P", 0.0005), Map.entry("S", 0.01), Map.entry("Mn", 0.005),
             Map.entry("Ni", 0.001), Map.entry("Co", 0.001), Map.entry("Ti", 0.001), Map.entry("V", 0.001),
@@ -21,7 +21,7 @@ public final class OreSummary {
         List<Map.Entry<String, Double>> out = new ArrayList<>();
         for (var e : ore.elements().entrySet()) {
             Double min = NOTABLE.get(e.getKey());
-            if (min == null || e.getKey().equals(ore.metal().symbol()) || e.getValue() <= min) continue;
+            if (min == null || e.getKey().equals(ore.metal().symbol()) || e.getValue() < min - 1e-9) continue;
             out.add(e);
         }
         out.sort(Map.Entry.<String, Double>comparingByValue().reversed());
