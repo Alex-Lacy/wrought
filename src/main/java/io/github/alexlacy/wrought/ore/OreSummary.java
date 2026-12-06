@@ -28,36 +28,6 @@ public final class OreSummary {
         return out.size() > 3 ? out.subList(0, 3) : out;
     }
 
-    /** The minerals of an ore that contain its metal, largest first. */
-    public static List<Map.Entry<String, Double>> metalMinerals(OreType ore) {
-        return group(ore, true);
-    }
-
-    /** Every other mineral except free water: what becomes slag or is sorted out. Largest first. */
-    public static List<Map.Entry<String, Double>> wasteRock(OreType ore) {
-        return group(ore, false);
-    }
-
-    /** Free water's share of the lump, 0 if none. */
-    public static double water(OreType ore) {
-        return ore.minerals().getOrDefault("water", 0.0);
-    }
-
-    public static double total(List<Map.Entry<String, Double>> group) {
-        return group.stream().mapToDouble(Map.Entry::getValue).sum();
-    }
-
-    private static List<Map.Entry<String, Double>> group(OreType ore, boolean withMetal) {
-        List<Map.Entry<String, Double>> out = new ArrayList<>();
-        for (var e : ore.minerals().entrySet()) {
-            if (e.getKey().equals("water")) continue;
-            boolean metal = io.github.alexlacy.wrought.chem.Mineral.get(e.getKey()).elements().containsKey(ore.metal().symbol());
-            if (metal == withMetal) out.add(e);
-        }
-        out.sort(Map.Entry.<String, Double>comparingByValue().reversed());
-        return out;
-    }
-
     /** Lang key for an element's name, such as {@code element.wrought.fe} for "Iron". */
     public static String elementKey(String symbol) {
         return "element.wrought." + symbol.toLowerCase(Locale.ROOT);
