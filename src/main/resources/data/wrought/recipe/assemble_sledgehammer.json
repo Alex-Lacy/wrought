@@ -1,6 +1,0 @@
-{
-  "type": "wrought:assembly",
-  "base": "wrought:sledgehammer_head",
-  "result": "wrought:forged_sledgehammer",
-  "tanged": false
-}

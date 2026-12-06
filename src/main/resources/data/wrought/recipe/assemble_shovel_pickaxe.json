@@ -1,6 +1,0 @@
-{
-  "type": "wrought:assembly",
-  "base": "wrought:shovel_pickaxe_head",
-  "result": "wrought:forged_shovel_pickaxe",
-  "tanged": false
-}
