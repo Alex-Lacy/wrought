@@ -1,6 +1,0 @@
-{
-  "type": "wrought:assembly",
-  "base": "wrought:spear_head",
-  "result": "wrought:forged_spear",
-  "tanged": false
-}

@@ -1,0 +1,50 @@
+# Wrought rebuild
+
+Wrought is being rebuilt from a clean slate. This version of the mod loads and adds nothing to the game: no items,
+blocks, recipes, entities, world generation, mixins or mechanics. Each step of the realistic metalworking process
+will be added on its own and tested in game before the next one starts.
+
+## Where the old mod is
+
+Everything from before the rebuild is in git history, unchanged:
+
+- **Release tag `v0.1.0-beta.9`** (commit `b03db33`, the merge of PR #15) is the last full version.
+- Browse it: <https://github.com/Alex-Lacy/wrought/tree/v0.1.0-beta.9>
+- Copy a file back: `git show v0.1.0-beta.9:<path> > <path>`, or a folder: `git checkout v0.1.0-beta.9 -- <path>`
+
+## Parts worth reusing
+
+Bring a part back only when the rebuild reaches the step that needs it, and re-check it then.
+
+### Metal visuals
+
+- [`look/MetalLook.java`](https://github.com/Alex-Lacy/wrought/blob/v0.1.0-beta.9/src/main/java/io/github/alexlacy/wrought/look/MetalLook.java): Minecraft-free colour maths. Alloy colour from composition,
+  finishes (cast, forged, quenched), temper colours, inclusion grain, layered onto a greyscale 16x16 shape.
+- [`tools/textures/`](https://github.com/Alex-Lacy/wrought/blob/v0.1.0-beta.9/tools/textures): the Python sprite generator (`sprites.py`, `draw.py`, `assets.py`) that drew
+  the greyscale shapes and wrote item/block JSON.
+- [`client/MeltDraw.java`](https://github.com/Alex-Lacy/wrought/blob/v0.1.0-beta.9/src/main/java/io/github/alexlacy/wrought/client/MeltDraw.java), [`client/CrucibleRenderer.java`](https://github.com/Alex-Lacy/wrought/blob/v0.1.0-beta.9/src/main/java/io/github/alexlacy/wrought/client/CrucibleRenderer.java),
+  [`client/SmelterRenderer.java`](https://github.com/Alex-Lacy/wrought/blob/v0.1.0-beta.9/src/main/java/io/github/alexlacy/wrought/client/SmelterRenderer.java): drawing molten pools, crust, dross and glowing
+  solid pieces inside vessels.
+- [`forge/Glow.java`](https://github.com/Alex-Lacy/wrought/blob/v0.1.0-beta.9/src/main/java/io/github/alexlacy/wrought/forge/Glow.java): heat and glow colour helpers.
+- [`tools/review/`](https://github.com/Alex-Lacy/wrought/blob/v0.1.0-beta.9/tools/review): offline render scripts used for visual review sheets.
+
+### Physics simulation
+
+- [`tools/alloysim/`](https://github.com/Alex-Lacy/wrought/blob/v0.1.0-beta.9/tools/alloysim): the Python prototype (CALPHAD-style phase solver plus steel formulas),
+  validated against reference phase diagrams and handbook hardness. See its README and `results/`.
+- [`metal/`](https://github.com/Alex-Lacy/wrought/blob/v0.1.0-beta.9/src/main/java/io/github/alexlacy/wrought/metal): the Java port. `PhaseSolver` (Gibbs energy minimisation), `Alloy` (phases, hardness,
+  toughness, flaws, colour, melting range), `Steel` (iron-carbon with alloy effects), `AlloyData` + `Lbfgs`.
+  Data file: [`resources/wrought/alloy_model.json`](https://github.com/Alex-Lacy/wrought/blob/v0.1.0-beta.9/src/main/resources/wrought/alloy_model.json).
+  Unit tests: [`src/test/`](https://github.com/Alex-Lacy/wrought/blob/v0.1.0-beta.9/src/test).
+- [`forge/Heat.java`](https://github.com/Alex-Lacy/wrought/blob/v0.1.0-beta.9/src/main/java/io/github/alexlacy/wrought/forge/Heat.java): a piece's temperature worked out on read with Newton cooling, so hot
+  pieces need no ticking.
+- [`forge/Thermal.java`](https://github.com/Alex-Lacy/wrought/blob/v0.1.0-beta.9/src/main/java/io/github/alexlacy/wrought/forge/Thermal.java): soaking, tempering, annealing, decarburisation and quenching
+  rules for every metal.
+- [`forge/MeltBlockEntity.java`](https://github.com/Alex-Lacy/wrought/blob/v0.1.0-beta.9/src/main/java/io/github/alexlacy/wrought/forge/MeltBlockEntity.java): shared melting and pool chemistry for vessels.
+- [`forge/SmelterBlockEntity.java`](https://github.com/Alex-Lacy/wrought/blob/v0.1.0-beta.9/src/main/java/io/github/alexlacy/wrought/forge/SmelterBlockEntity.java): the shaft-furnace smelter (ore, charcoal,
+  bellows, taps).
+
+### Design notes
+
+- [`docs/`](https://github.com/Alex-Lacy/wrought/blob/v0.1.0-beta.9/docs): smelter, first pour, steel and spike notes, and the player wiki pages (alloys, ore signatures,
+  made-up metals, sources).

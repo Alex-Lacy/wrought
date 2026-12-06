@@ -1,7 +1,0 @@
-{
-  "required": true,
-  "package": "io.github.alexlacy.wrought.mixin",
-  "compatibilityLevel": "JAVA_21",
-  "mixins": ["BlockStateMixin", "LivingEntityMixin", "ShapedRecipeMixin", "ShapelessRecipeMixin"],
-  "injectors": {"defaultRequire": 1}
-}

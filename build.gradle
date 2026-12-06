@@ -31,7 +31,6 @@ sourceSets.main.resources {
 
 repositories {
     mavenCentral()
-    maven { url = 'https://maven.blamejared.com'; content { includeGroup 'mezz.jei' } }
 }
 
 base {
@@ -115,16 +114,10 @@ configurations {
 }
 
 dependencies {
-    // Plain JUnit tests for the Minecraft-free core (metal looks).
+    // Plain JUnit tests for Minecraft-free code.
     testImplementation platform("org.junit:junit-bom:${junit_version}")
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-    // The metal model reads its data with Gson, which Minecraft provides in game.
-    testImplementation 'com.google.code.gson:gson:2.13.1'
-
-    // Optional: JEI lists every metal of a forged tool as its own entry. Compile-time only; Wrought runs without JEI.
-    compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
-    compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
 
 }
 
@@ -180,8 +173,7 @@ idea {
 tasks.named('test', Test).configure {
     useJUnitPlatform()
     testLogging { events 'passed', 'failed', 'skipped' }
+    // No tests yet during the rebuild; don't fail the build for that.
+    failOnNoDiscoveredTests = false
 }
 
-
-
-// The metal-look preview sheet (build/look-preview.png) is written by MetalLookPreviewTest.
