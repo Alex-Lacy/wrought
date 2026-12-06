@@ -1,0 +1,14 @@
+{
+  "metal": "iron",
+  "minerals": {
+    "siderite": 0.7,
+    "kaolinite": 0.145,
+    "quartz": 0.08,
+    "calcite": 0.05,
+    "apatite": 0.015,
+    "water": 0.005
+  },
+  "traces": {
+    "Mn": 0.005
+  }
+}

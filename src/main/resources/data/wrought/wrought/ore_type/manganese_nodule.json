@@ -1,0 +1,15 @@
+{
+  "metal": "iron",
+  "minerals": {
+    "goethite": 0.35,
+    "pyrolusite": 0.3,
+    "kaolinite": 0.15,
+    "quartz": 0.035,
+    "water": 0.14
+  },
+  "traces": {
+    "Ni": 0.012,
+    "Co": 0.003,
+    "Cu": 0.01
+  }
+}

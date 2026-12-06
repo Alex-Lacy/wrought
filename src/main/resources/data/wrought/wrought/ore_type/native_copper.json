@@ -1,0 +1,12 @@
+{
+  "metal": "copper",
+  "minerals": {
+    "native_copper": 0.7,
+    "quartz": 0.197,
+    "anorthite": 0.08,
+    "water": 0.02
+  },
+  "traces": {
+    "Ag": 0.003
+  }
+}

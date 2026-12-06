@@ -1,0 +1,13 @@
+{
+  "metal": "gold",
+  "minerals": {
+    "native_gold": 0.24,
+    "quartz": 0.55,
+    "arsenopyrite": 0.1,
+    "pyrite": 0.06,
+    "water": 0.02
+  },
+  "traces": {
+    "Ag": 0.03
+  }
+}

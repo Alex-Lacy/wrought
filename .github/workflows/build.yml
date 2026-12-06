@@ -1,5 +1,5 @@
 name: Build
-# Build, unit tests, and a real NeoForge server that loads the mod and generates a world. A push to main, or a manual run with release
+# Build, unit tests, in-game tests, and a real NeoForge server that loads the mod and generates a world. A push to main, or a manual run with release
 # ticked, publishes the jar as the next pre-release (v0.1.0-beta.1, .2, ...).
 on:
   push:
@@ -55,6 +55,9 @@ jobs:
       - name: Build and run unit tests
         run: ./gradlew build
 
+      - name: Run in-game tests (headless game test server)
+        run: ./gradlew runGameTestServer
+
       - name: Load the mod on a real NeoForge server and generate a world
         run: |
           NEO=$(grep '^neo_version=' gradle.properties | cut -d= -f2)
@@ -95,7 +98,7 @@ jobs:
             --notes "## What's new${PREV:+ since $PREV}
           $CHANGES
 
-          Built from ${GITHUB_SHA::7} (branch ${GITHUB_REF_NAME}). Unit tests passed, and the jar started a real NeoForge server.
+          Built from ${GITHUB_SHA::7} (branch ${GITHUB_REF_NAME}). Unit tests and in-game tests passed, and the jar started a real NeoForge server.
 
           Install: in a Minecraft 26.3 profile with NeoForge 26.3.0.118 (or newer 26.3.0.x), drop this jar into the mods folder. Works alongside Dominion and Dark Torch."
 

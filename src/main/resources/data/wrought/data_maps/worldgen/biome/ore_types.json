@@ -1,0 +1,89 @@
+{
+  "values": {
+    "#wrought:ore_region/lowland": {
+      "iron": "wrought:clay_ironstone",
+      "copper": "wrought:red_bed_copper",
+      "gold": "wrought:river_gold"
+    },
+    "#wrought:ore_region/woodland": {
+      "iron": "wrought:clean_hematite",
+      "copper": "wrought:vein_chalcopyrite",
+      "gold": "wrought:quartz_vein_gold"
+    },
+    "#wrought:ore_region/bog": {
+      "iron": "wrought:bog_iron",
+      "copper": "wrought:bog_copper",
+      "gold": "wrought:flour_gold"
+    },
+    "#wrought:ore_region/northern_shield": {
+      "iron": "wrought:shield_magnetite",
+      "copper": "wrought:nickel_copper",
+      "gold": "wrought:quartz_vein_gold"
+    },
+    "#wrought:ore_region/folded_mountains": {
+      "iron": "wrought:noric_siderite",
+      "copper": "wrought:fahlore",
+      "gold": "wrought:arsenical_gold"
+    },
+    "#wrought:ore_region/high_peaks": {
+      "iron": "wrought:granite_magnetite",
+      "copper": "wrought:porphyry_copper",
+      "gold": "wrought:alpine_gold"
+    },
+    "#wrought:ore_region/desert": {
+      "iron": "wrought:clean_hematite",
+      "copper": "wrought:oxide_copper",
+      "gold": "wrought:nubian_gold"
+    },
+    "#wrought:ore_region/red_rock": {
+      "iron": "wrought:red_bed_hematite",
+      "copper": "wrought:red_bed_copper",
+      "gold": "wrought:electrum"
+    },
+    "#wrought:ore_region/craton": {
+      "iron": "wrought:banded_hematite",
+      "copper": "wrought:cobalt_copper",
+      "gold": "wrought:pyritic_gold"
+    },
+    "#wrought:ore_region/laterite": {
+      "iron": "wrought:laterite_iron",
+      "copper": "wrought:laterite_copper",
+      "gold": "wrought:alluvial_gold"
+    },
+    "#wrought:ore_region/river_sands": {
+      "iron": "wrought:ironsand",
+      "copper": "wrought:native_copper",
+      "gold": "wrought:placer_gold"
+    },
+    "#wrought:ore_region/volcanic_coast": {
+      "iron": "wrought:basalt_titanomagnetite",
+      "copper": "wrought:native_copper",
+      "gold": "wrought:placer_gold"
+    },
+    "#wrought:ore_region/seafloor": {
+      "iron": "wrought:manganese_nodule",
+      "copper": "wrought:seafloor_sulfide",
+      "gold": "wrought:sulfide_gold"
+    },
+    "#wrought:ore_region/limestone_caves": {
+      "iron": "wrought:noric_siderite",
+      "copper": "wrought:oxide_copper",
+      "gold": "wrought:arsenical_gold"
+    },
+    "#wrought:ore_region/clay_caves": {
+      "iron": "wrought:limonite",
+      "copper": "wrought:laterite_copper",
+      "gold": "wrought:flour_gold"
+    },
+    "#wrought:ore_region/deep_shield": {
+      "iron": "wrought:banded_magnetite",
+      "copper": "wrought:cobalt_copper",
+      "gold": "wrought:quartz_vein_gold"
+    },
+    "#wrought:ore_region/sulfur_vents": {
+      "iron": "wrought:pyrite_iron",
+      "copper": "wrought:sulfide_copper",
+      "gold": "wrought:telluride_gold"
+    }
+  }
+}

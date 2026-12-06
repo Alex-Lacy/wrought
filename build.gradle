@@ -118,6 +118,8 @@ dependencies {
     testImplementation platform("org.junit:junit-bom:${junit_version}")
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    // Reads the data files in unit tests.
+    testImplementation 'com.google.code.gson:gson:2.11.0'
 
 }
 

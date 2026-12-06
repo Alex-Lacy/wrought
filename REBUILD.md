@@ -4,6 +4,14 @@ Wrought is being rebuilt from a clean slate. This version of the mod loads and a
 blocks, recipes, entities, world generation, mixins or mechanics. Each step of the realistic metalworking process
 will be added on its own and tested in game before the next one starts.
 
+## Steps done
+
+1. **Ore types** (`ore/`, `chem/`). Raw iron, copper and gold carry the ore type of the biome they were mined in:
+   an assay of minerals (by mass) plus trace elements, turned into elements from the minerals' formulas. Datapack
+   registries `wrought:ore_type` and `wrought:metal_grade`, biome data map `wrought:ore_types` keyed by the region tags
+   `#wrought:ore_region/<region>`, item data map `wrought:metal_grade` (vanilla metal is trade grade), item component
+   `wrought:ore_type`. Furnace recycling of gear is removed. Test command: `/wrought orechest [iron|copper|gold]`.
+
 ## Where the old mod is
 
 Everything from before the rebuild is in git history, unchanged:
