@@ -10,7 +10,7 @@ package io.github.alexlacy.wrought.chem;
  * @param rockRemoved         share of the plain rock (and accessory minerals) sorted out of each piece
  * @param rockRemovedSpread   that share varies by up to this much either way, rolled once per piece
  * @param impurityMin         lowest factor on each accessory mineral and trace element
- * @param impurityMax         highest factor; 1 is the most likely
+ * @param impurityMax         highest factor; factors are log-uniform between the two
  * @param gaugeBuckets        water the bench holds, in buckets
  * @param sortsPerBucket      sorts one bucket of water covers
  */

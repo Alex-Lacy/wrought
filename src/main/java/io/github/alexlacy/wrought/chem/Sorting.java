@@ -10,7 +10,7 @@ import java.util.random.RandomGenerator;
  * <ol>
  *   <li>Metal minerals (those containing the ore's metal) are kept whole.</li>
  *   <li>Plain rock is sorted out at a share rolled once per piece: the base share plus or minus the spread.</li>
- *   <li>Accessory minerals are sorted out at the same share, then each is multiplied by its own impurity factor, as is
+ *   <li>Accessory minerals are sorted out at the same share, then what remains of each is multiplied by its own impurity factor (log-uniform), as is
  *       each trace element.</li>
  *   <li>Free water is kept.</li>
  *   <li>Everything is normalised to sum to 1 again. A piece holds exactly 1 ingot of metal, so a leaner piece is
@@ -55,14 +55,14 @@ public final class Sorting {
         return new Piece(Collections.unmodifiableMap(m), Collections.unmodifiableMap(t));
     }
 
-    /** A factor from impurityMin to impurityMax, 1 most likely: triangular on a log scale, so half and double are as likely. */
+    /**
+     * A factor from impurityMin to impurityMax, uniform on a log scale: at the start values 2^u with u uniform in
+     * [-1, 1], so x0.5 to x2 with a median of x1, and halving is as likely as doubling.
+     */
     static double impurity(RandomGenerator random, SortingConfig config) {
         double a = Math.log(config.impurityMin()), b = Math.log(config.impurityMax());
         if (!(b > a)) return config.impurityMin();
-        double c = Math.max(a, Math.min(b, 0));
-        double u = random.nextDouble();
-        double x = u < (c - a) / (b - a) ? a + Math.sqrt(u * (b - a) * (c - a)) : b - Math.sqrt((1 - u) * (b - a) * (b - c));
-        return Math.exp(x);
+        return Math.exp(a + random.nextDouble() * (b - a));
     }
 
     /** How many pieces this sort gives. */

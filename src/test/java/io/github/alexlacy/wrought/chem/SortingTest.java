@@ -84,15 +84,18 @@ class SortingTest {
     void impurityFactorRange() {
         Random r = new Random(3);
         double min = 9, max = 0;
-        int nearOne = 0;
+        int below = 0, lowHalf = 0;
         for (int i = 0; i < 10000; i++) {
             double f = Sorting.impurity(r, C);
             min = Math.min(min, f);
             max = Math.max(max, f);
-            if (f > 0.8 && f < 1.25) nearOne++;
+            if (f < 1) below++;
+            if (f < Math.sqrt(0.5)) lowHalf++;
         }
-        assertTrue(min >= 0.5 && max <= 2.0 && min < 0.55 && max > 1.8);
-        assertTrue(nearOne > 4000, "1 should be the most likely factor");
+        assertTrue(min >= 0.5 && max <= 2.0 && min < 0.52 && max > 1.95);
+        // Log-uniform: median 1, and a quarter of factors below 1/sqrt(2).
+        assertTrue(Math.abs(below - 5000) < 250, "median should be 1, got " + below + " of 10000 below");
+        assertTrue(Math.abs(lowHalf - 2500) < 250, "factors should be uniform on a log scale");
     }
 
     @Test
