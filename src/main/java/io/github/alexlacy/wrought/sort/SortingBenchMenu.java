@@ -15,15 +15,17 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * The sorting bench's menu, laid out like a crafting table: ore and water on the left with the gauge under them, the
- * Sort button in the middle, pieces, waste and empty buckets on the right. Sort is button 0, sent by vanilla's
+ * The sorting bench's menu, laid out like a crafting table: ore, water bucket in and empty bucket out on the left with
+ * the gauge under them, the Sort button in the middle, pieces and waste on the right. Sort is button 0, sent by vanilla's
  * container button packet; the server checks the rules again before it sorts.
  */
 public class SortingBenchMenu extends AbstractContainerMenu {
     public static final int WATER = 0, CAPACITY = 1, PER_SORT = 2, BLOCKED = 3, DATA = 4;
     public static final int SORT_BUTTON = 0;
     /** Slot positions, shared with the screen. */
-    public static final int ORE_X = 26, ORE_Y = 20, WATER_X = 26, WATER_Y = 44, PIECE_X = 98, PIECE_Y = 17, WASTE_X = 98, WASTE_Y = 57, BUCKET_X = 152, BUCKET_Y = 57;
+    public static final int ORE_X = 8, ORE_Y = 17, WATER_X = 8, WATER_Y = 38, BUCKET_X = 28, BUCKET_Y = 38, PIECE_X = 98, PIECE_Y = 17, WASTE_X = 98, WASTE_Y = 57;
+    /** The water gauge under the bucket slots, and its label under it. */
+    public static final int GAUGE_X = 8, GAUGE_Y = 59, GAUGE_W = 36, GAUGE_H = 6;
 
     private final ContainerLevelAccess access;
     private final ContainerData data;

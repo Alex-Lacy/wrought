@@ -15,12 +15,11 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 
 /**
- * The sorting bench's screen, drawn from plain rectangles (placeholder: Visual designs the real look). Ore and water
- * slots on the left with the water gauge under them, the Sort button in the middle, pieces, waste and buckets on the right.
+ * The sorting bench's screen, drawn from plain rectangles (placeholder: Visual designs the real look). Ore and both
+ * bucket slots on the left with the water gauge under them, the Sort button in the middle, pieces and waste on the right.
  */
 public class SortingBenchScreen extends AbstractContainerScreen<SortingBenchMenu> {
     private static final int TEXT = 0xFF404040;
-    private static final int GAUGE_X = 8, GAUGE_Y = 66, GAUGE_W = 52, GAUGE_H = 6;
     private Button sort;
 
     public SortingBenchScreen(SortingBenchMenu menu, Inventory inventory, Component title) {
@@ -33,7 +32,7 @@ public class SortingBenchScreen extends AbstractContainerScreen<SortingBenchMenu
         sort = addRenderableWidget(Button.builder(Component.translatable("container.wrought.sorting_bench.sort"), b -> {
             var mc = Minecraft.getInstance();
             if (mc.gameMode != null) mc.gameMode.handleInventoryButtonClick(menu.containerId, SORT_BUTTON);
-        }).bounds(leftPos + 50, topPos + 30, 42, 20).build());
+        }).bounds(leftPos + 52, topPos + 30, 42, 20).build());
         update();
     }
 
@@ -53,7 +52,8 @@ public class SortingBenchScreen extends AbstractContainerScreen<SortingBenchMenu
     @Override
     protected void extractLabels(GuiGraphicsExtractor g, int xm, int ym) {
         g.text(font, title, titleLabelX, titleLabelY, TEXT, false);
-        g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, TEXT, false);
+        // No "Inventory" label: the gauge's own label sits just above the inventory.
+        g.text(font, Component.translatable("container.wrought.sorting_bench.water_label"), GAUGE_X, GAUGE_Y + GAUGE_H + 2, TEXT, false);
     }
 
     private static void slot(GuiGraphicsExtractor g, int x, int y) {
@@ -79,6 +79,13 @@ public class SortingBenchScreen extends AbstractContainerScreen<SortingBenchMenu
         g.fill(gx, gy, gx + GAUGE_W, gy + GAUGE_H, 0xFF1E1A18);
         int filled = (int) Math.round(GAUGE_W * Math.min(1.0, water / (double) capacity));
         if (filled > 0) g.fill(gx, gy, gx + filled, gy + GAUGE_H, 0xFF3F76E4);
+        // a tick at every bucket's worth
+        int buckets = capacity / 1000;
+        for (int k = 1; k < buckets; k++) {
+            int tx = gx + Math.round(GAUGE_W * k / (float) buckets);
+            g.fill(tx, gy, tx + 1, gy + 2, 0xFFE0E0E0);
+            g.fill(tx, gy + GAUGE_H - 2, tx + 1, gy + GAUGE_H, 0xFFE0E0E0);
+        }
         if (mouseX >= gx - 1 && mouseX <= gx + GAUGE_W && mouseY >= gy - 1 && mouseY <= gy + GAUGE_H) {
             int perSort = Math.max(1, menu.get(PER_SORT));
             g.setTooltipForNextFrame(font, Component.translatable("container.wrought.sorting_bench.water",

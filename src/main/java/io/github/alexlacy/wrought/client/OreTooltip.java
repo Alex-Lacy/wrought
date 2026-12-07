@@ -2,6 +2,8 @@ package io.github.alexlacy.wrought.client;
 
 import io.github.alexlacy.wrought.chem.Mineral;
 import io.github.alexlacy.wrought.ore.Assayed;
+import io.github.alexlacy.wrought.ore.MetalGrade;
+import io.github.alexlacy.wrought.ore.OreData;
 import io.github.alexlacy.wrought.ore.OreComponents;
 import io.github.alexlacy.wrought.ore.OreSummary;
 import io.github.alexlacy.wrought.ore.PieceAssay;
@@ -18,9 +20,8 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
 /**
- * Raw ore and sorted pieces show its ore type and a brief breakdown under its name; holding Shift lists every mineral and
- * trace, coloured by type. Vanilla
- * ingots, nuggets and blocks get nothing for now.
+ * Raw ore and sorted pieces show their ore type and a brief breakdown under the name; holding Shift lists every mineral
+ * and trace, coloured by type. Vanilla ingots, nuggets and blocks show their trade grade, and its composition on Shift.
  */
 public final class OreTooltip {
     private OreTooltip() {}
@@ -35,8 +36,38 @@ public final class OreTooltip {
         return Mineral.get(mineral).elements().containsKey(type.metal().symbol()) ? ChatFormatting.GOLD : ChatFormatting.DARK_GRAY;
     }
 
+    /**
+     * Vanilla ingots, nuggets and blocks in the {@code wrought:metal_grade} data map: the grade's name, and on Shift its
+     * composition (shares of the metal) and slag (share of the whole piece).
+     */
+    static void gradeTooltip(ItemTooltipEvent event, HolderLookup.Provider registries) {
+        var graded = event.getItemStack().typeHolder().getData(OreData.ITEM_GRADE);
+        if (graded == null) return;
+        var grade = registries.lookup(MetalGrade.REGISTRY).flatMap(l -> l.get(graded.grade())).orElse(null);
+        if (grade == null) return;
+        List<Component> add = new ArrayList<>();
+        add.add(Component.translatable(MetalGrade.translationKey(grade.key())).withStyle(ChatFormatting.GRAY));
+        if (event.getFlags().hasShiftDown()) {
+            MetalGrade g = grade.value();
+            g.composition().entrySet().stream()
+                    .sorted(java.util.Map.Entry.<String, Double>comparingByValue().reversed())
+                    .forEach(e -> add.add(Component.literal("  ").append(element(e.getKey(), e.getValue()))
+                            .withStyle(e.getKey().equals(g.metal().symbol()) ? ChatFormatting.GOLD : ChatFormatting.LIGHT_PURPLE)));
+            if (g.slag() > 0)
+                add.add(Component.literal("  ").append(Component.translatable("tooltip.wrought.slag", OreSummary.percent(g.slag()))).withStyle(ChatFormatting.DARK_GRAY));
+        }
+        List<Component> tip = event.getToolTip();
+        tip.addAll(Math.min(1, tip.size()), add);
+    }
+
     static void onTooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
+        if (stack.typeHolder().getData(OreData.ITEM_GRADE) != null) {
+            HolderLookup.Provider r = event.getContext().registries();
+            if (r == null && Minecraft.getInstance().level != null) r = Minecraft.getInstance().level.registryAccess();
+            if (r != null) gradeTooltip(event, r);
+            return;
+        }
         PieceAssay piece = stack.get(OreComponents.ASSAY.get());
         if (piece == null && OreTypes.metal(stack) == null) return;
         HolderLookup.Provider registries = event.getContext().registries();
