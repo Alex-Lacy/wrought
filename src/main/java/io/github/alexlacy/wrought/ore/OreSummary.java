@@ -17,7 +17,7 @@ public final class OreSummary {
             Map.entry("Mo", 0.001), Map.entry("Te", 0.001), Map.entry("Ag", 0.001), Map.entry("Cu", 0.005));
 
     /** Up to three notable trace elements, largest first. */
-    public static List<Map.Entry<String, Double>> notableTraces(OreType ore) {
+    public static List<Map.Entry<String, Double>> notableTraces(Assayed ore) {
         List<Map.Entry<String, Double>> out = new ArrayList<>();
         for (var e : ore.elements().entrySet()) {
             Double min = NOTABLE.get(e.getKey());
@@ -34,7 +34,7 @@ public final class OreSummary {
     }
 
     /** The tooltip's second line with symbols, for logs: "Fe 59.5% · Mn 0.30%". The tooltip shows element names. */
-    public static String line(OreType ore) {
+    public static String line(Assayed ore) {
         StringBuilder sb = new StringBuilder(ore.metal().symbol()).append(' ').append(percent(ore.metalShare()));
         for (var e : notableTraces(ore)) sb.append(" · ").append(e.getKey()).append(' ').append(percent(e.getValue()));
         return sb.toString();

@@ -22,4 +22,11 @@ public final class OreComponents {
                     .persistent(ResourceKey.codec(OreType.REGISTRY))
                     .networkSynchronized(ResourceKey.streamCodec(OreType.REGISTRY))
                     .build());
+
+    /** A sorted piece's own assay. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<PieceAssay>> ASSAY = COMPONENTS.register("assay",
+            () -> new DataComponentType.Builder<PieceAssay>()
+                    .persistent(PieceAssay.CODEC)
+                    .networkSynchronized(PieceAssay.STREAM_CODEC)
+                    .build());
 }

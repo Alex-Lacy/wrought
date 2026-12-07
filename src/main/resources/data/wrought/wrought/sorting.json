@@ -1,0 +1,11 @@
+{
+  "pieces": 3,
+  "extra_piece_chance": 0.5,
+  "furnace_nuggets": 3,
+  "rock_removed": 0.6,
+  "rock_removed_spread": 0.2,
+  "impurity_min": 0.5,
+  "impurity_max": 2.0,
+  "gauge_buckets": 4,
+  "sorts_per_bucket": 8
+}

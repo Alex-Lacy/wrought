@@ -9,6 +9,12 @@ import java.util.Map;
  * Ore types list their minerals by these ids. "water" stands for moisture and bound water not in a mineral's formula.
  */
 public record Mineral(String id, String formula, Map<String, Double> elements) {
+    /** Plain rock: mostly sorted out of raw ore by hand. Accessory minerals (everything else but water) carry most impurities. */
+    private static final java.util.Set<String> PLAIN_ROCK = java.util.Set.of("quartz", "kaolinite", "calcite", "dolomite", "anorthite");
+
+    /** Moisture and bound water not in another mineral's formula. */
+    public static final String WATER = "water";
+
     private static final Map<String, Mineral> ALL;
 
     static {
@@ -29,6 +35,15 @@ public record Mineral(String id, String formula, Map<String, Double> elements) {
         Map<String, Mineral> all = new LinkedHashMap<>();
         for (String[] row : table) all.put(row[0], new Mineral(row[0], row[1], Formula.massFractions(row[1])));
         ALL = Collections.unmodifiableMap(all);
+    }
+
+    public boolean plainRock() {
+        return PLAIN_ROCK.contains(id);
+    }
+
+    /** Whether this mineral contains the element, such as Fe: a metal mineral for that metal's ore. */
+    public boolean contains(String element) {
+        return elements.containsKey(element);
     }
 
     public static Mineral get(String id) {

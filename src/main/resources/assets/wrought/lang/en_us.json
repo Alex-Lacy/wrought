@@ -68,7 +68,7 @@
   "mineral.wrought.pyrolusite": "Pyrolusite",
   "mineral.wrought.anorthite": "Anorthite",
   "mineral.wrought.water": "Water",
-  "commands.wrought.orechest.success": "Placed a chest of %s ore types",
+  "commands.wrought.orechest.success": "Placed a chest of %s ore types and a sorting bench with a full water gauge",
   "commands.wrought.orechest.no_room": "No room for the chest here",
   "commands.wrought.orechest.full": "The chest is full: %s stacks left out",
   "element.wrought.h": "Hydrogen",
@@ -100,5 +100,16 @@
   "element.wrought.te": "Tellurium",
   "element.wrought.w": "Tungsten",
   "element.wrought.au": "Gold",
-  "element.wrought.pb": "Lead"
+  "element.wrought.pb": "Lead",
+  "block.wrought.sorting_bench": "Sorting Bench",
+  "item.wrought.sorted_iron_ore": "Sorted Iron Ore",
+  "item.wrought.sorted_copper_ore": "Sorted Copper Ore",
+  "item.wrought.sorted_gold_ore": "Sorted Gold Ore",
+  "container.wrought.sorting_bench": "Sorting Bench",
+  "container.wrought.sorting_bench.sort": "Sort",
+  "container.wrought.sorting_bench.water": "Water: %s of %s buckets (%s sorts)",
+  "container.wrought.sorting_bench.blocked.pieces_full": "Take the sorted pieces out first",
+  "container.wrought.sorting_bench.blocked.waste_full": "No room for the waste",
+  "container.wrought.sorting_bench.blocked.no_water": "Not enough water: add a water bucket",
+  "container.wrought.sorting_bench.blocked.no_ore": "Put raw iron, copper or gold in the ore slot"
 }

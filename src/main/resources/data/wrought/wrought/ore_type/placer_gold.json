@@ -1,5 +1,6 @@
 {
   "metal": "gold",
+  "form": "sand",
   "minerals": {
     "native_gold": 0.58,
     "quartz": 0.3,

@@ -1,5 +1,6 @@
 {
   "metal": "iron",
+  "form": "sand",
   "minerals": {
     "magnetite": 0.7,
     "ilmenite": 0.2,

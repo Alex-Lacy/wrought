@@ -1,7 +1,10 @@
 package io.github.alexlacy.wrought.client;
 
 import io.github.alexlacy.wrought.chem.Mineral;
+import io.github.alexlacy.wrought.ore.Assayed;
+import io.github.alexlacy.wrought.ore.OreComponents;
 import io.github.alexlacy.wrought.ore.OreSummary;
+import io.github.alexlacy.wrought.ore.PieceAssay;
 import io.github.alexlacy.wrought.ore.OreType;
 import io.github.alexlacy.wrought.ore.OreTypes;
 import java.util.ArrayList;
@@ -15,7 +18,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
 /**
- * Raw ore shows its ore type and a brief breakdown under its name; holding Shift lists every mineral and
+ * Raw ore and sorted pieces show its ore type and a brief breakdown under its name; holding Shift lists every mineral and
  * trace, coloured by type. Vanilla
  * ingots, nuggets and blocks get nothing for now.
  */
@@ -27,22 +30,31 @@ public final class OreTooltip {
         return Component.translatable(OreSummary.elementKey(symbol)).append(" " + OreSummary.percent(share));
     }
 
-    static ChatFormatting mineralColour(OreType type, String mineral) {
+    static ChatFormatting mineralColour(Assayed type, String mineral) {
         if (mineral.equals("water")) return ChatFormatting.AQUA;
         return Mineral.get(mineral).elements().containsKey(type.metal().symbol()) ? ChatFormatting.GOLD : ChatFormatting.DARK_GRAY;
     }
 
     static void onTooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
-        if (OreTypes.metal(stack) == null) return;
+        PieceAssay piece = stack.get(OreComponents.ASSAY.get());
+        if (piece == null && OreTypes.metal(stack) == null) return;
         HolderLookup.Provider registries = event.getContext().registries();
         if (registries == null && Minecraft.getInstance().level != null) registries = Minecraft.getInstance().level.registryAccess();
         if (registries == null) return;
-        var ore = OreTypes.of(stack, registries).orElse(null);
-        if (ore == null) return;
-        OreType type = ore.value();
+        Assayed type;
+        net.minecraft.resources.ResourceKey<OreType> name;
+        if (piece != null) {
+            type = piece;
+            name = piece.source();
+        } else {
+            var ore = OreTypes.of(stack, registries).orElse(null);
+            if (ore == null) return;
+            type = ore.value();
+            name = ore.key();
+        }
         List<Component> add = new ArrayList<>();
-        add.add(Component.translatable(OreType.translationKey(ore.key())).withStyle(ChatFormatting.GRAY));
+        add.add(Component.translatable(OreType.translationKey(name)).withStyle(ChatFormatting.GRAY));
         MutableComponent line = element(type.metal().symbol(), type.metalShare());
         for (var t : OreSummary.notableTraces(type)) line.append(" · ").append(element(t.getKey(), t.getValue()));
         add.add(line.withStyle(ChatFormatting.GRAY));

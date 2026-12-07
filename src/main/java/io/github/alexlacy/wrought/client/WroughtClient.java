@@ -11,5 +11,10 @@ import net.neoforged.neoforge.common.NeoForge;
 public class WroughtClient {
     public WroughtClient(IEventBus modBus) {
         NeoForge.EVENT_BUS.addListener(OreTooltip::onTooltip);
+        modBus.addListener(WroughtClient::screens);
+    }
+
+    private static void screens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {
+        event.register(io.github.alexlacy.wrought.sort.SortingContent.SORTING_BENCH_MENU.get(), SortingBenchScreen::new);
     }
 }

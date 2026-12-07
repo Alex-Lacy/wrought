@@ -6,6 +6,8 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import io.github.alexlacy.wrought.sort.SortingBenchBlockEntity;
+import io.github.alexlacy.wrought.sort.SortingContent;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -25,7 +27,8 @@ import net.minecraft.world.level.block.state.properties.ChestType;
  * {@code /wrought orechest [iron|copper|gold]}, a test command: places a chest in front of you filled with raw ore of
  * every ore type. With no metal, a double chest with 16 of each (iron, then copper, then gold, each by id) and 16 of
  * each trade ingot to compare; with a metal, a single chest of only that metal's ore types, 64 of each. Reads the ore
- * type registry, so ore types added later appear without code changes.
+ * type registry, so ore types added later appear without code changes. A sorting bench with a full water gauge is placed
+ * beside the chest.
  */
 public final class OreChestCommand {
     private OreChestCommand() {}
@@ -66,10 +69,13 @@ public final class OreChestCommand {
         Direction front = ahead.getOpposite();
         BlockPos first = player.blockPosition().relative(ahead, 2);
         BlockState chest = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, front);
-        List<BlockPos> spots = new ArrayList<>(List.of(first));
+        Direction along = ChestBlock.getConnectedDirection(chest.setValue(ChestBlock.TYPE, ChestType.LEFT));
+        // A sorting bench with a full water gauge stands beside the chest, on the side away from its other half.
+        BlockPos bench = first.relative(along.getOpposite());
+        List<BlockPos> spots = new ArrayList<>(List.of(first, bench));
         if (only == null) {
             chest = chest.setValue(ChestBlock.TYPE, ChestType.LEFT);
-            spots.add(first.relative(ChestBlock.getConnectedDirection(chest)));
+            spots.add(first.relative(along));
         }
         for (BlockPos p : spots) {
             if (!level.getBlockState(p).canBeReplaced()) {
@@ -78,7 +84,9 @@ public final class OreChestCommand {
             }
         }
         level.setBlock(first, chest, 3);
-        if (only == null) level.setBlock(spots.get(1), chest.setValue(ChestBlock.TYPE, ChestType.RIGHT), 3);
+        if (only == null) level.setBlock(spots.get(2), chest.setValue(ChestBlock.TYPE, ChestType.RIGHT), 3);
+        level.setBlock(bench, SortingContent.SORTING_BENCH.get().defaultBlockState(), 3);
+        if (level.getBlockEntity(bench) instanceof SortingBenchBlockEntity be) be.fillWater();
         Container box = ChestBlock.getContainer((ChestBlock) Blocks.CHEST, chest, level, first, true);
         if (box == null) {
             c.getSource().sendFailure(Component.translatable("commands.wrought.orechest.no_room"));

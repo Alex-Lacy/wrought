@@ -61,9 +61,10 @@ public final class OreGameTests {
         add(event, env, "gear_does_not_smelt", OreGameTests::noRecycling);
         add(event, env, "vanilla_metal_is_trade_grade", OreGameTests::tradeGrade);
         add(event, env, "orechest_contents", OreGameTests::oreChest);
+        io.github.alexlacy.wrought.sort.SortingGameTests.register(event, env);
     }
 
-    static void add(RegisterGameTestsEvent event, Holder<TestEnvironmentDefinition<?>> env, String name, Consumer<GameTestHelper> body) {
+    public static void add(RegisterGameTestsEvent event, Holder<TestEnvironmentDefinition<?>> env, String name, Consumer<GameTestHelper> body) {
         TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(
                 env, Level.OVERWORLD, Wrought.id("empty3x3x3"), 100, 0, true, Rotation.NONE, false, 1, 1, false, 0);
         event.registerTest(Wrought.id(name), new Instance(data, name, body));

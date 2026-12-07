@@ -11,7 +11,8 @@ import org.slf4j.Logger;
 
 /**
  * Wrought, a realistic metalworking mod, rebuilt from a clean slate. Each step of the process is added and tested on its
- * own. So far: ore types (the ore package). The previous version is release v0.1.0-beta.9 (commit
+ * own. So far: ore types (the ore package) and
+ * the sorting bench (sort). The previous version is release v0.1.0-beta.9 (commit
  * b03db33); see REBUILD.md for what is worth reusing from it.
  */
 @Mod(Wrought.MODID)
@@ -21,6 +22,7 @@ public class Wrought {
 
     public Wrought(IEventBus modBus, ModContainer container) {
         Ores.register(modBus, NeoForge.EVENT_BUS);
+        io.github.alexlacy.wrought.sort.SortingContent.register(modBus, NeoForge.EVENT_BUS);
         LOGGER.info("Wrought loaded");
     }
 
