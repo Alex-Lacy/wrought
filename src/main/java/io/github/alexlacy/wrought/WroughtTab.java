@@ -22,6 +22,9 @@ public final class WroughtTab {
             .displayItems((params, out) -> {
                 out.accept(SortingContent.SORTING_BENCH_ITEM.get());
                 out.accept(RoastingContent.ROASTING_KILN_ITEM.get());
+                out.accept(io.github.alexlacy.wrought.smelt.BloomeryContent.BLOOMERY_ITEM.get());
+                out.accept(io.github.alexlacy.wrought.smelt.BloomeryContent.BELLOWS_ITEM.get());
+                out.accept(io.github.alexlacy.wrought.smelt.BloomeryContent.REINFORCED_BELLOWS_ITEM.get());
             })
             .build());
 

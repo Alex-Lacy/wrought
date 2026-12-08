@@ -60,8 +60,41 @@ public final class OreTooltip {
         tip.addAll(Math.min(1, tip.size()), add);
     }
 
+    /**
+     * Bloomery products: the form and mass in ingots, the main elements, and on Shift every element, like an assay.
+     * A bloom adds its trapped slag; slag adds its FeO share.
+     */
+    static void metalTooltip(ItemTooltipEvent event, io.github.alexlacy.wrought.smelt.MetalStack m) {
+        List<Component> add = new ArrayList<>();
+        String form = m.form().getSerializedName();
+        add.add(Component.translatable("tooltip.wrought.metal." + form).append(" · ")
+                .append(Component.translatable("tooltip.wrought.ingots", String.format(java.util.Locale.ROOT, "%.2f", m.grams() / 1000)))
+                .withStyle(ChatFormatting.GRAY));
+        MutableComponent line = Component.empty();
+        int n = 0;
+        for (var e : m.composition().entrySet()) {
+            if (n == 3 || e.getValue() < 0.001) break;
+            if (n++ > 0) line.append(" · ");
+            line.append(element(e.getKey(), e.getValue()));
+        }
+        if (n > 0) add.add(line.withStyle(ChatFormatting.GRAY));
+        if (m.slagPct() > 0)
+            add.add(Component.translatable("tooltip.wrought.slag", OreSummary.percent(m.slagPct() / 100)).withStyle(ChatFormatting.DARK_GRAY));
+        if (m.form() == io.github.alexlacy.wrought.smelt.MetalStack.Form.SLAG)
+            add.add(Component.translatable("tooltip.wrought.feo", OreSummary.percent(m.feoPct() / 100)).withStyle(ChatFormatting.DARK_GRAY));
+        if (event.getFlags().hasShiftDown())
+            m.composition().forEach((el, w) -> add.add(Component.literal("  ").append(element(el, w)).withStyle(ChatFormatting.LIGHT_PURPLE)));
+        List<Component> tip = event.getToolTip();
+        tip.addAll(Math.min(1, tip.size()), add);
+    }
+
     static void onTooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
+        var metal = stack.get(io.github.alexlacy.wrought.smelt.BloomeryContent.METAL.get());
+        if (metal != null) {
+            metalTooltip(event, metal);
+            return;
+        }
         if (stack.typeHolder().getData(OreData.ITEM_GRADE) != null) {
             HolderLookup.Provider r = event.getContext().registries();
             if (r == null && Minecraft.getInstance().level != null) r = Minecraft.getInstance().level.registryAccess();

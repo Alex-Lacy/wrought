@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "half=lower,lit=false": {
+      "model": "wrought:block/bloomery_lower"
+    },
+    "half=lower,lit=true": {
+      "model": "wrought:block/bloomery_lower_lit"
+    },
+    "half=upper,lit=false": {
+      "model": "wrought:block/bloomery_upper"
+    },
+    "half=upper,lit=true": {
+      "model": "wrought:block/bloomery_upper_lit"
+    }
+  }
+}

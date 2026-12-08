@@ -63,6 +63,7 @@ public final class OreGameTests {
         add(event, env, "orechest_contents", OreGameTests::oreChest);
         io.github.alexlacy.wrought.sort.SortingGameTests.register(event, env);
         io.github.alexlacy.wrought.roast.RoastingGameTests.register(event, env);
+        io.github.alexlacy.wrought.smelt.BloomeryGameTests.register(event, env);
     }
 
     public static void add(RegisterGameTestsEvent event, Holder<TestEnvironmentDefinition<?>> env, String name, Consumer<GameTestHelper> body) {

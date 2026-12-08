@@ -1,0 +1,6 @@
+{
+  "parent": "wrought:block/bloomery_lower",
+  "textures": {
+    "fire": "minecraft:block/magma"
+  }
+}

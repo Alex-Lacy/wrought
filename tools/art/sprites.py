@@ -39,6 +39,84 @@ SORTED = [
 ]
 
 
+# Bloomery products. Bloom: a spongy round lump with slag pits ('#' inside). Cake: a flat, round-bottomed disc.
+# Slag: a glassy run of drips. Matte: a dense, blocky lump with a metallic face.
+PRODUCTS = {
+    "bloom": (((0x26, 0x22, 0x22), (0x52, 0x4A, 0x48), (0x7C, 0x72, 0x6C), (0xA8, 0xA0, 0x98)), [
+        "................",
+        "................",
+        "......####......",
+        "....##llbb##....",
+        "...#llb#bbss#...",
+        "..#lbbbbbs#ss#..",
+        "..#lb#bbbbbbs#..",
+        ".#lbbbbs#bbbss#.",
+        ".#bbbbbbbbb#bs#.",
+        ".#b#bbsbbbbbss#.",
+        ".#bbbbbbs#bsss#.",
+        "..#sbbbsbbbss#..",
+        "..#ss#sssssss#..",
+        "...##sssss###...",
+        ".....######.....",
+        "................",
+    ]),
+    "metal_cake": (((0x3A, 0x30, 0x2A), (0x7A, 0x66, 0x58), (0xA8, 0x92, 0x80), (0xDA, 0xCA, 0xB8)), [
+        "................",
+        "................",
+        "................",
+        "................",
+        "....########....",
+        "..##llllbbbb##..",
+        ".#llllbbbbbbbs#.",
+        ".#lbbbbbbbbbss#.",
+        ".#sbbbbbbbbsss#.",
+        "..#ssbbbbbsss#..",
+        "...##sssssss#...",
+        ".....#######....",
+        "................",
+        "................",
+        "................",
+        "................",
+    ]),
+    "slag": (((0x14, 0x16, 0x14), (0x2E, 0x34, 0x30), (0x4A, 0x54, 0x4E), (0x7E, 0x8E, 0x84)), [
+        "................",
+        "................",
+        "...####.........",
+        "..#lbbs#..###...",
+        "..#bbbbs##lbs#..",
+        "...#bbbbbbbbs#..",
+        "...#lbbbbbbs#...",
+        "..#lbbsbbbbs#...",
+        "..#bbs##sbbbs#..",
+        "...##..#bbbss#..",
+        ".......#sbs##...",
+        "........#s#.....",
+        "........#s#.....",
+        ".........#......",
+        "................",
+        "................",
+    ]),
+    "matte": (((0x1E, 0x18, 0x14), (0x4A, 0x3A, 0x2C), (0x76, 0x5E, 0x46), (0xB0, 0x96, 0x6E)), [
+        "................",
+        "................",
+        "................",
+        "....#######.....",
+        "...#llllbbs#....",
+        "..#llbbbbbss##..",
+        "..#lbbbbbbsss#..",
+        "..#bbbbbbbsss#..",
+        "..#bbbbbbssss#..",
+        "..#sbbbbbssss#..",
+        "..#ssbbbsssss#..",
+        "...#sssssssss#..",
+        "....##########..",
+        "................",
+        "................",
+        "................",
+    ]),
+}
+
+
 def png(path, rows, palette):
     key = {"#": palette[0], "s": palette[1], "b": palette[2], "l": palette[3]}
     raw = b""
@@ -60,6 +138,9 @@ def main():
     assert all(len(r) == 16 for r in SORTED) and len(SORTED) == 16
     for metal, palette in PALETTES.items():
         png(os.path.join(OUT, f"sorted_{metal}_ore.png"), SORTED, palette)
+    for name, (palette, rows) in PRODUCTS.items():
+        assert all(len(r) == 16 for r in rows) and len(rows) == 16, name
+        png(os.path.join(OUT, f"{name}.png"), rows, palette)
 
 
 if __name__ == "__main__":
