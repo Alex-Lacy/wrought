@@ -23,6 +23,7 @@ public class Wrought {
     public Wrought(IEventBus modBus, ModContainer container) {
         Ores.register(modBus, NeoForge.EVENT_BUS);
         io.github.alexlacy.wrought.sort.SortingContent.register(modBus, NeoForge.EVENT_BUS);
+        io.github.alexlacy.wrought.roast.RoastingContent.register(modBus, NeoForge.EVENT_BUS);
         LOGGER.info("Wrought loaded");
     }
 

@@ -1,0 +1,15 @@
+{
+  "kind": "front",
+  "reactants": {
+    "bornite": 4,
+    "O2": 29
+  },
+  "products": {
+    "tenorite": 20,
+    "hematite": 2,
+    "SO2": 16
+  },
+  "half_life_hours": 0.5,
+  "reference_temp_c": 550,
+  "activation_energy_kj": 100
+}

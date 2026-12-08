@@ -1,0 +1,14 @@
+{
+  "kind": "front",
+  "reactants": {
+    "chalcocite": 2,
+    "O2": 4
+  },
+  "products": {
+    "tenorite": 4,
+    "SO2": 2
+  },
+  "half_life_hours": 2.0,
+  "reference_temp_c": 550,
+  "activation_energy_kj": 120
+}

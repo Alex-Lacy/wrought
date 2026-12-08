@@ -34,7 +34,7 @@ class ChemTest {
 
     @Test
     void everyMineralSumsToOne() {
-        assertEquals(27, Mineral.all().size());
+        assertEquals(35, Mineral.all().size());
         for (Mineral m : Mineral.all().values()) {
             double sum = m.elements().values().stream().mapToDouble(Double::doubleValue).sum();
             assertEquals(1, sum, 1e-9, m.id());

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "half=lower": {
+      "model": "wrought:block/roasting_kiln_lower"
+    },
+    "half=upper": {
+      "model": "wrought:block/roasting_kiln_upper"
+    }
+  }
+}

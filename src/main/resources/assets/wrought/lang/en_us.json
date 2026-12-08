@@ -68,6 +68,14 @@
   "mineral.wrought.pyrolusite": "Pyrolusite",
   "mineral.wrought.anorthite": "Anorthite",
   "mineral.wrought.water": "Water",
+  "mineral.wrought.tenorite": "Tenorite",
+  "mineral.wrought.metakaolin": "Metakaolin",
+  "mineral.wrought.lime": "Lime",
+  "mineral.wrought.periclase": "Periclase",
+  "mineral.wrought.zincite": "Zincite",
+  "mineral.wrought.molybdite": "Molybdite",
+  "mineral.wrought.pyrrhotite": "Pyrrhotite",
+  "mineral.wrought.bixbyite": "Bixbyite",
   "commands.wrought.orechest.success": "Placed a chest of %s ore types and a sorting bench with a full water gauge",
   "commands.wrought.orechest.no_room": "No room for the chest here",
   "commands.wrought.orechest.full": "The chest is full: %s stacks left out",
@@ -102,6 +110,7 @@
   "element.wrought.au": "Gold",
   "element.wrought.pb": "Lead",
   "block.wrought.sorting_bench": "Sorting Bench",
+  "block.wrought.roasting_kiln": "Roasting Kiln",
   "item.wrought.sorted_iron_ore": "Sorted Iron Ore",
   "item.wrought.sorted_copper_ore": "Sorted Copper Ore",
   "item.wrought.sorted_gold_ore": "Sorted Gold Ore",
@@ -113,5 +122,8 @@
   "container.wrought.sorting_bench.blocked.no_water": "Not enough water: add a water bucket",
   "container.wrought.sorting_bench.blocked.no_ore": "Put raw iron, copper or gold in the ore slot",
   "container.wrought.sorting_bench.water_label": "Water",
-  "tooltip.wrought.slag": "Slag %s"
+  "tooltip.wrought.slag": "Slag %s",
+  "container.wrought.roasting_kiln": "Roasting Kiln",
+  "container.wrought.roasting_kiln.no_heat": "No heat",
+  "container.wrought.roasting_kiln.cooking": "Cooking at %s °C"
 }

@@ -1,0 +1,15 @@
+{
+  "campfire_temp_c": 550,
+  "soul_campfire_temp_c": 750,
+  "campfire_cook_ticks": 2400,
+  "campfire_hours_per_cook": 5,
+  "kiln_temp_c": 750,
+  "kiln_ticks_per_hour": 375,
+  "step_hours": 1,
+  "lump_radius_cm": 1.0,
+  "o2_fraction": 0.15,
+  "co2_fraction": 0.02,
+  "o2_diffusivity_cm2_s": 0.02,
+  "diffusivity_ref_c": 550,
+  "diffusivity_exponent": 1.75
+}

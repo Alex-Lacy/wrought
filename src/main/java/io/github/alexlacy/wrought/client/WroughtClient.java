@@ -16,5 +16,6 @@ public class WroughtClient {
 
     private static void screens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {
         event.register(io.github.alexlacy.wrought.sort.SortingContent.SORTING_BENCH_MENU.get(), SortingBenchScreen::new);
+        event.register(io.github.alexlacy.wrought.roast.RoastingContent.ROASTING_KILN_MENU.get(), RoastingKilnScreen::new);
     }
 }

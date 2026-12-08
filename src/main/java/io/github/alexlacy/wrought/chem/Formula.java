@@ -48,6 +48,13 @@ public final class Formula {
         return start == at[0] ? 1 : Integer.parseInt(f.substring(start, at[0]));
     }
 
+    /** Molar mass in g/mol. */
+    public static double molarMass(String formula) {
+        double total = 0;
+        for (var e : atoms(formula).entrySet()) total += Element.weight(e.getKey()) * e.getValue();
+        return total;
+    }
+
     /** Mass fraction of each element in the compound, summing to 1. */
     public static Map<String, Double> massFractions(String formula) {
         Map<String, Integer> atoms = atoms(formula);

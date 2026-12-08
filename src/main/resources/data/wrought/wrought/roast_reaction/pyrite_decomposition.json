@@ -1,0 +1,14 @@
+{
+  "kind": "thermal",
+  "reactants": {
+    "pyrite": 7,
+    "O2": 6
+  },
+  "products": {
+    "pyrrhotite": 1,
+    "SO2": 6
+  },
+  "half_life_hours": 0.5,
+  "reference_temp_c": 700,
+  "activation_energy_kj": 200
+}

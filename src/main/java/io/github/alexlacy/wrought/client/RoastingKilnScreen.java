@@ -1,0 +1,50 @@
+package io.github.alexlacy.wrought.client;
+
+import static io.github.alexlacy.wrought.roast.RoastingKilnMenu.*;
+
+import io.github.alexlacy.wrought.roast.RoastingKilnMenu;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
+
+/**
+ * The roasting kiln's screen, drawn from plain rectangles (placeholder: Visual designs the real look). Six rows of
+ * slots like a double chest, with the heat status in small text at the top.
+ */
+public class RoastingKilnScreen extends AbstractContainerScreen<RoastingKilnMenu> {
+    private static final int TEXT = 0xFF404040;
+
+    public RoastingKilnScreen(RoastingKilnMenu menu, Inventory inventory, Component title) {
+        super(menu, inventory, title, 176, INVENTORY_Y + 82);
+        inventoryLabelY = INVENTORY_Y - 10;
+    }
+
+    @Override
+    protected void extractLabels(GuiGraphicsExtractor g, int xm, int ym) {
+        g.text(font, title, titleLabelX, titleLabelY, TEXT, false);
+        Component status = menu.heated()
+                ? Component.translatable("container.wrought.roasting_kiln.cooking", menu.temperature())
+                : Component.translatable("container.wrought.roasting_kiln.no_heat");
+        g.text(font, status, imageWidth - 8 - font.width(status), titleLabelY, menu.heated() ? 0xFFB0400F : TEXT, false);
+        g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, TEXT, false);
+    }
+
+    private static void slot(GuiGraphicsExtractor g, int x, int y) {
+        g.fill(x - 1, y - 1, x + 17, y + 17, 0xFF373737);
+        g.fill(x, y, x + 17, y + 17, 0xFFFFFFFF);
+        g.fill(x, y, x + 16, y + 16, 0xFF8B8B8B);
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        super.extractBackground(g, mouseX, mouseY, a);
+        int x0 = leftPos, y0 = topPos;
+        g.fill(x0, y0, x0 + imageWidth, y0 + imageHeight, 0xFF000000);
+        g.fill(x0 + 1, y0 + 1, x0 + imageWidth - 1, y0 + imageHeight - 1, 0xFFFFFFFF);
+        g.fill(x0 + 3, y0 + 3, x0 + imageWidth - 1, y0 + imageHeight - 1, 0xFF555555);
+        g.fill(x0 + 3, y0 + 3, x0 + imageWidth - 3, y0 + imageHeight - 3, 0xFFC6C6C6);
+        for (Slot s : menu.slots) slot(g, x0 + s.x, y0 + s.y);
+    }
+}
