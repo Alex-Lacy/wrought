@@ -105,6 +105,18 @@ public class RoastingKilnBlockEntity extends BlockEntity implements MenuProvider
         if (changed) items.setChanged();
     }
 
+    /** Bit n set when slot 16 * group + n holds a piece that still has something to react. */
+    int activeBits(int group) {
+        if (level == null) return 0;
+        var reactions = RoastReactions.sorted(level.registryAccess());
+        int bits = 0;
+        for (int n = 0; n < 16; n++) {
+            int slot = group * 16 + n;
+            if (slot < SIZE && Roaster.active(items.getItem(slot), reactions)) bits |= 1 << n;
+        }
+        return (short) bits;
+    }
+
     /** Moves the kiln's clock back, as if its chunk had been unloaded for this many ticks. For tests. */
     public void rewind(long ticks) {
         if (level == null) return;
@@ -143,7 +155,9 @@ public class RoastingKilnBlockEntity extends BlockEntity implements MenuProvider
             return switch (i) {
                 case RoastingKilnMenu.HEATED -> heated() ? 1 : 0;
                 case RoastingKilnMenu.TEMP -> (int) Math.round(RoastingSettings.get().kilnTempC());
-                default -> 0;
+                case RoastingKilnMenu.PROGRESS -> (int) Math.min(RoastingKilnMenu.PROGRESS_FULL,
+                        progress * RoastingKilnMenu.PROGRESS_FULL / RoastingSettings.get().kilnTicksPerHour());
+                default -> i >= RoastingKilnMenu.ACTIVE && i < RoastingKilnMenu.DATA ? activeBits(i - RoastingKilnMenu.ACTIVE) : 0;
             };
         }
 

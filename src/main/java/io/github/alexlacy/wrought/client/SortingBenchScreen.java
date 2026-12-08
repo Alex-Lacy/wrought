@@ -36,6 +36,10 @@ public class SortingBenchScreen extends AbstractContainerScreen<SortingBenchMenu
             "", "", "     ######", "    #      #", "   #        #", "   #        #", "   ##      ##", "   # ###### #", "    #      #", "    #      #",
             "    #      #", "     #    #", "     ######", "", "", ""};
     private Button sort;
+    /** After a refused press, the reason it was refused and until when (ms) its culprit is ringed. */
+    private SortingBenchBlockEntity.Blocked refused = SortingBenchBlockEntity.Blocked.NONE;
+    private long refusedUntil;
+    private static final long REFUSED_MS = 1500;
 
     public SortingBenchScreen(SortingBenchMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 176, 166);
@@ -45,6 +49,13 @@ public class SortingBenchScreen extends AbstractContainerScreen<SortingBenchMenu
     protected void init() {
         super.init();
         sort = addRenderableWidget(Button.builder(Component.translatable("container.wrought.sorting_bench.sort"), b -> {
+            SortingBenchBlockEntity.Blocked why = menu.blocked();
+            if (why != SortingBenchBlockEntity.Blocked.NONE) {
+                // Refused: ring what is in the way for a moment, rather than all the time.
+                refused = why;
+                refusedUntil = System.currentTimeMillis() + REFUSED_MS;
+                return;
+            }
             var mc = Minecraft.getInstance();
             if (mc.gameMode != null) mc.gameMode.handleInventoryButtonClick(menu.containerId, SORT_BUTTON);
         }).bounds(leftPos + 52, topPos + 30, 42, 20).build());
@@ -60,13 +71,20 @@ public class SortingBenchScreen extends AbstractContainerScreen<SortingBenchMenu
     private void update() {
         if (sort == null) return;
         SortingBenchBlockEntity.Blocked why = menu.blocked();
-        sort.active = why == SortingBenchBlockEntity.Blocked.NONE;
-        sort.setTooltip(sort.active ? null : Tooltip.create(Component.translatable("container.wrought.sorting_bench.blocked." + why.name().toLowerCase(Locale.ROOT))));
+        // Always pressable: a refused press rings the culprit. The tooltip still gives the reason.
+        sort.active = true;
+        sort.setTooltip(why == SortingBenchBlockEntity.Blocked.NONE ? null : Tooltip.create(Component.translatable("container.wrought.sorting_bench.blocked." + why.name().toLowerCase(Locale.ROOT))));
+    }
+
+    /** What to ring and redden: the reason of a refused press, while it lasts and is still the reason. */
+    private SortingBenchBlockEntity.Blocked shown() {
+        if (System.currentTimeMillis() > refusedUntil || menu.blocked() != refused) return SortingBenchBlockEntity.Blocked.NONE;
+        return refused;
     }
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor g, int xm, int ym) {
-        SortingBenchBlockEntity.Blocked why = menu.blocked();
+        SortingBenchBlockEntity.Blocked why = shown();
         g.text(font, title, titleLabelX, titleLabelY, TEXT, false);
         g.text(font, Component.translatable("container.wrought.sorting_bench.pieces"), PIECE_X, PIECE_Y - 11,
                 why == SortingBenchBlockEntity.Blocked.PIECES_FULL ? WARN : TEXT, false);
@@ -149,7 +167,7 @@ public class SortingBenchScreen extends AbstractContainerScreen<SortingBenchMenu
         }
 
         // whatever is stopping a sort, ringed
-        switch (menu.blocked()) {
+        switch (shown()) {
             case NO_WATER -> ring(g, gx - 2, gy - 2, GAUGE_W + 4, GAUGE_H + 5);
             case PIECES_FULL -> ring(g, x0 + PIECE_X - 2, y0 + PIECE_Y - 2, 18 * SortingBenchBlockEntity.PIECE_SLOTS + 2, 20);
             case WASTE_FULL -> ring(g, x0 + WASTE_X - 2, y0 + WASTE_Y - 2, 18 * SortingBenchBlockEntity.WASTE_SLOTS + 2, 20);

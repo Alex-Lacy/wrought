@@ -16,7 +16,9 @@ import net.minecraft.world.item.ItemStack;
 
 /** The roasting kiln's menu: 6 rows of 9 like a double chest, sorted pieces only, and the heat status. */
 public class RoastingKilnMenu extends AbstractContainerMenu {
-    public static final int HEATED = 0, TEMP = 1, DATA = 2;
+    public static final int HEATED = 0, TEMP = 1, PROGRESS = 2, ACTIVE = 3, DATA = ACTIVE + (SIZE + 15) / 16;
+    /** {@link #PROGRESS} counts to this at the next heat step. */
+    public static final int PROGRESS_FULL = 1000;
     public static final int ROWS = 6, SLOTS_X = 8, SLOTS_Y = 18, INVENTORY_Y = SLOTS_Y + ROWS * 18 + 14;
 
     private final ContainerLevelAccess access;
@@ -49,6 +51,17 @@ public class RoastingKilnMenu extends AbstractContainerMenu {
 
     public boolean heated() {
         return data.get(HEATED) != 0;
+    }
+
+    /** Share of the way to the next heat step, 0 to 1. */
+    public float progress() {
+        return Math.min(1f, Math.max(0f, data.get(PROGRESS) / (float) PROGRESS_FULL));
+    }
+
+    /** Whether the piece in this kiln slot still has something to react. Data is synced as shorts, 16 slots each. */
+    public boolean cooking(int slot) {
+        if (slot < 0 || slot >= SIZE) return false;
+        return ((data.get(ACTIVE + slot / 16) & 0xFFFF) >> (slot % 16) & 1) != 0;
     }
 
     public int temperature() {
