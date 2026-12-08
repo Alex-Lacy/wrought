@@ -127,5 +127,6 @@
   "tooltip.wrought.slag": "Slag %s",
   "container.wrought.roasting_kiln": "Roasting Kiln",
   "container.wrought.roasting_kiln.no_heat": "No heat",
-  "container.wrought.roasting_kiln.cooking": "Cooking at %s °C"
+  "container.wrought.roasting_kiln.cooking": "Cooking at %s °C",
+  "itemGroup.wrought": "Wrought"
 }
