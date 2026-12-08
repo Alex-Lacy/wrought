@@ -31,7 +31,7 @@ public final class RoastingContent {
     static final DeferredRegister<RecipeSerializer<?>> SERIALIZERS = DeferredRegister.create(Registries.RECIPE_SERIALIZER, Wrought.MODID);
 
     public static final DeferredBlock<RoastingKilnBlock> ROASTING_KILN = BLOCKS.registerBlock("roasting_kiln", RoastingKilnBlock::new,
-            p -> p.strength(2.0f, 6.0f).sound(SoundType.STONE).mapColor(MapColor.STONE));
+            p -> p.strength(2.0f, 6.0f).sound(SoundType.STONE).mapColor(MapColor.STONE).noOcclusion());
     public static final DeferredItem<BlockItem> ROASTING_KILN_ITEM = ITEMS.registerSimpleBlockItem(ROASTING_KILN);
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RoastingKilnBlockEntity>> ROASTING_KILN_BE = BLOCK_ENTITIES.register("roasting_kiln",

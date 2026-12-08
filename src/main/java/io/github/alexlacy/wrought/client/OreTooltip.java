@@ -91,7 +91,9 @@ public final class OreTooltip {
         add.add(line.withStyle(ChatFormatting.GRAY));
         if (event.getFlags().hasShiftDown()) {
             // Colour by type: minerals carrying the metal gold, waste rock dark grey, free water aqua, traces light purple.
+            // A mineral a roast has all but used up would read "0.00%": leave it out until it is gone.
             type.minerals().entrySet().stream()
+                    .filter(m -> m.getValue() >= 0.00005)
                     .sorted(java.util.Map.Entry.<String, Double>comparingByValue().reversed())
                     .forEach(m -> add.add(Component.literal("  ")
                             .append(Component.translatable("mineral.wrought." + m.getKey()))

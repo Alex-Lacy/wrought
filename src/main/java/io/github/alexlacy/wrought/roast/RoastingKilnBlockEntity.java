@@ -78,7 +78,11 @@ public class RoastingKilnBlockEntity extends BlockEntity implements MenuProvider
         long now = level.getGameTime();
         long elapsed = lastTime == NEVER ? 0 : Math.max(0, now - lastTime);
         lastTime = now;
-        if (!heated(level, worldPosition)) return;
+        boolean heated = heated(level, worldPosition);
+        BlockState state = getBlockState();
+        if (state.hasProperty(RoastingKilnBlock.LIT) && state.getValue(RoastingKilnBlock.LIT) != heated)
+            level.setBlock(worldPosition, state.setValue(RoastingKilnBlock.LIT, heated), Block.UPDATE_ALL);
+        if (!heated) return;
         RoastConfig config = RoastingSettings.get();
         progress += elapsed;
         long hours = Math.min(MAX_HOURS_PER_TICK, progress / config.kilnTicksPerHour());
