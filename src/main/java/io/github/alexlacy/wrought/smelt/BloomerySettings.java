@@ -29,6 +29,7 @@ public final class BloomerySettings {
 
     private static final Codec<BloomeryConfig.Reduction> REDUCTION = RecordCodecBuilder.create(i -> i.group(
             Codec.doubleRange(0, 1000).fieldOf("zone_below_hearth_c").forGetter(BloomeryConfig.Reduction::zoneOffsetC),
+            Codec.doubleRange(0, 3000).fieldOf("min_c").forGetter(BloomeryConfig.Reduction::reduceMinC),
             Codec.doubleRange(0.001, 1000).fieldOf("full_reduction_hours").forGetter(BloomeryConfig.Reduction::tauFullHours),
             Codec.doubleRange(0, 3000).fieldOf("reference_c").forGetter(BloomeryConfig.Reduction::tauRefC),
             Codec.doubleRange(0, 1000).fieldOf("activation_kj_per_mol").forGetter(BloomeryConfig.Reduction::tauEaKj),
@@ -54,6 +55,8 @@ public final class BloomerySettings {
             Codec.doubleRange(0.01, 10).fieldOf("gas_full_ratio").forGetter(BloomeryConfig.Smelt::gasFullRatio),
             Codec.doubleRange(0.01, 100).fieldOf("charcoal_mj_per_kg").forGetter(BloomeryConfig.Smelt::charcoalMj),
             AMOUNTS.fieldOf("shaft_heat_kj_per_mol").forGetter(BloomeryConfig.Smelt::shaftHeatKjPerMol),
+            Codec.doubleRange(0, 1000).fieldOf("layer_drop_c").forGetter(BloomeryConfig.Smelt::layerDropC),
+            Codec.doubleRange(0, 1).fieldOf("shaft_co2").forGetter(BloomeryConfig.Smelt::shaftCo2),
             REDUCTION.fieldOf("reduction").forGetter(BloomeryConfig.Smelt::reduction),
             POROSITY.fieldOf("porosity").forGetter(BloomeryConfig.Smelt::porosity)
     ).apply(i, BloomeryConfig.Smelt::new));

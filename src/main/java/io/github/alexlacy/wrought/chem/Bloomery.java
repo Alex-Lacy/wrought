@@ -169,6 +169,25 @@ public final class Bloomery {
         double ratioCharged = ratio;
         ratio = effectiveRatio(ratio, massIn, massDry, heat, k);
         double phiNow = Porosity.after(mol, stacked, phi, k.porosity());
+        double gas = gas(ratio, k);
+        Map<String, Double> red = new LinkedHashMap<>();
+        for (String m : k.reduction().mineralFactor().keySet())
+            red.put(m, reducedShare(m, phiNow, T - k.reduction().zoneOffsetC(), zoneHours, gas, k.reduction()));
+        return hearthChem(stacked, traces, T, ratioCharged, ratio, burn, red, phiNow, heat, k);
+    }
+
+    /** CO strength of the shaft gas, 0 to 1: lean charges mean more CO2, so slower reduction. */
+    public static double gas(double ratioEff, BloomeryConfig.Smelt k) {
+        return Math.max(0.0, Math.min(1.0, (ratioEff - k.gasMinRatio()) / (k.gasFullRatio() - k.gasMinRatio())));
+    }
+
+    /**
+     * The hearth's chemistry for a piece that has been through the shaft ({@code mol}, already dried), with the share
+     * of each iron oxide it reduced on the way ({@code red}) and its effective charcoal:ore ratio.
+     */
+    static Result hearthChem(Map<String, Double> mol, Map<String, Double> traces, double T, double ratioCharged, double ratio, double burn,
+                             Map<String, Double> red, double phiNow, double heat, BloomeryConfig.Smelt k) {
+        Map<String, Double> stacked = mol;
         Map<String, Double> e = elements(stacked);
         traces.forEach((el, n) -> e.merge(el, n, Double::sum));
         double Fe = g(e, "Fe"), S = g(e, "S");
@@ -179,16 +198,13 @@ public final class Bloomery {
         bases -= Math.min(Ca, P * 5 / 3); // apatite's calcium is tied to its phosphorus
         double floor = k.feoFloor() * Math.max(0, 1 - (T - 1250) / 250);
         double feoFlux = Math.max(Math.max(acid - bases, floor * acid), 0.0);
-        // Each iron oxide lump reduces from the outside in while it is in the reduction zone; lean charges mean more
-        // CO2 in the gas, so slower reduction.
-        double gas = Math.max(0.0, Math.min(1.0, (ratio - k.gasMinRatio()) / (k.gasFullRatio() - k.gasMinRatio())));
-        double zoneC = T - k.reduction().zoneOffsetC();
+        // Iron oxide the piece didn't reduce on its way down.
         double feUnreduced = 0;
         for (String m : k.reduction().mineralFactor().keySet()) {
             double n = stacked.getOrDefault(m, 0.0);
             if (n <= 0) continue;
             double fePer = Formula.atoms(Mineral.get(m).formula()).getOrDefault("Fe", 0);
-            feUnreduced += n * fePer * (1 - reducedShare(m, phiNow, zoneC, zoneHours, gas, k.reduction()));
+            feUnreduced += n * fePer * (1 - red.getOrDefault(m, 0.0));
         }
         // Sulfur binds copper first (Cu2S), then iron (FeS); any beyond that leaves as SO2.
         double Cu = g(e, "Cu"), Au = g(e, "Au");
@@ -260,6 +276,77 @@ public final class Bloomery {
         ledger.put("fume", fume);
         return new Result(T, ratioCharged, ratio, phiNow, heat, Fe > 0 ? (feMetal + sDissolve) / Fe : 0, Collections.unmodifiableMap(metal), slagMass, feoPct,
                 Math.max(0, matte.get("S")) * aw("S"), melts, form, bloomSlag, ledger);
+    }
+
+    /**
+     * A piece on its way down the shaft: its minerals now (moles), its mass as charged, porosity, the share of each
+     * iron oxide reduced, the shaft heat it has drawn (MJ), the charcoal burned for it in the reduction zone (kg) and
+     * its hours there.
+     */
+    public static final class ShaftState {
+        public Map<String, Double> mol;
+        public double massInKg, phi, heatMj, charcoalKg, zoneHours;
+        public final Map<String, Double> red = new LinkedHashMap<>();
+
+        public ShaftState(Map<String, Double> mol, double phi, BloomeryConfig.Smelt k) {
+            this.mol = new LinkedHashMap<>(mol);
+            this.massInKg = mass(mol) / 1000;
+            this.phi = Double.isNaN(phi) ? Porosity.initial(mol, k.porosity()) : phi;
+            for (String m : k.reduction().mineralFactor().keySet()) red.put(m, 0.0);
+        }
+
+        /** Mass now, dried by the shaft (kg). */
+        public double massKg() {
+            return mass(mol) / 1000;
+        }
+
+        /** Charcoal left for the hearth after the shaft's heat, per kg of dried ore. */
+        public double ratioEff(BloomeryConfig.Smelt k) {
+            double dry = massKg();
+            return dry > 0 ? Math.max(0.0, charcoalKg - heatMj / k.charcoalMj()) / dry : 0;
+        }
+    }
+
+    /**
+     * One step of {@code hours} in a shaft layer at {@code tempC} with gas strength {@code gas}: heat-only reactions
+     * (thermal and carbonate, with the shaft's CO2), their heat drawn, the porosity they open, and shrinking-core
+     * reduction of the iron oxides where it is hot enough.
+     */
+    public static void shaftStep(ShaftState st, double tempC, double hours, double gas, List<RoastReaction> reactions, BloomeryConfig.Smelt k) {
+        Map<String, Double> before = st.mol, m = new LinkedHashMap<>(before);
+        for (RoastReaction rx : reactions) {
+            if (rx.kind() != RoastReaction.Kind.THERMAL && rx.kind() != RoastReaction.Kind.CARBONATE) continue;
+            double share = rx.share(tempC, hours, k.shaftCo2());
+            String mineral = rx.mineral();
+            double n = m.getOrDefault(mineral, 0.0) * share;
+            if (n <= 0) continue;
+            double f = n / rx.reactants().get(mineral);
+            rx.reactants().forEach((sp, c) -> {
+                if (!Gas.known(sp)) m.put(sp, m.getOrDefault(sp, 0.0) - f * c);
+            });
+            rx.products().forEach((sp, c) -> {
+                if (!Gas.known(sp)) m.merge(sp, f * c, Double::sum);
+            });
+            st.heatMj += n * k.shaftHeatKjPerMol().getOrDefault(mineral, 0.0) / 1000;
+        }
+        st.phi = Porosity.update(st.phi, before, m, k.porosity());
+        st.mol = m;
+        var r = k.reduction();
+        if (tempC >= r.reduceMinC() && gas > 0) {
+            for (var e : st.red.entrySet()) {
+                double rate = r.mineralFactor().getOrDefault(e.getKey(), 1.0) * gas * (st.phi + r.porosityBase()) / r.porosityRef()
+                        * Math.exp(-r.tauEaKj() * 1000 / 8.314 * (1 / (tempC + 273.15) - 1 / (r.tauRefC() + 273.15))) / r.tauFullHours();
+                double y = Roasting.f(e.getValue()) + hours * rate;
+                e.setValue(y >= 1 ? 1.0 : Roasting.fInverse(y));
+            }
+        }
+    }
+
+    /** The piece reaches the hearth at {@code tempC}: its effective ratio is the charcoal burned for it in the zone, less its shaft heat, per kg dried. */
+    public static Result hearth(ShaftState st, Map<String, Double> traces, double tempC, double burn, BloomeryConfig.Smelt k) {
+        double massIn = st.massInKg, ratioEff = st.ratioEff(k);
+        return hearthChem(st.mol, traces, tempC, massIn > 0 ? st.charcoalKg / massIn : 0, ratioEff, burn, Map.copyOf(st.red), st.phi,
+                massIn > 0 ? st.heatMj / massIn : 0, k);
     }
 
     private static double g(Map<String, Double> e, String el) {

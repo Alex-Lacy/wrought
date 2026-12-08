@@ -76,8 +76,11 @@
       "pyrite": 150,
       "chrysocolla": 150
     },
+    "layer_drop_c": 150,
+    "shaft_co2": 0.2,
     "reduction": {
       "zone_below_hearth_c": 150,
+      "min_c": 700,
       "full_reduction_hours": 2.0,
       "reference_c": 1000,
       "activation_kj_per_mol": 60,
