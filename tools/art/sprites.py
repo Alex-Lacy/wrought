@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Draws the mod's own placeholder item sprites. Run from the repository root: python3 tools/art/sprites.py
+
+Placeholder style (docs/placeholder-style.md): 16 by 16, a dark outline one step darker than the shade, three tones of the
+material, light from the top left, nothing copied from vanilla. Needs only the standard library.
+"""
+import os
+import struct
+import zlib
+
+OUT = "src/main/resources/assets/wrought/textures/item"
+
+# outline, shade, body, light for each metal's washed ore
+PALETTES = {
+    "iron": ((0x4A, 0x38, 0x30), (0x8F, 0x6F, 0x5C), (0xC4, 0x9E, 0x84), (0xEA, 0xD2, 0xBE)),
+    "copper": ((0x5A, 0x26, 0x18), (0x9C, 0x45, 0x2A), (0xD0, 0x6C, 0x44), (0xF2, 0xA0, 0x74)),
+    "gold": ((0x6B, 0x3D, 0x0C), (0xB8, 0x78, 0x14), (0xEB, 0xB8, 0x24), (0xFC, 0xEE, 0x7A)),
+}
+
+# Sorted ore: a handful of small clean pieces, where raw ore is one rough lump.
+# '#' outline, 's' shade, 'b' body, 'l' light, '.' clear.
+SORTED = [
+    "................",
+    "................",
+    "......###.......",
+    ".....#lbb#......",
+    ".....#bbs#.###..",
+    "..###.###.#lbb#.",
+    ".#llb#....#bbs#.",
+    ".#lbbs#.##.#s#..",
+    ".#bbss##lb#.#...",
+    "..#ss#.#bbs#....",
+    "...##.##bss#.##.",
+    ".....#l#####lb#.",
+    "....#lbb#.#bbs#.",
+    "....#bss#..#s#..",
+    ".....###....#...",
+    "................",
+]
+
+
+def png(path, rows, palette):
+    key = {"#": palette[0], "s": palette[1], "b": palette[2], "l": palette[3]}
+    raw = b""
+    for row in rows:
+        raw += b"\x00"
+        for ch in row:
+            raw += bytes(key[ch]) + b"\xff" if ch in key else b"\x00\x00\x00\x00"
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", len(rows[0]), len(rows), 8, 6, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    assert all(len(r) == 16 for r in SORTED) and len(SORTED) == 16
+    for metal, palette in PALETTES.items():
+        png(os.path.join(OUT, f"sorted_{metal}_ore.png"), SORTED, palette)
+
+
+if __name__ == "__main__":
+    main()
