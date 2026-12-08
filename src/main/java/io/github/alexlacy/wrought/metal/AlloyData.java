@@ -89,9 +89,67 @@ public final class AlloyData {
         }
         numbers(j.getAsJsonObject("solute_volume"), soluteVolume);
         numbers(j.getAsJsonObject("quench_h"), quenchH);
+        addCarbon();
         kSs = j.get("k_ss").getAsDouble();
         betaMod = j.get("beta_mod").getAsDouble();
         inclusionBase = j.get("inclusion_base").getAsDouble();
+    }
+
+    /**
+     * Carbon, added here rather than in the exported file. Liquid: Fe–C from Gustafson's assessment (1985), with
+     * liquid carbon 117,369 − 24.63·T J/mol above graphite; Cu–C, Ag–C and Au–C sized to carbon's tiny solubility in
+     * those melts (about 0.0003 wt % in copper near 1,200 °C). In fcc and bcc, carbon sits on an interstitial
+     * sublattice ({@link #interstitial}), and graphite is a pure phase so carbon can't pass saturation.
+     */
+    private void addCarbon() {
+        solverElements.add("C");
+        unaryLinear.put("C", new HashMap<>(Map.of("LIQUID", new double[] {117369, -24.63}, "GRAPHITE", new double[] {0, 0})));
+        refPhase.put("C", "GRAPHITE");
+        purePhase.put("C", "GRAPHITE");
+        atomicMass.putIfAbsent("C", 12.011);
+        pairs.put("C-FE", new HashMap<>(Map.of("LIQUID", new double[][] {{-124320, 28.5}, {19300, 0}, {49260, -19}})));
+        for (String m : List.of("CU", "AG", "AU")) {
+            String key = m.compareTo("C") < 0 ? m + "-C" : "C-" + m;
+            pairs.put(key, new HashMap<>(Map.of("LIQUID", new double[][] {{CARBON_INSOLUBLE_LIQUID, 0}})));
+        }
+    }
+
+    /** Liquid Cu–C, Ag–C, Au–C interaction (J/mol): with liquid carbon's energy, about 1e-5 mole fraction at graphite saturation near 1,200 °C. */
+    static final double CARBON_INSOLUBLE_LIQUID = 65000;
+
+    /**
+     * Carbon in a solid solution phase: interstitial sites per metal atom, and per metal the energy of filling them
+     * with carbon ({@code a + b·T} J per formula unit, relative to the empty metal and graphite) and the C–vacancy
+     * interaction. Fe from Gustafson (1985): fcc (Fe)1(C,Va)1, 77,207 − 15.877·T, L = −34,671; bcc (Fe)1(C,Va)3,
+     * 322,050 + 75.667·T, L = −190·T. Ni, Mn, Cr, V and Ti take iron's values (they dissolve carbon too); Cu, Ag, Au,
+     * Si and As practically none. Null when the phase takes no carbon (hcp).
+     */
+    public Interstitial interstitial(String phase) {
+        return switch (phase) {
+            case "FCC_A1" -> new Interstitial(1, 77207, -15.877, -34671, 0);
+            case "BCC_A2" -> new Interstitial(3, 322050, 75.667, 0, -190);
+            default -> null;
+        };
+    }
+
+    public record Interstitial(double sites, double a, double b, double lA, double lB) {
+        static final double NONE = 300000;
+
+        /** Energy of filling a metal's interstitial sites with carbon at T, J per formula unit. */
+        public double fill(String metal, double t) {
+            return dissolves(metal) ? a + b * t : NONE;
+        }
+
+        public double interaction(String metal, double t) {
+            return dissolves(metal) ? lA + lB * t : 0;
+        }
+
+        static boolean dissolves(String metal) {
+            return switch (metal) {
+                case "FE", "NI", "MN", "CR", "V", "TI" -> true;
+                default -> false;
+            };
+        }
     }
 
     /** Gibbs energy of the pure element in a phase at T (J/mol), or NaN when there is no data for it. */

@@ -35,6 +35,12 @@ public final class PhaseSolver {
     private boolean[][] allowed;
     private double[][][][] L;
     private double[] gPure, cG;
+    /** Carbon's index, or -1; per phase instance its interstitial data (null: none), fill energies and interactions per metal. */
+    private final int cIdx;
+    private AlloyData.Interstitial[] inter;
+    private double[][] cFill, cL;
+    /** Energy per mole of carbon beyond what the interstitial sites can hold. */
+    private static final double OVERFILL = 1e5, Y_MAX = 0.999;
 
     /** One phase of the result: its name, mole fraction of all atoms, and its own composition (mole fractions). */
     public record Phase(String name, double frac, Map<String, Double> comp) {}
@@ -52,6 +58,7 @@ public final class PhaseSolver {
         pureIdx = new int[pureEl.length];
         for (int q = 0; q < pureEl.length; q++) pureIdx[q] = indexOf(pureEl[q]);
         for (var c : d.compounds.values()) if (List.of(el).containsAll(c.atoms().keySet())) comp.add(c);
+        cIdx = indexOf("C");
         cnu = new double[comp.size()][n];
         for (int c = 0; c < comp.size(); c++)
             for (int i = 0; i < n; i++) cnu[c][i] = comp.get(c).atoms().getOrDefault(el[i], 0.0);
@@ -86,6 +93,24 @@ public final class PhaseSolver {
                     for (int k = 0; k < Math.min(4, ls.length); k++) L[p][i][j][k] = (ls[k][0] + ls[k][1] * t) * Math.pow(sign, k);
                 }
         }
+        inter = new AlloyData.Interstitial[I];
+        cFill = new double[I][n];
+        cL = new double[I][n];
+        if (cIdx >= 0) for (int p = 0; p < I; p++) {
+            inter[p] = d.interstitial(instPhase[p]);
+            if (inter[p] == null) continue;
+            allowed[p][cIdx] = true;
+            G0[p][cIdx] = 0;
+            for (int i = 0; i < n; i++) {
+                if (i == cIdx) continue;
+                cFill[p][i] = inter[p].fill(el[i], t);
+                cL[p][i] = inter[p].interaction(el[i], t);
+            }
+            // carbon's interactions are the interstitial ones; no substitutional pairs with it
+            for (int i = 0; i < n; i++) {
+                L[p][Math.min(i, cIdx)][Math.max(i, cIdx)] = new double[4];
+            }
+        }
         gPure = new double[pureEl.length];
         for (int q = 0; q < pureEl.length; q++) gPure[q] = d.unary(pureEl[q], d.purePhase.get(pureEl[q]), t);
         cG = new double[comp.size()];
@@ -96,8 +121,72 @@ public final class PhaseSolver {
         }
     }
 
+    /**
+     * A solid holding carbon on interstitial sites: (metals)1(C,Va)a. Per formula unit (one metal atom), with metal
+     * site fractions y and carbon site fraction yc:
+     * <pre>
+     *   G = G_metals(y) + yc Σ y_i F_i + RT a (yc ln yc + (1−yc) ln(1−yc)) + yc (1−yc) Σ y_i L_i
+     * </pre>
+     * Carbon beyond the sites costs {@link #OVERFILL} per mole, which keeps the search away from it.
+     */
+    private double interstitialG(int p, double[] nv, double[] mu) {
+        double a = inter[p].sites(), RT = d.R * T;
+        double NM = 0;
+        for (int i = 0; i < n; i++) if (i != cIdx) NM += nv[i];
+        double nC = nv[cIdx];
+        if (NM < 1e-14) {
+            for (int i = 0; i < n; i++) mu[i] = G0[p][i] + RT * Math.log(1e-12);
+            mu[cIdx] = OVERFILL;
+            return nC * OVERFILL;
+        }
+        double[] y = new double[n], dg = new double[n];
+        double gm = 0;
+        for (int i = 0; i < n; i++) {
+            if (i == cIdx) continue;
+            y[i] = Math.min(Math.max(nv[i] / NM, 1e-15), 1.0);
+            gm += y[i] * G0[p][i] + RT * y[i] * Math.log(y[i]);
+            dg[i] = G0[p][i] + RT * (Math.log(y[i]) + 1);
+        }
+        double[][][] Lp = L[p];
+        for (int i = 0; i < n; i++)
+            for (int j = i + 1; j < n; j++) {
+                if (i == cIdx || j == cIdx) continue;
+                double[] l = Lp[i][j];
+                if (l[0] == 0 && l[1] == 0 && l[2] == 0 && l[3] == 0) continue;
+                double dd = y[i] - y[j];
+                double s = l[0] + l[1] * dd + l[2] * dd * dd + l[3] * dd * dd * dd;
+                double ds = l[1] + 2 * l[2] * dd + 3 * l[3] * dd * dd;
+                gm += y[i] * y[j] * s;
+                dg[i] += y[j] * s + y[i] * y[j] * ds;
+                dg[j] += y[i] * s - y[i] * y[j] * ds;
+            }
+        double ycRaw = nC / (a * NM), yc = Math.min(Math.max(ycRaw, 1e-15), Y_MAX);
+        double sF = 0, sL = 0;
+        for (int i = 0; i < n; i++) {
+            if (i == cIdx) continue;
+            sF += y[i] * cFill[p][i];
+            sL += y[i] * cL[p][i];
+            dg[i] += yc * cFill[p][i] + yc * (1 - yc) * cL[p][i];
+        }
+        gm += yc * sF + RT * a * (yc * Math.log(yc) + (1 - yc) * Math.log(1 - yc)) + yc * (1 - yc) * sL;
+        double dgc = ycRaw > Y_MAX ? 0 : sF + RT * a * Math.log(yc / (1 - yc)) + (1 - 2 * yc) * sL;
+        double ydg = 0;
+        for (int i = 0; i < n; i++) if (i != cIdx) ydg += y[i] * dg[i];
+        for (int i = 0; i < n; i++) if (i != cIdx) mu[i] = gm + dg[i] - ydg - (ycRaw > Y_MAX ? 0 : yc * dgc);
+        mu[cIdx] = dgc / a;
+        double G = NM * gm;
+        if (ycRaw > Y_MAX) {
+            double over = nC - Y_MAX * a * NM;
+            G += OVERFILL * over;
+            mu[cIdx] += OVERFILL;
+            for (int i = 0; i < n; i++) if (i != cIdx) mu[i] -= OVERFILL * Y_MAX * a;
+        }
+        return G;
+    }
+
     /** Total G of phase instance p holding moles nv; writes chemical potentials into mu. */
     private double phaseG(int p, double[] nv, double[] mu) {
+        if (cIdx >= 0 && inter[p] != null) return interstitialG(p, nv, mu);
         double N = 0;
         for (double v : nv) N += v;
         double RT = d.R * T;
