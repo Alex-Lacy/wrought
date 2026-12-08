@@ -124,7 +124,9 @@ class SortingTest {
                 JsonObject r = json(DATA.resolve("recipe/sorted_" + m + "_ore_" + k + ".json"));
                 assertEquals(nuggets, r.getAsJsonObject("result").get("count").getAsInt(), "furnace recipes must match furnace_nuggets in sorting.json");
             }
-        // All the pieces of one raw ore smelt back to 9 to 12 nuggets.
-        assertTrue(C.pieces() * nuggets >= 9 && C.maxPieces() * nuggets <= 12);
+        // Every sort gives exactly 4 pieces, and one raw ore smelts back to exactly 12 nuggets.
+        assertEquals(4, C.pieces());
+        assertEquals(4, C.maxPieces());
+        assertEquals(12, C.pieces() * nuggets);
     }
 }

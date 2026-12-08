@@ -12,7 +12,7 @@ will be added on its own and tested in game before the next one starts.
    `#wrought:ore_region/<region>`, item data map `wrought:metal_grade` (vanilla metal is trade grade), item component
    `wrought:ore_type`. Furnace recycling of gear is removed. Test command: `/wrought orechest [iron|copper|gold]`.
 
-2. **Sorting bench** (`sort/`, `chem/Sorting`). Sorts one raw ore into 3 or 4 pieces (`wrought:sorted_<metal>_ore`),
+2. **Sorting bench** (`sort/`, `chem/Sorting`). Sorts one raw ore into 4 pieces (`wrought:sorted_<metal>_ore`),
    each holding 1 ingot of metal and its own assay (component `wrought:assay`), plus one waste item (cobblestone, sand
    or a clay ball). Every sort uses water from the bench's gauge. Start values in `data/wrought/wrought/sorting.json`.
 

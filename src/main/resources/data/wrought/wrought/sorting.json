@@ -1,6 +1,6 @@
 {
-  "pieces": 3,
-  "extra_piece_chance": 0.75,
+  "pieces": 4,
+  "extra_piece_chance": 0,
   "furnace_nuggets": 3,
   "rock_removed": 0.6,
   "rock_removed_spread": 0.2,

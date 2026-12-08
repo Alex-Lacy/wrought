@@ -19,7 +19,7 @@ public record SortingConfig(int pieces, double extraPieceChance, int furnaceNugg
     /** Millibuckets in a bucket. */
     public static final int BUCKET = 1000;
 
-    public static final SortingConfig DEFAULT = new SortingConfig(3, 0.75, 3, 0.6, 0.2, 0.5, 2.0, 4, 8);
+    public static final SortingConfig DEFAULT = new SortingConfig(4, 0, 3, 0.6, 0.2, 0.5, 2.0, 4, 8);
 
     /** The most pieces one sort can give: the number of piece slots. */
     public int maxPieces() {
