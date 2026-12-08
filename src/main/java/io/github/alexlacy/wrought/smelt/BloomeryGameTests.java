@@ -71,10 +71,12 @@ public final class BloomeryGameTests {
     static void smelt(GameTestHelper helper) {
         BloomeryConfig c = BloomerySettings.get();
         BloomeryBlockEntity be = build(helper, true);
+        be.smeltLog = new java.util.ArrayList<>();
         check(helper, be.bellowsSpeed() == BellowsBlockEntity.DEFAULT_SPEED, "a powered bellows should blow at speed 3, got " + be.bellowsSpeed());
         var level = helper.getLevel();
-        // preheat on a shaft of charcoal
+        // preheat on a shaft of charcoal, the fuel slot keeping it full
         for (int l = 0; l < BloomeryBlockEntity.LAYERS; l++) be.setItem(BloomeryBlockEntity.charcoal(l), new ItemStack(Items.CHARCOAL, 4));
+        be.setItem(BloomeryBlockEntity.FUEL, new ItemStack(Items.CHARCOAL, 64));
         check(helper, be.light(), "a shaft with charcoal should light");
         int preheat = 0;
         while (be.temperature() < 1100 && preheat < 20 * 60 * 10) {
@@ -82,9 +84,10 @@ public final class BloomeryGameTests {
             preheat++;
         }
         check(helper, be.temperature() >= 1100, "the hearth should preheat past 1,100 °C, got " + Math.round(be.temperature()));
+        be.setItem(BloomeryBlockEntity.FUEL, ItemStack.EMPTY);
         // charge 20 layers as the top empties, then burn down
         double feIn = 0;
-        int charged = 0, ticks = 0, done = -1;
+        int charged = 0, ticks = 0, done = -1, first = -1;
         while (ticks < 20 * 60 * 30) {
             boolean topEmpty = true;
             for (int i = 0; i < BloomeryBlockEntity.PER_LAYER; i++) topEmpty &= be.getItem(i).isEmpty();
@@ -98,6 +101,7 @@ public final class BloomeryGameTests {
             }
             be.serverTick(level);
             ticks++;
+            if (first < 0 && !be.smeltLog.isEmpty()) first = ticks;
             if (charged == 20 && done < 0) {
                 boolean empty = true;
                 for (int s = 0; s < BloomeryBlockEntity.LAYER_SLOTS; s++)
@@ -107,13 +111,15 @@ public final class BloomeryGameTests {
             if (done >= 0) break;
         }
         check(helper, done > 0, "all 20 pieces should reach the hearth");
-        double minutes = done / 1200.0;
-        check(helper, minutes > 7 && minutes < 15, String.format("20 layers should smelt in about 10 minutes, took %.1f", minutes));
+        // once the shaft is full of charge, a layer reaches the hearth every 2 charcoal at speed 3: 20 in about 10 minutes
+        double minutes = (done - first) / 1200.0 * 20 / 19;
+        check(helper, minutes > 8.5 && minutes < 11.5, String.format("20 layers should smelt in about 10 minutes, took %.1f", minutes));
         ItemStack bloom = be.getItem(BloomeryBlockEntity.OUT_BLOOM);
         check(helper, bloom.is(BloomeryContent.BLOOM.get()), "the bloom slot should hold a bloom, got " + bloom);
         MetalStack m = bloom.get(BloomeryContent.METAL.get());
         check(helper, m != null && m.composition().getOrDefault("Fe", 0.0) > 0.9, "the bloom should be mostly iron: " + m);
         double kept = fe(be.bloom) / feIn;
+        Wrought.LOGGER.info("[wrought] bloomery test pieces: {}; Fe bloom {} pool {} pending cake {} cake slot {}", be.smeltLog, Math.round(fe(be.bloom)), Math.round(fe(be.pool)), Math.round(feIn(be.pendingCake)), Math.round(feIn(be.getItem(BloomeryBlockEntity.OUT_CAKE))));
         check(helper, kept > 0.3 && kept < 0.95, String.format("the bloom should keep a fair share of the iron, kept %.0f%%", 100 * kept));
         double accounted = ironAccounted(be);
         check(helper, Math.abs(accounted - feIn) < 1e-3 * feIn,

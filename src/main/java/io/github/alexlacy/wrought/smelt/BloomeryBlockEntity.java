@@ -74,6 +74,10 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
     ItemStack pendingCake = ItemStack.EMPTY, pendingSlag = ItemStack.EMPTY, pendingMatte = ItemStack.EMPTY;
     /** Game hours each layer has spent lit in the reduction zone (the bottom 3 layers); it sinks with the layer. */
     double[] zoneHours = new double[LAYERS];
+    /** Charcoal the bottom layer was charged with: the charge mix counts it while it burns down. */
+    int bottomCharged;
+    /** Game tests set this to record each smelt. */
+    java.util.List<String> smeltLog;
     /** Per piece slot: the piece last seen there and its [kg as charged, kg dried, shaft heat MJ/kg], for the hearth ratio. */
     private final ItemStack[] shaftSeen = new ItemStack[LAYER_SLOTS];
     private final double[][] shaftInfo = new double[LAYER_SLOTS][];
@@ -159,7 +163,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         BloomeryConfig c = BloomerySettings.get();
         double coal = 0, dry = 0, heatCoal = 0;
         for (int l = Math.max(0, LAYERS - 3); l < LAYERS; l++) {
-            coal += items.getItem(charcoal(l)).getCount() * c.charcoalKg();
+            coal += chargedCharcoal(l) * c.charcoalKg();
             for (int i = 0; i < 2; i++) {
                 ItemStack p = items.getItem(piece(l, i));
                 if (p.isEmpty()) continue;
@@ -171,12 +175,18 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         return dry <= 0 ? 1.0 : Math.min(3.0, Math.max(0, coal - heatCoal) / dry);
     }
 
+    /** Charcoal a layer was charged with: the bottom layer's as it went in, before it burned down. */
+    int chargedCharcoal(int l) {
+        int now = items.getItem(charcoal(l)).getCount();
+        return l == LAYERS - 1 ? Math.max(now, bottomCharged) : now;
+    }
+
     /** Charcoal:ore by mass as charged over the bottom 3 layers, or 1 with no ore there. */
     public double ratio() {
         BloomeryConfig c = BloomerySettings.get();
         double coal = 0, ore = 0;
         for (int l = Math.max(0, LAYERS - 3); l < LAYERS; l++) {
-            coal += items.getItem(charcoal(l)).getCount() * c.charcoalKg();
+            coal += chargedCharcoal(l) * c.charcoalKg();
             for (int i = 0; i < 2; i++) ore += oreKg(items.getItem(piece(l, i)), c);
         }
         return ore <= 0 ? 1.0 : Math.min(3.0, coal / ore);
@@ -208,6 +218,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         double target = lit ? c.target(speed, effectiveRatio()) : c.ambientC();
         double tauTicks = (target > temp ? c.heatMinutes() : c.coolMinutes()) * 1200;
         temp += (target - temp) * (1 - Math.exp(-1 / tauTicks));
+        bottomCharged = Math.max(bottomCharged, items.getItem(charcoal(LAYERS - 1)).getCount());
         if (lit) {
             for (int l = Math.max(0, LAYERS - 3); l < LAYERS; l++) if (!layerEmpty(l)) zoneHours[l] += 1.0 / c.ticksPerGameHour();
             burned += c.burn(speed) / c.ticksPerGameHour();
@@ -240,6 +251,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         }
         for (int i = 0; i < PER_LAYER; i++) items.setItem(i, ItemStack.EMPTY);
         zoneHours[0] = 0;
+        bottomCharged = items.getItem(charcoal(LAYERS - 1)).getCount();
     }
 
     /** Moles of each mineral of a sorted piece, and its trace elements, for its 1 ingot of metal. */
@@ -270,6 +282,8 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
             Float phi = piece.get(OreComponents.POROSITY.get());
             Bloomery.Result r = Bloomery.smelt(m[0], m[1], temp, ratio, c.burn(speed), zoneHours[LAYERS - 1], phi == null ? Double.NaN : phi,
                     reactions, c.smelt());
+            if (smeltLog != null) smeltLog.add(String.format(java.util.Locale.ROOT, "T %.0f eff %.2f zone %.2f phi %.2f kept %.0f%%", temp, r.ratioEff(),
+                    zoneHours[LAYERS - 1], r.porosity(), 100 * r.ironYield()));
             r.metal().forEach((el, g) -> pool.merge(el, g, Double::sum));
             if (r.form() == Bloomery.Form.BLOOM) {
                 bloomSlagSum += r.bloomSlagPct() * r.metalGrams();
@@ -412,6 +426,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         pendingMatte = in.read("pending_matte", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         var zh = in.read("zone_hours", Codec.DOUBLE.listOf()).orElse(java.util.List.of());
         for (int l = 0; l < LAYERS; l++) zoneHours[l] = l < zh.size() ? zh.get(l) : 0;
+        bottomCharged = in.getIntOr("bottom_charged", 0);
         needSplit = true;
     }
 
@@ -435,6 +450,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         out.store("pending_cake", ItemStack.OPTIONAL_CODEC, pendingCake);
         out.store("pending_slag", ItemStack.OPTIONAL_CODEC, pendingSlag);
         out.store("pending_matte", ItemStack.OPTIONAL_CODEC, pendingMatte);
+        out.putInt("bottom_charged", bottomCharged);
         out.store("zone_hours", Codec.DOUBLE.listOf(), java.util.Arrays.stream(zoneHours).boxed().toList());
     }
 
