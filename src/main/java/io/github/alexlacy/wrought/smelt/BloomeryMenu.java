@@ -3,6 +3,7 @@ package io.github.alexlacy.wrought.smelt;
 import static io.github.alexlacy.wrought.smelt.BloomeryBlockEntity.*;
 
 import io.github.alexlacy.wrought.ore.OreComponents;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -17,41 +18,43 @@ import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The bloomery's menu: the shaft's 6 layers (2 pieces and a charcoal each, top first), the fuel slot, and the outputs
- * (bloom, metal cake, slag, matte), which are take-only.
+ * The bloomery's menu: the shaft's 6 layers (2 pieces and a charcoal each, top first), of which only the top
+ * {@link #EDITABLE} are loaded by hand and the rest are shown read-only; the fuel bed; and the outputs (bloom, metal
+ * cake, slag, matte), which are take-only. Button {@link #FILL} fills the empty lower layers with charcoal.
  */
 public class BloomeryMenu extends AbstractContainerMenu {
     public static final int TEMP = 0, STATUS = 1, SPEED = 2, RATIO = 3, POOL = 4, DATA = 5;
-    public static final int SHAFT_X = 8, SHAFT_Y = 30, CHARCOAL_X = SHAFT_X + 40, FUEL_X = 74, FUEL_Y = SHAFT_Y;
-    public static final int OUT_X = 116, METAL_Y = SHAFT_Y, SLAG_Y = SHAFT_Y + 36, MATTE_Y = SHAFT_Y + 72;
-    public static final int INVENTORY_Y = SHAFT_Y + LAYERS * 18 + 14;
+    public static final int FILL = 0;
+    public static final int EDITABLE = 2;
+    public static final int SHAFT_Y = 28, STRIP_X = 8, SHAFT_X = 16, CHARCOAL_X = 56, MIX_Y = SHAFT_Y + EDITABLE * 18 + 1, LOWER_Y = SHAFT_Y + EDITABLE * 18 + 12;
+    public static final int GAUGE_X = 80, BAR_X = 98, BAR_W = 14;
+    public static final int OUT_X = 134, METAL_Y = SHAFT_Y, SLAG_Y = SHAFT_Y + 36, MATTE_Y = SLAG_Y;
+    public static final int FUEL_X = OUT_X, FUEL_Y = LOWER_Y + 3 * 18, FILL_X = FUEL_X + 19, FILL_Y = FUEL_Y + 2, FILL_W = 14;
+    public static final int INVENTORY_Y = LOWER_Y + (LAYERS - EDITABLE) * 18 + 14;
 
     private final ContainerData data;
     private final ContainerLevelAccess access;
+    private final @Nullable BloomeryBlockEntity bloomery;
+    private final BlockPos pos;
 
-    public BloomeryMenu(int id, Inventory inventory) {
-        this(id, inventory, new SimpleContainer(SIZE), new SimpleContainerData(DATA), ContainerLevelAccess.NULL, null);
+    /** The client's menu: the block entity is looked up for what the screen draws from it (the molten liquids). */
+    public BloomeryMenu(int id, Inventory inventory, BlockPos pos) {
+        this(id, inventory, new SimpleContainer(SIZE), new SimpleContainerData(DATA), ContainerLevelAccess.NULL, null, pos);
     }
 
-    BloomeryMenu(int id, Inventory inventory, Container items, ContainerData data, ContainerLevelAccess access, @Nullable BloomeryBlockEntity bloomery) {
+    BloomeryMenu(int id, Inventory inventory, Container items, ContainerData data, ContainerLevelAccess access, @Nullable BloomeryBlockEntity bloomery, BlockPos pos) {
         super(BloomeryContent.BLOOMERY_MENU.get(), id);
         this.data = data;
         this.access = access;
+        this.bloomery = bloomery;
+        this.pos = pos;
+        if (bloomery != null) bloomery.viewers++;
         for (int l = 0; l < LAYERS; l++) {
-            int y = SHAFT_Y + l * 18;
+            int y = rowY(l);
+            boolean editable = l < EDITABLE;
             for (int i = 0; i < 2; i++)
-                addSlot(new Slot(items, piece(l, i), SHAFT_X + i * 18, y) {
-                    @Override
-                    public boolean mayPlace(ItemStack stack) {
-                        return isPiece(stack);
-                    }
-
-                    @Override
-                    public int getMaxStackSize() {
-                        return 1;
-                    }
-                });
-            addSlot(new Slot(items, charcoal(l), CHARCOAL_X, y) {
+                addSlot(editable ? new Piece(items, piece(l, i), SHAFT_X + i * 18, y) : new Shown(items, piece(l, i), SHAFT_X + i * 18, y));
+            addSlot(editable ? new Slot(items, charcoal(l), CHARCOAL_X, y) {
                 @Override
                 public boolean mayPlace(ItemStack stack) {
                     return stack.is(Items.CHARCOAL);
@@ -61,7 +64,7 @@ public class BloomeryMenu extends AbstractContainerMenu {
                 public int getMaxStackSize() {
                     return BloomerySettings.get().maxCharcoalPerLayer();
                 }
-            });
+            } : new Shown(items, charcoal(l), CHARCOAL_X, y));
         }
         addSlot(new Slot(items, FUEL, FUEL_X, FUEL_Y) {
             @Override
@@ -78,9 +81,58 @@ public class BloomeryMenu extends AbstractContainerMenu {
         });
         addSlot(new Output(items, OUT_CAKE, OUT_X + 18, METAL_Y));
         addSlot(new Output(items, OUT_SLAG, OUT_X, SLAG_Y));
-        addSlot(new Output(items, OUT_MATTE, OUT_X, MATTE_Y));
+        addSlot(new Output(items, OUT_MATTE, OUT_X + 18, MATTE_Y));
         addStandardInventorySlots(inventory, 8, INVENTORY_Y);
         addDataSlots(data);
+    }
+
+    /** A layer's row on screen: the top rows, then a gap for the mix label, then the lower rows. */
+    public static int rowY(int layer) {
+        return layer < EDITABLE ? SHAFT_Y + layer * 18 : LOWER_Y + (layer - EDITABLE) * 18;
+    }
+
+    public BlockPos pos() {
+        return pos;
+    }
+
+    /** A piece slot of the top rows. A piece taken back out forgets its shaft progress. */
+    static class Piece extends Slot {
+        Piece(Container c, int slot, int x, int y) {
+            super(c, slot, x, y);
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            return isPiece(stack);
+        }
+
+        @Override
+        public int getMaxStackSize() {
+            return 1;
+        }
+
+        @Override
+        public void onTake(Player player, ItemStack stack) {
+            stack.remove(BloomeryContent.SHAFT.get());
+            super.onTake(player, stack);
+        }
+    }
+
+    /** A lower shaft slot: shown, but out of reach. */
+    static class Shown extends Slot {
+        Shown(Container c, int slot, int x, int y) {
+            super(c, slot, x, y);
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            return false;
+        }
+
+        @Override
+        public boolean mayPickup(Player player) {
+            return false;
+        }
     }
 
     static class Output extends Slot {
@@ -111,6 +163,7 @@ public class BloomeryMenu extends AbstractContainerMenu {
         return data.get(SPEED);
     }
 
+    /** The effective mix in the reduction zone. */
     public double ratio() {
         return data.get(RATIO) / 100.0;
     }
@@ -120,19 +173,35 @@ public class BloomeryMenu extends AbstractContainerMenu {
     }
 
     @Override
+    public boolean clickMenuButton(Player player, int id) {
+        if (id == FILL && bloomery != null) {
+            bloomery.fillWithCharcoal();
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public void removed(Player player) {
+        super.removed(player);
+        if (bloomery != null) bloomery.viewers = Math.max(0, bloomery.viewers - 1);
+    }
+
+    @Override
     public ItemStack quickMoveStack(Player player, int index) {
         Slot slot = slots.get(index);
-        if (!slot.hasItem()) return ItemStack.EMPTY;
+        if (!slot.hasItem() || !slot.mayPickup(player)) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem();
         ItemStack before = stack.copy();
+        int top = EDITABLE * PER_LAYER;
         if (index < SIZE) {
+            if (index < top) stack.remove(BloomeryContent.SHAFT.get());
             if (!moveItemStackTo(stack, SIZE, slots.size(), true)) return ItemStack.EMPTY;
         } else if (stack.is(Items.CHARCOAL)) {
-            // the fuel slot first, so charcoal tops the shaft up as it sinks
-            int fuel = LAYER_SLOTS;
-            if (!moveItemStackTo(stack, fuel, fuel + 1, false) && !moveItemStackTo(stack, 0, LAYER_SLOTS, false)) return ItemStack.EMPTY;
+            // the fuel bed first, then the top rows
+            if (!moveItemStackTo(stack, FUEL, FUEL + 1, false) && !moveItemStackTo(stack, 0, top, false)) return ItemStack.EMPTY;
         } else if (isPiece(stack)) {
-            if (!moveItemStackTo(stack, 0, LAYER_SLOTS, false)) return ItemStack.EMPTY;
+            if (!moveItemStackTo(stack, 0, top, false)) return ItemStack.EMPTY;
         } else {
             return ItemStack.EMPTY;
         }

@@ -33,6 +33,10 @@ public final class BloomeryContent {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<MetalStack>> METAL = COMPONENTS.register("metal",
             () -> new DataComponentType.Builder<MetalStack>().persistent(MetalStack.CODEC).networkSynchronized(MetalStack.STREAM_CODEC).build());
 
+    /** A piece's progress down the shaft. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ShaftData>> SHAFT = COMPONENTS.register("shaft",
+            () -> new DataComponentType.Builder<ShaftData>().persistent(ShaftData.CODEC).networkSynchronized(ShaftData.STREAM_CODEC).build());
+
     public static final DeferredBlock<BloomeryBlock> BLOOMERY = BLOCKS.registerBlock("bloomery", BloomeryBlock::new,
             p -> p.strength(1.5f, 4.0f).sound(SoundType.GRAVEL).mapColor(MapColor.CLAY).noOcclusion()
                     .lightLevel(s -> s.getValue(BloomeryBlock.LIT) ? 10 : 0));
@@ -56,7 +60,7 @@ public final class BloomeryContent {
             () -> new BlockEntityType<>(BellowsBlockEntity::new, BELLOWS.get(), REINFORCED_BELLOWS.get()));
 
     public static final DeferredHolder<MenuType<?>, MenuType<BloomeryMenu>> BLOOMERY_MENU = MENUS.register("bloomery",
-            () -> new MenuType<>(BloomeryMenu::new, FeatureFlags.VANILLA_SET));
+            () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create((id, inv, buf) -> new BloomeryMenu(id, inv, buf.readBlockPos())));
     public static final DeferredHolder<MenuType<?>, MenuType<BellowsMenu>> BELLOWS_MENU = MENUS.register("bellows",
             () -> new MenuType<>(BellowsMenu::new, FeatureFlags.VANILLA_SET));
 

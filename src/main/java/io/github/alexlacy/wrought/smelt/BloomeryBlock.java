@@ -134,7 +134,7 @@ public class BloomeryBlock extends BaseEntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!level.isClientSide() && level.getBlockEntity(lower(state, pos)) instanceof BloomeryBlockEntity be) player.openMenu(be);
+        if (!level.isClientSide() && level.getBlockEntity(lower(state, pos)) instanceof BloomeryBlockEntity be) player.openMenu(be, be.getBlockPos());
         return InteractionResult.SUCCESS;
     }
 }

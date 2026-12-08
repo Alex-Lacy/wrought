@@ -30,7 +30,8 @@ public final class BloomeryGameTests {
         OreGameTests.add(event, env, "bloomery_smelts_bog_iron_into_a_bloom", BloomeryGameTests::smelt);
         OreGameTests.add(event, env, "bloomery_needs_powered_bellows", BloomeryGameTests::bellowsPower);
         OreGameTests.add(event, env, "roasting_opens_pores", BloomeryGameTests::porosity);
-        OreGameTests.add(event, env, "bloomery_shaft_holds_until_lit", BloomeryGameTests::holdsUntilLit);
+        OreGameTests.add(event, env, "bloomery_charges_settle_and_fuel_stays_put", BloomeryGameTests::loading);
+        OreGameTests.add(event, env, "bloomery_layer_rests_on_fuel_bed", BloomeryGameTests::restsOnFuelBed);
     }
 
     static void check(GameTestHelper helper, boolean ok, String message) {
@@ -68,31 +69,38 @@ public final class BloomeryGameTests {
         return g;
     }
 
-    /** Speed 3, 20 bog iron layers of 1 piece + 2 charcoal: one bloom, in about 10 minutes, with every gram of iron accounted for. */
+    /**
+     * Speed 3, 20 bog iron layers of 1 piece + 2 charcoal, charged into the top row onto a shaft filled with charcoal:
+     * one bloom, every gram of iron accounted for. Each layer burns its 2 charcoal and then rests on the fuel bed for 1
+     * more, so a layer drops every 3 charcoal: 20 in about 15 minutes.
+     */
     static void smelt(GameTestHelper helper) {
-        BloomeryConfig c = BloomerySettings.get();
         BloomeryBlockEntity be = build(helper, true);
         be.smeltLog = new java.util.ArrayList<>();
         check(helper, be.bellowsSpeed() == BellowsBlockEntity.DEFAULT_SPEED, "a powered bellows should blow at speed 3, got " + be.bellowsSpeed());
         var level = helper.getLevel();
-        // preheat on a shaft of charcoal, the fuel slot keeping it full
-        for (int l = 0; l < BloomeryBlockEntity.LAYERS; l++) be.setItem(BloomeryBlockEntity.charcoal(l), new ItemStack(Items.CHARCOAL, 4));
+        BloomeryConfig c = BloomerySettings.get();
+        // fill the shaft with charcoal and preheat, keeping it filled
         be.setItem(BloomeryBlockEntity.FUEL, new ItemStack(Items.CHARCOAL, 64));
+        check(helper, be.fillWithCharcoal(), "Fill with charcoal should fill the empty lower layers");
+        for (int l = 0; l < BloomeryBlockEntity.LAYERS; l++)
+            check(helper, be.getItem(BloomeryBlockEntity.charcoal(l)).getCount() == (l < BloomeryMenu.EDITABLE ? 0 : c.maxCharcoalPerLayer()),
+                    "fill should put " + c.maxCharcoalPerLayer() + " charcoal in each layer below the top 2 only");
         check(helper, be.light(), "a shaft with charcoal should light");
         int preheat = 0;
         while (be.temperature() < 1100 && preheat < 20 * 60 * 10) {
             be.serverTick(level);
+            be.setItem(BloomeryBlockEntity.FUEL, new ItemStack(Items.CHARCOAL, 64));
+            be.fillWithCharcoal();
+            be.setItem(BloomeryBlockEntity.FUEL, new ItemStack(Items.CHARCOAL, 64));
             preheat++;
         }
         check(helper, be.temperature() >= 1100, "the hearth should preheat past 1,100 °C, got " + Math.round(be.temperature()));
-        be.setItem(BloomeryBlockEntity.FUEL, ItemStack.EMPTY);
-        // charge 20 layers as the top empties, then burn down
+        // charge 20 layers into the top row as it empties; the fuel bed is kept stocked
         double feIn = 0;
         int charged = 0, ticks = 0, done = -1, first = -1;
-        while (ticks < 20 * 60 * 30) {
-            boolean topEmpty = true;
-            for (int i = 0; i < BloomeryBlockEntity.PER_LAYER; i++) topEmpty &= be.getItem(i).isEmpty();
-            if (topEmpty && charged < 20) {
+        while (ticks < 20 * 60 * 40) {
+            if (be.layerEmpty(0) && charged < 20) {
                 ItemStack p = piece(helper, "bog_iron", 100 + charged);
                 var a = p.get(OreComponents.ASSAY.get());
                 feIn += a.element("Fe") * c.ingotKg() * 1000 / a.metalShare();
@@ -100,21 +108,18 @@ public final class BloomeryGameTests {
                 be.setItem(BloomeryBlockEntity.charcoal(0), new ItemStack(Items.CHARCOAL, 2));
                 charged++;
             }
+            if (be.getItem(BloomeryBlockEntity.FUEL).getCount() < 32) be.setItem(BloomeryBlockEntity.FUEL, new ItemStack(Items.CHARCOAL, 64));
             be.serverTick(level);
             ticks++;
             if (first < 0 && !be.smeltLog.isEmpty()) first = ticks;
-            if (charged == 20 && done < 0) {
-                boolean empty = true;
-                for (int s = 0; s < BloomeryBlockEntity.LAYER_SLOTS; s++)
-                    if (BloomeryMenu.isPiece(be.getItem(s))) empty = false;
-                if (empty) done = ticks;
+            if (charged == 20 && pieces(be) == 0) {
+                done = ticks;
+                break;
             }
-            if (done >= 0) break;
         }
         check(helper, done > 0, "all 20 pieces should reach the hearth");
-        // once the shaft is full of charge, a layer reaches the hearth every 2 charcoal at speed 3: 20 in about 10 minutes
         double minutes = (done - first) / 1200.0 * 20 / 19;
-        check(helper, minutes > 8.5 && minutes < 11.5, String.format("20 layers should smelt in about 10 minutes, took %.1f", minutes));
+        check(helper, minutes > 13 && minutes < 17, String.format("20 layers should smelt in about 15 minutes, took %.1f", minutes));
         ItemStack bloom = be.getItem(BloomeryBlockEntity.OUT_BLOOM);
         check(helper, bloom.is(BloomeryContent.BLOOM.get()), "the bloom slot should hold a bloom, got " + bloom);
         MetalStack m = bloom.get(BloomeryContent.METAL.get());
@@ -157,30 +162,65 @@ public final class BloomeryGameTests {
     }
 
     /**
-     * Ore with no charcoal stays in the shaft while the bloomery is unlit, even with a hot hearth. Lit, an ore-only
-     * bottom layer waits 1 charcoal's burn before it sinks; its own charcoal counts as 0 in the mix.
+     * A charge loaded into the top row of a half-empty shaft settles onto the highest filled layer, and the fuel slot
+     * never puts charcoal into a layer, lit or not.
      */
-    static void holdsUntilLit(GameTestHelper helper) {
+    static void loading(GameTestHelper helper) {
+        BloomeryBlockEntity be = build(helper, true);
+        var level = helper.getLevel();
+        int bottom = BloomeryBlockEntity.LAYERS - 1;
+        be.setItem(BloomeryBlockEntity.piece(bottom, 0), piece(helper, "bog_iron", 1));
+        be.setItem(BloomeryBlockEntity.charcoal(bottom), new ItemStack(Items.CHARCOAL, 3));
+        be.setItem(BloomeryBlockEntity.piece(bottom - 1, 0), piece(helper, "bog_iron", 2));
+        be.setItem(BloomeryBlockEntity.charcoal(bottom - 1), new ItemStack(Items.CHARCOAL, 3));
+        be.setItem(BloomeryBlockEntity.FUEL, new ItemStack(Items.CHARCOAL, 64));
+        ItemStack charge = piece(helper, "bog_iron", 3);
+        be.setItem(BloomeryBlockEntity.piece(0, 1), charge);
+        be.setItem(BloomeryBlockEntity.charcoal(0), new ItemStack(Items.CHARCOAL, 2));
+        for (int t = 0; t < 40; t++) be.serverTick(level);
+        check(helper, be.layerEmpty(0) && be.getItem(BloomeryBlockEntity.piece(bottom - 2, 1)) == charge
+                        && be.getItem(BloomeryBlockEntity.charcoal(bottom - 2)).getCount() == 2,
+                "the charge should settle onto the highest filled layer, keeping its mix");
+        check(helper, be.getItem(BloomeryBlockEntity.FUEL).getCount() == 64 && be.getItem(BloomeryBlockEntity.charcoal(bottom)).getCount() == 3,
+                "unlit, the fuel slot should not touch any layer");
+        // lit: the bottom layer's charcoal burns down; no layer's charcoal ever goes up while it stays in place
+        check(helper, be.light(), "it should light");
+        int[] before = new int[BloomeryBlockEntity.LAYERS];
+        for (int t = 0; t < 1200 * 3; t++) {
+            int sunk = be.smeltLog == null ? 0 : be.smeltLog.size();
+            for (int l = 0; l < BloomeryBlockEntity.LAYERS; l++) before[l] = be.getItem(BloomeryBlockEntity.charcoal(l)).getCount();
+            int piecesBefore = pieces(be);
+            be.serverTick(level);
+            if (pieces(be) != piecesBefore || be.layerEmpty(bottom)) continue;
+            for (int l = 0; l < BloomeryBlockEntity.LAYERS; l++)
+                check(helper, be.getItem(BloomeryBlockEntity.charcoal(l)).getCount() <= before[l], "the fuel slot should never add charcoal to layer " + (l + 1));
+            if (be.getItem(BloomeryBlockEntity.FUEL).getCount() < 60) be.setItem(BloomeryBlockEntity.FUEL, new ItemStack(Items.CHARCOAL, 64));
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Ore with no charcoal stays in the shaft while unlit, even over a hot hearth. Lit on the fuel bed alone, the
+     * ore-only bottom layer rests there while 1 charcoal burns, then sinks and smelts. With no charcoal anywhere it won't light.
+     */
+    static void restsOnFuelBed(GameTestHelper helper) {
         BloomeryBlockEntity be = build(helper, true);
         be.smeltLog = new java.util.ArrayList<>();
         be.temp = 1300;
         var level = helper.getLevel();
-        for (int l = 0; l < BloomeryBlockEntity.LAYERS; l++)
-            for (int i = 0; i < 2; i++) {
-                be.setItem(BloomeryBlockEntity.piece(l, i), piece(helper, "bog_iron", 10 * l + i));
-                be.serverTick(level);
-            }
+        int bottom = BloomeryBlockEntity.LAYERS - 1;
+        for (int i = 0; i < 2; i++) be.setItem(BloomeryBlockEntity.piece(bottom, i), piece(helper, "bog_iron", 10 + i));
+        check(helper, !be.light(), "with no charcoal anywhere it should not light");
+        be.setItem(BloomeryBlockEntity.FUEL, new ItemStack(Items.CHARCOAL, 16));
         for (int t = 0; t < 200; t++) be.serverTick(level);
-        check(helper, pieces(be) == 12 && be.smeltLog.isEmpty(), "unlit, all 12 pieces should stay in the shaft, found " + pieces(be));
-        // charcoal in the upper layers only: light it, and the ore-only bottom layer sinks after 1 charcoal's burn
-        for (int l = 0; l < BloomeryBlockEntity.LAYERS - 1; l++) be.setItem(BloomeryBlockEntity.charcoal(l), new ItemStack(Items.CHARCOAL, 4));
-        check(helper, be.light(), "it should light");
+        check(helper, pieces(be) == 2 && be.smeltLog.isEmpty(), "unlit, the pieces should stay in the shaft, found " + pieces(be));
+        check(helper, be.light(), "the fuel bed alone should light it");
         BloomeryConfig c = BloomerySettings.get();
         int oneCharcoal = (int) Math.ceil(c.charcoalKg() / c.burn(be.bellowsSpeed()) * c.ticksPerGameHour());
         for (int t = 0; t < oneCharcoal - 2; t++) be.serverTick(level);
-        check(helper, pieces(be) == 12, "the ore-only bottom layer should wait 1 charcoal's burn, " + oneCharcoal + " ticks");
+        check(helper, pieces(be) == 2, "the ore-only bottom layer should rest 1 charcoal's burn, " + oneCharcoal + " ticks");
         for (int t = 0; t < 4; t++) be.serverTick(level);
-        check(helper, pieces(be) == 10 && be.smeltLog.size() == 2, "then its 2 pieces should sink and smelt, found " + pieces(be) + " in the shaft");
+        check(helper, pieces(be) == 0 && be.smeltLog.size() == 2, "then its 2 pieces should sink and smelt, found " + pieces(be) + " in the shaft");
         helper.succeed();
     }
 

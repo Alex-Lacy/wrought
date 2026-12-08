@@ -9,7 +9,9 @@ import io.github.alexlacy.wrought.ore.OreComponents;
 import io.github.alexlacy.wrought.ore.PieceAssay;
 import io.github.alexlacy.wrought.roast.RoastReactions;
 import com.mojang.serialization.Codec;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -36,9 +38,10 @@ import net.minecraft.world.level.storage.ValueOutput;
 
 /**
  * The bloomery's shaft and hearth. The shaft is a column of layers, top (0) to bottom, each with 2 piece slots and a
- * charcoal slot. The bottom layer's charcoal burns at the bellows' rate; when it is gone the column drops a layer and
- * that layer's pieces reach the hearth and smelt ({@link Bloomery#smelt}). Nothing moves while it is unlit; a layer
- * charged with no charcoal sinks after 1 charcoal's burn time, and an empty one drops straight through. The hearth holds one body of metal, split
+ * charcoal slot; only the top 2 are loaded by hand and charges settle to the bottom. The fire burns the bottom layer's
+ * charcoal first, then the fuel bed; once the bottom layer's own charcoal is gone it rests 1 charcoal's burn on the bed,
+ * then sinks and its pieces smelt ({@link Bloomery#hearth}). Every quarter hour each layer's pieces react at that
+ * layer's temperature ({@link Bloomery#shaftStep}). The hearth holds one body of metal, split
  * at its temperature into the bloom (solid, pull it any time) and the pool (liquid), which freezes into a cake when the
  * hearth cools. Slag and matte freeze into their own slots. The hearth temperature moves toward its target with a lag.
  */
@@ -66,25 +69,35 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
     double temp = Double.NaN;
     /** kg of the bottom layer's current charcoal already burned. */
     double burned;
+    /** kg of the fuel bed's current charcoal already burned, and kg burned under a bottom layer that has run out. */
+    double fuelBurned, restBurned;
     Map<String, Double> bloom = new LinkedHashMap<>(), pool = new LinkedHashMap<>();
+    /** The pool's separate liquids (one per liquid phase), as of the last split. */
+    List<Map<String, Double>> liquids = new ArrayList<>();
     /** Slag trapped in the bloom: the mass-weighted sum of each smelt's bloom slag %, and its weight. */
     double bloomSlagSum, bloomSlagWeight;
     Map<String, Double> slag = new LinkedHashMap<>(), matte = new LinkedHashMap<>();
     double slagFeoGrams, slagOxideGrams;
     /** Frozen, waiting for their output slot to be free. */
     ItemStack pendingCake = ItemStack.EMPTY, pendingSlag = ItemStack.EMPTY, pendingMatte = ItemStack.EMPTY;
-    /** Game hours each layer has spent lit in the reduction zone (the bottom 3 layers); it sinks with the layer. */
-    double[] zoneHours = new double[LAYERS];
     /** Charcoal the bottom layer was charged with: the charge mix counts it while it burns down. */
     int bottomCharged;
+    /** Charcoal burned for each piece slot's piece since its last shaft step (kg), shared among the pieces in the zone. */
+    double[] zoneCharcoal = new double[LAYER_SLOTS];
+    /** Ticks since the last quarter-hour shaft step. */
+    int stepTicks;
+    /** Open menus: the column settles only when nobody is loading it. */
+    int viewers;
     /** Game tests set this to record each smelt. */
     java.util.List<String> smeltLog;
-    /** Per piece slot: the piece last seen there and its [kg as charged, kg dried, shaft heat MJ/kg], for the hearth ratio. */
+    /** Per piece slot: the piece and assay last seen there and its [kg now, kg dried, shaft heat MJ to come and paid], for the hearth ratio. */
     private final ItemStack[] shaftSeen = new ItemStack[LAYER_SLOTS];
+    private final Object[] shaftSeenAssay = new Object[LAYER_SLOTS];
     private final double[][] shaftInfo = new double[LAYER_SLOTS][];
     private long lastSplit = Long.MIN_VALUE / 2;
     private double lastSplitTemp = Double.NaN;
-    private boolean needSplit;
+    private boolean needSplit, viewDirty;
+    private long lastViewSync = Long.MIN_VALUE / 2;
 
     public BloomeryBlockEntity(BlockPos pos, BlockState state) {
         super(BloomeryContent.BLOOMERY_BE.get(), pos, state);
@@ -102,16 +115,22 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         return Double.isNaN(temp) ? BloomerySettings.get().ambientC() : temp;
     }
 
+    /** A layer's temperature: the hearth's at the bottom, each layer above {@code layer_drop_c} cooler. */
+    public static double layerTemp(double hearthC, int layer, BloomeryConfig c) {
+        return hearthC - c.smelt().layerDropC() * (LAYERS - 1 - layer);
+    }
+
     public boolean lit() {
         return lit;
     }
 
     boolean hasCharcoal() {
+        if (items.getItem(FUEL).is(Items.CHARCOAL)) return true;
         for (int l = 0; l < LAYERS; l++) if (!items.getItem(charcoal(l)).isEmpty()) return true;
         return false;
     }
 
-    /** Lights it, if there is charcoal in the shaft. */
+    /** Lights it, if there is charcoal in the shaft or the fuel bed. */
     public boolean light() {
         if (lit || !hasCharcoal()) return false;
         lit = true;
@@ -134,35 +153,37 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     /** Ore mass (kg) of a sorted piece: its 1 ingot of metal over the metal's share. */
-    static double oreKg(ItemStack s, BloomeryConfig c) {
+    public static double oreKg(ItemStack s, BloomeryConfig c) {
         PieceAssay a = s.get(OreComponents.ASSAY.get());
         if (a == null || a.metalShare() <= 0) return 0;
         return c.ingotKg() / a.metalShare() * s.getCount();
     }
 
-    /** A piece's [kg as charged, kg dried by the upper shaft, shaft heat MJ per kg], cached per slot. */
+    /** A piece's [kg now, kg once dried, shaft heat MJ paid and still to pay], cached per slot. */
     private double[] shaftInfo(int slot, ItemStack s, BloomeryConfig c) {
-        if (shaftSeen[slot] == s && shaftInfo[slot] != null) return shaftInfo[slot];
         PieceAssay a = s.get(OreComponents.ASSAY.get());
+        if (shaftSeen[slot] == s && shaftSeenAssay[slot] == a && shaftInfo[slot] != null) return shaftInfo[slot];
         double[] info = {0, 0, 0};
         if (a != null && a.metalShare() > 0 && level != null) {
             var m = moles(a, c);
             var stacked = Bloomery.stack(m[0], RoastReactions.sorted(level.registryAccess()), Bloomery.STACK_TEMP_C, Bloomery.STACK_HOURS);
-            info = new double[] {Bloomery.mass(m[0]) / 1000 * s.getCount(), Bloomery.mass(stacked) / 1000 * s.getCount(),
-                    Bloomery.shaftHeatMjPerKg(m[0], stacked, c.smelt())};
+            ShaftData d = s.get(BloomeryContent.SHAFT.get());
+            double now = Bloomery.mass(m[0]) / 1000;
+            info = new double[] {now, Bloomery.mass(stacked) / 1000, Bloomery.shaftHeatMjPerKg(m[0], stacked, c.smelt()) * now + (d == null ? 0 : d.heatMj())};
         }
         shaftSeen[slot] = s;
+        shaftSeenAssay[slot] = a;
         shaftInfo[slot] = info;
         return info;
     }
 
     /**
      * Charcoal per kg of dried ore over the bottom 3 layers once the shaft's heat is paid: what sets the hearth heat
-     * (the same rule {@link Bloomery#smelt} uses per piece). 1 with no ore there.
+     * and the strength of the shaft gas. 1 with no ore there.
      */
     public double effectiveRatio() {
         BloomeryConfig c = BloomerySettings.get();
-        double coal = 0, dry = 0, heatCoal = 0;
+        double coal = 0, dry = 0, heat = 0;
         for (int l = Math.max(0, LAYERS - 3); l < LAYERS; l++) {
             coal += chargedCharcoal(l) * c.charcoalKg();
             for (int i = 0; i < 2; i++) {
@@ -170,10 +191,10 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
                 if (p.isEmpty()) continue;
                 double[] info = shaftInfo(piece(l, i), p, c);
                 dry += info[1];
-                heatCoal += info[2] * info[0] / c.smelt().charcoalMj();
+                heat += info[2];
             }
         }
-        return dry <= 0 ? 1.0 : Math.min(3.0, Math.max(0, coal - heatCoal) / dry);
+        return dry <= 0 ? 1.0 : Math.min(3.0, Math.max(0, coal - heat / c.smelt().charcoalMj()) / dry);
     }
 
     /** Charcoal a layer was charged with: the bottom layer's as it went in, before it burned down. */
@@ -193,7 +214,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         return ore <= 0 ? 1.0 : Math.min(3.0, coal / ore);
     }
 
-    private boolean layerEmpty(int l) {
+    boolean layerEmpty(int l) {
         for (int i = 0; i < PER_LAYER; i++) if (!items.getItem(l * PER_LAYER + i).isEmpty()) return false;
         return true;
     }
@@ -207,67 +228,216 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         return true;
     }
 
+    /** Moves layer {@code from}'s contents (and its pieces' zone charcoal) to the empty layer {@code to}. */
+    private void moveLayer(int from, int to) {
+        for (int i = 0; i < PER_LAYER; i++) {
+            items.setItem(to * PER_LAYER + i, items.getItem(from * PER_LAYER + i));
+            items.setItem(from * PER_LAYER + i, ItemStack.EMPTY);
+        }
+        for (int i = 0; i < 2; i++) {
+            zoneCharcoal[piece(to, i)] = zoneCharcoal[piece(from, i)];
+            zoneCharcoal[piece(from, i)] = 0;
+        }
+    }
+
+    /** A charge never floats: every layer settles onto the one below, so the empty layers are at the top. */
+    void settle() {
+        int target = LAYERS - 1;
+        boolean bottomChanged = false;
+        for (int l = LAYERS - 1; l >= 0; l--) {
+            if (layerEmpty(l)) continue;
+            if (l != target) {
+                moveLayer(l, target);
+                if (target == LAYERS - 1) bottomChanged = true;
+            }
+            target--;
+        }
+        if (bottomChanged) {
+            bottomCharged = items.getItem(charcoal(LAYERS - 1)).getCount();
+            restBurned = 0;
+        }
+    }
+
+    /** "Fill with charcoal": up to 4 charcoal from the fuel slot into every empty layer below the top 2. Returns whether any went in. */
+    public boolean fillWithCharcoal() {
+        BloomeryConfig c = BloomerySettings.get();
+        boolean any = false;
+        for (int l = LAYERS - 1; l >= 2; l--) {
+            if (!layerEmpty(l)) continue;
+            ItemStack fuel = items.getItem(FUEL);
+            if (!fuel.is(Items.CHARCOAL)) break;
+            int n = Math.min(c.maxCharcoalPerLayer(), fuel.getCount());
+            items.setItem(charcoal(l), new ItemStack(Items.CHARCOAL, n));
+            fuel.shrink(n);
+            items.setItem(FUEL, fuel.isEmpty() ? ItemStack.EMPTY : fuel);
+            any = true;
+        }
+        settle();
+        setChanged();
+        return any;
+    }
+
+    /** Burns {@code kg} from the fuel bed. Returns whether there was any to burn. */
+    private boolean burnFuel(double kg, BloomeryConfig c) {
+        ItemStack fuel = items.getItem(FUEL);
+        if (!fuel.is(Items.CHARCOAL)) return false;
+        fuelBurned += kg;
+        while (fuelBurned >= c.charcoalKg() && !fuel.isEmpty()) {
+            fuelBurned -= c.charcoalKg();
+            fuel.shrink(1);
+        }
+        items.setItem(FUEL, fuel.isEmpty() ? ItemStack.EMPTY : fuel);
+        return true;
+    }
+
     void serverTick(ServerLevel level) {
         BloomeryConfig c = BloomerySettings.get();
         if (Double.isNaN(temp)) temp = c.ambientC();
-        // an empty top layer takes charcoal from the fuel slot
-        ItemStack fuel = items.getItem(FUEL);
-        if (layerEmpty(0) && fuel.is(Items.CHARCOAL)) {
-            int n = Math.min(c.maxCharcoalPerLayer(), fuel.getCount());
-            items.setItem(charcoal(0), new ItemStack(Items.CHARCOAL, n));
-            fuel.shrink(n);
-            items.setItem(FUEL, fuel.isEmpty() ? ItemStack.EMPTY : fuel);
-        }
+        if (viewers <= 0) settle();
         int speed = bellowsSpeed();
-        if (lit && !hasCharcoal()) lit = false;
         double target = lit ? c.target(speed, effectiveRatio()) : c.ambientC();
         double tauTicks = (target > temp ? c.heatMinutes() : c.coolMinutes()) * 1200;
         temp += (target - temp) * (1 - Math.exp(-1 / tauTicks));
         bottomCharged = Math.max(bottomCharged, items.getItem(charcoal(LAYERS - 1)).getCount());
         if (lit) {
-            for (int l = Math.max(0, LAYERS - 3); l < LAYERS; l++) if (!layerEmpty(l)) zoneHours[l] += 1.0 / c.ticksPerGameHour();
-            burned += c.burn(speed) / c.ticksPerGameHour();
+            double kg = c.burn(speed) / c.ticksPerGameHour();
+            // the charcoal burned now counts for the pieces in the reduction zone, shared among them
+            int inZone = 0;
+            for (int l = Math.max(0, LAYERS - 3); l < LAYERS; l++)
+                for (int i = 0; i < 2; i++) if (!items.getItem(piece(l, i)).isEmpty()) inZone++;
+            if (inZone > 0)
+                for (int l = Math.max(0, LAYERS - 3); l < LAYERS; l++)
+                    for (int i = 0; i < 2; i++) if (!items.getItem(piece(l, i)).isEmpty()) zoneCharcoal[piece(l, i)] += kg / inZone;
             int bottom = charcoal(LAYERS - 1);
+            boolean burning;
             if (!items.getItem(bottom).isEmpty()) {
+                // the fire eats the bottom layer's charcoal first
+                burned += kg;
                 while (burned >= c.charcoalKg() && !items.getItem(bottom).isEmpty()) {
                     burned -= c.charcoalKg();
                     ItemStack coal = items.getItem(bottom);
                     coal.shrink(1);
                     items.setItem(bottom, coal.isEmpty() ? ItemStack.EMPTY : coal);
                 }
-                if (items.getItem(bottom).isEmpty()) burned = 0;
-            } else if (!bottomHasPieces()) {
-                burned = 0;
-            }
-            // The column sinks only while lit: when the bottom layer's charcoal has burned, straight away for an empty
-            // layer, and after 1 charcoal's burn for a layer charged with ore and no charcoal.
-            for (int guard = 0; guard < LAYERS && !columnEmpty() && items.getItem(bottom).isEmpty(); guard++) {
-                if (bottomHasPieces() && bottomCharged == 0) {
-                    if (burned < c.charcoalKg()) break;
+                if (items.getItem(bottom).isEmpty()) {
                     burned = 0;
+                    restBurned = 0;
                 }
-                sink(level, speed, c);
+                burning = true;
+            } else {
+                // then the fuel bed; a bottom layer with no charcoal left rests on it while one charcoal burns
+                burning = burnFuel(kg, c);
+                if (burning && bottomHasPieces()) {
+                    restBurned += kg;
+                    if (restBurned >= c.charcoalKg()) {
+                        restBurned = 0;
+                        sink(level, speed, c);
+                    }
+                } else if (layerEmpty(LAYERS - 1) && !columnEmpty()) {
+                    // nothing left in the bottom layer: the column drops onto the bed
+                    sink(level, speed, c);
+                }
+            }
+            if (!burning) lit = false;
+            if (++stepTicks >= c.ticksPerGameHour() / 4) {
+                stepTicks = 0;
+                shaftStep(level, 0.25, c);
             }
         }
         if (needSplit || Math.abs(temp - lastSplitTemp) >= 10 && level.getGameTime() - lastSplit >= 20) split(level);
         freeze(c);
+        if (viewDirty && level.getGameTime() - lastViewSync >= 10) {
+            viewDirty = false;
+            lastViewSync = level.getGameTime();
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
         setChanged();
+    }
+
+    /** One step of {@code hours} for every piece in the shaft, each at its layer's temperature. */
+    void shaftStep(ServerLevel level, double hours, BloomeryConfig c) {
+        var reactions = RoastReactions.sorted(level.registryAccess());
+        double gas = Bloomery.gas(effectiveRatio(), c.smelt());
+        for (int l = 0; l < LAYERS; l++) {
+            double t = layerTemp(temp, l, c);
+            boolean zone = l >= LAYERS - 3;
+            for (int i = 0; i < 2; i++) {
+                int slot = piece(l, i);
+                ItemStack p = items.getItem(slot);
+                if (p.isEmpty()) continue;
+                Bloomery.ShaftState st = state(p, c);
+                if (st == null) continue;
+                Bloomery.shaftStep(st, t, hours, gas, reactions, c.smelt());
+                if (zone) st.zoneHours += hours;
+                st.charcoalKg += zoneCharcoal[slot] / p.getCount();
+                zoneCharcoal[slot] = 0;
+                write(p, st, c);
+            }
+        }
+    }
+
+    /** A piece's state in the shaft, from its assay, porosity and shaft components. */
+    static Bloomery.ShaftState state(ItemStack p, BloomeryConfig c) {
+        PieceAssay a = p.get(OreComponents.ASSAY.get());
+        if (a == null || a.metalShare() <= 0) return null;
+        Float phi = p.get(OreComponents.POROSITY.get());
+        var st = new Bloomery.ShaftState(moles(a, c)[0], phi == null ? Double.NaN : phi, c.smelt());
+        ShaftData d = p.get(BloomeryContent.SHAFT.get());
+        if (d != null) d.into(st);
+        return st;
+    }
+
+    /** Writes a piece's shaft state back: its minerals into its assay (traces kept by mass), porosity and progress. */
+    static void write(ItemStack p, Bloomery.ShaftState st, BloomeryConfig c) {
+        PieceAssay a = p.get(OreComponents.ASSAY.get());
+        double oreGramsBefore = c.ingotKg() * 1000 / a.metalShare();
+        Map<String, Double> grams = new LinkedHashMap<>(), traces = new LinkedHashMap<>();
+        double total = 0;
+        for (var e : st.mol.entrySet()) {
+            double g = e.getValue() * Mineral.get(e.getKey()).molarMass();
+            if (g > 1e-9) {
+                grams.put(e.getKey(), g);
+                total += g;
+            }
+        }
+        for (var e : a.traces().entrySet()) {
+            double g = e.getValue() * oreGramsBefore;
+            traces.put(e.getKey(), g);
+            total += g;
+        }
+        final double t = total;
+        grams.replaceAll((k, v) -> v / t);
+        traces.replaceAll((k, v) -> v / t);
+        try {
+            p.set(OreComponents.ASSAY.get(), PieceAssay.of(a.source(), a.metal(), grams, traces));
+        } catch (RuntimeException e) {
+            return;
+        }
+        p.set(OreComponents.POROSITY.get(), (float) st.phi);
+        p.set(BloomeryContent.SHAFT.get(), ShaftData.of(st));
     }
 
     /** The bottom layer's pieces reach the hearth; every layer drops one; the top is left empty. */
     void sink(ServerLevel level, int speed, BloomeryConfig c) {
-        double ratio = ratio();
         for (int i = 0; i < 2; i++) {
-            ItemStack p = items.getItem(piece(LAYERS - 1, i));
-            if (!p.isEmpty()) smelt(level, p, ratio, speed, c);
+            int slot = piece(LAYERS - 1, i);
+            ItemStack p = items.getItem(slot);
+            if (p.isEmpty()) continue;
+            // the charcoal burned for it since its last step counts too
+            Bloomery.ShaftState st = state(p, c);
+            if (st != null) {
+                st.charcoalKg += zoneCharcoal[slot] / p.getCount();
+                write(p, st, c);
+            }
+            zoneCharcoal[slot] = 0;
+            smelt(level, p, speed, c);
         }
-        for (int l = LAYERS - 1; l > 0; l--) {
-            for (int i = 0; i < PER_LAYER; i++) items.setItem(l * PER_LAYER + i, items.getItem((l - 1) * PER_LAYER + i));
-            zoneHours[l] = zoneHours[l - 1];
-        }
-        for (int i = 0; i < PER_LAYER; i++) items.setItem(i, ItemStack.EMPTY);
-        zoneHours[0] = 0;
+        for (int i = 0; i < PER_LAYER; i++) items.setItem(piece(LAYERS - 1, 0) + i, ItemStack.EMPTY);
+        for (int l = LAYERS - 2; l >= 0; l--) if (!layerEmpty(l)) moveLayer(l, l + 1);
+        if (viewers <= 0) settle();
         bottomCharged = items.getItem(charcoal(LAYERS - 1)).getCount();
+        burned = 0;
+        restBurned = 0;
     }
 
     /** Moles of each mineral of a sorted piece, and its trace elements, for its 1 ingot of metal. */
@@ -280,26 +450,23 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         return out;
     }
 
-    void smelt(ServerLevel level, ItemStack piece, double ratio, int speed, BloomeryConfig c) {
+    void smelt(ServerLevel level, ItemStack piece, int speed, BloomeryConfig c) {
         PieceAssay a = piece.get(OreComponents.ASSAY.get());
         if (a == null) return;
         if (temp < c.tooColdC()) {
             // too cold to reduce: it comes back out unchanged
-            reject(piece.copy());
+            ItemStack back = piece.copy();
+            back.remove(BloomeryContent.SHAFT.get());
+            reject(back);
             return;
         }
-        var reactions = RoastReactions.sorted(level.registryAccess());
         for (int k = 0; k < piece.getCount(); k++) {
             var m = moles(a, c);
-            if (c.shaftHeatCostCPerKg() > 0) {
-                double before = mass(m[0]), after = mass(Bloomery.stack(m[0], reactions, Bloomery.STACK_TEMP_C, Bloomery.STACK_HOURS));
-                temp -= c.shaftHeatCostCPerKg() * Math.max(0, before - after) / 1000;
-            }
-            Float phi = piece.get(OreComponents.POROSITY.get());
-            Bloomery.Result r = Bloomery.smelt(m[0], m[1], temp, ratio, c.burn(speed), zoneHours[LAYERS - 1], phi == null ? Double.NaN : phi,
-                    reactions, c.smelt());
-            if (smeltLog != null) smeltLog.add(String.format(java.util.Locale.ROOT, "T %.0f eff %.2f zone %.2f phi %.2f kept %.0f%%", temp, r.ratioEff(),
-                    zoneHours[LAYERS - 1], r.porosity(), 100 * r.ironYield()));
+            Bloomery.ShaftState st = state(piece, c);
+            if (c.shaftHeatCostCPerKg() > 0) temp -= c.shaftHeatCostCPerKg() * Math.max(0, st.massInKg - st.massKg());
+            Bloomery.Result r = Bloomery.hearth(st, m[1], temp, c.burn(speed), c.smelt());
+            if (smeltLog != null) smeltLog.add(String.format(java.util.Locale.ROOT, "T %.0f eff %.2f zone %.2f phi %.2f red %.2f kept %.0f%%", temp,
+                    r.ratioEff(), st.zoneHours, r.porosity(), ShaftData.reducedShare(st.mol, st.red, c.smelt()), 100 * r.ironYield()));
             r.metal().forEach((el, g) -> pool.merge(el, g, Double::sum));
             if (r.form() == Bloomery.Form.BLOOM) {
                 bloomSlagSum += r.bloomSlagPct() * r.metalGrams();
@@ -313,12 +480,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
                 level.sendParticles(ParticleTypes.LARGE_SMOKE, worldPosition.getX() + 0.5, worldPosition.getY() + 2.1, worldPosition.getZ() + 0.5, 6, 0.1, 0.1, 0.1, 0.02);
         }
         needSplit = true;
-    }
-
-    private static double mass(Map<String, Double> mol) {
-        double g = 0;
-        for (var e : mol.entrySet()) g += Math.max(0, e.getValue()) * Mineral.get(e.getKey()).molarMass();
-        return g;
+        viewDirty = true;
     }
 
     private void reject(ItemStack s) {
@@ -344,10 +506,14 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
             body.replaceAll((k, v) -> Math.max(0, v));
             bloom = body;
             pool = new LinkedHashMap<>();
+            liquids = new ArrayList<>();
         } else {
             bloom = new LinkedHashMap<>(s.solid());
             pool = new LinkedHashMap<>(s.liquid());
+            liquids = new ArrayList<>();
+            for (Map<String, Double> m : s.liquids()) liquids.add(new LinkedHashMap<>(m));
         }
+        viewDirty = true;
         showBloom();
     }
 
@@ -381,6 +547,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
             pendingMatte = new ItemStack(BloomeryContent.MATTE.get());
             pendingMatte.set(BloomeryContent.METAL.get(), MetalStack.of(MetalStack.Form.MATTE, matte, 0, 0));
             matte = new LinkedHashMap<>();
+            viewDirty = true;
         }
         if (temp < c.slagFreezeC() && HearthSplit.total(slag) > 1e-3 && pendingSlag.isEmpty()) {
             pendingSlag = new ItemStack(BloomeryContent.SLAG.get());
@@ -388,6 +555,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
             pendingSlag.set(BloomeryContent.METAL.get(), MetalStack.of(MetalStack.Form.SLAG, slag, 0, feo));
             slag = new LinkedHashMap<>();
             slagOxideGrams = slagFeoGrams = 0;
+            viewDirty = true;
         }
         if (!pendingCake.isEmpty() && items.getItem(OUT_CAKE).isEmpty()) {
             items.setItem(OUT_CAKE, pendingCake);
@@ -401,6 +569,56 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
             items.setItem(OUT_MATTE, pendingMatte);
             pendingMatte = ItemStack.EMPTY;
         }
+    }
+
+    /** One liquid in the hearth: metal, slag or matte; its make-up in grams (slag as oxides), mass and density (g/cm³). */
+    public record Molten(String kind, Map<String, Double> grams, double totalGrams, double density) {
+        public double volume() {
+            return totalGrams / density;
+        }
+    }
+
+    /** The hearth's liquids as they stand, lightest first: each liquid metal, and slag and matte while above their freezing points. */
+    public List<Molten> molten() {
+        BloomeryConfig c = BloomerySettings.get();
+        List<Molten> out = new ArrayList<>();
+        for (Map<String, Double> m : liquids) {
+            double g = HearthSplit.total(m);
+            if (g >= 1) out.add(new Molten("metal", m, g, io.github.alexlacy.wrought.chem.LiquidDensity.metal(m)));
+        }
+        if (temperature() >= c.slagFreezeC() && HearthSplit.total(slag) >= 1) {
+            Map<String, Double> ox = io.github.alexlacy.wrought.chem.LiquidDensity.oxides(slag);
+            out.add(new Molten("slag", ox, HearthSplit.total(ox), io.github.alexlacy.wrought.chem.LiquidDensity.slag(ox)));
+        }
+        if (temperature() >= c.matteFreezeC() && HearthSplit.total(matte) >= 1)
+            out.add(new Molten("matte", matte, HearthSplit.total(matte), io.github.alexlacy.wrought.chem.LiquidDensity.matte(matte)));
+        out.sort(java.util.Comparator.comparingDouble(Molten::density));
+        return out;
+    }
+
+    /** The bloom's element grams. */
+    public Map<String, Double> bloomGrams() {
+        return bloom;
+    }
+
+    /** Slag trapped in the bloom, % by mass. */
+    public double bloomSlagPct() {
+        return bloomSlagWeight > 0 ? bloomSlagSum / bloomSlagWeight : 0;
+    }
+
+    /** What a piece in the shaft has become: its mass now and as charged (kg), whether it is dried, and the share of its iron oxide reduced. */
+    public record PieceView(double kgNow, double kgCharged, boolean dried, double reduced) {}
+
+    public static PieceView view(ItemStack p) {
+        BloomeryConfig c = BloomerySettings.get();
+        Bloomery.ShaftState st = state(p, c);
+        if (st == null) return null;
+        boolean dried = true;
+        for (var e : st.mol.entrySet())
+            if (e.getValue() > 1e-9 && io.github.alexlacy.wrought.chem.Formula.atoms(Mineral.get(e.getKey()).formula()).containsKey("H")) dried = false;
+        ShaftData d = p.get(BloomeryContent.SHAFT.get());
+        double now = st.massKg();
+        return new PieceView(now, d == null ? now : st.massInKg, dried, ShaftData.reducedShare(st.mol, st.red, c.smelt()));
     }
 
     /** Cold, preheating or smelting. */
@@ -440,8 +658,13 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         pendingCake = in.read("pending_cake", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         pendingSlag = in.read("pending_slag", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         pendingMatte = in.read("pending_matte", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-        var zh = in.read("zone_hours", Codec.DOUBLE.listOf()).orElse(java.util.List.of());
-        for (int l = 0; l < LAYERS; l++) zoneHours[l] = l < zh.size() ? zh.get(l) : 0;
+        fuelBurned = in.getDoubleOr("fuel_burned", 0);
+        restBurned = in.getDoubleOr("rest_burned", 0);
+        stepTicks = in.getIntOr("step_ticks", 0);
+        var zc = in.read("zone_charcoal", Codec.DOUBLE.listOf()).orElse(java.util.List.of());
+        for (int i = 0; i < LAYER_SLOTS; i++) zoneCharcoal[i] = i < zc.size() ? zc.get(i) : 0;
+        liquids = new ArrayList<>();
+        in.read("liquids", GRAMS.listOf()).ifPresent(l -> l.forEach(m -> liquids.add(new LinkedHashMap<>(m))));
         bottomCharged = in.getIntOr("bottom_charged", 0);
         needSplit = true;
     }
@@ -467,7 +690,11 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         out.store("pending_slag", ItemStack.OPTIONAL_CODEC, pendingSlag);
         out.store("pending_matte", ItemStack.OPTIONAL_CODEC, pendingMatte);
         out.putInt("bottom_charged", bottomCharged);
-        out.store("zone_hours", Codec.DOUBLE.listOf(), java.util.Arrays.stream(zoneHours).boxed().toList());
+        out.putDouble("fuel_burned", fuelBurned);
+        out.putDouble("rest_burned", restBurned);
+        out.putInt("step_ticks", stepTicks);
+        out.store("zone_charcoal", Codec.DOUBLE.listOf(), java.util.Arrays.stream(zoneCharcoal).boxed().toList());
+        out.store("liquids", GRAMS.listOf(), liquids);
     }
 
     /** What the menu keeps in step: hearth temperature, status, bellows speed, ratio ×100, pool grams. */
@@ -500,7 +727,17 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
 
     @Override
     public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new BloomeryMenu(id, inventory, items, data, ContainerLevelAccess.create(level, worldPosition), this);
+        return new BloomeryMenu(id, inventory, items, data, ContainerLevelAccess.create(level, worldPosition), this, worldPosition);
+    }
+
+    @Override
+    public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
+        return saveWithoutMetadata(registries);
     }
 
     /** Lit state for the block's look. */
