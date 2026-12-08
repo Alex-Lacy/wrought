@@ -3,7 +3,7 @@
   "textures": {
     "particle": "minecraft:block/stone_bricks",
     "brick": "minecraft:block/stone_bricks",
-    "top": "minecraft:block/smooth_stone"
+    "soot": "minecraft:block/stone_bricks"
   },
   "elements": [
     {
@@ -32,6 +32,35 @@
         },
         "up": {
           "texture": "#brick"
+        }
+      }
+    },
+    {
+      "from": [
+        0.5,
+        9,
+        0.5
+      ],
+      "to": [
+        15.5,
+        10,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brick"
+        },
+        "south": {
+          "texture": "#brick"
+        },
+        "east": {
+          "texture": "#brick"
+        },
+        "west": {
+          "texture": "#brick"
+        },
+        "up": {
+          "texture": "#brick"
         },
         "down": {
           "texture": "#brick"
@@ -41,12 +70,12 @@
     {
       "from": [
         3,
-        9,
+        10,
         3
       ],
       "to": [
         13,
-        13,
+        12,
         13
       ],
       "faces": {
@@ -70,8 +99,37 @@
     {
       "from": [
         5,
-        13,
+        12,
         5
+      ],
+      "to": [
+        11,
+        16,
+        6.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brick"
+        },
+        "south": {
+          "texture": "#brick"
+        },
+        "east": {
+          "texture": "#brick"
+        },
+        "west": {
+          "texture": "#brick"
+        },
+        "up": {
+          "texture": "#brick"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        12,
+        9.5
       ],
       "to": [
         11,
@@ -92,8 +150,53 @@
           "texture": "#brick"
         },
         "up": {
-          "texture": "#top",
-          "cullface": "up"
+          "texture": "#brick"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        12,
+        6.5
+      ],
+      "to": [
+        6.5,
+        16,
+        9.5
+      ],
+      "faces": {
+        "east": {
+          "texture": "#brick"
+        },
+        "west": {
+          "texture": "#brick"
+        },
+        "up": {
+          "texture": "#brick"
+        }
+      }
+    },
+    {
+      "from": [
+        9.5,
+        12,
+        6.5
+      ],
+      "to": [
+        11,
+        16,
+        9.5
+      ],
+      "faces": {
+        "east": {
+          "texture": "#brick"
+        },
+        "west": {
+          "texture": "#brick"
+        },
+        "up": {
+          "texture": "#brick"
         }
       }
     }

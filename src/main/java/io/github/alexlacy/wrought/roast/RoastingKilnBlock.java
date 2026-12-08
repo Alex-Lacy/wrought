@@ -85,6 +85,17 @@ public class RoastingKilnBlock extends BaseEntityBlock {
         return super.playerWillDestroy(level, pos, state, player);
     }
 
+    /** A lit kiln smokes from its flue, so its state shows without opening it. */
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        if (state.getValue(HALF) != DoubleBlockHalf.UPPER) return;
+        BlockState below = level.getBlockState(pos.below());
+        if (!below.is(this) || !below.getValue(LIT) || random.nextInt(3) != 0) return;
+        double x = pos.getX() + 0.5 + (random.nextDouble() - 0.5) * 0.2, z = pos.getZ() + 0.5 + (random.nextDouble() - 0.5) * 0.2;
+        level.addParticle(net.minecraft.core.particles.ParticleTypes.SMOKE, x, pos.getY() + 1.0, z, 0, 0.04, 0);
+        if (random.nextInt(4) == 0) level.addParticle(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE, x, pos.getY() + 1.0, z, 0, 0.03, 0);
+    }
+
     @Override
     public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return state.getValue(HALF) == DoubleBlockHalf.LOWER ? new RoastingKilnBlockEntity(pos, state) : null;
