@@ -30,7 +30,7 @@ public final class SortingContent {
     static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, Wrought.MODID);
 
     public static final DeferredBlock<SortingBenchBlock> SORTING_BENCH = BLOCKS.registerBlock("sorting_bench", SortingBenchBlock::new,
-            p -> p.strength(2.5f).sound(SoundType.WOOD).mapColor(MapColor.WOOD).ignitedByLava());
+            p -> p.strength(2.5f).sound(SoundType.WOOD).mapColor(MapColor.WOOD).ignitedByLava().noOcclusion());
     public static final DeferredItem<BlockItem> SORTING_BENCH_ITEM = ITEMS.registerSimpleBlockItem(SORTING_BENCH);
 
     public static final DeferredItem<Item> SORTED_IRON_ORE = ITEMS.registerSimpleItem("sorted_iron_ore");

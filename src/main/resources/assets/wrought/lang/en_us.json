@@ -113,5 +113,7 @@
   "container.wrought.sorting_bench.blocked.no_water": "Not enough water: add a water bucket",
   "container.wrought.sorting_bench.blocked.no_ore": "Put raw iron, copper or gold in the ore slot",
   "container.wrought.sorting_bench.water_label": "Water",
+  "container.wrought.sorting_bench.pieces": "Pieces",
+  "container.wrought.sorting_bench.waste": "Waste",
   "tooltip.wrought.slag": "Slag %s"
 }
