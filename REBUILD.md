@@ -26,14 +26,18 @@ will be added on its own and tested in game before the next one starts.
    `data/wrought/wrought/roasting.json`.
 
 4. **Bloomery** (`smelt/`, `chem/Bloomery`, `metal/`). A 2-block clay shaft of 6 layers (2 pieces and up to 4
-   charcoal each) over a hearth. The bottom layer's charcoal burns at the bellows' rate; when it is gone the column
-   sinks and that layer's pieces smelt (`chem/Bloomery`, a port of `smelting/bloomery.py`, with an element ledger
+   charcoal each) over a hearth. Only the top 2 rows are loaded by hand; charges settle to the bottom. "Fill with
+   charcoal" fills the empty lower layers from the fuel slot. The fire burns the bottom layer's charcoal at the
+   bellows' rate, then the fuel bed; when the layer's own charcoal is gone the column sinks (a layer loaded with no
+   charcoal first rests on the bed for 1 charcoal's burn) and that layer's pieces smelt (`chem/Bloomery`, a port of `smelting/bloomery.py`, with an element ledger
    that balances). The hearth's metal is split by the old `PhaseSolver` (from v0.1.0-beta.9) into the bloom (solid,
    pull it any time) and the pool, which freezes into a metal cake when the hearth cools; slag and matte freeze into
    their own slots. Products carry the `wrought:metal` component. The bellows runs only with a redstone signal at a
    speed picked in its screen (1 to 5; reinforced 1 to 8). Iron reduces over time in the reduction zone, faster in
    porous pieces (hidden component `wrought:porosity`, set by sorting and raised by roasting), and the shaft's heat
-   is paid in charcoal. Numbers in `data/wrought/wrought/bloomery.json`.
+   is paid in charcoal. Every game quarter hour each piece reacts at its own layer's temperature (150 °C cooler per
+   layer up), its progress kept in the hidden `wrought:shaft` component. Carbon is an element in the phase solver,
+   so cast iron and multiple liquid metals emerge from it; the screen's molten bar stacks them by density. Numbers in `data/wrought/wrought/bloomery.json`.
 
 ## Where the old mod is
 
