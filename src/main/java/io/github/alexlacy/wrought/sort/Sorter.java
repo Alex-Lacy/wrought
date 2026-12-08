@@ -41,6 +41,8 @@ public final class Sorter {
             Sorting.Piece p = Sorting.roll(type.metal().symbol(), type.minerals(), type.traces(), random, config);
             ItemStack s = new ItemStack(pieceItem(type.metal()));
             s.set(OreComponents.ASSAY.get(), PieceAssay.of(ore.key(), type.metal(), p.minerals(), p.traces()));
+            s.set(OreComponents.POROSITY.get(), (float) io.github.alexlacy.wrought.chem.Porosity.initial(
+                    io.github.alexlacy.wrought.chem.Porosity.moles(p.minerals()), io.github.alexlacy.wrought.smelt.BloomerySettings.get().smelt().porosity()));
             out.add(s);
         }
         return out;

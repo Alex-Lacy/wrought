@@ -1,6 +1,7 @@
 package io.github.alexlacy.wrought.chem;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Bloomery settings, from {@code data/wrought/wrought/bloomery.json}. Minecraft-free. Temperatures in °C, charcoal and
@@ -19,10 +20,38 @@ public record BloomeryConfig(int layers, int maxCharcoalPerLayer, int ticksPerGa
                              Smelt smelt) {
     public record Speed(double burnKgPerHour, double targetC) {}
 
-    /** The slag, reduction and phosphorus constants of {@link Bloomery#smelt}. */
-    public record Smelt(double slagBaseRatio, double feoFloor, double fullReductionRatio, double prillLoss, double phosphorusPartition,
-                        double phosphorusTempScale) {
-        public static final Smelt DEFAULT = new Smelt(2.3, 0.35, 0.8, 0.03, 2.5, 80);
+    /**
+     * The constants of {@link Bloomery#smelt}: slag, phosphorus, carbon, the shaft's heat (kJ per mol of each mineral
+     * that reacts, paid in charcoal at {@code charcoalMj} MJ/kg), the reduction gas (none at {@code gasMinRatio}
+     * effective charcoal:ore, full at {@code gasFullRatio}), reduction kinetics and porosity.
+     */
+    public record Smelt(double slagBaseRatio, double feoFloor, double prillLoss, double phosphorusPartition, double phosphorusTempScale,
+                        double carbonBase, double gasMinRatio, double gasFullRatio, double charcoalMj, Map<String, Double> shaftHeatKjPerMol,
+                        Reduction reduction, Porosity porosity) {
+        public static final Smelt DEFAULT = new Smelt(2.3, 0.35, 0.03, 2.5, 80, 0.5, 0.3, 1.0, 9.0,
+                Map.ofEntries(Map.entry("water", 44.0), Map.entry("goethite", 25.0), Map.entry("siderite", 83.0), Map.entry("calcite", 178.0),
+                        Map.entry("dolomite", 300.0), Map.entry("malachite", 70.0), Map.entry("azurite", 100.0), Map.entry("kaolinite", 270.0),
+                        Map.entry("pyrolusite", 40.0), Map.entry("pyrite", 150.0), Map.entry("chrysocolla", 150.0)),
+                Reduction.DEFAULT, Porosity.DEFAULT);
+    }
+
+    /**
+     * Shrinking-core reduction of iron oxide lumps by CO in the zone {@code zoneOffsetC} below the hearth: a lump of
+     * porosity {@code porosityRef − porosityBase} at {@code tauRefC} in full gas is reduced in {@code tauFullHours};
+     * the rate scales with (porosity + {@code porosityBase}), Arrhenius in {@code tauEaKj}, and each mineral's factor.
+     */
+    public record Reduction(double zoneOffsetC, double tauFullHours, double tauRefC, double tauEaKj, double porosityRef, double porosityBase,
+                            Map<String, Double> mineralFactor) {
+        public static final Reduction DEFAULT = new Reduction(150, 2.0, 1000, 60, 0.40, 0.15,
+                Map.of("hematite", 1.0, "magnetite", 0.7, "ilmenite", 0.05));
+    }
+
+    /** Natural pore share of each mineral as mined ({@code otherInitial} for the rest), and the most a piece can have. */
+    public record Porosity(Map<String, Double> initial, double otherInitial, double max) {
+        public static final Porosity DEFAULT = new Porosity(Map.ofEntries(Map.entry("goethite", 0.25), Map.entry("kaolinite", 0.25),
+                Map.entry("water", 0.0), Map.entry("hematite", 0.08), Map.entry("magnetite", 0.03), Map.entry("siderite", 0.05),
+                Map.entry("ilmenite", 0.03), Map.entry("pyrite", 0.03), Map.entry("quartz", 0.02), Map.entry("calcite", 0.05),
+                Map.entry("dolomite", 0.05), Map.entry("pyrolusite", 0.2), Map.entry("apatite", 0.05)), 0.05, 0.7);
     }
 
     public static final BloomeryConfig DEFAULT = new BloomeryConfig(6, 4, 2400, 1.0, 4.0, 700, 2, 20, 1400, 150, 900, 1000, 1150,

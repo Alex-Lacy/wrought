@@ -29,6 +29,7 @@ public final class BloomeryGameTests {
     public static void register(RegisterGameTestsEvent event, Holder<TestEnvironmentDefinition<?>> env) {
         OreGameTests.add(event, env, "bloomery_smelts_bog_iron_into_a_bloom", BloomeryGameTests::smelt);
         OreGameTests.add(event, env, "bloomery_needs_powered_bellows", BloomeryGameTests::bellowsPower);
+        OreGameTests.add(event, env, "roasting_opens_pores", BloomeryGameTests::porosity);
     }
 
     static void check(GameTestHelper helper, boolean ok, String message) {
@@ -134,6 +135,17 @@ public final class BloomeryGameTests {
         be.light();
         for (int t = 0; t < 1200 * 10; t++) be.serverTick(helper.getLevel());
         check(helper, be.temperature() < BloomerySettings.get().tooColdC(), "without air the hearth should stay below 900 °C, got " + Math.round(be.temperature()));
+        helper.succeed();
+    }
+
+    /** Sorting sets a piece's porosity; roasting off its water raises it. */
+    static void porosity(GameTestHelper helper) {
+        ItemStack p = piece(helper, "bog_iron", 3);
+        Float before = p.get(OreComponents.POROSITY.get());
+        check(helper, before != null && before > 0.05 && before < 0.5, "a sorted bog iron piece should be porous, got " + before);
+        io.github.alexlacy.wrought.roast.Roaster.roast(p, 750, 20, helper.getLevel().registryAccess());
+        float after = p.get(OreComponents.POROSITY.get());
+        check(helper, after > before + 0.05, "roasting should open pores: " + before + " -> " + after);
         helper.succeed();
     }
 }

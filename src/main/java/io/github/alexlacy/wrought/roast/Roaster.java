@@ -5,7 +5,10 @@ import io.github.alexlacy.wrought.chem.RoastReaction;
 import io.github.alexlacy.wrought.chem.Roasting;
 import io.github.alexlacy.wrought.ore.OreComponents;
 import io.github.alexlacy.wrought.ore.PieceAssay;
+import io.github.alexlacy.wrought.chem.Porosity;
+import io.github.alexlacy.wrought.smelt.BloomerySettings;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
 
@@ -28,7 +31,16 @@ public final class Roaster {
         RoastConfig config = RoastingSettings.get();
         float front = stack.getOrDefault(RoastComponents.ROAST_FRONT.get(), 0f);
         Roasting.Result r = Roasting.roast(a.minerals(), a.traces(), front, tempC, steps, reactions, config);
-        stack.set(OreComponents.ASSAY.get(), PieceAssay.of(a.source(), a.metal(), r.minerals(), r.traces()));
+        PieceAssay after = PieceAssay.of(a.source(), a.metal(), r.minerals(), r.traces());
+        // Gases leaving open pores: the lump keeps its size. A piece sorted before porosity existed starts from its
+        // minerals' natural pores.
+        var pc = BloomerySettings.get().smelt().porosity();
+        Map<String, Double> before = Porosity.molesPerMetal(a.minerals(), a.metalShare());
+        Float had = stack.get(OreComponents.POROSITY.get());
+        double phi = had != null ? had : Porosity.initial(before, pc);
+        phi = Porosity.update(phi, before, Porosity.molesPerMetal(after.minerals(), after.metalShare()), pc);
+        stack.set(OreComponents.ASSAY.get(), after);
+        stack.set(OreComponents.POROSITY.get(), (float) phi);
         stack.set(RoastComponents.ROAST_FRONT.get(), (float) r.front());
         return true;
     }

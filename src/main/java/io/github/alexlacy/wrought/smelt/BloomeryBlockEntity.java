@@ -72,6 +72,11 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
     double slagFeoGrams, slagOxideGrams;
     /** Frozen, waiting for their output slot to be free. */
     ItemStack pendingCake = ItemStack.EMPTY, pendingSlag = ItemStack.EMPTY, pendingMatte = ItemStack.EMPTY;
+    /** Game hours each layer has spent lit in the reduction zone (the bottom 3 layers); it sinks with the layer. */
+    double[] zoneHours = new double[LAYERS];
+    /** Per piece slot: the piece last seen there and its [kg as charged, kg dried, shaft heat MJ/kg], for the hearth ratio. */
+    private final ItemStack[] shaftSeen = new ItemStack[LAYER_SLOTS];
+    private final double[][] shaftInfo = new double[LAYER_SLOTS][];
     private long lastSplit = Long.MIN_VALUE / 2;
     private double lastSplitTemp = Double.NaN;
     private boolean needSplit;
@@ -130,7 +135,43 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         return c.ingotKg() / a.metalShare() * s.getCount();
     }
 
-    /** Charcoal:ore by mass over the bottom 3 layers, or 1 with no ore there. */
+    /** A piece's [kg as charged, kg dried by the upper shaft, shaft heat MJ per kg], cached per slot. */
+    private double[] shaftInfo(int slot, ItemStack s, BloomeryConfig c) {
+        if (shaftSeen[slot] == s && shaftInfo[slot] != null) return shaftInfo[slot];
+        PieceAssay a = s.get(OreComponents.ASSAY.get());
+        double[] info = {0, 0, 0};
+        if (a != null && a.metalShare() > 0 && level != null) {
+            var m = moles(a, c);
+            var stacked = Bloomery.stack(m[0], RoastReactions.sorted(level.registryAccess()), Bloomery.STACK_TEMP_C, Bloomery.STACK_HOURS);
+            info = new double[] {Bloomery.mass(m[0]) / 1000 * s.getCount(), Bloomery.mass(stacked) / 1000 * s.getCount(),
+                    Bloomery.shaftHeatMjPerKg(m[0], stacked, c.smelt())};
+        }
+        shaftSeen[slot] = s;
+        shaftInfo[slot] = info;
+        return info;
+    }
+
+    /**
+     * Charcoal per kg of dried ore over the bottom 3 layers once the shaft's heat is paid: what sets the hearth heat
+     * (the same rule {@link Bloomery#smelt} uses per piece). 1 with no ore there.
+     */
+    public double effectiveRatio() {
+        BloomeryConfig c = BloomerySettings.get();
+        double coal = 0, dry = 0, heatCoal = 0;
+        for (int l = Math.max(0, LAYERS - 3); l < LAYERS; l++) {
+            coal += items.getItem(charcoal(l)).getCount() * c.charcoalKg();
+            for (int i = 0; i < 2; i++) {
+                ItemStack p = items.getItem(piece(l, i));
+                if (p.isEmpty()) continue;
+                double[] info = shaftInfo(piece(l, i), p, c);
+                dry += info[1];
+                heatCoal += info[2] * info[0] / c.smelt().charcoalMj();
+            }
+        }
+        return dry <= 0 ? 1.0 : Math.min(3.0, Math.max(0, coal - heatCoal) / dry);
+    }
+
+    /** Charcoal:ore by mass as charged over the bottom 3 layers, or 1 with no ore there. */
     public double ratio() {
         BloomeryConfig c = BloomerySettings.get();
         double coal = 0, ore = 0;
@@ -164,10 +205,11 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         }
         int speed = bellowsSpeed();
         if (lit && !hasCharcoal()) lit = false;
-        double target = lit ? c.target(speed, ratio()) : c.ambientC();
+        double target = lit ? c.target(speed, effectiveRatio()) : c.ambientC();
         double tauTicks = (target > temp ? c.heatMinutes() : c.coolMinutes()) * 1200;
         temp += (target - temp) * (1 - Math.exp(-1 / tauTicks));
         if (lit) {
+            for (int l = Math.max(0, LAYERS - 3); l < LAYERS; l++) if (!layerEmpty(l)) zoneHours[l] += 1.0 / c.ticksPerGameHour();
             burned += c.burn(speed) / c.ticksPerGameHour();
             int bottom = charcoal(LAYERS - 1);
             while (burned >= c.charcoalKg() && !items.getItem(bottom).isEmpty()) {
@@ -192,9 +234,12 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
             ItemStack p = items.getItem(piece(LAYERS - 1, i));
             if (!p.isEmpty()) smelt(level, p, ratio, speed, c);
         }
-        for (int l = LAYERS - 1; l > 0; l--)
+        for (int l = LAYERS - 1; l > 0; l--) {
             for (int i = 0; i < PER_LAYER; i++) items.setItem(l * PER_LAYER + i, items.getItem((l - 1) * PER_LAYER + i));
+            zoneHours[l] = zoneHours[l - 1];
+        }
         for (int i = 0; i < PER_LAYER; i++) items.setItem(i, ItemStack.EMPTY);
+        zoneHours[0] = 0;
     }
 
     /** Moles of each mineral of a sorted piece, and its trace elements, for its 1 ingot of metal. */
@@ -222,7 +267,9 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
                 double before = mass(m[0]), after = mass(Bloomery.stack(m[0], reactions, Bloomery.STACK_TEMP_C, Bloomery.STACK_HOURS));
                 temp -= c.shaftHeatCostCPerKg() * Math.max(0, before - after) / 1000;
             }
-            Bloomery.Result r = Bloomery.smelt(m[0], m[1], temp, ratio, c.burn(speed), reactions, c.smelt());
+            Float phi = piece.get(OreComponents.POROSITY.get());
+            Bloomery.Result r = Bloomery.smelt(m[0], m[1], temp, ratio, c.burn(speed), zoneHours[LAYERS - 1], phi == null ? Double.NaN : phi,
+                    reactions, c.smelt());
             r.metal().forEach((el, g) -> pool.merge(el, g, Double::sum));
             if (r.form() == Bloomery.Form.BLOOM) {
                 bloomSlagSum += r.bloomSlagPct() * r.metalGrams();
@@ -363,6 +410,8 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         pendingCake = in.read("pending_cake", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         pendingSlag = in.read("pending_slag", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         pendingMatte = in.read("pending_matte", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        var zh = in.read("zone_hours", Codec.DOUBLE.listOf()).orElse(java.util.List.of());
+        for (int l = 0; l < LAYERS; l++) zoneHours[l] = l < zh.size() ? zh.get(l) : 0;
         needSplit = true;
     }
 
@@ -386,6 +435,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         out.store("pending_cake", ItemStack.OPTIONAL_CODEC, pendingCake);
         out.store("pending_slag", ItemStack.OPTIONAL_CODEC, pendingSlag);
         out.store("pending_matte", ItemStack.OPTIONAL_CODEC, pendingMatte);
+        out.store("zone_hours", Codec.DOUBLE.listOf(), java.util.Arrays.stream(zoneHours).boxed().toList());
     }
 
     /** What the menu keeps in step: hearth temperature, status, bellows speed, ratio ×100, pool grams. */
@@ -396,7 +446,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
                 case BloomeryMenu.TEMP -> (int) Math.round(temperature());
                 case BloomeryMenu.STATUS -> status().ordinal();
                 case BloomeryMenu.SPEED -> bellowsSpeed();
-                case BloomeryMenu.RATIO -> (int) Math.round(ratio() * 100);
+                case BloomeryMenu.RATIO -> (int) Math.round(effectiveRatio() * 100);
                 case BloomeryMenu.POOL -> (int) Math.min(Short.MAX_VALUE, Math.round(HearthSplit.total(pool)));
                 default -> 0;
             };

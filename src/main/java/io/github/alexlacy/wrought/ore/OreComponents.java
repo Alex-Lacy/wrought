@@ -29,4 +29,14 @@ public final class OreComponents {
                     .persistent(PieceAssay.CODEC)
                     .networkSynchronized(PieceAssay.STREAM_CODEC)
                     .build());
+
+    /**
+     * A sorted piece's porosity, the pore share of its volume, 0 to 1. Set when the piece is sorted, raised by every
+     * roasting step as gases leave. Porous pieces reduce faster in the bloomery. Hidden: no tooltip shows it.
+     */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> POROSITY = COMPONENTS.register("porosity",
+            () -> new DataComponentType.Builder<Float>()
+                    .persistent(com.mojang.serialization.Codec.floatRange(0, 1))
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.FLOAT)
+                    .build());
 }

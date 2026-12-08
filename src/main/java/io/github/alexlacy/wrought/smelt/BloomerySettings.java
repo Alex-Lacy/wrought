@@ -7,6 +7,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.alexlacy.wrought.Wrought;
 import io.github.alexlacy.wrought.chem.BloomeryConfig;
 import java.io.Reader;
+import java.util.Map;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
@@ -24,13 +25,37 @@ public final class BloomerySettings {
             Codec.doubleRange(0, 3000).fieldOf("target_c").forGetter(BloomeryConfig.Speed::targetC)
     ).apply(i, BloomeryConfig.Speed::new));
 
+    private static final Codec<Map<String, Double>> AMOUNTS = Codec.unboundedMap(Codec.STRING, Codec.doubleRange(0, 10_000));
+
+    private static final Codec<BloomeryConfig.Reduction> REDUCTION = RecordCodecBuilder.create(i -> i.group(
+            Codec.doubleRange(0, 1000).fieldOf("zone_below_hearth_c").forGetter(BloomeryConfig.Reduction::zoneOffsetC),
+            Codec.doubleRange(0.001, 1000).fieldOf("full_reduction_hours").forGetter(BloomeryConfig.Reduction::tauFullHours),
+            Codec.doubleRange(0, 3000).fieldOf("reference_c").forGetter(BloomeryConfig.Reduction::tauRefC),
+            Codec.doubleRange(0, 1000).fieldOf("activation_kj_per_mol").forGetter(BloomeryConfig.Reduction::tauEaKj),
+            Codec.doubleRange(0.001, 2).fieldOf("reference_porosity").forGetter(BloomeryConfig.Reduction::porosityRef),
+            Codec.doubleRange(0, 2).fieldOf("porosity_base").forGetter(BloomeryConfig.Reduction::porosityBase),
+            AMOUNTS.fieldOf("mineral_factor").forGetter(BloomeryConfig.Reduction::mineralFactor)
+    ).apply(i, BloomeryConfig.Reduction::new));
+
+    private static final Codec<BloomeryConfig.Porosity> POROSITY = RecordCodecBuilder.create(i -> i.group(
+            Codec.unboundedMap(Codec.STRING, Codec.doubleRange(0, 0.99)).fieldOf("initial").forGetter(BloomeryConfig.Porosity::initial),
+            Codec.doubleRange(0, 0.99).fieldOf("other_initial").forGetter(BloomeryConfig.Porosity::otherInitial),
+            Codec.doubleRange(0, 0.99).fieldOf("max").forGetter(BloomeryConfig.Porosity::max)
+    ).apply(i, BloomeryConfig.Porosity::new));
+
     private static final Codec<BloomeryConfig.Smelt> SMELT = RecordCodecBuilder.create(i -> i.group(
             Codec.doubleRange(0, 10).fieldOf("slag_base_ratio").forGetter(BloomeryConfig.Smelt::slagBaseRatio),
             Codec.doubleRange(0, 1).fieldOf("feo_floor").forGetter(BloomeryConfig.Smelt::feoFloor),
-            Codec.doubleRange(0.01, 10).fieldOf("full_reduction_ratio").forGetter(BloomeryConfig.Smelt::fullReductionRatio),
             Codec.doubleRange(0, 1).fieldOf("prill_loss").forGetter(BloomeryConfig.Smelt::prillLoss),
             Codec.doubleRange(0, 100).fieldOf("phosphorus_partition").forGetter(BloomeryConfig.Smelt::phosphorusPartition),
-            Codec.doubleRange(1, 1000).fieldOf("phosphorus_temp_scale").forGetter(BloomeryConfig.Smelt::phosphorusTempScale)
+            Codec.doubleRange(1, 1000).fieldOf("phosphorus_temp_scale").forGetter(BloomeryConfig.Smelt::phosphorusTempScale),
+            Codec.doubleRange(-10, 10).fieldOf("carbon_base_pct").forGetter(BloomeryConfig.Smelt::carbonBase),
+            Codec.doubleRange(0, 10).fieldOf("gas_min_ratio").forGetter(BloomeryConfig.Smelt::gasMinRatio),
+            Codec.doubleRange(0.01, 10).fieldOf("gas_full_ratio").forGetter(BloomeryConfig.Smelt::gasFullRatio),
+            Codec.doubleRange(0.01, 100).fieldOf("charcoal_mj_per_kg").forGetter(BloomeryConfig.Smelt::charcoalMj),
+            AMOUNTS.fieldOf("shaft_heat_kj_per_mol").forGetter(BloomeryConfig.Smelt::shaftHeatKjPerMol),
+            REDUCTION.fieldOf("reduction").forGetter(BloomeryConfig.Smelt::reduction),
+            POROSITY.fieldOf("porosity").forGetter(BloomeryConfig.Smelt::porosity)
     ).apply(i, BloomeryConfig.Smelt::new));
 
     private static <T> RecordCodecBuilder<BloomeryConfig, T> f(Codec<T> c, String name, java.util.function.Function<BloomeryConfig, T> get) {

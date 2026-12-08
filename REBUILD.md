@@ -31,7 +31,9 @@ will be added on its own and tested in game before the next one starts.
    that balances). The hearth's metal is split by the old `PhaseSolver` (from v0.1.0-beta.9) into the bloom (solid,
    pull it any time) and the pool, which freezes into a metal cake when the hearth cools; slag and matte freeze into
    their own slots. Products carry the `wrought:metal` component. The bellows runs only with a redstone signal at a
-   speed picked in its screen (1 to 5; reinforced 1 to 8). Numbers in `data/wrought/wrought/bloomery.json`.
+   speed picked in its screen (1 to 5; reinforced 1 to 8). Iron reduces over time in the reduction zone, faster in
+   porous pieces (hidden component `wrought:porosity`, set by sorting and raised by roasting), and the shaft's heat
+   is paid in charcoal. Numbers in `data/wrought/wrought/bloomery.json`.
 
 ## Where the old mod is
 

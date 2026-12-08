@@ -12,8 +12,10 @@ import java.util.Map;
  * <ol>
  *   <li>Upper shaft: heat-only reactions (thermal and carbonate) run at 900 °C for 1 hour. The gas is reducing, so
  *       sulfides don't roast.</li>
- *   <li>Cu, Ni, Mo, Au, As, Sb go to metal. Iron goes to metal if there is enough charcoal, after paying the slag's
- *       FeO need. Mn, Si, Al, Ti, Ca, Mg stay oxides. Zinc boils off as fume.</li>
+ *   <li>The shaft's heat is paid in charcoal, leaving an effective charcoal:ore ratio for the hearth.</li>
+ *   <li>Cu, Ni, Mo, Au, As, Sb go to metal. Iron oxide lumps reduce from the outside in while in the reduction zone
+ *       (faster when porous, hot and in strong gas); unreduced FeO feeds the slag first. Mn, Si, Al, Ti, Ca, Mg stay
+ *       oxides. Zinc boils off as fume.</li>
  *   <li>Slag needs 2.3 mol of FeO + MnO + CaO + MgO per mol SiO2 (plus 0.5 per Al, 1 per Ti), less when hotter.</li>
  *   <li>Sulfur: copper's sulfur and the excess make matte; a little dissolves in the iron. Phosphorus splits between
  *       metal and slag. Carbon follows the charge ratio, the blast and the slag.</li>
@@ -29,10 +31,13 @@ public final class Bloomery {
     /**
      * One piece's smelt.
      *
+     * @param ratio charcoal per kg of ore as charged
+     * @param ratioEff charcoal per kg of dried ore left after the shaft's heat is paid: what reduces and heats
+     * @param porosity the piece's porosity when it reached the reduction zone
      * @param metal metal grams by element, carbon included
      * @param ledger element moles in and where they went: "in", "metal", "slag", "matte", "fume" (O, H and C untracked)
      */
-    public record Result(double tempC, double ratio, double ironYield, Map<String, Double> metal, double slagGrams, double slagFeoPct,
+    public record Result(double tempC, double ratio, double ratioEff, double porosity, double shaftHeatMjPerKg, double ironYield, Map<String, Double> metal, double slagGrams, double slagFeoPct,
                          double matteSGrams, boolean melts, Form form, double bloomSlagPct, Map<String, Map<String, Double>> ledger) {
         public double metalGrams() {
             double t = 0;
@@ -106,18 +111,65 @@ public final class Bloomery {
     }
 
     /**
-     * Smelts one piece (moles of each mineral) at hearth temperature {@code tempC}, charcoal:ore mass {@code ratio}
-     * and charcoal burn rate {@code burn} (kg per game hour).
+     * Smelts one freshly mined piece (moles of each mineral) at hearth temperature {@code tempC}, charcoal:ore mass
+     * {@code ratio} as charged and charcoal burn rate {@code burn} (kg per game hour), 0.9 h in the reduction zone.
      */
     public static Result smelt(Map<String, Double> mol, double tempC, double ratio, double burn, List<RoastReaction> reactions) {
-        return smelt(mol, Map.of(), tempC, ratio, burn, reactions, BloomeryConfig.Smelt.DEFAULT);
+        return smelt(mol, Map.of(), tempC, ratio, burn, 0.9, Double.NaN, reactions, BloomeryConfig.Smelt.DEFAULT);
     }
 
-    /** As above, with the piece's trace elements ({@code traces}, element moles) smelted along with its minerals. */
+    /** Moles of each mineral to grams, all species (water too). */
+    public static double mass(Map<String, Double> mol) {
+        double g = 0;
+        for (var e : mol.entrySet()) if (e.getValue() > 0) g += e.getValue() * Mineral.get(e.getKey()).molarMass();
+        return g;
+    }
+
+    /** Heat the upper shaft draws from a piece (MJ per kg as charged): its heat-driven reactions' enthalpy. */
+    public static double shaftHeatMjPerKg(Map<String, Double> mol, Map<String, Double> stacked, BloomeryConfig.Smelt k) {
+        double kg = mass(mol) / 1000, kj = 0;
+        for (var e : k.shaftHeatKjPerMol().entrySet()) {
+            double n = mol.getOrDefault(e.getKey(), 0.0);
+            if (n > 0) kj += (n - stacked.getOrDefault(e.getKey(), 0.0)) * e.getValue();
+        }
+        return kg > 0 ? kj / 1000 / kg : 0;
+    }
+
+    /**
+     * Charcoal per kg of dried ore left once the shaft's heat is paid, from {@code ratio} kg charcoal per kg as
+     * charged. Charcoal burnt to CO gives {@code charcoalMj} MJ per kg.
+     */
+    public static double effectiveRatio(double ratio, double massIn, double massDry, double heatMjPerKg, BloomeryConfig.Smelt k) {
+        return massDry > 0 ? Math.max(0.0, ratio - heatMjPerKg / k.charcoalMj()) * massIn / massDry : 0;
+    }
+
+    /**
+     * Share of an iron oxide lump reduced by CO after {@code hours} in the reduction zone at {@code zoneC}: a shrinking
+     * core with product-layer diffusion, faster when porous, hot and in strong gas ({@code gas} 0 to 1).
+     */
+    public static double reducedShare(String mineral, double phi, double zoneC, double hours, double gas, BloomeryConfig.Reduction r) {
+        if (hours <= 0 || gas <= 0) return 0.0;
+        double k = r.mineralFactor().getOrDefault(mineral, 1.0) * gas * (phi + r.porosityBase()) / r.porosityRef()
+                * Math.exp(-r.tauEaKj() * 1000 / 8.314 * (1 / (zoneC + 273.15) - 1 / (r.tauRefC() + 273.15)));
+        double y = hours * k / r.tauFullHours();
+        return y >= 1 ? 1.0 : Roasting.fInverse(y);
+    }
+
+    /**
+     * Smelts one piece. {@code traces} are the piece's trace elements (element moles), smelted along with its
+     * minerals. {@code zoneHours} is the time it spent in the reduction zone (the bottom 3 layers) and {@code phi} its
+     * porosity as charged (NaN: freshly mined, from {@link Porosity#initial}).
+     */
     public static Result smelt(Map<String, Double> mol, Map<String, Double> traces, double tempC, double ratio, double burn,
-                               List<RoastReaction> reactions, BloomeryConfig.Smelt k) {
+                               double zoneHours, double phi, List<RoastReaction> reactions, BloomeryConfig.Smelt k) {
         double T = tempC;
-        Map<String, Double> e = elements(stack(mol, reactions, STACK_TEMP_C, STACK_HOURS));
+        Map<String, Double> stacked = stack(mol, reactions, STACK_TEMP_C, STACK_HOURS);
+        double massIn = mass(mol), massDry = mass(stacked);
+        double heat = shaftHeatMjPerKg(mol, stacked, k);
+        double ratioCharged = ratio;
+        ratio = effectiveRatio(ratio, massIn, massDry, heat, k);
+        double phiNow = Porosity.after(mol, stacked, phi, k.porosity());
+        Map<String, Double> e = elements(stacked);
         traces.forEach((el, n) -> e.merge(el, n, Double::sum));
         double Fe = g(e, "Fe"), S = g(e, "S");
         double R = T <= 1250 ? k.slagBaseRatio() : Math.max(1.0, k.slagBaseRatio() - (T - 1250) / 200 * 1.3);
@@ -127,12 +179,23 @@ public final class Bloomery {
         bases -= Math.min(Ca, P * 5 / 3); // apatite's calcium is tied to its phosphorus
         double floor = k.feoFloor() * Math.max(0, 1 - (T - 1250) / 250);
         double feoFlux = Math.max(Math.max(acid - bases, floor * acid), 0.0);
-        double red = Math.min(1.0, ratio / k.fullReductionRatio());
+        // Each iron oxide lump reduces from the outside in while it is in the reduction zone; lean charges mean more
+        // CO2 in the gas, so slower reduction.
+        double gas = Math.max(0.0, Math.min(1.0, (ratio - k.gasMinRatio()) / (k.gasFullRatio() - k.gasMinRatio())));
+        double zoneC = T - k.reduction().zoneOffsetC();
+        double feUnreduced = 0;
+        for (String m : k.reduction().mineralFactor().keySet()) {
+            double n = stacked.getOrDefault(m, 0.0);
+            if (n <= 0) continue;
+            double fePer = Formula.atoms(Mineral.get(m).formula()).getOrDefault("Fe", 0);
+            feUnreduced += n * fePer * (1 - reducedShare(m, phiNow, zoneC, zoneHours, gas, k.reduction()));
+        }
         // Sulfur binds copper first (Cu2S), then iron (FeS); any beyond that leaves as SO2.
         double Cu = g(e, "Cu"), Au = g(e, "Au");
         double sCu = Math.min(S, Cu / 2), sFe = Math.min(S - sCu, Fe), sGas = S - sCu - sFe;
         double feReducible = Math.max(0.0, Fe - sFe);
-        double feToSlag = Math.min(feReducible, feoFlux + (1 - red) * Math.max(0, feReducible - feoFlux));
+        feUnreduced = Math.min(feUnreduced, feReducible);
+        double feToSlag = Math.min(feReducible, Math.max(feoFlux, feUnreduced)); // unreduced FeO feeds the slag first
         double feMetal = (feReducible - feToSlag) * (1 - k.prillLoss()); // a few % lost as prills in the slag
         double fePrills = (feReducible - feToSlag) * k.prillLoss();
         double cuMetal = Cu - 2 * sCu;
@@ -147,7 +210,7 @@ public final class Bloomery {
         double L = k.phosphorusPartition() * Math.pow(feoPct / 60, 2) * Math.exp(-(T - 1250) / k.phosphorusTempScale());
         double pMetal = feMetal > 0 ? P / (1 + L) : 0;
         double mnMetal = Mn * Math.max(0, Math.min(0.6, (T - 1350) / 300));
-        double C = 0.3 + 1.5 * (ratio - 1.0) - 0.12 * (burn - 8.0) - 0.02 * (feoPct - 55);
+        double C = k.carbonBase() + 1.5 * (ratio - 1.0) - 0.12 * (burn - 8.0) - 0.02 * (feoPct - 55);
         C = Math.max(0.02, Math.min(4.3, C));
         double liquidus = 1538 - 90 * C;
 
@@ -195,7 +258,7 @@ public final class Bloomery {
         ledger.put("slag", slagEl);
         ledger.put("matte", matte);
         ledger.put("fume", fume);
-        return new Result(T, ratio, Fe > 0 ? (feMetal + sDissolve) / Fe : 0, Collections.unmodifiableMap(metal), slagMass, feoPct,
+        return new Result(T, ratioCharged, ratio, phiNow, heat, Fe > 0 ? (feMetal + sDissolve) / Fe : 0, Collections.unmodifiableMap(metal), slagMass, feoPct,
                 Math.max(0, matte.get("S")) * aw("S"), melts, form, bloomSlag, ledger);
     }
 
