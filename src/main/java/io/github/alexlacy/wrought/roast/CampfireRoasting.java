@@ -12,7 +12,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 /**
  * Finishes a campfire roast: a campfire drops its cooked item inside its own block space, so when a marked piece
  * appears, the block it is in says which fire cooked it. A soul campfire roasts at its own temperature, any other
- * campfire at the campfire temperature, for one cook's worth of heat steps.
+ * campfire at the campfire temperature, for one cook's worth of heat steps (5 hours in quarter-hour steps).
  */
 public final class CampfireRoasting {
     private CampfireRoasting() {}
@@ -32,6 +32,6 @@ public final class CampfireRoasting {
         RoastConfig config = RoastingSettings.get();
         BlockState fire = level.getBlockState(pos);
         double temp = fire.is(Blocks.SOUL_CAMPFIRE) ? config.soulCampfireTempC() : config.campfireTempC();
-        Roaster.roast(stack, temp, config.campfireHoursPerCook(), level.registryAccess());
+        Roaster.roast(stack, temp, config.campfireSteps(), level.registryAccess());
     }
 }

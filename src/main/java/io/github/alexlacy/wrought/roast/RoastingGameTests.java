@@ -114,16 +114,25 @@ public final class RoastingGameTests {
         double sulfur = perMetal(assay(pyrite), "S");
         kiln.setItem(0, pyrite.copy());
         check(helper, kiln.heated(), "a lit campfire under the kiln should heat it");
-        // A sorted piece has less quartz than raw ore, so more sulfide for the front to burn through: 18 minutes for
-        // raw pyrite iron (the spec's figure), about 22 for a typical sorted piece and 24 at most.
-        long kilnTime = 25 * 60 * 20;
+        // A sorted piece has more sulfide for the front to burn through than raw ore; the kiln's pace puts the
+        // slowest sorted pieces at about 20 minutes.
+        long kilnTime = 21 * 60 * 20;
+        long almostAStep = RoastingSettings.get().kilnTicksPerStep() - 10;
         helper.runAfterDelay(1, () -> {
-            // As if the chunk had been away for 25 minutes with the fire burning.
+            // Just short of one step since it went in: no change yet.
+            kiln.rewind(almostAStep);
+            helper.runAfterDelay(1, () -> {
+            check(helper, assay(kiln.getItem(0)).equals(assay(pyrite)), "a piece should not change before its first full step");
+            check(helper, kiln.clock[0] > 0, "the slot's clock should be running");
+            ItemStack other = piece(helper, "bog_iron");
+            kiln.setItem(2, other);
+            check(helper, kiln.clock[2] == 0, "a new piece should start its own clock");
+            // As if the chunk had been away for 21 minutes with the fire burning.
             kiln.rewind(kilnTime);
             helper.runAfterDelay(1, () -> {
                 ItemStack roasted = kiln.getItem(0);
                 double left = perMetal(assay(roasted), "S");
-                check(helper, left < 0.01 * sulfur, "25 kiln minutes should leave under 1% of the sulfur, left " + (100 * left / sulfur) + "%");
+                check(helper, left < 0.01 * sulfur, "21 kiln minutes should leave under 1% of the sulfur, left " + (100 * left / sulfur) + "%");
                 check(helper, roasted.getOrDefault(RoastComponents.ROAST_FRONT.get(), 0f) > 0.5f, "the roast front should have moved");
                 // Fire out: it pauses.
                 helper.setBlock(fire, Blocks.AIR);
@@ -139,6 +148,7 @@ public final class RoastingGameTests {
                         helper.succeed();
                     });
                 });
+            });
             });
         });
     }

@@ -22,6 +22,8 @@ public final class Roasting {
 
     /** Amounts at or under this (moles per 100 g) count as gone. */
     static final double GONE = 1e-12;
+    /** A front mineral is "fast" if its own rate would react most of it within this long. */
+    static final double FAST_WINDOW_HOURS = 1.0;
     /** Pascals per atmosphere. */
     private static final double ATM = 101325;
 
@@ -64,11 +66,12 @@ public final class Roasting {
         double vol = 0;
         for (var e : mol.entrySet()) if (e.getValue() > 0) vol += e.getValue() * Mineral.get(e.getKey()).molarMass() / Mineral.get(e.getKey()).density();
 
-        // Front sulfides are "fast" when their own rate would finish most of them within the step: only those use up
-        // the oxygen arriving at the front. Slower ones react at their own rate wherever air has reached.
+        // Front sulfides are "fast" when their own rate would finish most of them within an hour (a fixed window, so the
+        // step size doesn't change which they are): only those use up the oxygen arriving at the front. Slower ones
+        // react at their own rate wherever air has reached.
         List<RoastReaction> fast = new ArrayList<>();
         for (RoastReaction rx : reactions)
-            if (rx.kind() == RoastReaction.Kind.FRONT && mol.getOrDefault(rx.mineral(), 0.0) > GONE && rx.share(tempC, dt, config.co2Fraction()) > 0.5)
+            if (rx.kind() == RoastReaction.Kind.FRONT && mol.getOrDefault(rx.mineral(), 0.0) > GONE && rx.share(tempC, FAST_WINDOW_HOURS, config.co2Fraction()) > 0.5)
                 fast.add(rx);
 
         double x = front, xn = 1.0;

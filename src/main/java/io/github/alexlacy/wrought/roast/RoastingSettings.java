@@ -29,7 +29,7 @@ public final class RoastingSettings {
             Codec.intRange(1, 1_000_000).fieldOf("campfire_cook_ticks").forGetter(RoastConfig::campfireCookTicks),
             Codec.intRange(0, 1000).fieldOf("campfire_hours_per_cook").forGetter(RoastConfig::campfireHoursPerCook),
             Codec.doubleRange(0, 2000).fieldOf("kiln_temp_c").forGetter(RoastConfig::kilnTempC),
-            Codec.intRange(1, 1_000_000).fieldOf("kiln_ticks_per_hour").forGetter(RoastConfig::kilnTicksPerHour),
+            Codec.intRange(1, 1_000_000).fieldOf("kiln_ticks_per_step").forGetter(RoastConfig::kilnTicksPerStep),
             Codec.doubleRange(0.01, 100).fieldOf("step_hours").forGetter(RoastConfig::stepHours),
             Codec.doubleRange(0.01, 100).fieldOf("lump_radius_cm").forGetter(RoastConfig::lumpRadiusCm),
             Codec.doubleRange(0.0001, 1).fieldOf("o2_fraction").forGetter(RoastConfig::o2Fraction),

@@ -88,7 +88,8 @@ class RoastingTest {
     @Test
     void settingsFileMatchesDefaults() throws IOException {
         JsonObject o = json(DATA.resolve("roasting.json"));
-        assertEquals(C.kilnTicksPerHour(), o.get("kiln_ticks_per_hour").getAsInt());
+        assertEquals(C.kilnTicksPerStep(), o.get("kiln_ticks_per_step").getAsInt());
+        assertEquals(C.stepHours(), o.get("step_hours").getAsDouble());
         assertEquals(C.campfireCookTicks(), o.get("campfire_cook_ticks").getAsInt());
         assertEquals(C.campfireHoursPerCook(), o.get("campfire_hours_per_cook").getAsInt());
         assertEquals(C.campfireTempC(), o.get("campfire_temp_c").getAsDouble());
@@ -102,7 +103,7 @@ class RoastingTest {
         assertEquals(C.diffusivityExponent(), o.get("diffusivity_exponent").getAsDouble());
     }
 
-    /** Fixtures from physics.py: every ore type at 550 °C and 750 °C, for 5 to 60 hours. */
+    /** Fixtures from physics.py in quarter-hour steps: every ore type at 550 °C and 750 °C, for 5 to 60 hours. */
     @Test
     void matchesTheReferenceModel() throws IOException {
         List<RoastReaction> rx = reactions();
@@ -114,7 +115,7 @@ class RoastingTest {
             double t = f.get("temp_c").getAsDouble();
             int h = f.get("hours").getAsInt();
             // The reference model reads minerals only.
-            var r = Roasting.roast(minerals(ore), Map.of(), 0, t, h, rx, C);
+            var r = Roasting.roast(minerals(ore), Map.of(), 0, t, C.steps(h), rx, C);
             Map<String, Double> want = fractions(f, "minerals");
             String at = ore + " " + h + " h at " + t;
             for (String m : union(want, r.minerals()))
@@ -135,16 +136,17 @@ class RoastingTest {
         for (String ore : ores()) {
             var m = minerals(ore);
             var t = traces(ore);
-            // Five 1-hour steps are one campfire cook.
+            // Twenty quarter-hour steps are one campfire cook.
+            assertEquals(20, C.campfireSteps());
             var steps = new Roasting.Result(m, t, 0, 1);
-            for (int i = 0; i < C.campfireHoursPerCook(); i++) steps = Roasting.step(steps.minerals(), steps.traces(), steps.front(), C.campfireTempC(), rx, C);
-            var cook = Roasting.roast(m, t, 0, C.campfireTempC(), C.campfireHoursPerCook(), rx, C);
+            for (int i = 0; i < C.campfireSteps(); i++) steps = Roasting.step(steps.minerals(), steps.traces(), steps.front(), C.campfireTempC(), rx, C);
+            var cook = Roasting.roast(m, t, 0, C.campfireTempC(), C.campfireSteps(), rx, C);
             same(steps, cook, ore + " campfire");
             // Ten soul campfire cooks, the piece keeping its roast front between them, are 50 kiln hours.
             var cooks = new Roasting.Result(m, t, 0, 1);
             for (int i = 0; i < 10; i++)
-                cooks = Roasting.roast(cooks.minerals(), cooks.traces(), cooks.front(), C.soulCampfireTempC(), C.campfireHoursPerCook(), rx, C);
-            same(cooks, Roasting.roast(m, t, 0, C.kilnTempC(), 50, rx, C), ore + " soul campfire");
+                cooks = Roasting.roast(cooks.minerals(), cooks.traces(), cooks.front(), C.soulCampfireTempC(), C.campfireSteps(), rx, C);
+            same(cooks, Roasting.roast(m, t, 0, C.kilnTempC(), C.steps(50), rx, C), ore + " soul campfire");
         }
     }
 
@@ -169,7 +171,7 @@ class RoastingTest {
             double before = Assay.elements(m, t).get(metal);
             for (double temp : new double[] {C.campfireTempC(), C.kilnTempC()}) {
                 for (int h : new int[] {1, 5, 60, 400}) {
-                    var r = Roasting.roast(m, t, 0, temp, h, rx, C);
+                    var r = Roasting.roast(m, t, 0, temp, C.steps(h), rx, C);
                     assertEquals(before, grams(r, metal), before * 1e-4, ore + " " + h + " h at " + temp);
                     assertNull(Assay.problem(r.minerals(), r.traces(), 0), ore);
                     assertTrue(r.front() >= 0 && r.front() <= 1);
@@ -182,36 +184,36 @@ class RoastingTest {
     void limeNeedsTheKilnAndApatiteNeverReacts() throws IOException {
         List<RoastReaction> rx = reactions();
         Map<String, Double> piece = Map.of("hematite", 0.6, "calcite", 0.3, "apatite", 0.1);
-        var r = Roasting.roast(piece, Map.of(), 0, C.campfireTempC(), 200, rx, C);
+        var r = Roasting.roast(piece, Map.of(), 0, C.campfireTempC(), C.steps(200), rx, C);
         assertEquals(0.3, r.minerals().get("calcite") * r.massFactor(), 1e-12, "calcite at 550 °C");
-        var k = Roasting.roast(piece, Map.of(), 0, C.kilnTempC(), 200, rx, C);
+        var k = Roasting.roast(piece, Map.of(), 0, C.kilnTempC(), C.steps(200), rx, C);
         assertTrue(k.minerals().getOrDefault("calcite", 0.0) < 0.3 * 0.01, "calcite goes in the kiln");
         assertEquals(0.1, k.minerals().get("apatite") * k.massFactor(), 1e-12, "apatite");
         for (String ore : ores()) {
             var m = minerals(ore);
             if (!m.containsKey("apatite")) continue;
-            var a = Roasting.roast(m, traces(ore), 0, C.kilnTempC(), 60, rx, C);
+            var a = Roasting.roast(m, traces(ore), 0, C.kilnTempC(), C.steps(60), rx, C);
             assertEquals(m.get("apatite"), a.minerals().get("apatite") * a.massFactor(), 1e-12, ore);
         }
     }
 
     /** Kiln hours until a share of the ore's sulfur is left, for the spec's table. */
-    static int hoursToSulfur(String ore, double left, List<RoastReaction> rx) throws IOException {
+    static double hoursToSulfur(String ore, double left, List<RoastReaction> rx) throws IOException {
         var m = minerals(ore);
         double s0 = Assay.elements(m, Map.of()).getOrDefault("S", 0.0);
         var r = new Roasting.Result(m, Map.of(), 0, 1);
         double mass = 1;
-        for (int h = 1; h <= 1000; h++) {
+        for (int n = 1; n <= 4000; n++) {
             r = Roasting.step(r.minerals(), r.traces(), r.front(), C.kilnTempC(), rx, C);
             mass *= r.massFactor();
-            if (Assay.elements(r.minerals(), Map.of()).getOrDefault("S", 0.0) * mass < left * s0) return h;
+            if (Assay.elements(r.minerals(), Map.of()).getOrDefault("S", 0.0) * mass < left * s0) return n * C.stepHours();
         }
-        return Integer.MAX_VALUE;
+        return Double.MAX_VALUE;
     }
 
     @Test
     void pyriteIronRoastsInEighteenKilnMinutes() throws IOException {
-        int hours = (int) (18 * 60 * 20 / C.kilnTicksPerHour()); // 57 hours
+        double hours = 18 * 60 * 20 / C.kilnTicksPerStep() * C.stepHours(); // 67.5 hours
         assertTrue(hoursToSulfur("pyrite_iron", 0.01, reactions()) <= hours);
     }
 
@@ -219,6 +221,6 @@ class RoastingTest {
     void printKilnTimes() throws IOException {
         List<RoastReaction> rx = reactions();
         for (String ore : List.of("pyrite_iron", "sulfide_copper", "vein_chalcopyrite", "fahlore", "pyritic_gold", "red_bed_copper"))
-            System.out.printf(Locale.ROOT, "%s: 1%% sulfur left after %d kiln hours%n", ore, hoursToSulfur(ore, 0.01, rx));
+            System.out.printf(Locale.ROOT, "%s: 1%% sulfur left after %.2f kiln hours%n", ore, hoursToSulfur(ore, 0.01, rx));
     }
 }

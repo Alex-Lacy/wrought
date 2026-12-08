@@ -66,12 +66,11 @@ public class RoastingKilnScreen extends AbstractContainerScreen<RoastingKilnMenu
         g.fill(x0 + 1, y0 + 1, x0 + imageWidth - 1, y0 + imageHeight - 1, 0xFFFFFFFF);
         g.fill(x0 + 3, y0 + 3, x0 + imageWidth - 1, y0 + imageHeight - 1, 0xFF555555);
         g.fill(x0 + 3, y0 + 3, x0 + imageWidth - 3, y0 + imageHeight - 3, 0xFFC6C6C6);
-        float progress = menu.progress();
         for (Slot s : menu.slots) {
             slot(g, x0 + s.x, y0 + s.y);
-            // A piece still cooking in a lit kiln: heat fills its square from the bottom, full at the next heat step.
+            // A piece still cooking in a lit kiln: heat fills its square from the bottom, full at its next heat step.
             if (menu.heated() && s.index < io.github.alexlacy.wrought.roast.RoastingKilnBlockEntity.SIZE && s.hasItem() && menu.cooking(s.index)) {
-                int h = Math.max(1, Math.round(16 * progress));
+                int h = Math.max(1, Math.round(16 * menu.progress(s.index)));
                 int sx = x0 + s.x, sy = y0 + s.y;
                 g.fill(sx, sy + 16 - h, sx + 16, sy + 16, HEAT_FILL);
                 g.fill(sx, sy + 16 - h, sx + 16, sy + 17 - h, HEAT);

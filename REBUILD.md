@@ -16,11 +16,12 @@ will be added on its own and tested in game before the next one starts.
    each holding 1 ingot of metal and its own assay (component `wrought:assay`), plus one waste item (cobblestone, sand
    or a clay ball). Every sort uses water from the bench's gauge. Start values in `data/wrought/wrought/sorting.json`.
 
-3. **Roasting** (`roast/`, `chem/Roasting`). Hours of heat on sorted pieces, in 1-hour steps: each mineral reacts by
+3. **Roasting** (`roast/`, `chem/Roasting`). Hours of heat on sorted pieces, in steps: each mineral reacts by
    its own reaction (datapack registry `wrought:roast_reaction`, checked to balance at load), and sulfides need the
-   hidden roast front (component `wrought:roast_front`) to reach them. A campfire cook is 5 steps at 550 °C (soul
-   campfire 750 °C); the 2-block roasting kiln holds 54 pieces and applies a 750 °C step every 375 ticks while a block in
-   `#wrought:kiln_heat_sources` is under it, catching up after its chunk was unloaded. `chem/Roasting` is a port of
+   hidden roast front (component `wrought:roast_front`) to reach them. Steps are a quarter hour. A campfire cook is
+   20 steps at 550 °C (soul campfire 750 °C); the 2-block roasting kiln holds 54 pieces, each with its own clock from
+   when it went in, and gives each a 750 °C step every 80 heated ticks while a block in `#wrought:kiln_heat_sources`
+   is under it, catching up after its chunk was unloaded. `chem/Roasting` is a port of
    the reference model `physics.py`; `src/test/resources/roasting_fixtures.json` holds its outputs. Numbers in
    `data/wrought/wrought/roasting.json`.
 
