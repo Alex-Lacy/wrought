@@ -37,7 +37,8 @@ import net.minecraft.world.level.storage.ValueOutput;
 /**
  * The bloomery's shaft and hearth. The shaft is a column of layers, top (0) to bottom, each with 2 piece slots and a
  * charcoal slot. The bottom layer's charcoal burns at the bellows' rate; when it is gone the column drops a layer and
- * that layer's pieces reach the hearth and smelt ({@link Bloomery#smelt}). The hearth holds one body of metal, split
+ * that layer's pieces reach the hearth and smelt ({@link Bloomery#smelt}). Nothing moves while it is unlit; a layer
+ * charged with no charcoal sinks after 1 charcoal's burn time, and an empty one drops straight through. The hearth holds one body of metal, split
  * at its temperature into the bloom (solid, pull it any time) and the pool (liquid), which freezes into a cake when the
  * hearth cools. Slag and matte freeze into their own slots. The hearth temperature moves toward its target with a lag.
  */
@@ -197,6 +198,10 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         return true;
     }
 
+    private boolean bottomHasPieces() {
+        return !items.getItem(piece(LAYERS - 1, 0)).isEmpty() || !items.getItem(piece(LAYERS - 1, 1)).isEmpty();
+    }
+
     private boolean columnEmpty() {
         for (int l = 0; l < LAYERS; l++) if (!layerEmpty(l)) return false;
         return true;
@@ -223,16 +228,27 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
             for (int l = Math.max(0, LAYERS - 3); l < LAYERS; l++) if (!layerEmpty(l)) zoneHours[l] += 1.0 / c.ticksPerGameHour();
             burned += c.burn(speed) / c.ticksPerGameHour();
             int bottom = charcoal(LAYERS - 1);
-            while (burned >= c.charcoalKg() && !items.getItem(bottom).isEmpty()) {
-                burned -= c.charcoalKg();
-                ItemStack coal = items.getItem(bottom);
-                coal.shrink(1);
-                items.setItem(bottom, coal.isEmpty() ? ItemStack.EMPTY : coal);
+            if (!items.getItem(bottom).isEmpty()) {
+                while (burned >= c.charcoalKg() && !items.getItem(bottom).isEmpty()) {
+                    burned -= c.charcoalKg();
+                    ItemStack coal = items.getItem(bottom);
+                    coal.shrink(1);
+                    items.setItem(bottom, coal.isEmpty() ? ItemStack.EMPTY : coal);
+                }
+                if (items.getItem(bottom).isEmpty()) burned = 0;
+            } else if (!bottomHasPieces()) {
+                burned = 0;
             }
-            if (items.getItem(bottom).isEmpty()) burned = 0;
+            // The column sinks only while lit: when the bottom layer's charcoal has burned, straight away for an empty
+            // layer, and after 1 charcoal's burn for a layer charged with ore and no charcoal.
+            for (int guard = 0; guard < LAYERS && !columnEmpty() && items.getItem(bottom).isEmpty(); guard++) {
+                if (bottomHasPieces() && bottomCharged == 0) {
+                    if (burned < c.charcoalKg()) break;
+                    burned = 0;
+                }
+                sink(level, speed, c);
+            }
         }
-        // the column sinks while its bottom layer has no charcoal left
-        for (int guard = 0; guard < LAYERS && !columnEmpty() && items.getItem(charcoal(LAYERS - 1)).isEmpty(); guard++) sink(level, speed, c);
         if (needSplit || Math.abs(temp - lastSplitTemp) >= 10 && level.getGameTime() - lastSplit >= 20) split(level);
         freeze(c);
         setChanged();

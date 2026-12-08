@@ -30,6 +30,7 @@ public final class BloomeryGameTests {
         OreGameTests.add(event, env, "bloomery_smelts_bog_iron_into_a_bloom", BloomeryGameTests::smelt);
         OreGameTests.add(event, env, "bloomery_needs_powered_bellows", BloomeryGameTests::bellowsPower);
         OreGameTests.add(event, env, "roasting_opens_pores", BloomeryGameTests::porosity);
+        OreGameTests.add(event, env, "bloomery_shaft_holds_until_lit", BloomeryGameTests::holdsUntilLit);
     }
 
     static void check(GameTestHelper helper, boolean ok, String message) {
@@ -153,5 +154,39 @@ public final class BloomeryGameTests {
         float after = p.get(OreComponents.POROSITY.get());
         check(helper, after > before + 0.05, "roasting should open pores: " + before + " -> " + after);
         helper.succeed();
+    }
+
+    /**
+     * Ore with no charcoal stays in the shaft while the bloomery is unlit, even with a hot hearth. Lit, an ore-only
+     * bottom layer waits 1 charcoal's burn before it sinks; its own charcoal counts as 0 in the mix.
+     */
+    static void holdsUntilLit(GameTestHelper helper) {
+        BloomeryBlockEntity be = build(helper, true);
+        be.smeltLog = new java.util.ArrayList<>();
+        be.temp = 1300;
+        var level = helper.getLevel();
+        for (int l = 0; l < BloomeryBlockEntity.LAYERS; l++)
+            for (int i = 0; i < 2; i++) {
+                be.setItem(BloomeryBlockEntity.piece(l, i), piece(helper, "bog_iron", 10 * l + i));
+                be.serverTick(level);
+            }
+        for (int t = 0; t < 200; t++) be.serverTick(level);
+        check(helper, pieces(be) == 12 && be.smeltLog.isEmpty(), "unlit, all 12 pieces should stay in the shaft, found " + pieces(be));
+        // charcoal in the upper layers only: light it, and the ore-only bottom layer sinks after 1 charcoal's burn
+        for (int l = 0; l < BloomeryBlockEntity.LAYERS - 1; l++) be.setItem(BloomeryBlockEntity.charcoal(l), new ItemStack(Items.CHARCOAL, 4));
+        check(helper, be.light(), "it should light");
+        BloomeryConfig c = BloomerySettings.get();
+        int oneCharcoal = (int) Math.ceil(c.charcoalKg() / c.burn(be.bellowsSpeed()) * c.ticksPerGameHour());
+        for (int t = 0; t < oneCharcoal - 2; t++) be.serverTick(level);
+        check(helper, pieces(be) == 12, "the ore-only bottom layer should wait 1 charcoal's burn, " + oneCharcoal + " ticks");
+        for (int t = 0; t < 4; t++) be.serverTick(level);
+        check(helper, pieces(be) == 10 && be.smeltLog.size() == 2, "then its 2 pieces should sink and smelt, found " + pieces(be) + " in the shaft");
+        helper.succeed();
+    }
+
+    static int pieces(BloomeryBlockEntity be) {
+        int n = 0;
+        for (int s = 0; s < BloomeryBlockEntity.LAYER_SLOTS; s++) if (BloomeryMenu.isPiece(be.getItem(s))) n++;
+        return n;
     }
 }
