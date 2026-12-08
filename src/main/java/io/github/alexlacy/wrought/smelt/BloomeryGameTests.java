@@ -71,8 +71,7 @@ public final class BloomeryGameTests {
 
     /**
      * Speed 3, 20 bog iron layers of 1 piece + 2 charcoal, charged into the top row onto a shaft filled with charcoal:
-     * one bloom, every gram of iron accounted for. Each layer burns its 2 charcoal and then rests on the fuel bed for 1
-     * more, so a layer drops every 3 charcoal: 20 in about 15 minutes.
+     * one bloom in about 10 minutes (a layer drops every 2 charcoal), about 73% of the iron kept and no cast iron.
      */
     static void smelt(GameTestHelper helper) {
         BloomeryBlockEntity be = build(helper, true);
@@ -119,7 +118,7 @@ public final class BloomeryGameTests {
         }
         check(helper, done > 0, "all 20 pieces should reach the hearth");
         double minutes = (done - first) / 1200.0 * 20 / 19;
-        check(helper, minutes > 13 && minutes < 17, String.format("20 layers should smelt in about 15 minutes, took %.1f", minutes));
+        check(helper, minutes > 8.5 && minutes < 11.5, String.format("20 layers should smelt in about 10 minutes, took %.1f", minutes));
         ItemStack bloom = be.getItem(BloomeryBlockEntity.OUT_BLOOM);
         check(helper, bloom.is(BloomeryContent.BLOOM.get()), "the bloom slot should hold a bloom, got " + bloom);
         MetalStack m = bloom.get(BloomeryContent.METAL.get());

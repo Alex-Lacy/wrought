@@ -39,8 +39,8 @@ import net.minecraft.world.level.storage.ValueOutput;
 /**
  * The bloomery's shaft and hearth. The shaft is a column of layers, top (0) to bottom, each with 2 piece slots and a
  * charcoal slot; only the top 2 are loaded by hand and charges settle to the bottom. The fire burns the bottom layer's
- * charcoal first, then the fuel bed; once the bottom layer's own charcoal is gone it rests 1 charcoal's burn on the bed,
- * then sinks and its pieces smelt ({@link Bloomery#hearth}). Every quarter hour each layer's pieces react at that
+ * charcoal first, then the fuel bed. When the bottom layer's own charcoal is gone it sinks; a layer loaded with no
+ * charcoal first rests on the bed for 1 charcoal's burn. Its pieces then and its pieces smelt ({@link Bloomery#hearth}). Every quarter hour each layer's pieces react at that
  * layer's temperature ({@link Bloomery#shaftStep}). The hearth holds one body of metal, split
  * at its temperature into the bloom (solid, pull it any time) and the pool (liquid), which freezes into a cake when the
  * hearth cools. Slag and matte freeze into their own slots. The hearth temperature moves toward its target with a lag.
@@ -319,15 +319,19 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
                     coal.shrink(1);
                     items.setItem(bottom, coal.isEmpty() ? ItemStack.EMPTY : coal);
                 }
+                burning = true;
                 if (items.getItem(bottom).isEmpty()) {
+                    // its own charcoal is gone: the layer reaches the hearth and the column moves down
                     burned = 0;
                     restBurned = 0;
+                    sink(level, speed, c);
                 }
-                burning = true;
             } else {
-                // then the fuel bed; a bottom layer with no charcoal left rests on it while one charcoal burns
+                // then the fuel bed; a bottom layer loaded with no charcoal rests on it while one charcoal burns
                 burning = burnFuel(kg, c);
-                if (burning && bottomHasPieces()) {
+                if (bottomHasPieces() && bottomCharged > 0) {
+                    sink(level, speed, c);
+                } else if (burning && bottomHasPieces()) {
                     restBurned += kg;
                     if (restBurned >= c.charcoalKg()) {
                         restBurned = 0;
