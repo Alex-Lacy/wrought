@@ -24,6 +24,9 @@ public final class Hearth {
         return Thermo.CONSTANTS.getAsJsonObject("hearth").get(k).getAsDouble();
     }
 
+    /** Below the tuyere the gas does not flow (GasFlow.lD); false: the old flowing rule. */
+    public static final boolean STAGNANT_GAS = Thermo.CONSTANTS.getAsJsonObject("hearth").get("STAGNANT_GAS").getAsBoolean();
+
     public static final double G = c("G"), CHARCOAL_BULK = c("CHARCOAL_BULK"), BED_VOID = c("BED_VOID"), D0_M2S = c("D0_M2S"),
             K_SUB = c("K_SUB"), K_INT = c("K_INT"), GRAIN_M = c("GRAIN_M"), SINTER_TAU_H = c("SINTER_TAU_H"), HOMOL_REF = c("HOMOL_REF"),
             PHI_SPONGE0 = c("PHI_SPONGE0"), PHI_MIN = c("PHI_MIN"), PORE_RADIUS_M = c("PORE_RADIUS_M"), PULL_S = c("PULL_S"),
@@ -205,6 +208,7 @@ public final class Hearth {
     public void step(double dtH, double T, Double co2coTuyere, double gasMol) {
         this.t = T;
         double rT = co2coTuyere == null ? GasFlow.R_COMB : co2coTuyere;
+        Double u = STAGNANT_GAS ? GasFlow.uGas(gasMol, dtH, T, f.areaCm2()) : null;
         Map<String, Double> loose = new LinkedHashMap<>();
         pool.forEach((e, v) -> {
             if (v > 1e-12 && !e.equals("O") && !e.equals("C")) loose.put(e, v);
@@ -215,7 +219,7 @@ public final class Hearth {
         }
         Equilibrium.Result r = null;
         if (!loose.isEmpty()) {
-            double rPool = GasFlow.ratioAt(f.tuyereCm() - liquidLevel(), T, rT);
+            double rPool = GasFlow.ratioAt(f.tuyereCm() - liquidLevel(), T, rT, u);
             Equilibrium.Result ro;
             try {
                 ro = solve(loose, T, rPool, Thermo.muCGas(T, rPool), true, 2, warmO);
@@ -331,16 +335,19 @@ public final class Hearth {
         // the sponge's carbon follows the gas around it, at the rate carbon diffuses through a grain
         if (!sponge.isEmpty() && metalMassNoC() > 0.1) {
             double hs = spongeVolume() / (SPONGE_FILL * f.areaCm2());
-            double rS = GasFlow.ratioAt(f.tuyereCm() - (spongeBase() + hs / 2), T, rT);
+            double base = spongeBase();
+            double muS = GasFlow.meanMuC(f.tuyereCm() - (base + hs), f.tuyereCm() - base, T, rT, u);
             Map<String, Double> metal = new LinkedHashMap<>();
             sponge.forEach((e, v) -> {
                 if (!e.equals("C") && v > 1e-12) metal.put(e, v);
             });
             try {
-                var rc = solve(metal, T, null, Thermo.muCGas(T, rS), false, 1, null);
+                var rc = solve(metal, T, null, muS, false, 1, null);
                 double cT = 0;
                 for (var p : rc.phases) if (Props.metallic(p.kind())) cT += p.elements().getOrDefault("C", 0.0);
-                double fr = 1 - Math.exp(-dtH / tauH("C", T));
+                // only the part of the sponge's surface not wetted by pore liquid meets the gas
+                double wet = Math.min(1.0, Math.max(0.0, lastPore.getOrDefault("sat", 0.0)));
+                double fr = (1 - wet) * (1 - Math.exp(-dtH / tauH("C", T)));
                 double d = fr * (cT - sponge.getOrDefault("C", 0.0));
                 sponge.put("C", Math.max(0.0, sponge.getOrDefault("C", 0.0) + d));
                 useBed(Math.max(0.0, d));
@@ -784,16 +791,18 @@ public final class Hearth {
                 pool.merge(e.getKey(), fr * e.getValue(), Double::sum);
             }
         }
-        // metal held in the pores trades with the sponge
-        boolean metalPore = false;
-        for (var e : pore.entrySet()) metalPore |= Thermo.METAL_ELEMENTS.contains(e.getKey()) && e.getValue() > 1e-9;
-        if (metalPore) {
+        // whatever the pores hold trades with the sponge it wets: metal soaks in, slag reacts with it (its FeO burns
+        // the sponge's carbon, takes up phosphorus); gas made this way leaves the pores
+        double heldG = 0;
+        for (var e : pore.entrySet()) if (e.getValue() > 1e-9) heldG += e.getValue() * am(e.getKey());
+        if (heldG > 1e-3) {
             Map<String, Double> joint = new LinkedHashMap<>(sponge);
             pore.forEach((e, v) -> {
                 if (v > 1e-12) joint.merge(e, v, Double::sum);
             });
             try {
-                Map<String, Double> target = spongeLike(solve(joint, T, null, null, true, 3, null).phases);
+                var rj = solve(joint, T, null, null, true, 3, null);
+                Map<String, Double> target = spongeLike(rj.phases);
                 Set<String> all = new HashSet<>(target.keySet());
                 all.addAll(sponge.keySet());
                 for (String e : all) {
@@ -803,6 +812,15 @@ public final class Hearth {
                     if (d > 0) d = Math.min(d, pore.getOrDefault(e, 0.0));
                     sponge.put(e, sponge.getOrDefault(e, 0.0) + d);
                     pore.put(e, pore.getOrDefault(e, 0.0) - d);
+                }
+                double fg = 1 - Math.exp(-dtH / tauH("C", T));
+                for (var p : rj.phases) {
+                    if (!p.kind().equals("gas")) continue;
+                    for (var en : p.elements().entrySet()) {
+                        double m = Math.min(fg * en.getValue(), Math.max(0.0, pore.getOrDefault(en.getKey(), 0.0)));
+                        pore.put(en.getKey(), pore.getOrDefault(en.getKey(), 0.0) - m);
+                        fume.merge(en.getKey(), m, Double::sum);
+                    }
                 }
             } catch (RuntimeException ignored) {
             }
@@ -988,6 +1006,7 @@ public final class Hearth {
         }
         if (poreProps != null) o.add("poreProps", arr(poreProps));
         if (!Double.isNaN(lastT)) o.addProperty("lastT", lastT);
+        o.add("lastPore", map(lastPore));
         JsonArray bs = new JsonArray();
         for (Band b : bands) {
             JsonObject j = new JsonObject();
@@ -1044,6 +1063,7 @@ public final class Hearth {
         }
         if (o.has("poreProps")) h.poreProps = arr(o.getAsJsonArray("poreProps"));
         if (o.has("lastT")) h.lastT = o.get("lastT").getAsDouble();
+        if (o.has("lastPore")) h.lastPore = map(o.getAsJsonObject("lastPore"));
         for (var je : o.getAsJsonArray("bands")) {
             JsonObject j = je.getAsJsonObject();
             Band b = new Band();

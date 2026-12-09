@@ -12,7 +12,7 @@ from multiprocessing import Pool
 
 REF = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else None
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-CASES = [("bog_iron", True), ("oxide_copper", True), ("sulfide_copper", False)]
+CASES = [("bog_iron", True), ("bog_iron", False), ("oxide_copper", True), ("sulfide_copper", False)]
 PIECES = 6
 
 
