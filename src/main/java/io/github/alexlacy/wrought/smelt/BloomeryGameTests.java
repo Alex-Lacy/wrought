@@ -33,6 +33,8 @@ public final class BloomeryGameTests {
         OreGameTests.add(event, env, "bloomery_layer_rests_on_fuel_bed", BloomeryGameTests::restsOnFuelBed);
         OreGameTests.add(event, env, "bloomery_cools_gradually_when_fuel_runs_out", BloomeryGameTests::coolsGradually);
         OreGameTests.add(event, env, "bloomery_tap_runs_the_liquid_out", BloomeryGameTests::taps);
+        OreGameTests.add(event, env, "bloomery_taps_slag_at_8_cm", BloomeryGameTests::tapsSlag);
+        OreGameTests.add(event, env, "bloomery_copper_drips_from_the_shaft", BloomeryGameTests::drips);
     }
 
     /** One server tick, then the hearth's worker job (if one started) finished and taken in, so a test runs the same every time. */
@@ -320,6 +322,54 @@ public final class BloomeryGameTests {
         double out = m == null ? 0 : m.elementGrams().getOrDefault("Cu", 0.0);
         check(helper, out > 1000 && Math.abs(before - after - out) < 10, String.format("tapping should run the copper above the hole out as a cake: %.0f g before, %.0f g after, cake %.0f g", before, after, out));
         check(helper, after > 100, "the copper below the lowest hole should stay, got " + be.molten());
+        helper.succeed();
+    }
+
+    /**
+     * AL's tap bug: a hot hearth on a full charcoal bed with 12 kg of fayalite slag (about 11 cm deep in the bed's
+     * voids). The 8 cm hole's preview lists slag, and tapping it (queued while a job runs) gives a slag cake of that size.
+     */
+    static void tapsSlag(GameTestHelper helper) {
+        BloomeryBlockEntity be = build(helper, true);
+        var level = helper.getLevel();
+        be.temp = 1280;
+        be.setItem(BloomeryBlockEntity.FUEL, new ItemStack(Items.CHARCOAL, 64));
+        double n = 12000 / (2 * 55.845 + 28.086 + 4 * 15.999);
+        be.addToHearthForTest(Map.of("FE", 2 * n, "SI", n, "O", 4 * n));
+        tick(be, level);
+        var slag = be.molten().stream().filter(m -> m.kind().equals("slag")).toList();
+        check(helper, !slag.isEmpty() && slag.getFirst().topCm() > 8.5, "12 kg of slag should stand above 8 cm, got " + be.molten());
+        var preview = be.hearthView.tapPreview(BloomeryBlockEntity.FURNACE.holesCm().get(1));
+        double want = preview.stream().filter(o -> o.kind().equals("slag") && !o.frozen()).mapToDouble(BloomeryBlockEntity.TapOut::grams).sum();
+        check(helper, want > 100, "the 8 cm hole should show slag to let out, got " + preview);
+        // the tap is pressed while the worker is busy: it must wait for the next job, not be lost
+        be.serverTick(level);
+        be.tap(1);
+        be.finishJobForTest(level);
+        for (int t = 0; t < 3; t++) tick(be, level);
+        ItemStack cake = be.getItem(BloomeryBlockEntity.OUT_SLAG);
+        MetalStack m = cake.get(BloomeryContent.METAL.get());
+        check(helper, m != null && Math.abs(m.grams() - want) < 0.1 * want, String.format("tapping at 8 cm should give a slag cake of about %.0f g, got %s", want, cake));
+        check(helper, be.hearthView.tapPreview(BloomeryBlockEntity.FURNACE.holesCm().get(1)).isEmpty(), "nothing should be left above the 8 cm hole");
+        helper.succeed();
+    }
+
+    /** A native copper piece in the bottom layer of a 1,300 °C furnace (layer at 1,300 °C): its copper melts and drips to the hearth while the piece is still in the shaft. */
+    static void drips(GameTestHelper helper) {
+        BloomeryBlockEntity be = build(helper, true);
+        var level = helper.getLevel();
+        be.temp = 1300;
+        int slot = BloomeryBlockEntity.piece(BloomeryBlockEntity.LAYERS - 1, 0);
+        be.setItem(slot, piece(helper, "native_copper", 3));
+        be.setItem(BloomeryBlockEntity.charcoal(BloomeryBlockEntity.LAYERS - 1), new ItemStack(Items.CHARCOAL, 4));
+        be.shaftStep(level, 0.25, BloomerySettings.get());
+        tick(be, level);
+        tick(be, level);
+        ShaftData d = be.getItem(slot).get(BloomeryContent.SHAFT.get());
+        double dripped = d == null ? 0 : d.dripped().getOrDefault("CU", 0.0) * 63.546;
+        check(helper, dripped > 100, "the piece's copper should melt and drip in the shaft, dripped " + Math.round(dripped) + " g");
+        double cu = be.hearthGramsForTest(level).getOrDefault("Cu", 0.0);
+        check(helper, Math.abs(cu - dripped) < 1, String.format("the dripped %.0f g of copper should reach the hearth, found %.0f g", dripped, cu));
         helper.succeed();
     }
 

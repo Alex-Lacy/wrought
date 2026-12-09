@@ -85,7 +85,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
     /** The hearth (owned by the worker while a job runs); its last finished state as JSON, and what the screen shows of it. */
     private Hearth hearth;
     private String hearthJson;
-    HearthView hearthView = HearthView.EMPTY;
+    public HearthView hearthView = HearthView.EMPTY;
     /** Waiting for the worker, kept until a job has taken them in: pieces that reached the hearth, taps (hole cm), claims of the bloom. */
     final List<Arrival> arrivals = new ArrayList<>();
     final List<Double> taps = new ArrayList<>();
@@ -406,41 +406,82 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         ).apply(i, Arrival::new));
     }
 
-    /** One liquid in the hearth: metal, slag or matte; its make-up in element grams, its mass and density (g/cm³). */
-    public record Molten(String kind, Map<String, Double> grams, double totalGrams, double density) {
+    /**
+     * One band in the hearth: metal, slag or matte; its make-up in element grams, its mass and density (g/cm³), its
+     * bottom and top (cm above the floor, liquids filling the bed's voids first), its liquid share, and whether it
+     * is frozen.
+     */
+    public record Molten(String kind, Map<String, Double> grams, double totalGrams, double density, double bottomCm, double topCm,
+                         double liquidShare, boolean frozen) {
         public double volume() {
             return totalGrams / density;
         }
+
+        public boolean liquid() {
+            return !frozen && liquidShare > 0;
+        }
     }
 
+    /** What would run out of a tap hole: one entry per band above it (frozen ones report 0 g). */
+    public record TapOut(String kind, double grams, boolean frozen) {}
+
     /**
-     * What the screen shows of the hearth's last finished state: its liquid bands top (lightest) first, the bloom's
-     * element grams and the share of the bloom's mass in its pores (%), and the grams in bands (liquid and frozen).
+     * What the screen shows of the hearth's last finished state: every band, bottom first; the bloom's element
+     * grams, the share of its mass in its pores (%), where it sits (cm) and the temperature it starts to melt at (°C,
+     * NaN unknown); the grams in bands; the charcoal bed (kg) and its top (cm); the bowl's depth (cm).
      */
-    public record HearthView(List<Molten> liquids, Map<String, Double> bloom, double porePct, double bandGrams) {
-        static final HearthView EMPTY = new HearthView(List.of(), Map.of(), 0, 0);
+    public record HearthView(List<Molten> bands, Map<String, Double> bloom, double porePct, double bloomBaseCm, double bloomMeltsC,
+                             double bandGrams, double bedKg, double bedTopCm, double depthCm) {
+        static final HearthView EMPTY = new HearthView(List.of(), Map.of(), 0, 0, Double.NaN, 0, 0, 0, FURNACE.depthCm());
 
         boolean hasContents() {
             return bandGrams > 0.5 || !bloom.isEmpty();
         }
 
+        /** The liquid bands, top (lightest) first. */
+        public List<Molten> liquids() {
+            List<Molten> out = new ArrayList<>();
+            for (Molten m : bands) if (m.liquid()) out.addFirst(m);
+            return out;
+        }
+
         double liquidGrams() {
             double g = 0;
-            for (Molten m : liquids) g += m.totalGrams();
+            for (Molten m : liquids()) g += m.totalGrams() * m.liquidShare();
             return g;
         }
 
+        /** What tapping at holeCm would let out now, as Hearth.tap does it: each liquid band's liquid above the hole. */
+        public List<TapOut> tapPreview(double holeCm) {
+            List<TapOut> out = new ArrayList<>();
+            for (int i = bands.size() - 1; i >= 0; i--) {
+                Molten b = bands.get(i);
+                if (b.topCm() <= holeCm || b.totalGrams() < 1e-3) continue;
+                if (b.frozen()) {
+                    out.add(new TapOut(b.kind(), 0, true));
+                    continue;
+                }
+                double share = Math.min(1.0, (b.topCm() - Math.max(holeCm, b.bottomCm())) / Math.max(b.topCm() - b.bottomCm(), 1e-9));
+                double g = b.totalGrams() * b.liquidShare() * share;
+                if (g >= 0.5) out.add(new TapOut(b.kind(), g, false));
+            }
+            return out;
+        }
+
         static HearthView of(Hearth h) {
-            List<Molten> liquids = new ArrayList<>();
-            double bands = 0;
+            List<Molten> bands = new ArrayList<>();
+            double total = 0;
             for (Hearth.Band b : h.bands) {
-                bands += b.mass;
-                if (b.frozen || b.liquidShare <= 0 || b.mass < 1e-3) continue;
-                liquids.addFirst(new Molten(kindOf(b.kind), Hearth.grams(b.elements), b.mass, b.density > 0 ? b.density : 1));
+                if (b.kind.equals("gas") || b.mass < 1e-3) continue;
+                total += b.mass;
+                bands.add(new Molten(kindOf(b.kind), Hearth.grams(b.elements), b.mass, b.density > 0 ? b.density : 1, b.bottom, b.top,
+                        Double.isFinite(b.liquidShare) ? b.liquidShare : 0, b.frozen));
             }
             Map<String, Double> bloom = Hearth.grams(h.sponge);
             double sponge = Hearth.massOf(h.sponge), pores = Hearth.massOf(h.pore) + Hearth.massOf(h.locked);
-            return new HearthView(List.copyOf(liquids), Map.copyOf(bloom), sponge + pores > 0 ? 100 * pores / (sponge + pores) : 0, bands);
+            double melts = h.cachedSolidus();
+            return new HearthView(List.copyOf(bands), Map.copyOf(bloom), sponge + pores > 0 ? 100 * pores / (sponge + pores) : 0,
+                    bloom.isEmpty() ? 0 : h.spongeBase(), Double.isNaN(melts) ? Double.NaN : melts - 273.15, total, h.bedKg, h.bedHeight(), h.f.depthCm());
         }
     }
 
@@ -468,6 +509,8 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         double dtH, tK, gasMol, bedKg;
         // results
         final List<Hearth.Cake> cakes = new ArrayList<>();
+        /** Per shaft task, what dripped out of it (mol), joining the hearth once its piece is found again. */
+        final List<Map<String, Double>> drips = new ArrayList<>();
         String json;
         HearthView view;
         double bedUsed;
@@ -482,6 +525,8 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
                     double o0 = t.st().oRemoved;
                     ShaftReduction.step(t.st(), t.tempC(), shaftDt, t.co2co(), gasStrength, shaftGasMolEach, reactions, k);
                     t.st().oStep = t.st().oRemoved - o0;
+                    // whatever melted in the piece trickles down to the hearth instead of riding it
+                    drips.add(ShaftReduction.drip(t.st(), t.tempC()));
                 }
                 hearth.bedKg = bedKg;
                 double fume0 = total(hearth.fume);
@@ -496,6 +541,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
                 }
                 if (step) hearth.step(dtH, tK, null, gasMol);
                 if (dig) cakes.addAll(hearth.digOut());
+                if (!hearth.sponge.isEmpty()) hearth.solidus();
                 bedUsed = Math.max(0, bedKg - hearth.bedKg);
                 fumed = total(hearth.fume) > fume0 + 1e-9;
                 json = hearth.save().toString();
@@ -666,9 +712,17 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
             hearth = null;
             return;
         }
-        for (ShaftTask t : j.shaft)
+        for (int k = 0; k < j.shaft.size(); k++) {
+            ShaftTask t = j.shaft.get(k);
             for (int l = 0; l < LAYERS; l++)
-                for (int i = 0; i < 2; i++) if (items.getItem(piece(l, i)) == t.stack()) write(t.stack(), t.st(), c);
+                for (int i = 0; i < 2; i++)
+                    if (items.getItem(piece(l, i)) == t.stack()) {
+                        write(t.stack(), t.st(), c);
+                        // its drip joins the hearth with the next job; a piece no longer there keeps it (its state was not written)
+                        Map<String, Double> drip = k < j.drips.size() ? j.drips.get(k) : Map.of();
+                        if (!drip.isEmpty()) arrivals.add(new Arrival(new LinkedHashMap<>(drip), Map.of(), temperature()));
+                    }
+        }
         hearthJson = j.json;
         hearthView = j.view;
         if (j.bedUsed > 0) burnFuel(j.bedUsed, c);
@@ -717,20 +771,33 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         }
     }
 
-    /** Waiting outputs go to their slots when those are free. */
+    /** Waiting outputs go to their slots: into an empty slot, or merged into the same kind of item already there. */
     void deliver() {
-        if (!pendingCake.isEmpty() && items.getItem(OUT_CAKE).isEmpty()) {
-            items.setItem(OUT_CAKE, pendingCake);
-            pendingCake = ItemStack.EMPTY;
+        pendingCake = deliver(pendingCake, OUT_CAKE);
+        pendingSlag = deliver(pendingSlag, OUT_SLAG);
+        pendingMatte = deliver(pendingMatte, OUT_MATTE);
+    }
+
+    private ItemStack deliver(ItemStack pending, int slot) {
+        if (pending.isEmpty()) return pending;
+        ItemStack there = items.getItem(slot);
+        if (there.isEmpty()) {
+            items.setItem(slot, pending);
+            return ItemStack.EMPTY;
         }
-        if (!pendingSlag.isEmpty() && items.getItem(OUT_SLAG).isEmpty()) {
-            items.setItem(OUT_SLAG, pendingSlag);
-            pendingSlag = ItemStack.EMPTY;
-        }
-        if (!pendingMatte.isEmpty() && items.getItem(OUT_MATTE).isEmpty()) {
-            items.setItem(OUT_MATTE, pendingMatte);
-            pendingMatte = ItemStack.EMPTY;
-        }
+        MetalStack a = there.get(BloomeryContent.METAL.get()), b = pending.get(BloomeryContent.METAL.get());
+        if (!there.is(pending.getItem()) || there.getCount() != 1 || a == null || b == null) return pending;
+        Map<String, Double> g = new LinkedHashMap<>(a.elementGrams());
+        b.elementGrams().forEach((e, v) -> g.merge(e, v, Double::sum));
+        double total = g.values().stream().mapToDouble(Double::doubleValue).sum();
+        MetalStack.Form form = a.form();
+        if (form == MetalStack.Form.CAKE || form == MetalStack.Form.CAST_IRON)
+            form = g.getOrDefault("Fe", 0.0) > 0.5 * total ? MetalStack.Form.CAST_IRON : MetalStack.Form.CAKE;
+        double feo = form == MetalStack.Form.SLAG && total > 0 ? Math.min(100, 100 * g.getOrDefault("Fe", 0.0) * 71.844 / 55.845 / total) : 0;
+        ItemStack merged = there.copy();
+        merged.set(BloomeryContent.METAL.get(), MetalStack.of(form, g, 0, feo));
+        items.setItem(slot, merged);
+        return ItemStack.EMPTY;
     }
 
     /** Opens tap hole {@code hole} (0 lowest): the liquid above it runs out. */
@@ -910,7 +977,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         for (var e : st.mol.entrySet())
             if (e.getValue() > 1e-9 && io.github.alexlacy.wrought.chem.Formula.atoms(Mineral.get(e.getKey()).formula()).containsKey("H")) dried = false;
         ShaftData d = p.get(BloomeryContent.SHAFT.get());
-        double now = st.massKg();
+        double now = st.massKg() - Hearth.massOf(st.dripped) / 1000;
         return new PieceView(now, d == null ? now : st.massInKg, dried, reduced(st));
     }
 

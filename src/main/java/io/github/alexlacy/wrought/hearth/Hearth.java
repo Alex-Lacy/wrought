@@ -426,6 +426,11 @@ public final class Hearth {
     }
 
     /** The sponge's solidus (K): the lowest T with any liquid, by bisection; re-solved when its makeup moves 0.4%. */
+    /** The solidus last worked out (K), or NaN: no solving, for the screen. */
+    public double cachedSolidus() {
+        return solKey != null && !sponge.isEmpty() ? solT : Double.NaN;
+    }
+
     public Double solidus() {
         if (sponge.isEmpty()) return null;
         double tot = sum(sponge);

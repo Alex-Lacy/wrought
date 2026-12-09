@@ -105,6 +105,8 @@ public final class Bloomery {
         public double oRemoved, oEq = Double.NaN, oRef = Double.NaN, oStep;
         public String eqKey;
         public final Map<String, Double> fumed = new LinkedHashMap<>();
+        /** Elements that melted out of the piece in the shaft and dripped to the hearth (upper-case symbols, mol). */
+        public final Map<String, Double> dripped = new LinkedHashMap<>();
 
         public ShaftState(Map<String, Double> mol, double phi, BloomeryConfig.Smelt k) {
             this.mol = new LinkedHashMap<>(mol);

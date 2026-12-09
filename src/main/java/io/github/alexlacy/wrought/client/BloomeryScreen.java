@@ -25,21 +25,19 @@ import net.minecraft.world.item.Items;
 
 /**
  * The bloomery's screen, a placeholder per docs/placeholder-style.md. Left: a strip showing each layer's temperature,
- * then the shaft, top to bottom: the 2 rows the player loads, the mix label, and the 4 lower rows, shown read-only.
- * Middle: the hearth, a temperature gauge beside the molten bar (one band per liquid, lightest on top, height by
- * volume), and the bloom below them. Right: the outputs, and the fuel bed with its fill button.
+ * then the shaft, top to bottom: the 2 rows the player loads, a gap, and the 4 lower rows, shown read-only.
+ * Middle: the hearth, a temperature gauge beside the bowl drawn to scale (bed, bands at their heights, the bloom's
+ * seat, the tap holes), and the bloom below them. Right: the outputs, and the fuel bed with its fill button.
  */
 public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
     private static final int TEXT = 0xFF404040, BLOCKED = 0xFFA02A1E, HEAT = 0xFFE0762A, HEAT_TOP = 0xFFF4B060, GHOST = 0xFF767676,
             WELL = 0xFF1E1A18, TICKS = 0xFFE0E0E0, CLAY = 0xFF373737, ARROW = 0xFF8B8B8B, EMBER = 0xFF6A2010;
     private static final int METAL = 0xFFF2D27A, METAL_TOP = 0xFFFFF0C0, SLAG = 0xFFA4481E, SLAG_TOP = 0xFFC8703C, MATTE = 0xFF5E4A36,
-            MATTE_TOP = 0xFF846A50, BLOOM = 0xFF4A4038, BLOOM_TOP = 0xFF746A60;
+            MATTE_TOP = 0xFF846A50, BLOOM = 0xFF4A4038, BLOOM_TOP = 0xFF746A60, FROZEN = 0xFF6E6A66, FROZEN_TOP = 0xFF8E8A86, BED = 0xFF2A2420;
     private static final int SHAFT_BOTTOM = LOWER_Y + (BloomeryBlockEntity.LAYERS - EDITABLE) * 18 - 2;
     /** The hearth: gauge and molten bar side by side, the bloom under them. */
     private static final int HEARTH_Y = SHAFT_Y, HEARTH_H = 92, GAUGE_W = 12, BLOOM_Y = HEARTH_Y + HEARTH_H + 3;
     private static final int GAUGE_MAX_C = 1500;
-    /** The molten bar holds this volume (cm³) before it starts to squeeze its bands. */
-    private static final double BAR_CM3 = 1500;
     /** Tooltips wrap at this width. */
     private static final int TOOLTIP_W = 180;
     private static final String[] GHOST_PIECE = {
@@ -49,6 +47,7 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
             "", "", "", "      ##", "    ######", "   ########", "  ##########", "  ###########", "  ###########", "   ##########",
             "    ########", "     #####", "", "", "", ""};
     private Button fill;
+    private final List<Button> taps = new ArrayList<>();
 
     public BloomeryScreen(BloomeryMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 176, INVENTORY_Y + 82);
@@ -72,15 +71,16 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
         }).bounds(leftPos + FILL_X, topPos + FUEL_Y, FILL_W, 16).build());
         // placeholder tap holes beside the molten bar, at their heights up the hearth (lowest first)
         var holes = BloomeryBlockEntity.FURNACE.holesCm();
+        taps.clear();
         for (int i = 0; i < holes.size(); i++) {
             int id = TAP + i;
             double cm = holes.get(i);
             int y = HEARTH_Y + HEARTH_H - (int) Math.round(HEARTH_H * cm / BloomeryBlockEntity.FURNACE.depthCm()) - 4;
-            addRenderableWidget(Button.builder(Component.literal("•"), b -> {
+            taps.add(addRenderableWidget(Button.builder(Component.literal("•"), b -> {
                 var mc = Minecraft.getInstance();
                 if (mc.gameMode != null) mc.gameMode.handleInventoryButtonClick(menu.containerId, id);
             }).bounds(leftPos + BAR_X + BAR_W + 2, topPos + Math.max(HEARTH_Y, Math.min(HEARTH_Y + HEARTH_H - 8, y)), 8, 8)
-                    .tooltip(Tooltip.create(Component.translatable("container.wrought.bloomery.tap", String.format(Locale.ROOT, "%.0f", cm)))).build());
+                    .build()));
         }
         update();
     }
@@ -103,6 +103,23 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
         else if (!fuel) tip = tip.copy().append("\n").append(Component.translatable("container.wrought.bloomery.fill.no_fuel"));
         else tip = tip.copy().append("\n").append(Component.translatable("container.wrought.bloomery.fill.how", BloomerySettings.get().maxCharcoalPerLayer()));
         fill.setTooltip(Tooltip.create(tip));
+        // each tap hole says what it would let out now
+        BloomeryBlockEntity be = bloomery();
+        var holes = BloomeryBlockEntity.FURNACE.holesCm();
+        for (int i = 0; i < taps.size(); i++) {
+            double cm = holes.get(i);
+            Component t = Component.translatable("container.wrought.bloomery.tap", String.format(Locale.ROOT, "%.0f", cm));
+            var out = be == null ? List.<BloomeryBlockEntity.TapOut>of() : be.hearthView.tapPreview(cm);
+            if (out.isEmpty()) t = t.copy().append("\n").append(Component.translatable("container.wrought.bloomery.tap.nothing"));
+            for (var o : out)
+                t = t.copy().append("\n").append(o.frozen() ? Component.translatable("container.wrought.bloomery.tap.frozen", kindName(o.kind()))
+                        : Component.translatable("container.wrought.bloomery.tap.line", kindName(o.kind()), kg(o.grams() / 1000)));
+            taps.get(i).setTooltip(Tooltip.create(t));
+        }
+    }
+
+    static Component kindName(String kind) {
+        return Component.translatable("container.wrought.bloomery." + kind);
     }
 
     private ItemStack at(int slot) {
@@ -112,27 +129,6 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
     private boolean layerEmpty(int l) {
         for (int i = 0; i < BloomeryBlockEntity.PER_LAYER; i++) if (!at(l * BloomeryBlockEntity.PER_LAYER + i).isEmpty()) return false;
         return true;
-    }
-
-    /** Charcoal per kg of ore as loaded in the given layers, or NaN with no ore. */
-    private double mix(int from, int to) {
-        BloomeryConfig c = BloomerySettings.get();
-        double coal = 0, ore = 0;
-        for (int l = from; l < to; l++) {
-            coal += at(BloomeryBlockEntity.charcoal(l)).getCount() * c.charcoalKg();
-            for (int i = 0; i < 2; i++) ore += BloomeryBlockEntity.oreKg(at(BloomeryBlockEntity.piece(l, i)), c);
-        }
-        return ore > 0 ? coal / ore : Double.NaN;
-    }
-
-    static Component mixWord(double r) {
-        String w = r < 0.6 ? "very_lean" : r < 0.9 ? "lean" : r < 1.2 ? "even" : r < 1.6 ? "rich" : "very_rich";
-        return Component.translatable("container.wrought.bloomery.mix." + w);
-    }
-
-    static Component mixWordLower(double r) {
-        String w = r < 0.6 ? "very_lean" : r < 0.9 ? "lean" : r < 1.2 ? "even" : r < 1.6 ? "rich" : "very_rich";
-        return Component.translatable("container.wrought.bloomery.mix_lower." + w);
     }
 
     private BloomeryBlockEntity bloomery() {
@@ -168,10 +164,6 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
         Component matte = Component.translatable("container.wrought.bloomery.matte");
         g.text(font, matte, imageWidth - 8 - font.width(matte), MATTE_Y + 19, TEXT, false);
         g.text(font, Component.translatable("container.wrought.bloomery.fuel"), FUEL_X, FUEL_Y - 11, TEXT, false);
-        // the mix being loaded, under the top rows
-        double m = mix(0, EDITABLE);
-        if (!Double.isNaN(m))
-            g.text(font, Component.translatable("container.wrought.bloomery.mix_short", mixWord(m), String.format(Locale.ROOT, "%.1f", m)), SHAFT_X, MIX_Y + 1, TEXT, false);
         // the bloom's mass under its lump
         BloomeryBlockEntity be = bloomery();
         double bloomKg = be == null ? 0 : sum(be.bloomGrams()) / 1000;
@@ -268,39 +260,37 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
         g.fill(x, cold, x + GAUGE_W, cold + 1, BLOCKED);
     }
 
-    /** The molten bar's bands, bottom (heaviest) first: [top y, bottom y] per liquid, in the order of {@link BloomeryBlockEntity#molten}. */
-    private int[][] bands(List<BloomeryBlockEntity.Molten> liquids) {
-        double vol = 0;
-        for (var m : liquids) vol += m.volume();
-        double scale = HEARTH_H / Math.max(BAR_CM3, vol);
-        int[][] out = new int[liquids.size()][];
-        int bottom = HEARTH_H;
-        for (int i = liquids.size() - 1; i >= 0; i--) {
-            int h = Math.max(1, (int) Math.round(liquids.get(i).volume() * scale));
-            int top = Math.max(0, bottom - h);
-            out[i] = new int[] {top, bottom};
-            bottom = top;
-        }
-        return out;
+    /** A height in the bowl (cm above the floor) as a y offset in the hearth panel, to scale (placeholder; Visual owns the look). */
+    private int cmY(double cm, double depth) {
+        return HEARTH_H - (int) Math.round(HEARTH_H * Math.max(0, Math.min(depth, cm)) / depth);
     }
 
-    /** The hearth's liquids, a band each, lightest on top, each as tall as its volume. */
+    /** The bowl to scale, floor to rim: the charcoal bed, every band at its real height (frozen ones greyed), the bloom's seat and the tap holes. */
     private void molten(GuiGraphicsExtractor g, int x, int y) {
         g.fill(x - 1, y - 1, x + BAR_W + 1, y + HEARTH_H + 1, CLAY);
         g.fill(x, y, x + BAR_W, y + HEARTH_H, WELL);
         BloomeryBlockEntity be = bloomery();
         if (be == null) return;
-        List<BloomeryBlockEntity.Molten> liquids = be.molten();
-        int[][] b = bands(liquids);
-        for (int i = 0; i < liquids.size(); i++) {
-            int[] c = switch (liquids.get(i).kind()) {
+        var v = be.hearthView;
+        double depth = v.depthCm();
+        if (v.bedTopCm() > 0) g.fill(x, y + cmY(v.bedTopCm(), depth), x + 2, y + HEARTH_H, BED);
+        for (var m : v.bands()) {
+            int top = cmY(m.topCm(), depth), bottom = Math.max(top + 1, cmY(m.bottomCm(), depth));
+            int[] c = m.frozen() ? new int[] {FROZEN, FROZEN_TOP} : switch (m.kind()) {
                 case "slag" -> new int[] {SLAG, SLAG_TOP};
                 case "matte" -> new int[] {MATTE, MATTE_TOP};
                 default -> new int[] {METAL, METAL_TOP};
             };
-            if (b[i][1] <= b[i][0]) continue;
-            g.fill(x, y + b[i][0], x + BAR_W, y + b[i][1], c[0]);
-            g.fill(x, y + b[i][0], x + BAR_W, y + b[i][0] + 1, c[1]);
+            g.fill(x + 2, y + top, x + BAR_W, y + bottom, c[0]);
+            g.fill(x + 2, y + top, x + BAR_W, y + top + 1, c[1]);
+        }
+        if (!v.bloom().isEmpty()) {
+            int by = cmY(v.bloomBaseCm(), depth);
+            g.fill(x + 3, y + by - 3, x + BAR_W - 1, y + by, BLOOM);
+        }
+        for (double h : BloomeryBlockEntity.FURNACE.holesCm()) {
+            int hy = cmY(h, depth);
+            g.fill(x + BAR_W - 2, y + hy, x + BAR_W, y + hy + 1, TICKS);
         }
     }
 
@@ -334,37 +324,42 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
 
     /** The tooltip for what is under the mouse, or null to show the item's. */
     private List<Component> hoverLines(int x, int y) {
-        // a lower layer, or a layer's strip segment
+        // a layer's strip segment: its temperature
         for (int l = 0; l < BloomeryBlockEntity.LAYERS; l++) {
             int ry = BloomeryMenu.rowY(l);
-            if (y < ry - 1 || y >= ry + 17) continue;
-            if (x >= STRIP_X - 1 && x < STRIP_X + 5) return List.of(layerLine(l));
-            if (l >= EDITABLE && x >= SHAFT_X - 1 && x < CHARCOAL_X + 17) return layerLines(l);
+            if (y >= ry - 1 && y < ry + 17 && x >= STRIP_X - 1 && x < STRIP_X + 5) return List.of(layerLine(l));
         }
-        if (y >= MIX_Y && y < LOWER_Y - 2 && x >= SHAFT_X && x < CHARCOAL_X + 17) {
-            double m = mix(0, EDITABLE);
-            if (!Double.isNaN(m)) return List.of(Component.translatable("container.wrought.bloomery.mix_tip", mixWord(m), String.format(Locale.ROOT, "%.1f", m)));
+        // a piece: its own tooltip and what it has become
+        if (hoveredSlot != null && hoveredSlot.hasItem() && hoveredSlot.index < BloomeryBlockEntity.LAYER_SLOTS
+                && hoveredSlot.index % BloomeryBlockEntity.PER_LAYER != 2) {
+            var v = BloomeryBlockEntity.view(hoveredSlot.getItem());
+            if (v != null) {
+                List<Component> out = new ArrayList<>(getTooltipFromContainerItem(hoveredSlot.getItem()));
+                out.add(Component.translatable("container.wrought.bloomery.piece_line", kg(v.kgNow()), String.format(Locale.ROOT, "%.0f", 100 * v.reduced())));
+                return out;
+            }
         }
-        if (y >= HEARTH_Y && y < HEARTH_Y + HEARTH_H && x >= GAUGE_X - 1 && x < GAUGE_X + GAUGE_W + 1)
-            return List.of(Component.translatable("container.wrought.bloomery.hearth_temp", degrees(menu.temperature())),
-                    Double.isNaN(menu.ratio()) ? Component.translatable("container.wrought.bloomery.zone_mix.none")
-                            : Component.translatable("container.wrought.bloomery.zone_mix", mixWordLower(menu.ratio()), String.format(Locale.ROOT, "%.2f", menu.ratio())));
         BloomeryBlockEntity be = bloomery();
+        if (y >= HEARTH_Y && y < HEARTH_Y + HEARTH_H && x >= GAUGE_X - 1 && x < GAUGE_X + GAUGE_W + 1) {
+            List<Component> out = new ArrayList<>();
+            out.add(Component.translatable("container.wrought.bloomery.hearth_temp", degrees(menu.temperature())));
+            if (be != null) out.add(Component.translatable("container.wrought.bloomery.bed", String.format(Locale.ROOT, "%.1f", be.hearthView.bedKg())));
+            return out;
+        }
         if (be == null) return null;
+        var v = be.hearthView;
         if (y >= HEARTH_Y && y < HEARTH_Y + HEARTH_H && x >= BAR_X - 1 && x < BAR_X + BAR_W + 1) {
-            List<BloomeryBlockEntity.Molten> liquids = be.molten();
-            if (liquids.isEmpty()) return List.of(Component.translatable("container.wrought.bloomery.molten.none"));
-            int[][] b = bands(liquids);
-            for (int i = 0; i < liquids.size(); i++) {
-                if (y - HEARTH_Y < b[i][0] || y - HEARTH_Y >= b[i][1]) continue;
-                var m = liquids.get(i);
+            for (var m : v.bands()) {
+                int top = cmY(m.topCm(), v.depthCm()), bottom = Math.max(top + 1, cmY(m.bottomCm(), v.depthCm()));
+                if (y - HEARTH_Y < top || y - HEARTH_Y >= bottom) continue;
                 List<Component> out = new ArrayList<>();
-                out.add(Component.translatable("container.wrought.bloomery.molten." + m.kind()));
+                out.add(Component.translatable((m.frozen() ? "container.wrought.bloomery.frozen." : "container.wrought.bloomery.molten.") + m.kind()));
                 out.add(Component.translatable("container.wrought.bloomery.molten.line", kg(m.totalGrams() / 1000), degrees(menu.temperature())));
+                out.add(Component.translatable("container.wrought.bloomery.molten.surface", String.format(Locale.ROOT, "%.1f", m.topCm())));
                 composition(out, m.grams());
                 return out;
             }
-            return List.of(Component.translatable("container.wrought.bloomery.molten.room"));
+            return List.of(Component.translatable(v.liquids().isEmpty() ? "container.wrought.bloomery.molten.none" : "container.wrought.bloomery.molten.room"));
         }
         if (y >= BLOOM_Y && y < BLOOM_Y + 24 && x >= GAUGE_X - 1 && x < BAR_X + BAR_W + 1) {
             double g = sum(be.bloomGrams());
@@ -373,6 +368,7 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
             out.add(Component.translatable("container.wrought.bloomery.bloom", kg(g / 1000)));
             composition(out, be.bloomGrams());
             out.add(Component.translatable("container.wrought.bloomery.bloom.slag", String.format(Locale.ROOT, "%.1f", be.bloomSlagPct())));
+            if (!Double.isNaN(v.bloomMeltsC())) out.add(Component.translatable("container.wrought.bloomery.bloom.melts", degrees(v.bloomMeltsC())));
             return out;
         }
         return null;
@@ -393,29 +389,6 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
 
     private Component layerLine(int l) {
         return Component.translatable("container.wrought.bloomery.layer", l + 1, degrees(layerTemp(l)));
-    }
-
-    /** A lower layer: its temperature, mix, and what its pieces have become. */
-    private List<Component> layerLines(int l) {
-        List<Component> out = new ArrayList<>();
-        out.add(layerLine(l));
-        if (layerEmpty(l)) {
-            out.add(Component.translatable("container.wrought.bloomery.layer.empty"));
-            return out;
-        }
-        double m = mix(l, l + 1);
-        if (!Double.isNaN(m)) out.add(Component.translatable("container.wrought.bloomery.layer.mix", mixWord(m), String.format(Locale.ROOT, "%.1f", m)));
-        out.add(Component.translatable("container.wrought.bloomery.layer.charcoal", at(BloomeryBlockEntity.charcoal(l)).getCount()));
-        for (int i = 0; i < 2; i++) {
-            ItemStack p = at(BloomeryBlockEntity.piece(l, i));
-            if (p.isEmpty()) continue;
-            var v = BloomeryBlockEntity.view(p);
-            if (v == null) continue;
-            out.add(Component.translatable("container.wrought.bloomery.layer.piece", p.getHoverName(), kg(v.kgNow()), kg(v.kgCharged()),
-                    Component.translatable(v.dried() ? "container.wrought.bloomery.layer.dried" : "container.wrought.bloomery.layer.wet"),
-                    String.format(Locale.ROOT, "%.0f", 100 * v.reduced())));
-        }
-        return out;
     }
 
     private static void ghost(GuiGraphicsExtractor g, int x, int y, String[] rows) {

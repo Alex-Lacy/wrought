@@ -37,6 +37,7 @@ public final class ShaftReduction {
         });
         e.put("O", e.getOrDefault("O", 0.0) - 2 * raw.getOrDefault("C", 0.0) - 0.5 * raw.getOrDefault("H", 0.0) - st.oRemoved);
         st.fumed.forEach((k, v) -> e.put(k, e.getOrDefault(k, 0.0) - v));
+        st.dripped.forEach((k, v) -> e.put(k, e.getOrDefault(k, 0.0) - v));
         return e;
     }
 
@@ -127,6 +128,30 @@ public final class ShaftReduction {
         double xn = y >= 1 ? 1.0 : Roasting.fInverse(y);
         double oNew = oEq + span * (1 - xn);
         st.oRemoved += oNow - oNew;
+    }
+
+    /** Below this a piece holds no liquid worth solving for (°C). */
+    static final double DRIP_MIN_C = 800;
+
+    /**
+     * Whatever is liquid in the piece at its layer's temperature (its own closed equilibrium: metal, slag or matte)
+     * leaves it and trickles down to the hearth. Returns those elements (mol), already taken off the piece.
+     */
+    public static Map<String, Double> drip(Bloomery.ShaftState st, double tempC) {
+        Map<String, Double> out = new LinkedHashMap<>();
+        if (tempC < DRIP_MIN_C) return out;
+        Map<String, Double> e = elementsOf(st);
+        e.values().removeIf(v -> v <= 1e-12);
+        if (e.isEmpty()) return out;
+        try {
+            var r = Equilibrium.solve(e, tempC + 273.15, null, null, true, 2, null);
+            for (var p : r.phases) if (p.kind().endsWith("liquid")) p.elements().forEach((k, v) -> out.merge(k, v, Double::sum));
+        } catch (RuntimeException ex) {
+            return out;
+        }
+        if (Hearth.massOf(out) < 1e-3) return new LinkedHashMap<>();
+        out.forEach((k, v) -> st.dripped.merge(k, v, Double::sum));
+        return out;
     }
 
     /** The piece's own metal at its current oxygen (closed equilibrium), and its elements. */
