@@ -447,7 +447,12 @@ public final class Hearth {
             double m = 0.5 * (lo + hi);
             boolean liq = false;
             try {
-                var rr = solve(comp, m, null, null, false, 1, null);
+                Equilibrium.Result rr;
+                try {
+                    rr = solve(comp, m, null, null, false, 1, null);
+                } catch (RuntimeException e) {
+                    rr = solve(comp, m, null, null, false, 3, null);     // one failed start is not "no liquid"
+                }
                 double all = 0;
                 for (var p : rr.phases) all += p.massG();
                 for (var p : rr.phases) liq |= p.kind().equals("metal liquid") && p.massG() > 1e-3 * all;

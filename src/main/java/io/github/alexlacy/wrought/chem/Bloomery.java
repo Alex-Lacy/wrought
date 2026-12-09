@@ -112,7 +112,7 @@ public final class Bloomery {
             this.mol = new LinkedHashMap<>(mol);
             this.massInKg = mass(mol) / 1000;
             this.phi = Double.isNaN(phi) ? Porosity.initial(mol, k.porosity()) : phi;
-            for (String m : k.reduction().mineralFactor().keySet()) red.put(m, 0.0);
+            for (String m : List.of("hematite", "magnetite", "ilmenite")) red.put(m, 0.0);   // the shaft's own reduction tracks these three (bloomery.py)
         }
 
         /** Mass now, dried by the shaft (kg). */

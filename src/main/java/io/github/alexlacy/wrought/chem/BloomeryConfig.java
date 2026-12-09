@@ -44,7 +44,7 @@ public record BloomeryConfig(int layers, int maxCharcoalPerLayer, int ticksPerGa
     public record Reduction(double zoneOffsetC, double reduceMinC, double tauFullHours, double tauRefC, double tauEaKj, double porosityRef,
                             double porosityBase, Map<String, Double> mineralFactor) {
         public static final Reduction DEFAULT = new Reduction(150, 700, 2.0, 1000, 60, 0.40, 0.15,
-                Map.of("hematite", 1.0, "magnetite", 0.7, "ilmenite", 0.05));
+                Map.of("hematite", 1.0, "magnetite", 0.7, "ilmenite", 0.05, "tenorite", 20.0));
     }
 
     /** Natural pore share of each mineral as mined ({@code otherInitial} for the rest), and the most a piece can have. */

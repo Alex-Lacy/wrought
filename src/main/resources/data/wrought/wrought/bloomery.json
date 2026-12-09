@@ -89,7 +89,8 @@
       "mineral_factor": {
         "hematite": 1.0,
         "magnetite": 0.7,
-        "ilmenite": 0.05
+        "ilmenite": 0.05,
+        "tenorite": 20.0
       }
     },
     "porosity": {
