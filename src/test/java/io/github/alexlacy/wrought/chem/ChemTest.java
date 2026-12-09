@@ -34,7 +34,7 @@ class ChemTest {
 
     @Test
     void everyMineralSumsToOne() {
-        assertEquals(35, Mineral.all().size());
+        assertEquals(37, Mineral.all().size()); // 35 plus vivianite and iron phosphate (the hearth reference's bog iron)
         for (Mineral m : Mineral.all().values()) {
             double sum = m.elements().values().stream().mapToDouble(Double::doubleValue).sum();
             assertEquals(1, sum, 1e-9, m.id());

@@ -287,6 +287,14 @@ public final class Bloomery {
         public Map<String, Double> mol;
         public double massInKg, phi, heatMj, charcoalKg, zoneHours;
         public final Map<String, Double> red = new LinkedHashMap<>();
+        /**
+         * Hearth-model shaft reduction (hearth.ShaftReduction): oxygen given up so far (mol), elements fumed off
+         * (upper-case symbols, mol), the oxygen it would hold in equilibrium with its layer's gas and the key that
+         * answer was solved for, the oxygen it started its current reduction from, and the oxygen it gave up last step.
+         */
+        public double oRemoved, oEq = Double.NaN, oRef = Double.NaN, oStep;
+        public String eqKey;
+        public final Map<String, Double> fumed = new LinkedHashMap<>();
 
         public ShaftState(Map<String, Double> mol, double phi, BloomeryConfig.Smelt k) {
             this.mol = new LinkedHashMap<>(mol);

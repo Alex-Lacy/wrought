@@ -128,11 +128,11 @@ public final class Roasting {
     }
 
     /** Shrinking core with product-layer diffusion: dimensionless time to sweep share X of the piece. */
-    static double f(double x) {
+    public static double f(double x) {
         return 1 - 3 * Math.pow(1 - x, 2.0 / 3) + 2 * (1 - x);
     }
 
-    static double fInverse(double y) {
+    public static double fInverse(double y) {
         double lo = 0, hi = 1;
         for (int i = 0; i < 50; i++) {
             double mid = (lo + hi) / 2;

@@ -58,7 +58,20 @@ public final class Equilibrium {
         return solve(moles, t, null, null, true, 2, null);
     }
 
+    /** Solves run and their total time (ns), across all threads: for the timing report. */
+    public static final java.util.concurrent.atomic.AtomicLong SOLVES = new java.util.concurrent.atomic.AtomicLong(), SOLVE_NS = new java.util.concurrent.atomic.AtomicLong();
+
     public static Result solve(Map<String, Double> moles, double t, Double co2co, Double muC, boolean gas, int starts, double[] warm) {
+        long t0 = System.nanoTime();
+        try {
+            return solveTimed(moles, t, co2co, muC, gas, starts, warm);
+        } finally {
+            SOLVES.incrementAndGet();
+            SOLVE_NS.addAndGet(System.nanoTime() - t0);
+        }
+    }
+
+    static Result solveTimed(Map<String, Double> moles, double t, Double co2co, Double muC, boolean gas, int starts, double[] warm) {
         Map<String, Double> opened = new LinkedHashMap<>();
         if (co2co != null) opened.put("O", Thermo.muO(t, co2co));
         if (muC != null) opened.put("C", muC);
@@ -98,7 +111,10 @@ public final class Equilibrium {
         double[][] ak;           // independent closed rows, over the live species
         double[] bk;
         final boolean[] dead;    // species the balance pins at zero, held out of the barrier
-        double[] lastN;          // the last iterate of the last run, to find pinned species after a failure
+        double[] lastN;
+        double[] lastW;
+        int[] keepRows;          // closed-row index of each independent row
+        double[] rowScale;       // what each independent row was divided by          // the last iterate of the last run, to find pinned species after a failure
         final double[] muOpen;   // Σ open potential × atoms, per species
         final double[] ub;
         final double feasTol;
@@ -143,22 +159,23 @@ public final class Equilibrium {
             bsum = bs;
             bmax = bm;
             scale = 1.0 / (rt * Math.max(bs, 1e-9));
-            dead = new boolean[nsp];
-            rebuildRows();
             ub = new double[nsp];
             for (int s = 0; s < nsp; s++) {
                 double u = Double.POSITIVE_INFINITY;
                 for (int c = 0; c < ac.length; c++) if (ac[c][s] > 0) u = Math.min(u, b[c] / ac[c][s]);
                 ub[s] = Double.isFinite(u) ? u : bs * 10 + 1;
             }
+            dead = new boolean[nsp];
+            rebuildRows();
             feasTol = 1e-6 * Math.max(bm, 1);
         }
 
         /**
-         * The independent balance rows over the live species. The barrier needs a strictly positive point on the
-         * balance, so the balance is widened by a trace of every live species: EPS_B × the row sums. A species the
-         * balance pins at exactly zero (O₂ over pure Al₂O₃) then sits at the trace and makes the Newton system
-         * near-singular; solve() marks such species dead after a failed run and drops them.
+         * The independent balance rows over the live species, each divided by its own total so a trace element
+         * (a micromole of carbon beside moles of copper) is held to the same relative accuracy as the bulk. The
+         * barrier needs a strictly positive point on the balance, so the balance is widened by a trace of every live
+         * species: EPS_B × its bound. A species the balance pins at exactly zero (O₂ over pure Al₂O₃) then sits at the
+         * trace and makes the Newton system near-singular; solve() marks such species dead after a failed run.
          */
         void rebuildRows() {
             double[][] live = new double[ac.length][];
@@ -167,14 +184,18 @@ public final class Equilibrium {
                 for (int s = 0; s < nsp; s++) if (dead[s]) live[c][s] = 0;
             }
             int[] keep = LinAlg.independentRows(live);
+            keepRows = keep;
+            rowScale = new double[keep.length];
             ak = new double[keep.length][];
             bk = new double[keep.length];
-            double eps = EPS_B * Math.max(bmax, 1);
             for (int i = 0; i < keep.length; i++) {
-                ak[i] = live[keep[i]];
-                double rs = 0;
-                for (double v : ak[i]) rs += v;
-                bk[i] = b[keep[i]] + eps * rs;
+                double[] row = live[keep[i]];
+                double w = b[keep[i]];
+                for (int s = 0; s < nsp; s++) w += row[s] * EPS_B * ub[s];
+                ak[i] = new double[nsp];
+                for (int s = 0; s < nsp; s++) ak[i][s] = row[s] / w;
+                bk[i] = 1.0;
+                rowScale[i] = w;
             }
         }
 
@@ -200,11 +221,22 @@ public final class Equilibrium {
             return v;
         }
 
-        record Run(double[] x, double fun) {}
+        /** A converged run: amounts, scaled G, and the balance multipliers of its last Newton step (null if none). */
+        record Run(double[] x, double fun, double[] w) {}
 
-        static final double MU0 = 1e-2, MU_END = 1e-13, EPS_B = 1e-9, DEC_FLOOR = 1e-9, PINNED = 1e-6;
+        static final double MU0 = 1e-4, MU_END = 1e-13, EPS_B = 1e-9, DEC_FLOOR = 1e-9, PINNED = 1e-6, PINNED_OF_BOUND = 1e-3, FEAS_REL = 1e-10, STALL_FEAS = 1e-8;
+        /**
+         * Extra curvature H_REG/n in the Newton model only (the objective is unchanged). G is linear in a phase's
+         * total amount, so without it the step along that direction is held only by the barrier, μ/n², and at small
+         * μ the step's balance error drowns in rounding. This bounds it; it only shortens such steps.
+         */
+        static final double H_REG = 1e-6;
+
+        /** Tests set this to see why runs fail. */
+        static boolean trace;
 
         static Run fail(String why) {
+            if (trace) System.out.println("run failed: " + why);
             return null;
         }
 
@@ -221,6 +253,7 @@ public final class Equilibrium {
             int total = 0;
             while (true) {
                 boolean levelDone = false;
+                double[] hist = new double[5];
                 for (int it = 0; it < 60 && total < 600; it++, total++) {
                     double fv = f(n, grad);
                     if (!Double.isFinite(fv)) return fail("f not finite");
@@ -260,6 +293,7 @@ public final class Equilibrium {
                         w = rhs.clone();
                         if (!LinAlg.cholSolve(sm, w)) return fail("schur not PD");
                     }
+                    lastW = w.clone();
                     for (int j = 0; j < nsp; j++) {
                         double s = g[j];
                         for (int c = 0; c < m; c++) s += ak[c][j] * w[c];
@@ -294,8 +328,14 @@ public final class Equilibrium {
                         rnorm += Math.abs(r[c]);
                         wmax = Math.max(wmax, Math.abs(w[c]));
                     }
-                    boolean feasible = rnorm <= 1e-10 * Math.max(bmax, 1);
+                    boolean feasible = rnorm <= FEAS_REL;
                     if (feasible && dec < Math.max(1e-3 * mu, DEC_FLOOR)) {
+                        levelDone = true;
+                        break;
+                    }
+                    // stalled in rounding noise (G flat to 1e-10 over five steps, still on the balance): done
+                    hist[it % 5] = fv;
+                    if (it >= 5 && rnorm <= STALL_FEAS && Math.abs(fv - hist[(it + 1) % 5]) <= 1e-10 * (1 + Math.abs(fv))) {
                         levelDone = true;
                         break;
                     }
@@ -344,7 +384,7 @@ public final class Equilibrium {
                 mu = Math.max(mu * 0.1, MU_END);
             }
             if (viol(n) > feasTol) return fail("viol " + viol(n));
-            return new Run(n, f(n, null));
+            return new Run(n, f(n, null), lastW);
         }
 
         /** The inverse of a phase's Hessian block (plus barrier), with negative curvature flipped, as a dense matrix. */
@@ -372,12 +412,18 @@ public final class Equilibrium {
                 if (dead[o + i]) {
                     for (int j = 0; j < k; j++) h[i][j] = h[j][i] = 0;
                     h[i][i] = 1;
-                } else h[i][i] += mu / (n[o + i] * n[o + i]);
+                } else h[i][i] += mu / (n[o + i] * n[o + i]) + H_REG / n[o + i];
             }
+            // work on D·H·D with D = diag(n): the barrier part becomes μ·I and the mixing part is bounded by the
+            // amounts, so the eigenvalues of a block holding both a mole and a trace come out to full precision
+            double[] d = new double[k];
+            for (int i = 0; i < k; i++) d[i] = dead[o + i] ? 1.0 : n[o + i];
+            for (int i = 0; i < k; i++)
+                for (int j = 0; j < k; j++) h[i][j] *= d[i] * d[j];
             double[] out = new double[k * k];
             if (k == 1) {
                 if (dead[o]) return out;
-                out[0] = 1.0 / Math.max(Math.abs(h[0][0]), 1e-300);
+                out[0] = d[0] * d[0] / Math.max(Math.abs(h[0][0]), 1e-300);
                 return out;
             }
             double[][] v = new double[k][k];
@@ -391,6 +437,8 @@ public final class Equilibrium {
                     for (int j = 0; j < k; j++) out[i * k + j] += vi * v[j][q];
                 }
             }
+            for (int i = 0; i < k; i++)
+                for (int j = 0; j < k; j++) out[i * k + j] *= d[i] * d[j];
             for (int i = 0; i < k; i++)
                 if (dead[o + i])
                     for (int j = 0; j < k; j++) out[i * k + j] = out[j * k + i] = 0;
@@ -487,6 +535,25 @@ public final class Equilibrium {
         }
 
         /** Element potentials from every species present: weighted least squares, open elements at their fixed value. */
+        /**
+         * Element potentials. When every closed element has its own balance row, they are the balance multipliers of
+         * the run's last Newton step (an H⁻¹-weighted fit over every species). Where the present phases leave a
+         * direction open (a matte of Cu₂S and FeS does not fix sulfur against the metals), any value in a range is an
+         * equilibrium; these take the middle of it, where the reference's least-squares fit takes whatever its trace
+         * phases give. Otherwise the least-squares fit of equilibrium.py.
+         */
+        Map<String, Double> potentials(Run r) {
+            if (r.w() != null && keepRows.length == ac.length && r.w().length == keepRows.length) {
+                Map<String, Double> lam = new HashMap<>();
+                List<String> closed = new ArrayList<>();
+                for (String e : els) if (!opened.containsKey(e)) closed.add(e);
+                for (int i = 0; i < keepRows.length; i++) lam.put(closed.get(keepRows[i]), -r.w()[i] / (rowScale[i] * scale));
+                lam.putAll(opened);
+                return lam;
+            }
+            return potentials(r.x());
+        }
+
         Map<String, Double> potentials(double[] x) {
             List<double[]> rows = new ArrayList<>();
             List<Double> rhs = new ArrayList<>();
@@ -612,14 +679,21 @@ public final class Equilibrium {
                     if (r != null && (best == null || r.fun < best.fun - 1e-9)) best = r;
                 }
                 if (best != null || failedAt == null) break;
-                // every run failed: species stuck at the trace the widening allows are pinned at zero by the balance
+                // every run failed: species stuck at the trace the widening allows are pinned at zero by the balance (tiny
+                // both against the charge and against what their own elements would allow, so a trace element is kept)
                 boolean more = false;
                 for (int s = 0; s < nsp; s++)
-                    if (!dead[s] && failedAt[s] < PINNED * Math.max(bmax, 1)) {
+                    if (!dead[s] && failedAt[s] < PINNED * Math.max(bmax, 1) && failedAt[s] < PINNED_OF_BOUND * ub[s]) {
                         dead[s] = true;
                         more = true;
                     }
                 if (!more) break;
+                if (trace) {
+                    StringBuilder sb = new StringBuilder("dead:");
+                    for (int p = 0; p < phases.size(); p++)
+                        for (int q = 0; q < phases.get(p).size(); q++) if (dead[off[p] + q]) sb.append(' ').append(phases.get(p).name).append('/').append(phases.get(p).species[q]);
+                    System.out.println(sb);
+                }
                 rebuildRows();
             }
             if (best == null) throw new NoSolution("no converged feasible solution at " + Math.round(t) + " K");
@@ -627,7 +701,7 @@ public final class Equilibrium {
             double tpdMin = 0;
             boolean stable = false;
             for (int round = 0; round < STAB_ROUNDS; round++) {
-                Map<String, Double> lam = potentials(best.x);
+                Map<String, Double> lam = potentials(best);
                 double worstT = Double.POSITIVE_INFINITY;
                 int worstP = -1;
                 double[] worstX = null;
@@ -678,7 +752,7 @@ public final class Equilibrium {
             res.stable = stable;
             res.tpd = tpdMin;
             res.x = best.x.clone();
-            res.lam = potentials(best.x);
+            res.lam = potentials(best);
             res.elements = els;
             res.muO = opened.getOrDefault("O", 0.0);
             res.unmodelled = unmodelled;

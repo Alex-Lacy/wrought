@@ -32,9 +32,11 @@ public record Mineral(String id, String formula, double density, Map<String, Dou
                 // Gangue
                 {"quartz", "SiO2", "2.65"}, {"kaolinite", "Al2Si2O5(OH)4", "2.6"}, {"calcite", "CaCO3", "2.71"}, {"dolomite", "CaMg(CO3)2", "2.84"},
                 {"apatite", "Ca5(PO4)3(OH)", "3.19"}, {"pyrolusite", "MnO2", "5.03"}, {"anorthite", "CaAl2Si2O8", "2.73"}, {"water", "H2O", "1.0"},
+                {"vivianite", "Fe3(PO4)2(H2O)8", "2.68"},
                 // Made by roasting
                 {"tenorite", "CuO", "6.31"}, {"metakaolin", "Al2Si2O7", "2.2"}, {"lime", "CaO", "3.34"}, {"periclase", "MgO", "3.58"},
                 {"zincite", "ZnO", "5.61"}, {"molybdite", "MoO3", "4.69"}, {"pyrrhotite", "Fe7S8", "4.61"}, {"bixbyite", "Mn2O3", "4.95"},
+                {"iron_phosphate", "Fe3(PO4)2", "3.75"},
         };
         Map<String, Mineral> all = new LinkedHashMap<>();
         for (String[] row : table) all.put(row[0], new Mineral(row[0], row[1], Double.parseDouble(row[2]), Formula.massFractions(row[1])));

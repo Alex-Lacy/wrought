@@ -16,6 +16,15 @@ import thermo as TH, equilibrium as EQ, hearth as H, gasflow as GF, vapour as VP
 import elements as E  # noqa: E402
 
 
+def smelt_constants():
+    import re
+    text = open(os.path.join(REF, "run_smelt.py")).read()
+    return {k: float(re.search(rf"^{k}\s*=\s*([0-9.eE+-]+)", text, re.M).group(1)) for k in ("ORE_BULK", "BED_BURN_SHARE")}
+
+
+SH_REDUCE_MIN_C = float(__import__("re").search(r"^REDUCE_MIN_C\s*=\s*([0-9.]+)", open(os.path.join(REF, "shaft.py")).read(), __import__("re").M).group(1))
+
+
 def linear(f):
     """(A, B) of a function known to be A + B*T, checked at a third point."""
     a0, a1 = f(1000.0), f(2000.0)
@@ -59,7 +68,14 @@ out = {
         "gasflow": {k: getattr(GF, k) for k in dir(GF) if k.isupper() and isinstance(getattr(GF, k), (int, float))},
         "vapour": {k: getattr(VP, k) for k in dir(VP) if k.isupper() and isinstance(getattr(VP, k), (int, float))},
         "solver": {k: getattr(EQ, k) for k in ("MERGE_GAIN", "STAB_ROUNDS", "STAB_TOL", "STAB_SEED")},
+        "shaft": {"REDUCE_MIN_C": SH_REDUCE_MIN_C},
+        # run_smelt.py's driver numbers (it imports the smelting model, so they are read from its text)
+        "smelt": smelt_constants(),
     },
+    # properties.py
+    "props": {"metal": PR.METAL, "ox_v": PR.OX_V, "ox_sigma": PR.OX_SIGMA, "sulf": PR.SULF, "solid_rho": PR.SOLID_RHO,
+              "v_sio2": [PR._v_sio2(0.0), PR._v_sio2(1.0) - PR._v_sio2(0.0)],
+              "v_alo15": [PR._v_alo15(0.0), (PR._v_alo15(1.0) - PR._v_alo15(-1.0)) / 2, (PR._v_alo15(1.0) + PR._v_alo15(-1.0)) / 2 - PR._v_alo15(0.0)]},
     "check_T": grid,
     "check_g_solid": {s: [TH.g_solid(s, T) for T in grid] for s in TH.SOLIDS},
     "check_g_slag_std": {c: [TH.g_slag_std(c, T) for T in grid] for c in TH.SLAG},

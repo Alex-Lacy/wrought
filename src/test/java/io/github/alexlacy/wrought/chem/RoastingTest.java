@@ -22,7 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-class RoastingTest {
+public class RoastingTest {
     private static final Path DATA = Path.of("src/main/resources/data/wrought/wrought");
     private static final RoastConfig C = RoastConfig.DEFAULT;
 
@@ -40,7 +40,7 @@ class RoastingTest {
     }
 
     /** The shipped reactions, sorted by id as the game runs them. */
-    static List<RoastReaction> reactions() throws IOException {
+    public static List<RoastReaction> reactions() throws IOException {
         List<RoastReaction> out = new ArrayList<>();
         try (var files = Files.list(DATA.resolve("roast_reaction"))) {
             for (Path p : files.toList()) {

@@ -76,6 +76,8 @@
   "mineral.wrought.molybdite": "Molybdite",
   "mineral.wrought.pyrrhotite": "Pyrrhotite",
   "mineral.wrought.bixbyite": "Bixbyite",
+  "mineral.wrought.iron_phosphate": "Iron phosphate",
+  "mineral.wrought.vivianite": "Vivianite",
   "commands.wrought.orechest.success": "Placed a chest of %s ore types and a sorting bench with a full water gauge",
   "commands.wrought.orechest.no_room": "No room for the chest here",
   "commands.wrought.orechest.full": "The chest is full: %s stacks left out",
