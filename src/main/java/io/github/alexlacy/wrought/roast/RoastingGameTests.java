@@ -55,7 +55,7 @@ public final class RoastingGameTests {
 
     static void reactionsLoad(GameTestHelper helper) {
         var all = RoastReactions.sorted(helper.getLevel().registryAccess());
-        check(helper, all.size() == 23, "23 roast reactions should load, got " + all.size());
+        check(helper, all.size() == 24, "24 roast reactions should load, got " + all.size());
         check(helper, all.getFirst().id().equals("wrought:arsenopyrite_roasting"), "reactions should be sorted by id, first is " + all.getFirst().id());
         helper.succeed();
     }

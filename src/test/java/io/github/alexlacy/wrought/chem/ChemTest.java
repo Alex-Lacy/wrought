@@ -79,9 +79,9 @@ class ChemTest {
         assertNull(Assay.problem(Map.of("hematite", 0.9995), Map.of(), 0));
     }
 
-    /** Metal share of the lump for each ore type, from the spec's table. */
+    /** Metal share of the lump for each ore type, from the spec's table (bog iron 41.6% since its phosphorus is vivianite, whose iron counts). */
     private static final Map<String, Double> SPEC_METAL = Map.ofEntries(
-            Map.entry("clay_ironstone", 33.7), Map.entry("clean_hematite", 59.5), Map.entry("bog_iron", 40.2),
+            Map.entry("clay_ironstone", 33.7), Map.entry("clean_hematite", 59.5), Map.entry("bog_iron", 41.6),
             Map.entry("shield_magnetite", 62.2), Map.entry("noric_siderite", 36.2), Map.entry("granite_magnetite", 57.9),
             Map.entry("red_bed_hematite", 38.5), Map.entry("banded_hematite", 56.0), Map.entry("banded_magnetite", 47.0),
             Map.entry("laterite_iron", 37.7), Map.entry("ironsand", 58.0), Map.entry("basalt_titanomagnetite", 38.1),

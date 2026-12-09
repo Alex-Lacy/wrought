@@ -59,25 +59,23 @@ class SortingTest {
     }
 
     @Test
-    void bogIronPiecesDiffer() throws IOException {
+    void bogIronKeepsItsPhosphorus() throws IOException {
         JsonObject o = ore("bog_iron");
         var minerals = fractions(o, "minerals");
         var traces = fractions(o, "traces");
         var raw = Assay.elements(minerals, traces);
         Random r = new Random(7);
-        double[] p = new double[1000];
-        double fe = 0;
-        for (int i = 0; i < p.length; i++) {
+        double fe = 0, worst = 0;
+        double rawRatio = raw.get("P") / raw.get("Fe");
+        for (int i = 0; i < 1000; i++) {
             var el = Assay.elements(Sorting.roll("Fe", minerals, traces, r, C).minerals(), Map.of());
-            p[i] = el.get("P") / raw.get("P");
+            worst = Math.max(worst, Math.abs(el.get("P") / el.get("Fe") / rawRatio - 1));
             fe += el.get("Fe");
         }
-        Arrays.sort(p);
-        double low = p[50], high = p[950], mid = p[500];
-        System.out.printf("bog iron P vs raw: 5%% %.2f, median %.2f, 95%% %.2f; mean Fe %.1f%% vs raw %.1f%%%n", low, mid, high, fe / 10, raw.get("Fe") * 100);
-        // Pieces differ a lot from each other in phosphorus: the top 5% have about four times the bottom 5%.
-        assertTrue(high / low > 3, "phosphorus should vary widely between pieces");
-        assertTrue(fe / p.length > raw.get("Fe"), "sorting should raise the average grade");
+        System.out.printf("bog iron P:Fe vs raw, worst %.4f; mean Fe %.1f%% vs raw %.1f%%%n", worst, fe / 10, raw.get("Fe") * 100);
+        // Its phosphorus is vivianite, an iron mineral, so sorting keeps it whole: every piece has the raw ore's P:Fe.
+        assertTrue(worst < 1e-9, "sorting should keep vivianite's phosphorus with its iron");
+        assertTrue(fe / 1000 > raw.get("Fe"), "sorting should raise the average grade");
     }
 
     @Test

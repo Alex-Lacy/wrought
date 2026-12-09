@@ -74,7 +74,7 @@ public class RoastingTest {
     @Test
     void everyReactionBalancesAndAnUnbalancedOneIsRejected() throws IOException {
         List<RoastReaction> all = reactions();
-        assertEquals(23, all.size());
+        assertEquals(24, all.size());
         for (RoastReaction rx : all) assertNull(rx.problem(), rx.id());
         RoastReaction good = all.stream().filter(r -> r.id().equals("wrought:pyrite_roasting")).findFirst().orElseThrow();
         var reactants = new LinkedHashMap<>(good.reactants());

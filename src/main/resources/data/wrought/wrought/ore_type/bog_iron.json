@@ -4,9 +4,9 @@
     "goethite": 0.64,
     "quartz": 0.1,
     "kaolinite": 0.05,
-    "apatite": 0.04,
     "pyrolusite": 0.01,
-    "water": 0.16
+    "water": 0.16,
+    "vivianite": 0.04
   },
   "traces": {}
 }
