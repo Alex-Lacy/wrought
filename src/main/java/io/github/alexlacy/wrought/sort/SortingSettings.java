@@ -61,9 +61,12 @@ public final class SortingSettings {
 
             @Override
             protected void apply(SortingConfig config, ResourceManager resources, ProfilerFiller profiler) {
-                if (config.maxPieces() > SortingBenchBlockEntity.PIECE_SLOTS)
-                    Wrought.LOGGER.error("[wrought] sorting.json can give {} pieces but the bench has {} piece slots; extra pieces are lost",
+                if (config.maxPieces() > SortingBenchBlockEntity.PIECE_SLOTS) {
+                    // refused rather than losing pieces at the bench
+                    Wrought.LOGGER.error("[wrought] sorting.json can give {} pieces but the bench has {} piece slots; keeping the previous sorting numbers",
                             config.maxPieces(), SortingBenchBlockEntity.PIECE_SLOTS);
+                    return;
+                }
                 current = config;
             }
         });

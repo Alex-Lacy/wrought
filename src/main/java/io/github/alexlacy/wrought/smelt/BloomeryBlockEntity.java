@@ -345,8 +345,8 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
                         restBurned = 0;
                         sink(level, speed, c);
                     }
-                } else if (layerEmpty(LAYERS - 1) && !columnEmpty()) {
-                    // nothing left in the bottom layer: the column drops onto the bed
+                } else if (layerEmpty(LAYERS - 1) && !columnEmpty() && viewers <= 0) {
+                    // nothing left in the bottom layer: the column drops onto the bed (once nobody is loading the top rows)
                     sink(level, speed, c);
                 }
             }
@@ -364,7 +364,8 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
             lastViewSync = level.getGameTime();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
-        setChanged();
+        // a cold, unlit bloomery changes nothing and leaves its chunk clean; item changes mark it through the container
+        if (lit || Math.abs(temp - c.ambientC()) > 0.01) setChanged();
     }
 
     /** One step of {@code hours} for every piece in the shaft, each at its layer's temperature. */
@@ -424,6 +425,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         try {
             p.set(OreComponents.ASSAY.get(), PieceAssay.of(a.source(), a.metal(), grams, traces));
         } catch (RuntimeException e) {
+            io.github.alexlacy.wrought.Wrought.LOGGER.error("[wrought] Bloomery: could not write back the shaft state of {}: {}", p, e.toString());
             return;
         }
         p.set(OreComponents.POROSITY.get(), (float) st.phi);
@@ -476,11 +478,20 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         for (int k = 0; k < piece.getCount(); k++) {
             var m = moles(a, c);
             Bloomery.ShaftState st = state(piece, c);
+            if (st == null) {
+                // no metal in it to smelt: it comes back out as it went in
+                ItemStack back = piece.copyWithCount(1);
+                back.remove(BloomeryContent.SHAFT.get());
+                reject(back);
+                continue;
+            }
             if (c.shaftHeatCostCPerKg() > 0) temp -= c.shaftHeatCostCPerKg() * Math.max(0, st.massInKg - st.massKg());
             Bloomery.Result r = Bloomery.hearth(st, m[1], temp, c.burn(speed), c.smelt());
             if (smeltLog != null) smeltLog.add(String.format(java.util.Locale.ROOT, "T %.0f eff %.2f zone %.2f phi %.2f red %.2f kept %.0f%%", temp,
                     r.ratioEff(), st.zoneHours, r.porosity(), ShaftData.reducedShare(st.mol, st.red, c.smelt()), 100 * r.ironYield()));
-            r.metal().forEach((el, g) -> pool.merge(el, g, Double::sum));
+            // new metal joins the hearth's body; the split that follows decides what of it is liquid. It must not
+            // count as pool, or a solid smelt would read as a pool that froze.
+            r.metal().forEach((el, g) -> bloom.merge(el, g, Double::sum));
             if (r.form() == Bloomery.Form.BLOOM) {
                 bloomSlagSum += r.bloomSlagPct() * r.metalGrams();
                 bloomSlagWeight += r.metalGrams();
@@ -489,7 +500,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
             slagOxideGrams += r.slagGrams();
             slagFeoGrams += r.slagGrams() * r.slagFeoPct() / 100;
             r.grams("matte").forEach((el, g) -> matte.merge(el, g, Double::sum));
-            if (!r.ledger().get("fume").isEmpty())
+            if (r.ledger().get("fume").values().stream().anyMatch(g -> g > 1e-9))
                 level.sendParticles(ParticleTypes.LARGE_SMOKE, worldPosition.getX() + 0.5, worldPosition.getY() + 2.1, worldPosition.getZ() + 0.5, 6, 0.1, 0.1, 0.1, 0.02);
         }
         needSplit = true;
@@ -514,11 +525,14 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         pool.forEach((k, v) -> body.merge(k, v, Double::sum));
         if (HearthSplit.total(body) < 1e-6) return;
         HearthSplit.Split s = HearthSplit.split(body, temp);
-        if (HearthSplit.total(pool) > 1e-6 && s.liquidGrams() < 1e-6 && pendingCake.isEmpty()) {
-            // the pool froze where it lay: a cake under the bloom
+        if (HearthSplit.total(pool) > 1e-6 && s.liquidGrams() < 1e-6) {
+            // the pool froze where it lay: a cake under the bloom, joining any cake still waiting for its slot
+            Map<String, Double> cake = new LinkedHashMap<>(pool);
+            MetalStack waiting = pendingCake.isEmpty() ? null : pendingCake.get(BloomeryContent.METAL.get());
+            if (waiting != null) waiting.elementGrams().forEach((k, v) -> cake.merge(k, v, Double::sum));
             pendingCake = new ItemStack(BloomeryContent.METAL_CAKE.get());
-            boolean iron = pool.getOrDefault("Fe", 0.0) > 0.5 * HearthSplit.total(pool);
-            pendingCake.set(BloomeryContent.METAL.get(), MetalStack.of(iron ? MetalStack.Form.CAST_IRON : MetalStack.Form.CAKE, pool, 0, 0));
+            boolean iron = cake.getOrDefault("Fe", 0.0) > 0.5 * HearthSplit.total(cake);
+            pendingCake.set(BloomeryContent.METAL.get(), MetalStack.of(iron ? MetalStack.Form.CAST_IRON : MetalStack.Form.CAKE, cake, 0, 0));
             pool.forEach((k, v) -> body.merge(k, -v, Double::sum));
             body.replaceAll((k, v) -> Math.max(0, v));
             bloom = body;
