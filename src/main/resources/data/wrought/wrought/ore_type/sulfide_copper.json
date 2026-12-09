@@ -1,0 +1,13 @@
+{
+  "metal": "copper",
+  "minerals": {
+    "bornite": 0.25,
+    "chalcopyrite": 0.3,
+    "pyrite": 0.3,
+    "quartz": 0.127,
+    "water": 0.02
+  },
+  "traces": {
+    "As": 0.003
+  }
+}

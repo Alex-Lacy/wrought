@@ -1,0 +1,44 @@
+{
+  "values": {
+    "minecraft:iron_ingot": {
+      "grade": "wrought:trade_iron",
+      "nuggets": 9
+    },
+    "minecraft:iron_nugget": {
+      "grade": "wrought:trade_iron",
+      "nuggets": 1
+    },
+    "minecraft:iron_block": {
+      "grade": "wrought:trade_iron",
+      "nuggets": 81
+    },
+    "minecraft:copper_ingot": {
+      "grade": "wrought:trade_copper",
+      "nuggets": 9
+    },
+    "minecraft:copper_nugget": {
+      "grade": "wrought:trade_copper",
+      "nuggets": 1
+    },
+    "minecraft:copper_block": {
+      "grade": "wrought:trade_copper",
+      "nuggets": 81
+    },
+    "minecraft:waxed_copper_block": {
+      "grade": "wrought:trade_copper",
+      "nuggets": 81
+    },
+    "minecraft:gold_ingot": {
+      "grade": "wrought:trade_gold",
+      "nuggets": 9
+    },
+    "minecraft:gold_nugget": {
+      "grade": "wrought:trade_gold",
+      "nuggets": 1
+    },
+    "minecraft:gold_block": {
+      "grade": "wrought:trade_gold",
+      "nuggets": 81
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "wrought:campfire_roasting",
+  "category": "misc",
+  "cookingtime": 2400,
+  "experience": 0,
+  "ingredient": "wrought:sorted_gold_ore",
+  "result": {
+    "id": "wrought:sorted_gold_ore"
+  }
+}

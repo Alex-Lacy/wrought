@@ -1,0 +1,15 @@
+{
+  "kind": "front",
+  "reactants": {
+    "chalcopyrite": 4,
+    "O2": 13
+  },
+  "products": {
+    "tenorite": 4,
+    "hematite": 2,
+    "SO2": 8
+  },
+  "half_life_hours": 0.2,
+  "reference_temp_c": 550,
+  "activation_energy_kj": 100
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "wrought:block/roasting_kiln_lower",
+  "textures": {
+    "under": "minecraft:block/magma"
+  }
+}

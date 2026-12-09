@@ -1,0 +1,17 @@
+{
+  "kind": "carbonate",
+  "reactants": {
+    "calcite": 1
+  },
+  "products": {
+    "lime": 1,
+    "CO2": 1
+  },
+  "half_life_hours": 0.5,
+  "reference_temp_c": 900,
+  "activation_energy_kj": 180,
+  "co2_equilibrium": {
+    "a": 7.079,
+    "b": 8308
+  }
+}

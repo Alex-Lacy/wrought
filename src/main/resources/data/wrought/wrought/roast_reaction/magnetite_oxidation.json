@@ -1,0 +1,13 @@
+{
+  "kind": "surface",
+  "reactants": {
+    "magnetite": 4,
+    "O2": 1
+  },
+  "products": {
+    "hematite": 6
+  },
+  "half_life_hours": 60,
+  "reference_temp_c": 550,
+  "activation_energy_kj": 60
+}

@@ -1,0 +1,15 @@
+{
+  "kind": "front",
+  "reactants": {
+    "arsenopyrite": 4,
+    "O2": 10
+  },
+  "products": {
+    "hematite": 2,
+    "As2O3": 2,
+    "SO2": 4
+  },
+  "half_life_hours": 0.1,
+  "reference_temp_c": 550,
+  "activation_energy_kj": 70
+}

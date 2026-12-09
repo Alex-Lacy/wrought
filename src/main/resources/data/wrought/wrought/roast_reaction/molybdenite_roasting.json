@@ -1,0 +1,14 @@
+{
+  "kind": "front",
+  "reactants": {
+    "molybdenite": 2,
+    "O2": 7
+  },
+  "products": {
+    "molybdite": 2,
+    "SO2": 4
+  },
+  "half_life_hours": 1.0,
+  "reference_temp_c": 550,
+  "activation_energy_kj": 150
+}

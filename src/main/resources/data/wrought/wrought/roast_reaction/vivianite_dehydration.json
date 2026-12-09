@@ -1,0 +1,13 @@
+{
+  "kind": "thermal",
+  "reactants": {
+    "vivianite": 1
+  },
+  "products": {
+    "iron_phosphate": 1,
+    "H2O": 8
+  },
+  "half_life_hours": 0.25,
+  "reference_temp_c": 200,
+  "activation_energy_kj": 100
+}

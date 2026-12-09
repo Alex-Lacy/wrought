@@ -1,0 +1,12 @@
+{
+  "kind": "thermal",
+  "reactants": {
+    "water": 1
+  },
+  "products": {
+    "H2O": 1
+  },
+  "half_life_hours": 0.01,
+  "reference_temp_c": 110,
+  "activation_energy_kj": 40
+}

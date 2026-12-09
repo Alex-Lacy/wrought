@@ -1,0 +1,9 @@
+{
+  "metal": "iron",
+  "minerals": {
+    "magnetite": 0.65,
+    "quartz": 0.33,
+    "water": 0.02
+  },
+  "traces": {}
+}

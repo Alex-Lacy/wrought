@@ -1,0 +1,14 @@
+{
+  "kind": "front",
+  "reactants": {
+    "sphalerite": 2,
+    "O2": 3
+  },
+  "products": {
+    "zincite": 2,
+    "SO2": 2
+  },
+  "half_life_hours": 0.33,
+  "reference_temp_c": 650,
+  "activation_energy_kj": 103
+}

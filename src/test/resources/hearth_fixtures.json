@@ -1,0 +1,624 @@
+[
+ {
+  "name": "Fe/FeO gas boundary",
+  "moles": {
+   "FE": 1.0
+  },
+  "T": 1273.15,
+  "co2_co": 0.4,
+  "mu_C": null,
+  "G": -62494.62287083216,
+  "stable": true,
+  "tpd": 0.0,
+  "phases": [
+   {
+    "base": "FEO",
+    "kind": "solid",
+    "mass_g": 71.84399971746117,
+    "elements": {
+     "FE": 0.9999999960673288,
+     "O": 0.9999999960673288
+    }
+   }
+  ],
+  "unmodelled": {}
+ },
+ {
+  "name": "fayalite melt",
+  "moles": {
+   "FE": 2.0,
+   "SI": 1.0,
+   "O": 4.0
+  },
+  "T": 1523.15,
+  "co2_co": null,
+  "mu_C": null,
+  "G": -1215945.7187323587,
+  "stable": true,
+  "tpd": -5.114382456971527e-08,
+  "phases": [
+   {
+    "base": "oxide liquid",
+    "kind": "oxide liquid",
+    "mass_g": 202.9379820989965,
+    "elements": {
+     "FE": 1.985065493729191,
+     "O": 3.9999999999550484,
+     "SI": 0.9999999858438026
+    }
+   },
+   {
+    "base": "fcc_a1",
+    "kind": "metal",
+    "mass_g": 0.8340118056766062,
+    "elements": {
+     "FE": 0.014934403006397898,
+     "SI": 2.4846655073058e-09
+    }
+   }
+  ],
+  "unmodelled": {}
+ },
+ {
+  "name": "Fe-C eutectic",
+  "moles": {
+   "FE": 1.0,
+   "C": 0.2
+  },
+  "T": 1438.15,
+  "co2_co": null,
+  "mu_C": null,
+  "G": -82332.02379732621,
+  "stable": true,
+  "tpd": 2.4661615886522743e-07,
+  "phases": [
+   {
+    "base": "metal liquid",
+    "kind": "metal liquid",
+    "mass_g": 55.34237565310795,
+    "elements": {
+     "FE": 0.9490098880745408,
+     "C": 0.19523090946509225
+    }
+   },
+   {
+    "base": "fcc_a1",
+    "kind": "metal",
+    "mass_g": 2.904824344755434,
+    "elements": {
+     "FE": 0.05099011188719951,
+     "C": 0.0047690905349077875
+    }
+   }
+  ],
+  "unmodelled": {}
+ },
+ {
+  "name": "Cu-Ag near eutectic",
+  "moles": {
+   "CU": 1.0,
+   "AG": 1.0
+  },
+  "T": 1063.15,
+  "co2_co": null,
+  "mu_C": null,
+  "G": -51985.45442429542,
+  "stable": true,
+  "tpd": -2.2819390482097663e-06,
+  "phases": [
+   {
+    "base": "metal liquid",
+    "kind": "metal liquid",
+    "mass_g": 154.4042194687099,
+    "elements": {
+     "CU": 0.752670593601605,
+     "AG": 0.9880132562734296
+    }
+   },
+   {
+    "base": "fcc_a1",
+    "kind": "metal",
+    "mass_g": 17.009780515272087,
+    "elements": {
+     "CU": 0.24732940639016954,
+     "AG": 0.011986743582919616
+    }
+   }
+  ],
+  "unmodelled": {}
+ },
+ {
+  "name": "soft Fe-5Cu",
+  "moles": {
+   "FE": 1.7011370758349003,
+   "CU": 0.07868315865672111
+  },
+  "T": 1523.15,
+  "co2_co": null,
+  "mu_C": null,
+  "G": -148839.93126894528,
+  "stable": true,
+  "tpd": -3.466118663227832e-07,
+  "phases": [
+   {
+    "base": "fcc_a1",
+    "kind": "metal",
+    "mass_g": 99.99999999998404,
+    "elements": {
+     "FE": 1.7011370758345745,
+     "CU": 0.07868315865675617
+    }
+   }
+  ],
+  "unmodelled": {}
+ },
+ {
+  "name": "bog iron open",
+  "moles": {
+   "FE": 4.0,
+   "SI": 1.0,
+   "MN": 0.2,
+   "CA": 0.1,
+   "P": 0.05,
+   "AL": 0.1
+  },
+  "T": 1533.15,
+  "co2_co": 0.2,
+  "mu_C": null,
+  "G": -848566.7577932011,
+  "stable": true,
+  "tpd": 5.52488277431013e-07,
+  "phases": [
+   {
+    "base": "oxide liquid",
+    "kind": "oxide liquid",
+    "mass_g": 257.93521883249844,
+    "elements": {
+     "FE": 2.352338708280366,
+     "O": 4.961991063880406,
+     "SI": 0.9999999054168501,
+     "CA": 0.09999999999999919,
+     "MN": 0.19997739987315466,
+     "AL": 0.1,
+     "P": 0.04531584231257807
+    }
+   },
+   {
+    "base": "fcc_a1",
+    "kind": "metal",
+    "mass_g": 92.08479099624934,
+    "elements": {
+     "FE": 1.6463193661892077,
+     "MN": 2.2521010431883452e-05,
+     "SI": 9.371303249907987e-08,
+     "P": 0.004676376965122362
+    }
+   },
+   {
+    "base": "bcc_a2",
+    "kind": "metal",
+    "mass_g": 0.07507178343132259,
+    "elements": {
+     "FE": 0.0013398962230891283,
+     "MN": 7.865049234880435e-08,
+     "SI": 7.524131497341048e-11,
+     "P": 7.779293566668555e-06
+    }
+   }
+  ],
+  "unmodelled": {}
+ },
+ {
+  "name": "matte smelting",
+  "moles": {
+   "CU": 1.0,
+   "FE": 1.0,
+   "S": 1.2,
+   "SI": 0.6
+  },
+  "T": 1523.15,
+  "co2_co": 0.5,
+  "mu_C": null,
+  "G": -500558.1785402452,
+  "stable": true,
+  "tpd": -2.195287440645842e-05,
+  "phases": [
+   {
+    "base": "sulfide liquid",
+    "kind": "sulfide liquid",
+    "mass_g": 140.07353937197385,
+    "elements": {
+     "FE": 0.6893709294895557,
+     "S": 1.1887324694965582,
+     "CU": 0.9987230800140051
+    }
+   },
+   {
+    "base": "oxide liquid",
+    "kind": "oxide liquid",
+    "mass_g": 36.24241660821653,
+    "elements": {
+     "FE": 0.3106164348171714,
+     "O": 0.755403507103284,
+     "SI": 0.2267382955896935,
+     "CU": 0.0012744702512514881,
+     "S": 0.011265809082595208
+    }
+   },
+   {
+    "base": "SIO2",
+    "kind": "solid",
+    "mass_g": 22.42705609530423,
+    "elements": {
+     "SI": 0.37326170187244906,
+     "O": 0.7465234037448981
+    }
+   }
+  ],
+  "unmodelled": {}
+ },
+ {
+  "name": "Cu-Pb-Ag liquation",
+  "moles": {
+   "CU": 1.0,
+   "PB": 1.0,
+   "AG": 0.1
+  },
+  "T": 973.15,
+  "co2_co": null,
+  "mu_C": null,
+  "G": -49688.13536456909,
+  "stable": true,
+  "tpd": -2.6804935633646033e-06,
+  "phases": [
+   {
+    "base": "metal liquid",
+    "kind": "metal liquid",
+    "mass_g": 221.28087844975346,
+    "elements": {
+     "CU": 0.06319031933540893,
+     "AG": 0.09402545439543711,
+     "PB": 0.9996286134292401
+    }
+   },
+   {
+    "base": "fcc_a1",
+    "kind": "metal",
+    "mass_g": 60.251921546713135,
+    "elements": {
+     "CU": 0.9368096806626767,
+     "AG": 0.005974545604567016,
+     "PB": 0.000371386554291656
+    }
+   }
+  ],
+  "unmodelled": {}
+ },
+ {
+  "name": "pure alumina",
+  "moles": {
+   "AL": 2.0,
+   "O": 3.0
+  },
+  "T": 1073.15,
+  "co2_co": null,
+  "mu_C": null,
+  "G": -1336494.58,
+  "stable": true,
+  "tpd": -2.6094292353241153e-14,
+  "phases": [
+   {
+    "base": "AL2O3",
+    "kind": "solid",
+    "mass_g": 101.961,
+    "elements": {
+     "AL": 2.0,
+     "O": 3.0
+    }
+   }
+  ],
+  "unmodelled": {}
+ },
+ {
+  "name": "Boudouard 700",
+  "moles": {
+   "C": 1.0,
+   "O": 1.0
+  },
+  "T": 973.15,
+  "co2_co": null,
+  "mu_C": null,
+  "G": -213160.9809887108,
+  "stable": true,
+  "tpd": -5.050273885882781e-05,
+  "phases": [
+   {
+    "base": "gas",
+    "kind": "gas",
+    "mass_g": 24.569226534168468,
+    "elements": {
+     "O": 1.0,
+     "C": 0.7135314739962091
+    }
+   },
+   {
+    "base": "GRAPHITE",
+    "kind": "solid",
+    "mass_g": 3.4407734658315325,
+    "elements": {
+     "C": 0.2864685260037909
+    }
+   }
+  ],
+  "unmodelled": {}
+ },
+ {
+  "name": "wustite + charcoal",
+  "moles": {
+   "FE": 1.0,
+   "O": 1.0,
+   "C": 0.6
+  },
+  "T": 1523.15,
+  "co2_co": null,
+  "mu_C": null,
+  "G": -314949.52813949966,
+  "stable": true,
+  "tpd": -3.0891100688936816e-05,
+  "phases": [
+   {
+    "base": "fcc_a1",
+    "kind": "metal",
+    "mass_g": 41.104465252843156,
+    "elements": {
+     "FE": 0.7359918995635086,
+     "C": 0.0002495730346366641
+    }
+   },
+   {
+    "base": "gas",
+    "kind": "gas",
+    "mass_g": 18.9789774794102,
+    "elements": {
+     "O": 0.7360069469932935,
+     "C": 0.5997504233173339
+    }
+   },
+   {
+    "base": "FEO",
+    "kind": "solid",
+    "mass_g": 18.966306470084632,
+    "elements": {
+     "FE": 0.26399290782924995,
+     "O": 0.26399290782924995
+    }
+   }
+  ],
+  "unmodelled": {}
+ },
+ {
+  "name": "iron in charcoal",
+  "moles": {
+   "FE": 1.0
+  },
+  "T": 1523.15,
+  "co2_co": null,
+  "mu_C": -28092.791450000004,
+  "G": -85597.76691104937,
+  "stable": true,
+  "tpd": 0.06446526061932903,
+  "phases": [
+   {
+    "base": "metal liquid",
+    "kind": "metal liquid",
+    "mass_g": 58.531070580903815,
+    "elements": {
+     "FE": 0.9999947072896821,
+     "C": 0.2236588254359769
+    }
+   }
+  ],
+  "unmodelled": {}
+ },
+ {
+  "name": "pyrite",
+  "moles": {
+   "FE": 1.0,
+   "S": 2.0
+  },
+  "T": 1173.15,
+  "co2_co": null,
+  "mu_C": null,
+  "G": -143201.3049545394,
+  "stable": true,
+  "tpd": -5.950931691492755e-16,
+  "phases": [
+   {
+    "base": "FES",
+    "kind": "solid",
+    "mass_g": 87.90499645600326,
+    "elements": {
+     "FE": 0.9999999596837866,
+     "S": 0.9999999596837866
+    }
+   },
+   {
+    "base": "gas",
+    "kind": "gas",
+    "mass_g": 32.05999969272003,
+    "elements": {
+     "S": 0.9999999904154718
+    }
+   }
+  ],
+  "unmodelled": {}
+ },
+ {
+  "name": "raw chalcopyrite",
+  "moles": {
+   "CU": 1,
+   "FE": 1,
+   "S": 2
+  },
+  "T": 1523.15,
+  "co2_co": null,
+  "mu_C": null,
+  "G": -288970.6114445761,
+  "stable": true,
+  "tpd": -7.494576151123262e-08,
+  "phases": [
+   {
+    "base": "sulfide liquid",
+    "kind": "sulfide liquid",
+    "mass_g": 167.480969176892,
+    "elements": {
+     "FE": 0.9999998752468914,
+     "S": 1.4999997504813467,
+     "CU": 0.9999997504689104
+    }
+   },
+   {
+    "base": "gas",
+    "kind": "gas",
+    "mass_g": 16.029999921621737,
+    "elements": {
+     "S": 0.49999988102574217,
+     "CU": 5.879105597274998e-08
+    }
+   }
+  ],
+  "unmodelled": {}
+ },
+ {
+  "name": "arsenopyrite",
+  "moles": {
+   "FE": 1,
+   "AS": 1,
+   "S": 1
+  },
+  "T": 1273.15,
+  "co2_co": null,
+  "mu_C": null,
+  "G": -166196.34461538482,
+  "stable": true,
+  "tpd": -1.6819549254083661e-07,
+  "phases": [
+   {
+    "base": "FES",
+    "kind": "solid",
+    "mass_g": 87.90400105761304,
+    "elements": {
+     "FE": 0.9999886361141351,
+     "S": 0.9999886361141351
+    }
+   },
+   {
+    "base": "gas",
+    "kind": "gas",
+    "mass_g": 74.92151203576724,
+    "elements": {
+     "S": 1.1358357108664073e-05,
+     "AS": 0.9999886266629072
+    }
+   },
+   {
+    "base": "FEAS",
+    "kind": "solid",
+    "mass_g": 0.0014827474073205056,
+    "elements": {
+     "FE": 1.1338850071658031e-05,
+     "AS": 1.1338850071658031e-05
+    }
+   }
+  ],
+  "unmodelled": {}
+ },
+ {
+  "name": "brass",
+  "moles": {
+   "CU": 0.7,
+   "ZN": 0.3
+  },
+  "T": 1273.15,
+  "co2_co": null,
+  "mu_C": null,
+  "G": -58805.390845390306,
+  "stable": true,
+  "tpd": -1.1289133942675281e-07,
+  "phases": [
+   {
+    "base": "metal liquid",
+    "kind": "metal liquid",
+    "mass_g": 64.09608375269056,
+    "elements": {
+     "CU": 0.6999984995942885,
+     "ZN": 0.29999968029170865
+    }
+   }
+  ],
+  "unmodelled": {}
+ },
+ {
+  "name": "speiss",
+  "moles": {
+   "CU": 1,
+   "FE": 1,
+   "AS": 0.6
+  },
+  "T": 1423.15,
+  "co2_co": null,
+  "mu_C": null,
+  "G": -197403.27743437715,
+  "stable": true,
+  "tpd": 0.09295357317272414,
+  "phases": [
+   {
+    "base": "metal liquid",
+    "kind": "metal liquid",
+    "mass_g": 83.8890576260797,
+    "elements": {
+     "FE": 0.9498318101447702,
+     "CU": 0.052038651254225535,
+     "AS": 0.36756696372152364
+    }
+   },
+   {
+    "base": "metal liquid",
+    "kind": "metal liquid",
+    "mass_g": 80.45468761155622,
+    "elements": {
+     "FE": 0.050167219904061124,
+     "CU": 0.9479562499796222,
+     "AS": 0.2324320140253711
+    }
+   }
+  ],
+  "unmodelled": {}
+ },
+ {
+  "name": "unmodelled cobalt",
+  "moles": {
+   "CO": 1.0,
+   "FE": 1.0
+  },
+  "T": 1523.15,
+  "co2_co": null,
+  "mu_C": null,
+  "G": -82736.6083436235,
+  "stable": true,
+  "tpd": 0.0,
+  "phases": [
+   {
+    "base": "fcc_a1",
+    "kind": "metal",
+    "mass_g": 55.84494817328451,
+    "elements": {
+     "FE": 0.9999990719542395
+    }
+   }
+  ],
+  "unmodelled": {
+   "CO": 1.0
+  }
+ }
+]

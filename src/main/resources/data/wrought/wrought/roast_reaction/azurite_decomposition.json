@@ -1,0 +1,14 @@
+{
+  "kind": "thermal",
+  "reactants": {
+    "azurite": 1
+  },
+  "products": {
+    "tenorite": 3,
+    "CO2": 2,
+    "H2O": 1
+  },
+  "half_life_hours": 0.25,
+  "reference_temp_c": 370,
+  "activation_energy_kj": 150
+}
