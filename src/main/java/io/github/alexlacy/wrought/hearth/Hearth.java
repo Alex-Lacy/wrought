@@ -109,13 +109,29 @@ public final class Hearth {
     }
 
     static double am(String e) {
-        return Thermo.AM.getOrDefault(e, 50.0);
+        Double m = Thermo.AM.get(e);
+        if (m != null) return m;
+        try {
+            return io.github.alexlacy.wrought.chem.Element.weight(cap(e));
+        } catch (IllegalArgumentException ex) {
+            return 50.0;
+        }
     }
 
-    static double massOf(Map<String, Double> el) {
+    public static double massOf(Map<String, Double> el) {
         double m = 0;
         for (var e : el.entrySet()) m += e.getValue() * am(e.getKey());
         return m;
+    }
+
+    /** Element moles (upper case) to grams by element symbol (Fe, Cu, ...), dropping traces under a microgram. */
+    public static Map<String, Double> grams(Map<String, Double> mol) {
+        Map<String, Double> g = new LinkedHashMap<>();
+        mol.forEach((e, v) -> {
+            double x = v * am(e);
+            if (x > 1e-6) g.merge(cap(e), x, Double::sum);
+        });
+        return g;
     }
 
     static double sum(Map<String, Double> m) {
@@ -819,6 +835,29 @@ public final class Hearth {
             cakes.add(new Cake(b.kind, take, massOf(take)));
         }
         if (!cakes.isEmpty()) relayout(t);
+        return cakes;
+    }
+
+    /** A cold hearth dug out: every band comes out whole as a cake (the sponge and its pores stay for the claim). */
+    public List<Cake> digOut() {
+        List<Cake> cakes = new ArrayList<>();
+        for (Band b : bands) {
+            if (b.kind.equals("gas")) continue;
+            Map<String, Double> take = new LinkedHashMap<>();
+            b.elements.forEach((e, v) -> {
+                double x = Math.min(v, Math.max(0.0, pool.getOrDefault(e, 0.0)));
+                if (x > 0) {
+                    take.put(e, x);
+                    pool.merge(e, -x, Double::sum);
+                }
+            });
+            if (!take.isEmpty()) cakes.add(new Cake(b.kind, take, massOf(take)));
+        }
+        pool = new LinkedHashMap<>();
+        bands = new ArrayList<>();
+        metalInv = new LinkedHashMap<>();
+        liqVBy = new LinkedHashMap<>();
+        liqV = 0;
         return cakes;
     }
 

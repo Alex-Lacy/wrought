@@ -133,7 +133,11 @@ public final class ShaftReduction {
     public record MetalNow(Map<String, Double> metal, Map<String, Double> elements) {}
 
     public static MetalNow metalNow(Bloomery.ShaftState st, double tempC) {
-        Map<String, Double> e = elementsOf(st);
+        return metalNow(elementsOf(st), tempC);
+    }
+
+    /** The same from the piece's elements ({@link #elementsOf}). */
+    public static MetalNow metalNow(Map<String, Double> e, double tempC) {
         Map<String, Double> metal = new LinkedHashMap<>();
         try {
             var r = Equilibrium.solve(e, tempC + 273.15, null, null, true, 3, null);

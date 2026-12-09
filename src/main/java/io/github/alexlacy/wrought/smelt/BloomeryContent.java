@@ -18,7 +18,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
  * Smelting: the bloomery, its bellows, and what comes out (bloom, metal cake, slag, matte). The chemistry is in
- * {@link io.github.alexlacy.wrought.chem.Bloomery}; the hearth's metal split in {@link io.github.alexlacy.wrought.metal.HearthSplit}.
+ * {@link io.github.alexlacy.wrought.chem.Bloomery}; the hearth in {@link io.github.alexlacy.wrought.hearth.Hearth}.
  */
 public final class BloomeryContent {
     private BloomeryContent() {}

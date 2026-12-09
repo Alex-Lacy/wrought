@@ -1,0 +1,425 @@
+[
+ {
+  "wt": {
+   "CU": 100
+  },
+  "quench": null,
+  "temper_c": null,
+  "solidus_c": 1086,
+  "liquidus_c": 1086,
+  "hv_annealed": 45,
+  "hv_worked": 113,
+  "edge_hv": 113,
+  "toughness": 1.0,
+  "density": 8.94,
+  "colour": [
+   196,
+   110,
+   70
+  ],
+  "phases": "FCC_A1 100% (CU 100.0)"
+ },
+ {
+  "wt": {
+   "AU": 100
+  },
+  "quench": null,
+  "temper_c": null,
+  "solidus_c": 1066,
+  "liquidus_c": 1066,
+  "hv_annealed": 25,
+  "hv_worked": 85,
+  "edge_hv": 85,
+  "toughness": 1.0,
+  "density": 19.29,
+  "colour": [
+   240,
+   190,
+   60
+  ],
+  "phases": "FCC_A1 100% (AU 100.0)"
+ },
+ {
+  "wt": {
+   "AG": 100
+  },
+  "quench": null,
+  "temper_c": null,
+  "solidus_c": 966,
+  "liquidus_c": 966,
+  "hv_annealed": 26,
+  "hv_worked": 86,
+  "edge_hv": 86,
+  "toughness": 1.0,
+  "density": 10.5,
+  "colour": [
+   226,
+   226,
+   222
+  ],
+  "phases": "FCC_A1 100% (AG 100.0)"
+ },
+ {
+  "wt": {
+   "CU": 97.5,
+   "AS": 2.5
+  },
+  "quench": null,
+  "temper_c": null,
+  "solidus_c": 886,
+  "liquidus_c": 1052,
+  "hv_annealed": 54,
+  "hv_worked": 126,
+  "edge_hv": 126,
+  "toughness": 1.0,
+  "density": 8.93,
+  "colour": [
+   194,
+   110,
+   70
+  ],
+  "phases": "FCC_A1 100% (CU 97.9, AS 2.1)"
+ },
+ {
+  "wt": {
+   "CU": 88,
+   "AS": 12
+  },
+  "quench": null,
+  "temper_c": null,
+  "solidus_c": 747,
+  "liquidus_c": 843,
+  "hv_annealed": 148,
+  "hv_worked": 201,
+  "edge_hv": 201,
+  "toughness": 0.29,
+  "density": 8.91,
+  "colour": [
+   187,
+   110,
+   74
+  ],
+  "phases": "FCC_A1 71% (CU 95.5, AS 4.5) + CU3AS 29% (CU 75.0, AS 25.0)"
+ },
+ {
+  "wt": {
+   "AU": 75,
+   "AG": 25
+  },
+  "quench": null,
+  "temper_c": null,
+  "solidus_c": 1046,
+  "liquidus_c": 1046,
+  "hv_annealed": 31,
+  "hv_worked": 94,
+  "edge_hv": 94,
+  "toughness": 1.0,
+  "density": 15.95,
+  "colour": [
+   234,
+   203,
+   121
+  ],
+  "phases": "FCC_A1 100% (AU 62.2, AG 37.8)"
+ },
+ {
+  "wt": {
+   "AU": 92,
+   "CU": 8
+  },
+  "quench": null,
+  "temper_c": null,
+  "solidus_c": 946,
+  "liquidus_c": 963,
+  "hv_annealed": 110,
+  "hv_worked": 204,
+  "edge_hv": 204,
+  "toughness": 1.0,
+  "density": 17.66,
+  "colour": [
+   230,
+   173,
+   62
+  ],
+  "phases": "FCC_A1 100% (AU 78.8, CU 21.2)"
+ },
+ {
+  "wt": {
+   "AU": 75,
+   "CU": 25
+  },
+  "quench": null,
+  "temper_c": null,
+  "solidus_c": 923,
+  "liquidus_c": 926,
+  "hv_annealed": 141,
+  "hv_worked": 248,
+  "edge_hv": 248,
+  "toughness": 1.0,
+  "density": 14.96,
+  "colour": [
+   217,
+   149,
+   65
+  ],
+  "phases": "FCC_A1 100% (CU 50.8, AU 49.2)"
+ },
+ {
+  "wt": {
+   "CU": 70,
+   "AU": 30
+  },
+  "quench": null,
+  "temper_c": null,
+  "solidus_c": 1006,
+  "liquidus_c": 1019,
+  "hv_annealed": 103,
+  "hv_worked": 194,
+  "edge_hv": 194,
+  "toughness": 1.0,
+  "density": 10.65,
+  "colour": [
+   201,
+   119,
+   68
+  ],
+  "phases": "FCC_A1 100% (CU 87.9, AU 12.1)"
+ },
+ {
+  "wt": {
+   "CU": 96,
+   "AU": 4
+  },
+  "quench": null,
+  "temper_c": null,
+  "solidus_c": 1069,
+  "liquidus_c": 1076,
+  "hv_annealed": 60,
+  "hv_worked": 133,
+  "edge_hv": 133,
+  "toughness": 1.0,
+  "density": 9.13,
+  "colour": [
+   196,
+   111,
+   69
+  ],
+  "phases": "FCC_A1 100% (CU 98.7, AU 1.3)"
+ },
+ {
+  "wt": {
+   "AG": 92.5,
+   "CU": 7.5
+  },
+  "quench": null,
+  "temper_c": null,
+  "solidus_c": 807,
+  "liquidus_c": 900,
+  "hv_annealed": 59,
+  "hv_worked": 131,
+  "edge_hv": 131,
+  "toughness": 1.0,
+  "density": 10.37,
+  "colour": [
+   222,
+   211,
+   203
+  ],
+  "phases": "FCC_A1 91% (AG 96.2, CU 3.8) + FCC_A1 9% (CU 99.1, AG 0.9)"
+ },
+ {
+  "wt": {
+   "CU": 70,
+   "NI": 30
+  },
+  "quench": null,
+  "temper_c": null,
+  "solidus_c": 1198,
+  "liquidus_c": 1245,
+  "hv_annealed": 89,
+  "hv_worked": 174,
+  "edge_hv": 174,
+  "toughness": 1.0,
+  "density": 8.93,
+  "colour": [
+   187,
+   127,
+   95
+  ],
+  "phases": "FCC_A1 100% (CU 68.3, NI 31.7)"
+ },
+ {
+  "wt": {
+   "AU": 75,
+   "AG": 12.5,
+   "CU": 12.5
+  },
+  "quench": null,
+  "temper_c": null,
+  "solidus_c": 886,
+  "liquidus_c": 900,
+  "hv_annealed": 145,
+  "hv_worked": 253,
+  "edge_hv": 253,
+  "toughness": 1.0,
+  "density": 15.44,
+  "colour": [
+   225,
+   173,
+   89
+  ],
+  "phases": "FCC_A1 100% (AU 54.9, CU 28.4, AG 16.7)"
+ },
+ {
+  "wt": {
+   "CU": 60,
+   "AU": 20,
+   "AG": 20
+  },
+  "quench": null,
+  "temper_c": null,
+  "solidus_c": 777,
+  "liquidus_c": 929,
+  "hv_annealed": 111,
+  "hv_worked": 200,
+  "edge_hv": 200,
+  "toughness": 1.0,
+  "density": 10.36,
+  "colour": [
+   204,
+   134,
+   92
+  ],
+  "phases": "FCC_A1 85% (CU 89.6, AU 8.9, AG 1.5) + FCC_A1 15% (AG 91.3, AU 4.5, CU 4.2)"
+ },
+ {
+  "wt": {
+   "CU": 98,
+   "FE": 2
+  },
+  "quench": null,
+  "temper_c": null,
+  "solidus_c": 1092,
+  "liquidus_c": 1096,
+  "hv_annealed": 49,
+  "hv_worked": 116,
+  "edge_hv": 116,
+  "toughness": 1.0,
+  "density": 8.91,
+  "colour": [
+   194,
+   110,
+   71
+  ],
+  "phases": "FCC_A1 98% (CU 99.9) + BCC_A2 2% (FE 99.7, CU 0.3)"
+ },
+ {
+  "wt": {
+   "FE": 33.3,
+   "AU": 33.3,
+   "CU": 33.3
+  },
+  "quench": null,
+  "temper_c": null,
+  "solidus_c": 969,
+  "liquidus_c": 1484,
+  "hv_annealed": 136,
+  "hv_worked": 215,
+  "edge_hv": 215,
+  "toughness": 1.0,
+  "density": 10.32,
+  "colour": [
+   175,
+   134,
+   103
+  ],
+  "phases": "FCC_A1 54% (CU 75.6, AU 24.4) + BCC_A2 46% (FE 99.8, CU 0.2)"
+ },
+ {
+  "wt": {
+   "FE": 99.2,
+   "C": 0.8
+  },
+  "quench": null,
+  "temper_c": null,
+  "solidus_c": 1390,
+  "liquidus_c": 1466,
+  "hv_annealed": 262,
+  "hv_worked": 321,
+  "edge_hv": 321,
+  "toughness": 0.94,
+  "density": 7.88,
+  "colour": [
+   140,
+   140,
+   146
+  ],
+  "phases": "BCC_A2 100% (FE 100.0)"
+ },
+ {
+  "wt": {
+   "FE": 98.9,
+   "C": 0.8,
+   "MN": 0.3
+  },
+  "quench": "brine",
+  "temper_c": 220,
+  "solidus_c": 1387,
+  "liquidus_c": 1464,
+  "hv_annealed": 619,
+  "hv_worked": 619,
+  "edge_hv": 619,
+  "toughness": 0.58,
+  "density": 7.88,
+  "colour": [
+   140,
+   140,
+   146
+  ],
+  "phases": "BCC_A2 100% (FE 99.7, MN 0.3)"
+ },
+ {
+  "wt": {
+   "FE": 99.4,
+   "C": 0.45,
+   "MN": 0.15
+  },
+  "quench": "water",
+  "temper_c": 300,
+  "solidus_c": 1453,
+  "liquidus_c": 1497,
+  "hv_annealed": 548,
+  "hv_worked": 548,
+  "edge_hv": 548,
+  "toughness": 0.65,
+  "density": 7.88,
+  "colour": [
+   140,
+   140,
+   146
+  ],
+  "phases": "BCC_A2 100% (FE 99.8, MN 0.2)"
+ },
+ {
+  "wt": {
+   "FE": 96.0,
+   "C": 3.5,
+   "SI": 0.5
+  },
+  "quench": null,
+  "temper_c": null,
+  "solidus_c": 1150,
+  "liquidus_c": 1218,
+  "hv_annealed": 460,
+  "hv_worked": 549,
+  "edge_hv": 549,
+  "toughness": 0.1,
+  "density": 7.81,
+  "colour": [
+   139,
+   139,
+   145
+  ],
+  "phases": "BCC_A2 100% (FE 99.0, SI 1.0)"
+ }
+]

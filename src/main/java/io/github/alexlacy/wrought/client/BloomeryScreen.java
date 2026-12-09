@@ -70,6 +70,18 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
             var mc = Minecraft.getInstance();
             if (mc.gameMode != null) mc.gameMode.handleInventoryButtonClick(menu.containerId, FILL);
         }).bounds(leftPos + FILL_X, topPos + FUEL_Y, FILL_W, 16).build());
+        // placeholder tap holes beside the molten bar, at their heights up the hearth (lowest first)
+        var holes = BloomeryBlockEntity.FURNACE.holesCm();
+        for (int i = 0; i < holes.size(); i++) {
+            int id = TAP + i;
+            double cm = holes.get(i);
+            int y = HEARTH_Y + HEARTH_H - (int) Math.round(HEARTH_H * cm / BloomeryBlockEntity.FURNACE.depthCm()) - 4;
+            addRenderableWidget(Button.builder(Component.literal("•"), b -> {
+                var mc = Minecraft.getInstance();
+                if (mc.gameMode != null) mc.gameMode.handleInventoryButtonClick(menu.containerId, id);
+            }).bounds(leftPos + BAR_X + BAR_W + 2, topPos + Math.max(HEARTH_Y, Math.min(HEARTH_Y + HEARTH_H - 8, y)), 8, 8)
+                    .tooltip(Tooltip.create(Component.translatable("container.wrought.bloomery.tap", String.format(Locale.ROOT, "%.0f", cm)))).build());
+        }
         update();
     }
 
