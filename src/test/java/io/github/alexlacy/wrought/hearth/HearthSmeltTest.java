@@ -52,6 +52,11 @@ class HearthSmeltTest {
 
     /** run_smelt.run(), step for step. */
     static Run run(Map<String, Double> mol, int pieces, List<RoastReaction> rx) {
+        return run(mol, pieces, rx, false);
+    }
+
+    /** drips: whatever melts in a shaft piece drips to the hearth each step (shaft.drip, as run_smelt does since 9 Dec). */
+    static Run run(Map<String, Double> mol, int pieces, List<RoastReaction> rx, boolean drips) {
         double tC = 1260, burn = 8, dt = 0.25;
         int n = 6;
         double kg = Bloomery.mass(mol) / 1000;
@@ -89,6 +94,10 @@ class HearthSmeltTest {
                 double o0 = l.st.oRemoved;
                 ShaftReduction.step(l.st, tC - K.layerDropC() * k, dt, prof.get(k), gas, gasMol / Math.max(1, withSt), rx, K);
                 l.oStep = l.st.oRemoved - o0;
+                if (drips) {
+                    var dr = ShaftReduction.drip(l.st, tC - K.layerDropC() * k);
+                    if (!dr.isEmpty()) hearth.add(dr, null);
+                }
             }
             double b = burn * dt;
             for (Layer l : zone) l.st.charcoalKg += b / zone.size();
@@ -156,7 +165,8 @@ class HearthSmeltTest {
             JsonObject c = ce.getAsJsonObject();
             String name = c.get("ore").getAsString() + (c.get("roast").getAsBoolean() ? " roasted" : " raw");
             long w0 = System.nanoTime();
-            Run run = run(map(c.getAsJsonObject("piece")), c.get("pieces").getAsInt(), rx);
+            // fixtures made since the reference gained shaft drips say so
+            Run run = run(map(c.getAsJsonObject("piece")), c.get("pieces").getAsInt(), rx, fx.has("drips") && fx.get("drips").getAsBoolean());
             double wall = (System.nanoTime() - w0) / 1e9;
             Hearth h = run.hearth();
             List<Double> ms = new ArrayList<>(run.stepMs());

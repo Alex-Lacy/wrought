@@ -130,8 +130,8 @@ public final class ShaftReduction {
         st.oRemoved += oNow - oNew;
     }
 
-    /** Below this a piece holds no liquid worth solving for (°C). */
-    static final double DRIP_MIN_C = 800;
+    /** Below this nothing in a piece is solved for (°C): the shaft chemistry's gate. Lead melts at 327 °C, antimony at 631 °C. */
+    static final double DRIP_MIN_C = 500;
 
     /**
      * Whatever is liquid in the piece at its layer's temperature (its own closed equilibrium: metal, slag or matte)
@@ -144,12 +144,13 @@ public final class ShaftReduction {
         e.values().removeIf(v -> v <= 1e-12);
         if (e.isEmpty()) return out;
         try {
-            var r = Equilibrium.solve(e, tempC + 273.15, null, null, true, 2, null);
-            for (var p : r.phases) if (p.kind().endsWith("liquid")) p.elements().forEach((k, v) -> out.merge(k, v, Double::sum));
+            var r = Equilibrium.solve(e, tempC + 273.15, null, null, false, 2, null);
+            for (var p : r.phases)
+                if (p.kind().endsWith("liquid") && p.massG() > 1e-3)
+                    p.elements().forEach((k, v) -> out.merge(k, Math.min(v, e.getOrDefault(k, 0.0)), Double::sum));
         } catch (RuntimeException ex) {
             return out;
         }
-        if (Hearth.massOf(out) < 1e-3) return new LinkedHashMap<>();
         out.forEach((k, v) -> st.dripped.merge(k, v, Double::sum));
         return out;
     }

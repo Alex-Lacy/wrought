@@ -398,12 +398,17 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
     public static final Hearth.Furnace FURNACE = Hearth.Furnace.standard();
 
     /** A piece that reached the hearth: its elements (upper case, mol, from {@link ShaftReduction#elementsOf}), trace elements, and the hearth's °C. */
-    record Arrival(Map<String, Double> elements, Map<String, Double> traces, double tempC) {
+    record Arrival(Map<String, Double> elements, Map<String, Double> traces, double tempC, boolean drip) {
         static final Codec<Arrival> CODEC = RecordCodecBuilder.create(i -> i.group(
                 GRAMS.fieldOf("elements").forGetter(Arrival::elements),
                 GRAMS.fieldOf("traces").forGetter(Arrival::traces),
-                Codec.DOUBLE.fieldOf("temp_c").forGetter(Arrival::tempC)
+                Codec.DOUBLE.fieldOf("temp_c").forGetter(Arrival::tempC),
+                Codec.BOOL.optionalFieldOf("drip", false).forGetter(Arrival::drip)
         ).apply(i, Arrival::new));
+
+        Arrival(Map<String, Double> elements, Map<String, Double> traces, double tempC) {
+            this(elements, traces, tempC, false);
+        }
     }
 
     /**
@@ -534,6 +539,11 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
                 for (double h : taps) cakes.addAll(hearth.tap(h));
                 for (int i = 0; i < claims; i++) hearth.claimBloom(cakes);
                 for (Arrival a : arrivals) {
+                    if (a.drip()) {
+                        // liquid that dripped from the shaft joins the pool as it is
+                        hearth.add(new LinkedHashMap<>(a.elements()), null);
+                        continue;
+                    }
                     var mn = ShaftReduction.metalNow(a.elements(), a.tempC());
                     Map<String, Double> el = new LinkedHashMap<>(mn.elements());
                     a.traces().forEach((e, v) -> el.merge(e, v, Double::sum));
@@ -720,7 +730,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
                         write(t.stack(), t.st(), c);
                         // its drip joins the hearth with the next job; a piece no longer there keeps it (its state was not written)
                         Map<String, Double> drip = k < j.drips.size() ? j.drips.get(k) : Map.of();
-                        if (!drip.isEmpty()) arrivals.add(new Arrival(new LinkedHashMap<>(drip), Map.of(), temperature()));
+                        if (!drip.isEmpty()) arrivals.add(new Arrival(new LinkedHashMap<>(drip), Map.of(), temperature(), true));
                     }
         }
         hearthJson = j.json;
