@@ -37,15 +37,8 @@ class HearthSmeltTest {
         }
     }
 
-    /**
-     * Cases where the reference itself is off its own minimum, with the factor their tolerances are widened by.
-     * bog_iron roasted: SLSQP reports 0.04 g of metal liquid at 1,780 K that is not the minimum, so the reference's
-     * solidus bisection lands 11 K low and its sponge sinters faster (porosity 0.31 against 0.33); the slag band ends
-     * 4.5% lower and the pores 10% fuller. sulfide_copper raw: the vapour rule reads the sulfur potential, which a matte
-     * of Cu₂S + FeS beside SiO₂ leaves open; the reference takes it from trace noise (-18 to -33 kJ/mol), this solver
-     * from the middle of the allowed range (-5.5 kJ/mol), so more sulfur boils and more iron reduces. Open with Design.
-     */
-    static final Map<String, Double> KNOWN = Map.of("bog_iron roasted", 2.0, "sulfide_copper raw", 4.0);
+    /** Cases with a known divergence from the reference, with the factor their tolerances are widened by (none now). */
+    static final Map<String, Double> KNOWN = Map.of();
 
     static boolean DEBUG = Boolean.parseBoolean(System.getenv().getOrDefault("SMELT_DEBUG", "false"));
 

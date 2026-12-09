@@ -128,4 +128,57 @@ final class LinAlg {
         }
         return x;
     }
+
+    /**
+     * Minimises c·t subject to a·t ≤ b and |tᵢ| ≤ box, for 1 or 2 unknowns (the open directions of the element
+     * potentials are rarely more): the best feasible vertex. Null if infeasible or more than 2 unknowns.
+     */
+    static double[] smallLp(double[] c, java.util.List<double[]> a, java.util.List<Double> b, double box) {
+        int k = c.length;
+        java.util.List<double[]> rows = new java.util.ArrayList<>(a);
+        java.util.List<Double> rhs = new java.util.ArrayList<>(b);
+        for (int i = 0; i < k; i++) {
+            double[] up = new double[k], dn = new double[k];
+            up[i] = 1;
+            dn[i] = -1;
+            rows.add(up);
+            rhs.add(box);
+            rows.add(dn);
+            rhs.add(box);
+        }
+        int m = rows.size();
+        double best = Double.POSITIVE_INFINITY;
+        double[] arg = null;
+        if (k == 1) {
+            double lo = -Double.MAX_VALUE, hi = Double.MAX_VALUE;
+            for (int r = 0; r < m; r++) {
+                double ar = rows.get(r)[0], br = rhs.get(r);
+                if (ar > 1e-15) hi = Math.min(hi, br / ar);
+                else if (ar < -1e-15) lo = Math.max(lo, br / ar);
+                else if (br < -1e-9) return null;
+            }
+            if (lo > hi + 1e-9) return null;
+            return new double[] {c[0] >= 0 ? lo : hi};
+        }
+        if (k != 2) return null;
+        for (int r = 0; r < m; r++)
+            for (int q = r + 1; q < m; q++) {
+                double[] p = rows.get(r), s = rows.get(q);
+                double det = p[0] * s[1] - p[1] * s[0];
+                if (Math.abs(det) < 1e-12) continue;
+                double t0 = (rhs.get(r) * s[1] - p[1] * rhs.get(q)) / det, t1 = (p[0] * rhs.get(q) - rhs.get(r) * s[0]) / det;
+                double val = c[0] * t0 + c[1] * t1;
+                if (val >= best) continue;
+                boolean ok = true;
+                for (int u = 0; u < m && ok; u++) {
+                    double[] au = rows.get(u);
+                    ok = au[0] * t0 + au[1] * t1 <= rhs.get(u) + 1e-7 * Math.max(1, Math.abs(rhs.get(u)));
+                }
+                if (ok) {
+                    best = val;
+                    arg = new double[] {t0, t1};
+                }
+            }
+        return arg;
+    }
 }

@@ -438,7 +438,7 @@ public final class Hearth {
                 var rr = solve(comp, m, null, null, false, 1, null);
                 double all = 0;
                 for (var p : rr.phases) all += p.massG();
-                for (var p : rr.phases) liq |= p.kind().equals("metal liquid") && p.massG() > 1e-4 * all;
+                for (var p : rr.phases) liq |= p.kind().equals("metal liquid") && p.massG() > 1e-3 * all;
             } catch (RuntimeException ignored) {
             }
             if (liq) hi = m;

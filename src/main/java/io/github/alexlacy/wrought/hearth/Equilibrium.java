@@ -534,16 +534,22 @@ public final class Equilibrium {
             return best;
         }
 
-        /** Element potentials from every species present: weighted least squares, open elements at their fixed value. */
+        /** Whether the last potentials() left a direction open (set by every call). */
+        boolean degenerate;
+
         /**
-         * Element potentials. When every closed element has its own balance row, they are the balance multipliers of
-         * the run's last Newton step (an H⁻¹-weighted fit over every species). Where the present phases leave a
-         * direction open (a matte of Cu₂S and FeS does not fix sulfur against the metals), any value in a range is an
-         * equilibrium; these take the middle of it, where the reference's least-squares fit takes whatever its trace
-         * phases give. Otherwise the least-squares fit of equilibrium.py.
+         * Element potentials (equilibrium.potentials). Weighted least squares over the species really there: phases
+         * above 1e-6 of the charge, and within them species above 1e-6 of the phase. Where those leave a direction
+         * open (a matte of Cu₂S and FeS fixes the metals against sulfur, not sulfur itself), the absent phases bound
+         * it: each of their species, taken pure, must not be more stable than the potentials allow. Mode "low" takes
+         * the end of that range with the lowest vapour-forming potentials (a pool under charcoal gas sits at its
+         * metal-saturated side); "mid" the middle (the stability test). When nothing is open and every closed element
+         * has its own balance row, the balance multipliers of the run's last Newton step are returned instead: the
+         * same answer, without the fit's noise.
          */
-        Map<String, Double> potentials(Run r) {
-            if (r.w() != null && keepRows.length == ac.length && r.w().length == keepRows.length) {
+        Map<String, Double> potentials(Run r, boolean low) {
+            Map<String, Double> fit = potentials(r.x(), low);
+            if (!degenerate && r.w() != null && keepRows.length == ac.length && r.w().length == keepRows.length) {
                 Map<String, Double> lam = new HashMap<>();
                 List<String> closed = new ArrayList<>();
                 for (String e : els) if (!opened.containsKey(e)) closed.add(e);
@@ -551,27 +557,27 @@ public final class Equilibrium {
                 lam.putAll(opened);
                 return lam;
             }
-            return potentials(r.x());
+            return fit;
         }
 
-        Map<String, Double> potentials(double[] x) {
+        Map<String, Double> potentials(double[] x, boolean low) {
             List<double[]> rows = new ArrayList<>();
             List<Double> rhs = new ArrayList<>();
             int ne = els.size();
+            double xsum = 0;
+            for (double v : x) xsum += v;
+            boolean[] present = new boolean[phases.size()];
             for (int p = 0; p < phases.size(); p++) {
                 double sum = phaseSum(x, p);
-                if (sum < 1e-9) continue;
+                if (sum < Math.max(1e-9, 1e-6 * xsum)) continue;
+                present[p] = true;
                 Phase ph = phases.get(p);
                 double[] mu = new double[ph.size()];
                 ph.g(x, off[p], mu, 0);
                 for (int i = 0; i < ph.size(); i++) {
                     double ni = x[off[p] + i];
-                    if (!(ni > 1e-9 * Math.max(sum, 1e-12) || ph.size() == 1)) continue;
-                    double[] row = new double[ne];
-                    for (var e : ph.elems.get(i).entrySet()) {
-                        int j = els.indexOf(e.getKey());
-                        if (j >= 0) row[j] = e.getValue();
-                    }
+                    if (!(ni > 1e-6 * sum || ph.size() == 1)) continue;
+                    double[] row = elementRow(ph, i);
                     double m = mu[i];
                     for (var oe : opened.entrySet()) {
                         int j = els.indexOf(oe.getKey());
@@ -584,13 +590,106 @@ public final class Equilibrium {
                     rhs.add(wgt * m);
                 }
             }
+            degenerate = false;
             Map<String, Double> lam = new HashMap<>();
-            if (!rows.isEmpty()) {
-                double[] sol = LinAlg.lstsq(rows.toArray(double[][]::new), rhs.stream().mapToDouble(Double::doubleValue).toArray(), ne);
-                for (int j = 0; j < ne; j++) lam.put(els.get(j), sol[j]);
+            if (rows.isEmpty()) {
+                lam.putAll(opened);
+                return lam;
             }
+            double[][] mrows = rows.toArray(double[][]::new);
+            double[] vec = LinAlg.lstsq(mrows, rhs.stream().mapToDouble(Double::doubleValue).toArray(), ne);
+            // the open directions: the null space of the fit over the free (not open) elements, from MᵀM's eigenvectors
+            List<Integer> free = new ArrayList<>();
+            for (int j = 0; j < ne; j++) if (!opened.containsKey(els.get(j))) free.add(j);
+            int nf = free.size();
+            if (nf > 0) {
+                double[][] mtm = new double[nf][nf], ev = new double[nf][nf];
+                for (double[] row : mrows)
+                    for (int a = 0; a < nf; a++)
+                        for (int b = 0; b < nf; b++) mtm[a][b] += row[free.get(a)] * row[free.get(b)];
+                double[] w = LinAlg.eigen(mtm, ev);
+                double wmax = 0;
+                for (double v : w) wmax = Math.max(wmax, v);
+                double tol = 1e-14 * wmax; // singular values under 1e-7 of the largest
+                List<Integer> nullCols = new ArrayList<>();
+                for (int a = 0; a < nf; a++) if (w[a] <= tol) nullCols.add(a);
+                degenerate = !nullCols.isEmpty();
+                if (degenerate) vec = settleOpen(vec, free, ev, nullCols, present, low);
+            }
+            for (int j = 0; j < ne; j++) lam.put(els.get(j), vec[j]);
             lam.putAll(opened);
             return lam;
+        }
+
+        double[] elementRow(Phase ph, int i) {
+            double[] row = new double[els.size()];
+            for (var e : ph.elems.get(i).entrySet()) {
+                int j = els.indexOf(e.getKey());
+                if (j >= 0) row[j] = e.getValue();
+            }
+            return row;
+        }
+
+        /** The LP of equilibrium.potentials: moves vec along the open directions to the low (or middle) end of the range the absent phases allow. */
+        double[] settleOpen(double[] vec, List<Integer> free, double[][] ev, List<Integer> nullCols, boolean[] present, boolean low) {
+            int ne = els.size(), k = nullCols.size();
+            double[][] v = new double[ne][k];
+            for (int c = 0; c < k; c++)
+                for (int a = 0; a < free.size(); a++) v[free.get(a)][c] = ev[a][nullCols.get(c)];
+            double[] cobj = new double[k];
+            for (int j = 0; j < ne; j++) {
+                String e = els.get(j);
+                double wj = Vapour.GAS_N.containsKey(e) && Vapour.GAS_N.get(e) != 0 ? Vapour.GAS_N.get(e)
+                        : Thermo.VAPOUR.containsKey(e) ? Thermo.VAPOUR.get(e)[0] : 0.0;
+                for (int c = 0; c < k; c++) cobj[c] += wj * v[j][c];
+            }
+            List<double[]> aub = new ArrayList<>();
+            List<Double> bub = new ArrayList<>();
+            for (int p = 0; p < phases.size(); p++) {
+                if (present[p]) continue;
+                Phase ph = phases.get(p);
+                for (int i = 0; i < ph.size(); i++) {
+                    double[] unit = new double[ph.size()];
+                    java.util.Arrays.fill(unit, 1e-12);
+                    unit[i] = 1.0;
+                    double gPure = ph.g(unit, 0, new double[ph.size()], 0);
+                    double[] row = elementRow(ph, i);
+                    double known = 0;
+                    for (int j = 0; j < ne; j++) {
+                        String e = els.get(j);
+                        known += row[j] * (opened.containsKey(e) ? opened.get(e) : vec[j]);
+                        if (opened.containsKey(e)) row[j] = 0;
+                    }
+                    double[] av = new double[k];
+                    double amax = 0;
+                    for (int c = 0; c < k; c++) {
+                        for (int j = 0; j < ne; j++) av[c] += row[j] * v[j][c];
+                        amax = Math.max(amax, Math.abs(av[c]));
+                    }
+                    if (amax < 1e-12) continue;
+                    aub.add(av);
+                    bub.add(gPure - known);
+                }
+            }
+            double cmax = 0;
+            for (double c : cobj) cmax = Math.max(cmax, Math.abs(c));
+            if (aub.isEmpty() || cmax < 1e-12) return vec;
+            double[] lo = LinAlg.smallLp(cobj, aub, bub, 1e6);
+            if (lo == null) return vec;
+            double[] t = lo;
+            if (!low) {
+                double[] neg = new double[k];
+                for (int c = 0; c < k; c++) neg[c] = -cobj[c];
+                double[] hi = LinAlg.smallLp(neg, aub, bub, 1e6);
+                if (hi != null) {
+                    t = new double[k];
+                    for (int c = 0; c < k; c++) t[c] = 0.5 * (lo[c] + hi[c]);
+                }
+            }
+            double[] out = vec.clone();
+            for (int j = 0; j < ne; j++)
+                for (int c = 0; c < k; c++) out[j] += v[j][c] * t[c];
+            return out;
         }
 
         record Tpd(double t, double[] x) {}
@@ -701,7 +800,7 @@ public final class Equilibrium {
             double tpdMin = 0;
             boolean stable = false;
             for (int round = 0; round < STAB_ROUNDS; round++) {
-                Map<String, Double> lam = potentials(best);
+                Map<String, Double> lam = potentials(best, false);
                 double worstT = Double.POSITIVE_INFINITY;
                 int worstP = -1;
                 double[] worstX = null;
@@ -745,14 +844,19 @@ public final class Equilibrium {
                 for (int i = 0; i < slotZ - slotA; i++) y[slotA + i] += amt * worstX[i];
                 for (int i = 0; i < nsp; i++) y[i] = Math.min(Math.max(y[i], 1e-12), ub[i]);
                 Run r = run(project(y));
-                if (r == null || r.fun >= best.fun - 1e-12) break;
+                if (r == null || r.fun >= best.fun - 1e-12) {
+                    // the seed did not lower G: with potentials left open, the test's were one choice in a range and
+                    // the seed's failure is the real answer
+                    stable = degenerate;
+                    break;
+                }
                 best = mergeMoves(r);
             }
             Result res = result(best.x, best.fun / scale);
             res.stable = stable;
             res.tpd = tpdMin;
             res.x = best.x.clone();
-            res.lam = potentials(best);
+            res.lam = potentials(best, true);
             res.elements = els;
             res.muO = opened.getOrDefault("O", 0.0);
             res.unmodelled = unmodelled;
