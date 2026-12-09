@@ -163,9 +163,10 @@ public class BloomeryMenu extends AbstractContainerMenu {
         return data.get(SPEED);
     }
 
-    /** The effective mix in the reduction zone. */
+    /** The effective mix in the hot zone, or NaN with no ore there. */
     public double ratio() {
-        return data.get(RATIO) / 100.0;
+        int r = data.get(RATIO);
+        return r < 0 ? Double.NaN : r / 100.0;
     }
 
     public int poolGrams() {

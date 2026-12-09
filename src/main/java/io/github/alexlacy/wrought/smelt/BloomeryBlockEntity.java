@@ -80,6 +80,13 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
     double slagFeoGrams, slagOxideGrams;
     /** Frozen, waiting for their output slot to be free. */
     ItemStack pendingCake = ItemStack.EMPTY, pendingSlag = ItemStack.EMPTY, pendingMatte = ItemStack.EMPTY;
+    /** Whether any piece is in the bottom 3 layers, the hot zone. */
+    public boolean zoneHasOre() {
+        for (int l = Math.max(0, LAYERS - 3); l < LAYERS; l++)
+            for (int i = 0; i < 2; i++) if (!items.getItem(piece(l, i)).isEmpty()) return true;
+        return false;
+    }
+
     /** Charcoal the bottom layer was charged with: the charge mix counts it while it burns down. */
     int bottomCharged;
     /** Charcoal burned for each piece slot's piece since its last shaft step (kg), shared among the pieces in the zone. */
@@ -94,7 +101,8 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
     private final ItemStack[] shaftSeen = new ItemStack[LAYER_SLOTS];
     private final Object[] shaftSeenAssay = new Object[LAYER_SLOTS];
     private final double[][] shaftInfo = new double[LAYER_SLOTS][];
-    private long lastSplit = Long.MIN_VALUE / 2;
+    /** Server ticks since the last split (counted, not read from the clock, so a test that runs many ticks at once sees the same). */
+    private int sinceSplit = Integer.MAX_VALUE / 2;
     private double lastSplitTemp = Double.NaN;
     private boolean needSplit, viewDirty;
     private long lastViewSync = Long.MIN_VALUE / 2;
@@ -348,7 +356,8 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
                 shaftStep(level, 0.25, c);
             }
         }
-        if (needSplit || Math.abs(temp - lastSplitTemp) >= 10 && level.getGameTime() - lastSplit >= 20) split(level);
+        if (sinceSplit < Integer.MAX_VALUE / 2) sinceSplit++;
+        if (needSplit || Math.abs(temp - lastSplitTemp) >= 10 && sinceSplit >= 20) split(level);
         freeze(c);
         if (viewDirty && level.getGameTime() - lastViewSync >= 10) {
             viewDirty = false;
@@ -492,10 +501,14 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         else if (level != null) Containers.dropItemStack(level, worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5, s);
     }
 
+    void needSplitForTest() {
+        needSplit = true;
+    }
+
     /** Re-splits the hearth's metal at its temperature into bloom and pool. A pool that has frozen becomes a cake. */
     void split(ServerLevel level) {
         needSplit = false;
-        lastSplit = level.getGameTime();
+        sinceSplit = 0;
         lastSplitTemp = temp;
         Map<String, Double> body = new LinkedHashMap<>(bloom);
         pool.forEach((k, v) -> body.merge(k, v, Double::sum));
@@ -625,11 +638,14 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         return new PieceView(now, d == null ? now : st.massInKg, dried, ShaftData.reducedShare(st.mol, st.red, c.smelt()));
     }
 
-    /** Cold, preheating or smelting. */
-    public enum Status { COLD, PREHEATING, SMELTING }
+    /** Below this the hearth counts as cold once the fire is out (°C). */
+    public static final double COLD_C = 100;
+
+    /** Cold, preheating, smelting, or cooling after the fire went out. */
+    public enum Status { COLD, PREHEATING, SMELTING, COOLING }
 
     public Status status() {
-        if (!lit) return Status.COLD;
+        if (!lit) return temperature() >= COLD_C ? Status.COOLING : Status.COLD;
         return temperature() < BloomerySettings.get().tooColdC() ? Status.PREHEATING : Status.SMELTING;
     }
 
@@ -709,7 +725,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
                 case BloomeryMenu.TEMP -> (int) Math.round(temperature());
                 case BloomeryMenu.STATUS -> status().ordinal();
                 case BloomeryMenu.SPEED -> bellowsSpeed();
-                case BloomeryMenu.RATIO -> (int) Math.round(effectiveRatio() * 100);
+                case BloomeryMenu.RATIO -> zoneHasOre() ? (int) Math.round(effectiveRatio() * 100) : -1;
                 case BloomeryMenu.POOL -> (int) Math.min(Short.MAX_VALUE, Math.round(HearthSplit.total(pool)));
                 default -> 0;
             };

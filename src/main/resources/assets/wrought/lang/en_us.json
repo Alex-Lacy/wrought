@@ -165,7 +165,7 @@
   "container.wrought.bloomery.mix.even": "Even",
   "container.wrought.bloomery.mix.rich": "Rich",
   "container.wrought.bloomery.mix.very_rich": "Very rich",
-  "container.wrought.bloomery.zone_mix": "Reduction zone: %s, %s kg charcoal per kg of dried ore, after the shaft's heat",
+  "container.wrought.bloomery.zone_mix": "Mix in the hot zone: %s (%s charcoal per ore)",
   "container.wrought.bloomery.hearth_temp": "Hearth: %s °C",
   "container.wrought.bloomery.layer": "Layer %s: %s °C",
   "container.wrought.bloomery.layer.empty": "Empty",
@@ -188,5 +188,12 @@
   "container.wrought.bloomery.fill": "Fill with charcoal",
   "container.wrought.bloomery.fill.how": "Puts up to %s charcoal from the fuel slot into each empty layer below the top 2",
   "container.wrought.bloomery.fill.full": "No empty layer below the top 2",
-  "container.wrought.bloomery.fill.no_fuel": "No charcoal in the fuel slot"
+  "container.wrought.bloomery.fill.no_fuel": "No charcoal in the fuel slot",
+  "container.wrought.bloomery.cooling": "Cooling: %s °C",
+  "container.wrought.bloomery.zone_mix.none": "Mix in the hot zone: no ore",
+  "container.wrought.bloomery.mix_lower.very_lean": "very lean",
+  "container.wrought.bloomery.mix_lower.lean": "lean",
+  "container.wrought.bloomery.mix_lower.even": "even",
+  "container.wrought.bloomery.mix_lower.rich": "rich",
+  "container.wrought.bloomery.mix_lower.very_rich": "very rich"
 }

@@ -40,6 +40,8 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
     private static final int GAUGE_MAX_C = 1500;
     /** The molten bar holds this volume (cm³) before it starts to squeeze its bands. */
     private static final double BAR_CM3 = 1500;
+    /** Tooltips wrap at this width. */
+    private static final int TOOLTIP_W = 180;
     private static final String[] GHOST_PIECE = {
             "", "", "", "   ###", "  #####   ###", "  #####  #####", "   ###   #####", "          ###", "     ###", "    #####",
             "    #####", "     ###", "", "", "", ""};
@@ -116,6 +118,11 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
         return Component.translatable("container.wrought.bloomery.mix." + w);
     }
 
+    static Component mixWordLower(double r) {
+        String w = r < 0.6 ? "very_lean" : r < 0.9 ? "lean" : r < 1.2 ? "even" : r < 1.6 ? "rich" : "very_rich";
+        return Component.translatable("container.wrought.bloomery.mix_lower." + w);
+    }
+
     private BloomeryBlockEntity bloomery() {
         var level = Minecraft.getInstance().level;
         return level != null && level.getBlockEntity(menu.pos()) instanceof BloomeryBlockEntity be ? be : null;
@@ -133,9 +140,10 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
             case COLD -> Component.translatable("container.wrought.bloomery.cold");
             case PREHEATING -> Component.translatable("container.wrought.bloomery.preheating", degrees(menu.temperature()));
             case SMELTING -> Component.translatable("container.wrought.bloomery.smelting", degrees(menu.temperature()));
+            case COOLING -> Component.translatable("container.wrought.bloomery.cooling", degrees(menu.temperature()));
         };
         int sx = imageWidth - 8 - font.width(status);
-        if (st != BloomeryBlockEntity.Status.COLD) g.fill(sx - 7, titleLabelY + 1, sx - 2, titleLabelY + 6, HEAT);
+        if (st != BloomeryBlockEntity.Status.COLD && st != BloomeryBlockEntity.Status.COOLING) g.fill(sx - 7, titleLabelY + 1, sx - 2, titleLabelY + 6, HEAT);
         g.text(font, status, sx, titleLabelY, TEXT, false);
         // Air from the bellows (no air is what stops a hot smelt, so it is in the blocked colour)
         int speed = menu.bellowsSpeed();
@@ -221,7 +229,7 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
     private void strip(GuiGraphicsExtractor g, int x, int y0) {
         g.fill(x - 1, y0 + SHAFT_Y - 1, x + 5, y0 + SHAFT_BOTTOM + 1, CLAY);
         g.fill(x, y0 + SHAFT_Y, x + 4, y0 + SHAFT_BOTTOM, WELL);
-        if (menu.status() == BloomeryBlockEntity.Status.COLD && menu.temperature() < 450) return;
+        if (menu.temperature() < 450) return;
         for (int l = 0; l < BloomeryBlockEntity.LAYERS; l++) {
             int top = y0 + BloomeryMenu.rowY(l) - (l == EDITABLE ? LOWER_Y - MIX_Y - 1 : 1), bottom = y0 + BloomeryMenu.rowY(l) + 17;
             if (l == 0) top = y0 + SHAFT_Y;
@@ -307,7 +315,8 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
             return;
         }
         List<FormattedCharSequence> seq = new ArrayList<>();
-        for (Component c : lines) seq.add(c.getVisualOrderText());
+        // wrapped to a readable width, so no line runs off the screen
+        for (Component c : lines) seq.addAll(font.split(c, TOOLTIP_W));
         g.setTooltipForNextFrame(seq, mouseX, mouseY);
     }
 
@@ -326,7 +335,8 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
         }
         if (y >= HEARTH_Y && y < HEARTH_Y + HEARTH_H && x >= GAUGE_X - 1 && x < GAUGE_X + GAUGE_W + 1)
             return List.of(Component.translatable("container.wrought.bloomery.hearth_temp", degrees(menu.temperature())),
-                    Component.translatable("container.wrought.bloomery.zone_mix", mixWord(menu.ratio()), String.format(Locale.ROOT, "%.2f", menu.ratio())));
+                    Double.isNaN(menu.ratio()) ? Component.translatable("container.wrought.bloomery.zone_mix.none")
+                            : Component.translatable("container.wrought.bloomery.zone_mix", mixWordLower(menu.ratio()), String.format(Locale.ROOT, "%.2f", menu.ratio())));
         BloomeryBlockEntity be = bloomery();
         if (be == null) return null;
         if (y >= HEARTH_Y && y < HEARTH_Y + HEARTH_H && x >= BAR_X - 1 && x < BAR_X + BAR_W + 1) {
