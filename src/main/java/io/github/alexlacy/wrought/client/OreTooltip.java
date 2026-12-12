@@ -78,6 +78,10 @@ public final class OreTooltip {
             line.append(element(e.getKey(), e.getValue()));
         }
         if (n > 0) add.add(line.withStyle(ChatFormatting.GRAY));
+        var level = Minecraft.getInstance().level;
+        double hot = level == null ? Double.NaN : io.github.alexlacy.wrought.smelt.Hot.of(event.getItemStack(), level);
+        if (!Double.isNaN(hot) && hot > 60)
+            add.add(Component.translatable("tooltip.wrought.hot", Math.round(hot)).withStyle(hot > io.github.alexlacy.wrought.smelt.Hot.BURNS_C ? ChatFormatting.GOLD : ChatFormatting.GRAY));
         if (m.slagPct() > 0)
             add.add(Component.translatable("tooltip.wrought.slag", OreSummary.percent(m.slagPct() / 100)).withStyle(ChatFormatting.DARK_GRAY));
         if (m.form() == io.github.alexlacy.wrought.smelt.MetalStack.Form.SLAG)

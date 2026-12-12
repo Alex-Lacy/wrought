@@ -35,6 +35,10 @@ public final class BloomeryGameTests {
         OreGameTests.add(event, env, "bloomery_tap_runs_the_liquid_out", BloomeryGameTests::taps);
         OreGameTests.add(event, env, "bloomery_taps_slag_at_8_cm", BloomeryGameTests::tapsSlag);
         OreGameTests.add(event, env, "bloomery_copper_drips_from_the_shaft", BloomeryGameTests::drips);
+        OreGameTests.add(event, env, "bloomery_charges_through_its_mouth", BloomeryGameTests::chargesThroughMouth);
+        OreGameTests.add(event, env, "bloomery_front_breaks_patches_and_taps", BloomeryGameTests::front);
+        OreGameTests.add(event, env, "bellows_speed_follows_signal_strength", BloomeryGameTests::bellowsSignal);
+        OreGameTests.add(event, env, "bloomery_glows_with_heat", BloomeryGameTests::glows);
     }
 
     /** One server tick, then the hearth's worker job (if one started) finished and taken in, so a test runs the same every time. */
@@ -56,9 +60,9 @@ public final class BloomeryGameTests {
         BlockPos lower = new BlockPos(1, 1, 1);
         helper.setBlock(lower, BloomeryContent.BLOOMERY.get().defaultBlockState());
         helper.setBlock(lower.above(), BloomeryContent.BLOOMERY.get().defaultBlockState().setValue(BloomeryBlock.HALF, DoubleBlockHalf.UPPER));
-        // bellows west of the hearth, nozzle east into it
+        // bellows west of the hearth, nozzle east into it, on a signal of 9: speed 3
         helper.setBlock(lower.west(), BloomeryContent.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, Direction.EAST)
-                .setValue(BellowsBlock.POWERED, powered));
+                .setValue(BellowsBlock.POWERED, powered).setValue(BellowsBlock.POWER, powered ? 9 : 0));
         return (BloomeryBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(lower));
     }
 
@@ -71,22 +75,34 @@ public final class BloomeryGameTests {
         return m == null ? 0 : fe(m.elementGrams());
     }
 
-    /** Every gram of iron in the hearth, its pending frozen products and its output slots (the bloom slot mirrors the bloom). */
-    static double ironAccounted(BloomeryBlockEntity be, net.minecraft.server.level.ServerLevel level) {
-        double g = fe(be.hearthGramsForTest(level)) + feIn(be.pendingCake) + feIn(be.pendingSlag) + feIn(be.pendingMatte);
-        for (int slot : new int[] {BloomeryBlockEntity.OUT_CAKE, BloomeryBlockEntity.OUT_SLAG, BloomeryBlockEntity.OUT_MATTE}) g += feIn(be.getItem(slot));
+    /** What has come out of the bloomery: items lying in the test area and those about to land. */
+    static java.util.List<ItemStack> dropped(GameTestHelper helper, BloomeryBlockEntity be) {
+        java.util.List<ItemStack> out = new java.util.ArrayList<>(be.drops);
+        for (var e : helper.getEntities(net.minecraft.world.entity.EntityTypes.ITEM)) out.add(e.getItem());
+        return out;
+    }
+
+    /** The first dropped item of this kind, or empty. */
+    static ItemStack droppedOf(GameTestHelper helper, BloomeryBlockEntity be, net.minecraft.world.item.Item item) {
+        return dropped(helper, be).stream().filter(x -> x.is(item)).findFirst().orElse(ItemStack.EMPTY);
+    }
+
+    /** Every gram of iron in the hearth and in what has come out of it. */
+    static double ironAccounted(GameTestHelper helper, BloomeryBlockEntity be, net.minecraft.server.level.ServerLevel level) {
+        double g = fe(be.hearthGramsForTest(level));
+        for (ItemStack s : dropped(helper, be)) g += feIn(s);
         return g;
     }
 
     /**
      * Speed 3, 20 bog iron layers of 1 piece + 2 charcoal, charged into the top row onto a shaft filled with charcoal:
      * one bloom in about 10 minutes (a layer drops every 2 charcoal), mostly iron, every gram of iron accounted for, and
-     * taking it leaves no bloom behind.
+     * breaking the front open pops it out, hot, leaving no bloom behind.
      */
     static void smelt(GameTestHelper helper) {
         BloomeryBlockEntity be = build(helper, true);
         be.smeltLog = new java.util.ArrayList<>();
-        check(helper, be.bellowsSpeed() == BellowsBlockEntity.DEFAULT_SPEED, "a powered bellows should blow at speed 3, got " + be.bellowsSpeed());
+        check(helper, be.bellowsSpeed() == 3, "a bellows on a signal of 9 should blow at speed 3, got " + be.bellowsSpeed());
         var level = helper.getLevel();
         BloomeryConfig c = BloomerySettings.get();
         // fill the shaft with charcoal and preheat, keeping it filled
@@ -129,27 +145,27 @@ public final class BloomeryGameTests {
         check(helper, done > 0, "all 20 pieces should reach the hearth");
         double minutes = (done - first) / 1200.0 * 20 / 19;
         check(helper, minutes > 8.5 && minutes < 11.5, String.format("20 layers should smelt in about 10 minutes, took %.1f", minutes));
-        ItemStack bloom = be.getItem(BloomeryBlockEntity.OUT_BLOOM);
-        check(helper, bloom.is(BloomeryContent.BLOOM.get()), "the bloom slot should hold a bloom, got " + bloom);
-        MetalStack m = bloom.get(BloomeryContent.METAL.get());
-        check(helper, m != null && m.composition().getOrDefault("Fe", 0.0) > 0.9, "the bloom should be mostly iron: " + m);
         // the pieces still waiting for the worker join the hearth before the bloom is weighed
         for (int t = 0; t < 400; t++) tick(be, level);
-        bloom = be.getItem(BloomeryBlockEntity.OUT_BLOOM);
-        m = bloom.get(BloomeryContent.METAL.get());
+        double total = be.bloomGrams().values().stream().mapToDouble(Double::doubleValue).sum();
+        check(helper, total > 0 && fe(be.bloomGrams()) / total > 0.9, "the bloom should be mostly iron: " + be.bloomGrams());
         double kept = fe(be.bloomGrams()) / feIn;
-        Wrought.LOGGER.info("[wrought] bloomery test pieces: {}; Fe bloom {} g, liquids {}, pending slag {} g", be.smeltLog, Math.round(fe(be.bloomGrams())),
-                be.molten().stream().map(x -> x.kind() + " " + Math.round(x.totalGrams()) + " g").toList(), Math.round(feIn(be.pendingSlag)));
+        Wrought.LOGGER.info("[wrought] bloomery test pieces: {}; Fe bloom {} g, liquids {}", be.smeltLog, Math.round(fe(be.bloomGrams())),
+                be.molten().stream().map(x -> x.kind() + " " + Math.round(x.totalGrams()) + " g").toList());
         check(helper, kept > 0.2 && kept < 0.98, String.format("the bloom should keep a fair share of the iron, kept %.0f%%", 100 * kept));
-        double accounted = ironAccounted(be, level);
+        double accounted = ironAccounted(helper, be, level);
         check(helper, Math.abs(accounted - feIn) < 1e-3 * feIn,
-                String.format("iron in %.1f g should all be in the hearth or its outputs, found %.1f g", feIn, accounted));
-        // taking the bloom pulls it out of the hearth
-        be.bloomTaken(bloom.copy());
-        be.setItem(BloomeryBlockEntity.OUT_BLOOM, ItemStack.EMPTY);
+                String.format("iron in %.1f g should all be in the hearth or what came out of it, found %.1f g", feIn, accounted));
+        // breaking the front open pops the bloom out, hot
+        be.breakFront(level);
         tick(be, level);
         tick(be, level);
-        check(helper, be.bloomGrams().isEmpty() && be.getItem(BloomeryBlockEntity.OUT_BLOOM).isEmpty(), "taking the bloom should leave no bloom behind");
+        ItemStack bloom = droppedOf(helper, be, BloomeryContent.BLOOM.get());
+        MetalStack m = bloom.get(BloomeryContent.METAL.get());
+        check(helper, m != null && Math.abs(fe(m.elementGrams()) - kept * feIn) < 1, "the bloom should pop out in front, got " + bloom);
+        check(helper, Hot.burns(bloom, level), "a bloom fresh from the hearth should be too hot to hold");
+        check(helper, be.bloomGrams().isEmpty(), "pulling the bloom should leave no bloom behind");
+        check(helper, !be.lit() && !be.light(), "an open front puts the fire out, and it should not light again until patched");
         Wrought.LOGGER.info("[wrought] bloomery test: {} min, bloom {} g, iron kept {}%, slag in bloom {}%", String.format("%.1f", minutes),
                 Math.round(m.grams()), Math.round(100 * kept), Math.round(m.slagPct()));
         helper.succeed();
@@ -274,7 +290,7 @@ public final class BloomeryGameTests {
         be.setItem(BloomeryBlockEntity.piece(BloomeryBlockEntity.LAYERS - 1, 0), piece(helper, "bog_iron", 7));
         be.smelt(level, be.getItem(BloomeryBlockEntity.piece(BloomeryBlockEntity.LAYERS - 1, 0)), 0, c);
         be.setItem(BloomeryBlockEntity.piece(BloomeryBlockEntity.LAYERS - 1, 0), ItemStack.EMPTY);
-        check(helper, be.smeltLog.size() == 1 && be.getItem(BloomeryBlockEntity.OUT_SLAG).isEmpty(), "a piece reaching a hearth above 900 °C should smelt, not come back");
+        check(helper, be.smeltLog.size() == 1 && be.drops.isEmpty(), "a piece reaching a hearth above 900 °C should smelt, not come back");
         t0 = be.temperature();
         boolean caked = false;
         for (int n = 1; n <= 20 * 60 * 20; n++) {
@@ -283,7 +299,7 @@ public final class BloomeryGameTests {
             check(helper, Math.abs(be.temperature() - expect) < 2, String.format("after %d ticks the hearth should be at %.0f °C on the lag curve, got %.0f", n, expect, be.temperature()));
             boolean liquid = be.molten().stream().anyMatch(m -> m.kind().equals("metal") && m.grams().getOrDefault("Cu", 0.0) > 100);
             if (be.temperature() > 1100)
-                check(helper, liquid && be.getItem(BloomeryBlockEntity.OUT_CAKE).isEmpty(), String.format("at %.0f °C the copper should still be liquid, molten %s, bloom %s, pores %.0f%%", be.temperature(), be.molten(), be.bloomGrams(), be.bloomSlagPct()));
+                check(helper, liquid, String.format("at %.0f °C the copper should still be liquid, molten %s, bloom %s, pores %.0f%%", be.temperature(), be.molten(), be.bloomGrams(), be.bloomSlagPct()));
             if (!liquid && !caked && be.temperature() < 1100) caked = true;
             if (!liquid && !caked)
                 check(helper, false, String.format("the pool (copper with a little iron, liquidus about 1,090 °C) should freeze only below 1,100 °C, froze at %.0f °C", be.temperature()));
@@ -293,7 +309,10 @@ public final class BloomeryGameTests {
                 check(helper, be.status() == BloomeryBlockEntity.Status.COLD, "below 100 °C the status should read Cold");
                 check(helper, caked, "the pool should have frozen by now");
                 for (int t = 0; t < 3; t++) tick(be, level);
-                ItemStack cake = be.getItem(BloomeryBlockEntity.OUT_CAKE);
+                check(helper, droppedOf(helper, be, BloomeryContent.METAL_CAKE.get()).isEmpty(), "nothing should come out until the hearth is dug out");
+                check(helper, be.digOut(), "a cold hearth with a frozen pool should have something to dig out");
+                for (int t = 0; t < 3; t++) tick(be, level);
+                ItemStack cake = droppedOf(helper, be, BloomeryContent.METAL_CAKE.get());
                 MetalStack cm = cake.get(BloomeryContent.METAL.get());
                 check(helper, cm != null && cm.elementGrams().getOrDefault("Cu", 0.0) > 400, "the cold hearth's copper should come out as a cake, got " + cake);
                 helper.succeed();
@@ -316,7 +335,7 @@ public final class BloomeryGameTests {
         be.tap(0);
         tick(be, level);
         tick(be, level);
-        ItemStack cake = be.getItem(BloomeryBlockEntity.OUT_CAKE);
+        ItemStack cake = droppedOf(helper, be, BloomeryContent.METAL_CAKE.get());
         MetalStack m = cake.get(BloomeryContent.METAL.get());
         double after = be.molten().stream().filter(x -> x.kind().equals("metal")).mapToDouble(BloomeryBlockEntity.Molten::totalGrams).sum();
         double out = m == null ? 0 : m.elementGrams().getOrDefault("Cu", 0.0);
@@ -347,7 +366,7 @@ public final class BloomeryGameTests {
         be.tap(1);
         be.finishJobForTest(level);
         for (int t = 0; t < 3; t++) tick(be, level);
-        ItemStack cake = be.getItem(BloomeryBlockEntity.OUT_SLAG);
+        ItemStack cake = droppedOf(helper, be, BloomeryContent.SLAG.get());
         MetalStack m = cake.get(BloomeryContent.METAL.get());
         check(helper, m != null && Math.abs(m.grams() - want) < 0.1 * want, String.format("tapping at 8 cm should give a slag cake of about %.0f g, got %s", want, cake));
         check(helper, be.hearthView.tapPreview(BloomeryBlockEntity.FURNACE.holesCm().get(1)).isEmpty(), "nothing should be left above the 8 cm hole");
@@ -370,6 +389,99 @@ public final class BloomeryGameTests {
         check(helper, dripped > 100, "the piece's copper should melt and drip in the shaft, dripped " + Math.round(dripped) + " g");
         double cu = be.hearthGramsForTest(level).getOrDefault("Cu", 0.0);
         check(helper, Math.abs(cu - dripped) < 1, String.format("the dripped %.0f g of copper should reach the hearth, found %.0f g", dripped, cu));
+        helper.succeed();
+    }
+
+    /**
+     * Charcoal and pieces used on the shaft mouth: the first lands in the empty shaft's bottom layer, the next go onto
+     * that layer until it is full (2 pieces, the most charcoal a layer takes), then a new layer starts above it.
+     */
+    static void chargesThroughMouth(GameTestHelper helper) {
+        BloomeryBlockEntity be = build(helper, false);
+        int bottom = BloomeryBlockEntity.LAYERS - 1, max = BloomerySettings.get().maxCharcoalPerLayer();
+        check(helper, be.charge(piece(helper, "bog_iron", 1)), "a piece should go into an empty shaft");
+        check(helper, BloomeryMenu.isPiece(be.getItem(BloomeryBlockEntity.piece(bottom, 0))), "it should land in the bottom layer");
+        for (int i = 0; i < max; i++) check(helper, be.charge(new ItemStack(Items.CHARCOAL)), "charcoal should go in");
+        check(helper, be.getItem(BloomeryBlockEntity.charcoal(bottom)).getCount() == max, "the bottom layer should take " + max + " charcoal");
+        check(helper, be.charge(piece(helper, "bog_iron", 2)) && BloomeryMenu.isPiece(be.getItem(BloomeryBlockEntity.piece(bottom, 1))),
+                "a second piece should join the bottom layer");
+        check(helper, be.charge(new ItemStack(Items.CHARCOAL)) && be.getItem(BloomeryBlockEntity.charcoal(bottom - 1)).getCount() == 1,
+                "once the layer is full, charcoal should start the layer above");
+        check(helper, be.charge(piece(helper, "bog_iron", 3)) && BloomeryMenu.isPiece(be.getItem(BloomeryBlockEntity.piece(bottom - 1, 0))),
+                "and the next piece should join it");
+        check(helper, !be.charge(new ItemStack(Items.STICK)), "only charcoal and pieces go in");
+        helper.succeed();
+    }
+
+    /**
+     * The front, worked as a player would: a pickaxe struck low taps the lowest hole and the copper lands in front; the
+     * front is broken open (2 clay balls fall); it won't light until 4 clay balls patch it; a shovel at the open front
+     * of a hot hearth digs nothing.
+     */
+    static void front(GameTestHelper helper) {
+        BloomeryBlockEntity be = build(helper, true);
+        var level = helper.getLevel();
+        BlockPos lower = new BlockPos(1, 1, 1);
+        BlockPos abs = helper.absolutePos(lower);
+        Direction face = level.getBlockState(abs).getValue(BloomeryBlock.FACING);
+        be.temp = 1250;
+        be.setItem(BloomeryBlockEntity.FUEL, new ItemStack(Items.CHARCOAL, 64));
+        be.addToHearthForTest(Map.of("CU", 5000.0 / 63.546));
+        tick(be, level);
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        java.util.function.BiConsumer<ItemStack, Double> use = (stack, y) -> {
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+            var hit = new net.minecraft.world.phys.BlockHitResult(new net.minecraft.world.phys.Vec3(abs.getX() + 0.5 + 0.5 * face.getStepX(), abs.getY() + y,
+                    abs.getZ() + 0.5 + 0.5 * face.getStepZ()), face, abs, false);
+            helper.useBlock(lower, player, hit);
+        };
+        use.accept(new ItemStack(Items.IRON_PICKAXE), 0.1);
+        tick(be, level);
+        tick(be, level);
+        tick(be, level);
+        ItemStack cake = droppedOf(helper, be, BloomeryContent.METAL_CAKE.get());
+        MetalStack m = cake.get(BloomeryContent.METAL.get());
+        check(helper, m != null && m.elementGrams().getOrDefault("Cu", 0.0) > 1000, "a pickaxe struck low on the front should tap the copper out in front, got " + cake);
+        // break the front open
+        be.breakFront(level);
+        tick(be, level);
+        check(helper, level.getBlockState(abs).getValue(BloomeryBlock.WALL) == 0, "the front wall should be open");
+        ItemStack clay = droppedOf(helper, be, Items.CLAY_BALL);
+        check(helper, clay.getCount() == BloomeryBlock.WALL_DROPS, "breaking the front should drop " + BloomeryBlock.WALL_DROPS + " clay balls, got " + clay);
+        check(helper, !be.light(), "it should not light with the front open");
+        use.accept(new ItemStack(Items.IRON_SHOVEL), 0.5);
+        check(helper, !be.digRequested, "a hot hearth should not be dug out");
+        for (int i = 0; i < BloomeryBlock.WALL_WHOLE; i++) {
+            check(helper, !be.wallWhole(), "the wall should not be whole after " + i + " clay balls");
+            use.accept(new ItemStack(Items.CLAY_BALL, 1), 0.6);
+        }
+        check(helper, be.wallWhole(), BloomeryBlock.WALL_WHOLE + " clay balls should patch the front");
+        check(helper, be.light(), "patched, it should light again");
+        helper.succeed();
+    }
+
+    /** A plain bellows' speed follows its signal: 15 is its top speed 5, 9 gives 3, 1 gives 1, none stops it. */
+    static void bellowsSignal(GameTestHelper helper) {
+        BellowsBlock b = BloomeryContent.BELLOWS.get();
+        check(helper, b.speed(15) == 5 && b.speed(9) == 3 && b.speed(1) == 1 && b.speed(0) == 0,
+                "bellows speeds for signals 15, 9, 1, 0 should be 5, 3, 1, 0, got " + b.speed(15) + ", " + b.speed(9) + ", " + b.speed(1) + ", " + b.speed(0));
+        check(helper, BloomeryContent.REINFORCED_BELLOWS.get().speed(15) == 8, "a reinforced bellows on a full signal should reach 8");
+        helper.succeed();
+    }
+
+    /** The glow follows the hearth: dark when cold, dull red at 600 °C, orange at 900, yellow at 1,200, white at 1,350, on both halves. */
+    static void glows(GameTestHelper helper) {
+        BloomeryBlockEntity be = build(helper, false);
+        var level = helper.getLevel();
+        BlockPos abs = helper.absolutePos(new BlockPos(1, 1, 1));
+        int[] want = {0, 1, 2, 3, 4};
+        double[] at = {20, 600, 900, 1200, 1350};
+        for (int i = 0; i < at.length; i++) {
+            be.temp = at[i];
+            be.syncState(level);
+            int lo = level.getBlockState(abs).getValue(BloomeryBlock.HEAT), hi = level.getBlockState(abs.above()).getValue(BloomeryBlock.HEAT);
+            check(helper, lo == want[i] && hi == want[i], "at " + at[i] + " °C the glow should be " + want[i] + ", got " + lo + " and " + hi);
+        }
         helper.succeed();
     }
 

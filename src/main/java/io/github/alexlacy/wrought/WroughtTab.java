@@ -25,6 +25,8 @@ public final class WroughtTab {
                 out.accept(io.github.alexlacy.wrought.smelt.BloomeryContent.BLOOMERY_ITEM.get());
                 out.accept(io.github.alexlacy.wrought.smelt.BloomeryContent.BELLOWS_ITEM.get());
                 out.accept(io.github.alexlacy.wrought.smelt.BloomeryContent.REINFORCED_BELLOWS_ITEM.get());
+                out.accept(io.github.alexlacy.wrought.smelt.BloomeryContent.TAPPING_ROD.get());
+                out.accept(io.github.alexlacy.wrought.smelt.BloomeryContent.TONGS.get());
             })
             .build());
 

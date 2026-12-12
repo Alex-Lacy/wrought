@@ -19,19 +19,17 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The bloomery's menu: the shaft's 6 layers (2 pieces and a charcoal each, top first), of which only the top
- * {@link #EDITABLE} are loaded by hand and the rest are shown read-only; the fuel bed; and the outputs (bloom, metal
- * cake, slag, matte), which are take-only. Button {@link #FILL} fills the empty lower layers with charcoal; buttons
- * {@link #TAP} onward open the hearth's tap holes. Taking the bloom pulls it out of the hearth.
+ * {@link #EDITABLE} are loaded by hand and the rest are shown read-only, and the fuel bed. Button {@link #FILL} fills
+ * the empty lower layers with charcoal. What comes out of the hearth (tapped, the bloom, dug out) lands in the world.
  */
 public class BloomeryMenu extends AbstractContainerMenu {
     public static final int TEMP = 0, STATUS = 1, SPEED = 2, RATIO = 3, POOL = 4, DATA = 5;
-    /** Buttons: fill with charcoal, and open tap hole n (lowest first) as {@code TAP + n}. */
-    public static final int FILL = 0, TAP = 1;
+    /** Button: fill with charcoal. */
+    public static final int FILL = 0;
     public static final int EDITABLE = 2;
     public static final int SHAFT_Y = 28, STRIP_X = 8, SHAFT_X = 16, CHARCOAL_X = 56, MIX_Y = SHAFT_Y + EDITABLE * 18 + 1, LOWER_Y = SHAFT_Y + EDITABLE * 18 + 12;
     public static final int GAUGE_X = 80, BAR_X = 98, BAR_W = 14;
-    public static final int OUT_X = 134, METAL_Y = SHAFT_Y, SLAG_Y = SHAFT_Y + 36, MATTE_Y = SLAG_Y;
-    public static final int FUEL_X = OUT_X, FUEL_Y = LOWER_Y + 3 * 18, FILL_X = FUEL_X + 19, FILL_Y = FUEL_Y + 2, FILL_W = 14;
+    public static final int FUEL_X = 134, FUEL_Y = LOWER_Y + 3 * 18, FILL_X = FUEL_X + 19, FILL_Y = FUEL_Y + 2, FILL_W = 14;
     public static final int INVENTORY_Y = LOWER_Y + (LAYERS - EDITABLE) * 18 + 14;
 
     private final ContainerData data;
@@ -74,16 +72,6 @@ public class BloomeryMenu extends AbstractContainerMenu {
                 return stack.is(Items.CHARCOAL);
             }
         });
-        addSlot(new Output(items, OUT_BLOOM, OUT_X, METAL_Y) {
-            @Override
-            public void onTake(Player player, ItemStack stack) {
-                if (bloomery != null) bloomery.bloomTaken(stack);
-                super.onTake(player, stack);
-            }
-        });
-        addSlot(new Output(items, OUT_CAKE, OUT_X + 18, METAL_Y));
-        addSlot(new Output(items, OUT_SLAG, OUT_X, SLAG_Y));
-        addSlot(new Output(items, OUT_MATTE, OUT_X + 18, MATTE_Y));
         addStandardInventorySlots(inventory, 8, INVENTORY_Y);
         addDataSlots(data);
     }
@@ -137,17 +125,6 @@ public class BloomeryMenu extends AbstractContainerMenu {
         }
     }
 
-    static class Output extends Slot {
-        Output(Container c, int slot, int x, int y) {
-            super(c, slot, x, y);
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return false;
-        }
-    }
-
     public static boolean isPiece(ItemStack stack) {
         return stack.has(OreComponents.ASSAY.get());
     }
@@ -179,10 +156,6 @@ public class BloomeryMenu extends AbstractContainerMenu {
     public boolean clickMenuButton(Player player, int id) {
         if (id == FILL && bloomery != null) {
             bloomery.fillWithCharcoal();
-            return true;
-        }
-        if (id >= TAP && id < TAP + BloomeryBlockEntity.FURNACE.holesCm().size() && bloomery != null) {
-            bloomery.tap(id - TAP);
             return true;
         }
         return false;

@@ -1,16 +1,525 @@
 {
-  "variants": {
-    "half=lower,lit=false": {
-      "model": "wrought:block/bloomery_lower"
+  "multipart": [
+    {
+      "when": {
+        "half": "lower",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_lower_body",
+        "y": 0
+      }
     },
-    "half=lower,lit=true": {
-      "model": "wrought:block/bloomery_lower_lit"
+    {
+      "when": {
+        "half": "upper",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_upper_body",
+        "y": 0
+      }
     },
-    "half=upper,lit=false": {
-      "model": "wrought:block/bloomery_upper"
+    {
+      "when": {
+        "half": "lower",
+        "facing": "north",
+        "heat": "0"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_0",
+        "y": 0
+      }
     },
-    "half=upper,lit=true": {
-      "model": "wrought:block/bloomery_upper_lit"
+    {
+      "when": {
+        "half": "lower",
+        "facing": "north",
+        "heat": "1"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_1",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "north",
+        "heat": "2"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_2",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "north",
+        "heat": "3"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_3",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "north",
+        "heat": "4"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_4",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "north",
+        "wall": "1"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_wall_1",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "north",
+        "wall": "2"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_wall_2",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "north",
+        "wall": "3"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_wall_3",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "north",
+        "wall": "4"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_wall_4",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_lower_body",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_upper_body",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "east",
+        "heat": "0"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "east",
+        "heat": "1"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "east",
+        "heat": "2"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "east",
+        "heat": "3"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "east",
+        "heat": "4"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "east",
+        "wall": "1"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_wall_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "east",
+        "wall": "2"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_wall_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "east",
+        "wall": "3"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_wall_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "east",
+        "wall": "4"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_wall_4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_lower_body",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_upper_body",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "south",
+        "heat": "0"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "south",
+        "heat": "1"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "south",
+        "heat": "2"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "south",
+        "heat": "3"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "south",
+        "heat": "4"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "south",
+        "wall": "1"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_wall_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "south",
+        "wall": "2"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_wall_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "south",
+        "wall": "3"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_wall_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "south",
+        "wall": "4"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_wall_4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_lower_body",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_upper_body",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "west",
+        "heat": "0"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "west",
+        "heat": "1"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "west",
+        "heat": "2"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "west",
+        "heat": "3"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "west",
+        "heat": "4"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_fire_4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "west",
+        "wall": "1"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_wall_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "west",
+        "wall": "2"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_wall_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "west",
+        "wall": "3"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_wall_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "west",
+        "wall": "4"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_wall_4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "heat": "0"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_mouth_0"
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "heat": "1"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_mouth_1"
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "heat": "2"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_mouth_2"
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "heat": "3"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_mouth_3"
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "heat": "4"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_mouth_4"
+      }
     }
-  }
+  ]
 }

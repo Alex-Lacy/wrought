@@ -27,7 +27,9 @@ import net.minecraft.world.item.Items;
  * The bloomery's screen, a placeholder per docs/placeholder-style.md. Left: a strip showing each layer's temperature,
  * then the shaft, top to bottom: the 2 rows the player loads, a gap, and the 4 lower rows, shown read-only.
  * Middle: the hearth, a temperature gauge beside the bowl drawn to scale (bed, bands at their heights, the bloom's
- * seat, the tap holes), and the bloom below them. Right: the outputs, and the fuel bed with its fill button.
+ * seat, the tap holes), and the bloom below them. Right: the fuel bed with its fill button. What comes out of the
+ * hearth is worked in the world (tapping, breaking the front, digging out), so there are no output slots. Exact
+ * temperatures stay; the finer numbers (heights, the bed, pore share, % reduced) show with Shift held.
  */
 public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
     private static final int TEXT = 0xFF404040, BLOCKED = 0xFFA02A1E, HEAT = 0xFFE0762A, HEAT_TOP = 0xFFF4B060, GHOST = 0xFF767676,
@@ -47,7 +49,6 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
             "", "", "", "      ##", "    ######", "   ########", "  ##########", "  ###########", "  ###########", "   ##########",
             "    ########", "     #####", "", "", "", ""};
     private Button fill;
-    private final List<Button> taps = new ArrayList<>();
 
     public BloomeryScreen(BloomeryMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 176, INVENTORY_Y + 82);
@@ -69,19 +70,6 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
             var mc = Minecraft.getInstance();
             if (mc.gameMode != null) mc.gameMode.handleInventoryButtonClick(menu.containerId, FILL);
         }).bounds(leftPos + FILL_X, topPos + FUEL_Y, FILL_W, 16).build());
-        // placeholder tap holes beside the molten bar, at their heights up the hearth (lowest first)
-        var holes = BloomeryBlockEntity.FURNACE.holesCm();
-        taps.clear();
-        for (int i = 0; i < holes.size(); i++) {
-            int id = TAP + i;
-            double cm = holes.get(i);
-            int y = HEARTH_Y + HEARTH_H - (int) Math.round(HEARTH_H * cm / BloomeryBlockEntity.FURNACE.depthCm()) - 4;
-            taps.add(addRenderableWidget(Button.builder(Component.literal("•"), b -> {
-                var mc = Minecraft.getInstance();
-                if (mc.gameMode != null) mc.gameMode.handleInventoryButtonClick(menu.containerId, id);
-            }).bounds(leftPos + BAR_X + BAR_W + 2, topPos + Math.max(HEARTH_Y, Math.min(HEARTH_Y + HEARTH_H - 8, y)), 8, 8)
-                    .build()));
-        }
         update();
     }
 
@@ -103,23 +91,16 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
         else if (!fuel) tip = tip.copy().append("\n").append(Component.translatable("container.wrought.bloomery.fill.no_fuel"));
         else tip = tip.copy().append("\n").append(Component.translatable("container.wrought.bloomery.fill.how", BloomerySettings.get().maxCharcoalPerLayer()));
         fill.setTooltip(Tooltip.create(tip));
-        // each tap hole says what it would let out now
-        BloomeryBlockEntity be = bloomery();
-        var holes = BloomeryBlockEntity.FURNACE.holesCm();
-        for (int i = 0; i < taps.size(); i++) {
-            double cm = holes.get(i);
-            Component t = Component.translatable("container.wrought.bloomery.tap", String.format(Locale.ROOT, "%.0f", cm));
-            var out = be == null ? List.<BloomeryBlockEntity.TapOut>of() : be.hearthView.tapPreview(cm);
-            if (out.isEmpty()) t = t.copy().append("\n").append(Component.translatable("container.wrought.bloomery.tap.nothing"));
-            for (var o : out)
-                t = t.copy().append("\n").append(o.frozen() ? Component.translatable("container.wrought.bloomery.tap.frozen", kindName(o.kind()))
-                        : Component.translatable("container.wrought.bloomery.tap.line", kindName(o.kind()), kg(o.grams() / 1000)));
-            taps.get(i).setTooltip(Tooltip.create(t));
-        }
     }
 
-    static Component kindName(String kind) {
-        return Component.translatable("container.wrought.bloomery." + kind);
+    /** Whether the finer numbers are wanted (Shift held). */
+    static boolean details() {
+        return Minecraft.getInstance().hasShiftDown();
+    }
+
+    /** The hint that more shows with Shift. */
+    static Component moreHint() {
+        return Component.translatable("container.wrought.bloomery.more").withStyle(net.minecraft.ChatFormatting.GRAY);
     }
 
     private ItemStack at(int slot) {
@@ -159,10 +140,6 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
         g.text(font, air, imageWidth - 8 - font.width(air), titleLabelY + 11, speed > 0 ? TEXT : BLOCKED, false);
         g.text(font, Component.translatable("container.wrought.bloomery.shaft"), SHAFT_X, SHAFT_Y - 11, TEXT, false);
         g.text(font, Component.translatable("container.wrought.bloomery.hearth"), GAUGE_X, HEARTH_Y - 11, TEXT, false);
-        g.text(font, Component.translatable("container.wrought.bloomery.metal"), OUT_X, METAL_Y - 11, TEXT, false);
-        g.text(font, Component.translatable("container.wrought.bloomery.slag"), OUT_X, SLAG_Y - 11, TEXT, false);
-        Component matte = Component.translatable("container.wrought.bloomery.matte");
-        g.text(font, matte, imageWidth - 8 - font.width(matte), MATTE_Y + 19, TEXT, false);
         g.text(font, Component.translatable("container.wrought.bloomery.fuel"), FUEL_X, FUEL_Y - 11, TEXT, false);
         // the bloom's mass under its lump
         BloomeryBlockEntity be = bloomery();
@@ -194,13 +171,9 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
         g.fill(wr - 1, y0 + SHAFT_Y - 1, wr, wb, CLAY);
         g.fill(wl, wb - 1, wr, wb, CLAY);
         strip(g, x0 + STRIP_X, y0);
-        // flow: shaft bottom into the hearth, hearth out to the outputs
+        // flow: shaft bottom into the hearth
         int ay = y0 + BloomeryMenu.rowY(BloomeryBlockEntity.LAYERS - 1) + 8;
         arrow(g, wr + 1, x0 + GAUGE_X, ay);
-        int hx = x0 + BAR_X + BAR_W + 2;
-        for (int oy : new int[] {METAL_Y, SLAG_Y}) arrow(g, hx + 2, x0 + OUT_X - 2, y0 + oy + 7);
-        g.fill(hx, y0 + METAL_Y + 7, hx + 2, y0 + SLAG_Y + 9, ARROW);
-        g.fill(hx - 2, y0 + METAL_Y + 7, hx, y0 + METAL_Y + 9, ARROW);
         gauge(g, x0 + GAUGE_X, y0 + HEARTH_Y);
         molten(g, x0 + BAR_X, y0 + HEARTH_Y);
         bloom(g, x0 + (GAUGE_X + BAR_X + BAR_W) / 2, y0 + BLOOM_Y + 6);
@@ -335,7 +308,11 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
             var v = BloomeryBlockEntity.view(hoveredSlot.getItem());
             if (v != null) {
                 List<Component> out = new ArrayList<>(getTooltipFromContainerItem(hoveredSlot.getItem()));
-                out.add(Component.translatable("container.wrought.bloomery.piece_line", kg(v.kgNow()), String.format(Locale.ROOT, "%.0f", 100 * v.reduced())));
+                if (details()) out.add(Component.translatable("container.wrought.bloomery.piece_line", kg(v.kgNow()), String.format(Locale.ROOT, "%.0f", 100 * v.reduced())));
+                else {
+                    out.add(Component.translatable("container.wrought.bloomery.kg", kg(v.kgNow())));
+                    out.add(moreHint());
+                }
                 return out;
             }
         }
@@ -343,7 +320,8 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
         if (y >= HEARTH_Y && y < HEARTH_Y + HEARTH_H && x >= GAUGE_X - 1 && x < GAUGE_X + GAUGE_W + 1) {
             List<Component> out = new ArrayList<>();
             out.add(Component.translatable("container.wrought.bloomery.hearth_temp", degrees(menu.temperature())));
-            if (be != null) out.add(Component.translatable("container.wrought.bloomery.bed", String.format(Locale.ROOT, "%.1f", be.hearthView.bedKg())));
+            if (be != null && details()) out.add(Component.translatable("container.wrought.bloomery.bed", String.format(Locale.ROOT, "%.1f", be.hearthView.bedKg())));
+            else if (be != null) out.add(moreHint());
             return out;
         }
         if (be == null) return null;
@@ -355,8 +333,9 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
                 List<Component> out = new ArrayList<>();
                 out.add(Component.translatable((m.frozen() ? "container.wrought.bloomery.frozen." : "container.wrought.bloomery.molten.") + m.kind()));
                 out.add(Component.translatable("container.wrought.bloomery.molten.line", kg(m.totalGrams() / 1000), degrees(menu.temperature())));
-                out.add(Component.translatable("container.wrought.bloomery.molten.surface", String.format(Locale.ROOT, "%.1f", m.topCm())));
                 composition(out, m.grams());
+                if (details()) out.add(Component.translatable("container.wrought.bloomery.molten.surface", String.format(Locale.ROOT, "%.1f", m.topCm())));
+                else out.add(moreHint());
                 return out;
             }
             return List.of(Component.translatable(v.liquids().isEmpty() ? "container.wrought.bloomery.molten.none" : "container.wrought.bloomery.molten.room"));
@@ -367,8 +346,10 @@ public class BloomeryScreen extends AbstractContainerScreen<BloomeryMenu> {
             List<Component> out = new ArrayList<>();
             out.add(Component.translatable("container.wrought.bloomery.bloom", kg(g / 1000)));
             composition(out, be.bloomGrams());
-            out.add(Component.translatable("container.wrought.bloomery.bloom.slag", String.format(Locale.ROOT, "%.1f", be.bloomSlagPct())));
             if (!Double.isNaN(v.bloomMeltsC())) out.add(Component.translatable("container.wrought.bloomery.bloom.melts", degrees(v.bloomMeltsC())));
+            if (details()) out.add(Component.translatable("container.wrought.bloomery.bloom.slag", String.format(Locale.ROOT, "%.1f", be.bloomSlagPct())));
+            else out.add(moreHint());
+            out.add(Component.translatable("container.wrought.bloomery.bloom.how"));
             return out;
         }
         return null;

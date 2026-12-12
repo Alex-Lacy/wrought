@@ -7,8 +7,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -21,21 +19,23 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.redstone.Orientation;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
 /**
  * A bellows: set it with its nozzle against the bloomery's base. It works while it has a redstone signal, stroking on
- * its own at the speed picked in its interface (click it). The plain bellows goes to speed 5, the reinforced one to 8.
- * Ported from v0.1.0-beta.9, where each use was one stroke.
+ * its own; the signal's strength sets the speed ({@link #speed}). The plain bellows goes to speed 5, the reinforced one
+ * to 8. It has no screen.
  */
 public class BellowsBlock extends BaseEntityBlock {
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty PRESSED = BooleanProperty.create("pressed");
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
+    /** The redstone signal it gets, 0 to 15. */
+    public static final IntegerProperty POWER = BlockStateProperties.POWER;
     private static final VoxelShape OPEN = Block.column(14, 0, 12), SHUT = Block.column(14, 0, 8);
     /** Ticks per half stroke at each speed: faster air, faster strokes. Only the look: the air is the speed itself. */
     static final int[] HALF_STROKE = {20, 17, 14, 12, 10, 8, 6, 4};
@@ -45,14 +45,26 @@ public class BellowsBlock extends BaseEntityBlock {
     public BellowsBlock(Properties properties, boolean reinforced) {
         super(properties);
         this.reinforced = reinforced;
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PRESSED, false).setValue(POWERED, false));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PRESSED, false).setValue(POWERED, false).setValue(POWER, 0));
     }
 
     public boolean reinforced() {
         return reinforced;
     }
 
-    /** The fastest it can be set to, from bloomery.json. */
+    /** Its speed from a signal of {@code power}: the full 15 is its top speed, a weaker signal proportionally less (at least 1); 0 with no signal. */
+    public int speed(int power) {
+        if (power <= 0) return 0;
+        int max = maxSpeed();
+        return Math.max(1, Math.min(max, (int) Math.ceil(power * max / 15.0)));
+    }
+
+    /** Its speed now, from the signal it holds. */
+    public int speed(BlockState state) {
+        return state.getValue(POWERED) ? speed(Math.max(1, state.getValue(POWER))) : 0;
+    }
+
+    /** The fastest it goes, from bloomery.json. */
     public int maxSpeed() {
         var c = BloomerySettings.get();
         return reinforced ? c.reinforcedMaxSpeed() : c.bellowsMaxSpeed();
@@ -60,13 +72,14 @@ public class BellowsBlock extends BaseEntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) {
-        b.add(FACING, PRESSED, POWERED);
+        b.add(FACING, PRESSED, POWERED, POWER);
     }
 
     /** The nozzle points at a bloomery it was placed against or beside, otherwise the way the player faces. */
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext ctx) {
-        BlockState base = defaultBlockState().setValue(POWERED, ctx.getLevel().hasNeighborSignal(ctx.getClickedPos()));
+        int power = ctx.getLevel().getBestNeighborSignal(ctx.getClickedPos());
+        BlockState base = defaultBlockState().setValue(POWERED, power > 0).setValue(POWER, power);
         Direction clicked = ctx.getClickedFace().getOpposite();
         if (clicked.getAxis().isHorizontal() && target(ctx.getLevel().getBlockState(ctx.getClickedPos().relative(clicked)))) return base.setValue(FACING, clicked);
         for (Direction d : Direction.Plane.HORIZONTAL)
@@ -89,23 +102,18 @@ public class BellowsBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof BellowsBlockEntity be) player.openMenu(be);
-        return InteractionResult.SUCCESS;
-    }
-
-    @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         if (!level.isClientSide() && state.getValue(POWERED) && !old.is(this)) level.scheduleTick(pos, this, 1);
     }
 
-    /** A signal starts it stroking; losing it lets the stroke finish and stop. */
+    /** A signal starts it stroking and its strength sets the speed; losing it lets the stroke finish and stop. */
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, @Nullable Orientation orientation, boolean movedByPiston) {
         if (level.isClientSide()) return;
-        boolean powered = level.hasNeighborSignal(pos);
-        if (powered == state.getValue(POWERED)) return;
-        level.setBlock(pos, state.setValue(POWERED, powered), Block.UPDATE_CLIENTS);
+        int power = level.getBestNeighborSignal(pos);
+        boolean powered = power > 0;
+        if (powered == state.getValue(POWERED) && power == state.getValue(POWER)) return;
+        level.setBlock(pos, state.setValue(POWERED, powered).setValue(POWER, power), Block.UPDATE_CLIENTS);
         if (powered && !level.getBlockTicks().hasScheduledTick(pos, this)) level.scheduleTick(pos, this, 1);
     }
 
@@ -127,7 +135,6 @@ public class BellowsBlock extends BaseEntityBlock {
                     1, 0.03, 0.03, 0.03, 0.02);
         } else return;
         if (pressed && !state.getValue(POWERED)) return;
-        int speed = level.getBlockEntity(pos) instanceof BellowsBlockEntity be ? Math.min(maxSpeed(), be.speed()) : 1;
-        level.scheduleTick(pos, this, halfStroke(speed));
+        level.scheduleTick(pos, this, halfStroke(Math.max(1, speed(level.getBlockState(pos)))));
     }
 }

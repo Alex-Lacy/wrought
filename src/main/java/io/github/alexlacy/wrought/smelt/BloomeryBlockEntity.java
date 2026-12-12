@@ -58,7 +58,9 @@ import net.minecraft.world.level.storage.ValueOutput;
  */
 public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
     public static final int LAYERS = 6, PER_LAYER = 3, LAYER_SLOTS = LAYERS * PER_LAYER;
-    public static final int FUEL = LAYER_SLOTS, OUT_BLOOM = FUEL + 1, OUT_CAKE = FUEL + 2, OUT_SLAG = FUEL + 3, OUT_MATTE = FUEL + 4, SIZE = FUEL + 5;
+    public static final int FUEL = LAYER_SLOTS, SIZE = FUEL + 1;
+    /** Saves from before the outputs moved into the world held 4 output slots after the fuel. */
+    static final int LEGACY_SIZE = FUEL + 5;
     static final Codec<Map<String, Double>> GRAMS = Codec.unboundedMap(Codec.STRING, Codec.DOUBLE);
 
     public static int piece(int layer, int i) {
@@ -94,8 +96,12 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
     double shaftHours, hearthHours;
     double lastHearthC = Double.NaN;
     private CompletableFuture<Job> job;
-    /** Frozen or tapped, waiting for their output slot to be free. */
-    ItemStack pendingCake = ItemStack.EMPTY, pendingSlag = ItemStack.EMPTY, pendingMatte = ItemStack.EMPTY;
+    /** Out of the hearth (tapped, spilled, dug out, the bloom, a piece too cold to smelt), to land in front with the next tick. */
+    final List<ItemStack> drops = new ArrayList<>();
+    /** A shovel asked for the cold hearth to be dug out. */
+    boolean digRequested;
+    /** Sulfur is burning off until this game time: the smoke turns yellow. */
+    long sulfurUntil;
     /** Whether any piece is in the bottom 3 layers, the hot zone. */
     public boolean zoneHasOre() {
         for (int l = Math.max(0, LAYERS - 3); l < LAYERS; l++)
@@ -151,9 +157,15 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         return false;
     }
 
-    /** Lights it, if there is charcoal in the shaft or the fuel bed. */
+    /** Whether the front wall is whole (it must be, to light). */
+    public boolean wallWhole() {
+        BlockState s = getBlockState();
+        return !s.hasProperty(BloomeryBlock.WALL) || s.getValue(BloomeryBlock.WALL) == BloomeryBlock.WALL_WHOLE;
+    }
+
+    /** Lights it, if the front wall is whole and there is charcoal in the shaft or the fuel bed. */
     public boolean light() {
-        if (lit || !hasCharcoal()) return false;
+        if (lit || !wallWhole() || !hasCharcoal()) return false;
         lit = true;
         setChanged();
         return true;
@@ -166,9 +178,8 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         for (Direction d : Direction.Plane.HORIZONTAL) {
             BlockPos at = worldPosition.relative(d);
             BlockState s = level.getBlockState(at);
-            if (s.getBlock() instanceof BellowsBlock bellows && s.getValue(BellowsBlock.FACING) == d.getOpposite() && s.getValue(BellowsBlock.POWERED)
-                    && level.getBlockEntity(at) instanceof BellowsBlockEntity be)
-                best = Math.max(best, Math.min(bellows.maxSpeed(), be.speed()));
+            if (s.getBlock() instanceof BellowsBlock bellows && s.getValue(BellowsBlock.FACING) == d.getOpposite())
+                best = Math.max(best, bellows.speed(s));
         }
         return best;
     }
@@ -372,7 +383,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         }
         if (hearthView.hasContents() || !arrivals.isEmpty()) hearthHours += 1.0 / c.ticksPerGameHour();
         if (job == null) startJob(level, c, speed);
-        deliver();
+        dropPending(level);
         if (viewDirty && level.getGameTime() - lastViewSync >= 10) {
             viewDirty = false;
             lastViewSync = level.getGameTime();
@@ -514,6 +525,10 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         double dtH, tK, gasMol, bedKg;
         // results
         final List<Hearth.Cake> cakes = new ArrayList<>();
+        /** Blooms pulled out (one per claim). */
+        final List<Hearth.Bloom> blooms = new ArrayList<>();
+        /** Whether sulfur went up the stack this job. */
+        boolean sulfur;
         /** Per shaft task, what dripped out of it (mol), joining the hearth once its piece is found again. */
         final List<Map<String, Double>> drips = new ArrayList<>();
         String json;
@@ -527,17 +542,19 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
             long t0 = System.nanoTime();
             try {
                 for (ShaftTask t : shaft) {
-                    double o0 = t.st().oRemoved;
+                    double o0 = t.st().oRemoved, s0 = t.st().fumed.getOrDefault("S", 0.0);
                     ShaftReduction.step(t.st(), t.tempC(), shaftDt, t.co2co(), gasStrength, shaftGasMolEach, reactions, k);
                     t.st().oStep = t.st().oRemoved - o0;
                     // whatever melted in the piece trickles down to the hearth instead of riding it
                     drips.add(ShaftReduction.drip(t.st(), t.tempC()));
+                    if (t.st().fumed.getOrDefault("S", 0.0) > s0 + 1e-6) sulfur = true;
                 }
+                double hs0 = hearth.fume.getOrDefault("S", 0.0);
                 hearth.bedKg = bedKg;
                 double fume0 = total(hearth.fume);
                 // the player acted on the layout they saw: taps and claims first
                 for (double h : taps) cakes.addAll(hearth.tap(h));
-                for (int i = 0; i < claims; i++) hearth.claimBloom(cakes);
+                for (int i = 0; i < claims; i++) blooms.add(hearth.claimBloom(cakes));
                 for (Arrival a : arrivals) {
                     if (a.drip()) {
                         // liquid that dripped from the shaft joins the pool as it is
@@ -553,6 +570,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
                 if (dig) cakes.addAll(hearth.digOut());
                 if (!hearth.sponge.isEmpty()) hearth.solidus();
                 bedUsed = Math.max(0, bedKg - hearth.bedKg);
+                if (hearth.fume.getOrDefault("S", 0.0) > hs0 + 1e-6) sulfur = true;
                 fumed = total(hearth.fume) > fume0 + 1e-9;
                 json = hearth.save().toString();
                 view = HearthView.of(hearth);
@@ -612,7 +630,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         boolean hot = temp >= HEARTH_MIN_C;
         boolean stepIt = contents && hot && (!arrivals.isEmpty() || (lit ? hearthHours >= 0.25 : Math.abs(temp - lastHearthC) > HEARTH_DT_C)
                 || Double.isNaN(lastHearthC));
-        boolean dig = !lit && temp < COLD_C && hearthView.bandGrams() > 0.5;
+        boolean dig = digRequested && !lit && temp < COLD_C;
         if (shaftHours <= 0 && !stepIt && !dig && taps.isEmpty() && claims == 0) return;
         Job j = new Job();
         j.hearth = hearth();
@@ -659,6 +677,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         j.taps = List.copyOf(taps);
         j.claims = claims;
         j.dig = dig;
+        if (dig) digRequested = false;
         j.step = stepIt;
         j.tK = temp + 273.15;
         j.dtH = hearthHours;
@@ -737,77 +756,79 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         hearthView = j.view;
         if (j.bedUsed > 0) burnFuel(j.bedUsed, c);
         for (Hearth.Cake cake : j.cakes) output(cake);
+        for (Hearth.Bloom b : j.blooms) popBloom(b);
+        if (j.sulfur) sulfurUntil = level.getGameTime() + 1200;
+        if (!j.cakes.isEmpty() && j.taps.size() > 0) lavaAtFront(level);
         if (j.fumed)
             level.sendParticles(ParticleTypes.LARGE_SMOKE, worldPosition.getX() + 0.5, worldPosition.getY() + 2.1, worldPosition.getZ() + 0.5, 6, 0.1, 0.1, 0.1, 0.02);
         if (j.nanos > 500_000_000L)
             io.github.alexlacy.wrought.Wrought.LOGGER.warn("[wrought] Bloomery at {}: a hearth job took {} ms", worldPosition, j.nanos / 1_000_000);
         viewDirty = true;
-        showBloom();
         setChanged();
     }
 
-    /** A cake out of the hearth joins the waiting output of its kind: metal (cast iron when mostly iron), slag or matte. */
+    /** A cake out of the hearth lands in front as its kind: metal (cast iron when mostly iron), slag or matte. */
     private void output(Hearth.Cake cake) {
         Map<String, Double> g = new LinkedHashMap<>(Hearth.grams(cake.elements()));
-        if (g.values().stream().mapToDouble(Double::doubleValue).sum() < 0.5) return;
-        String kind = kindOf(cake.kind());
-        ItemStack waiting = switch (kind) {
-            case "metal" -> pendingCake;
-            case "matte" -> pendingMatte;
-            default -> pendingSlag;
-        };
-        MetalStack before = waiting.isEmpty() ? null : waiting.get(BloomeryContent.METAL.get());
-        if (before != null) before.elementGrams().forEach((e, v) -> g.merge(e, v, Double::sum));
         double total = g.values().stream().mapToDouble(Double::doubleValue).sum();
+        if (total < 0.5) return;
         ItemStack s;
-        switch (kind) {
+        switch (kindOf(cake.kind())) {
             case "metal" -> {
                 s = new ItemStack(BloomeryContent.METAL_CAKE.get());
                 boolean iron = g.getOrDefault("Fe", 0.0) > 0.5 * total;
                 s.set(BloomeryContent.METAL.get(), MetalStack.of(iron ? MetalStack.Form.CAST_IRON : MetalStack.Form.CAKE, g, 0, 0));
-                pendingCake = s;
             }
             case "matte" -> {
                 s = new ItemStack(BloomeryContent.MATTE.get());
                 s.set(BloomeryContent.METAL.get(), MetalStack.of(MetalStack.Form.MATTE, g, 0, 0));
-                pendingMatte = s;
             }
             default -> {
                 s = new ItemStack(BloomeryContent.SLAG.get());
-                double feo = total > 0 ? 100 * g.getOrDefault("Fe", 0.0) * 71.844 / 55.845 / total : 0;
+                double feo = 100 * g.getOrDefault("Fe", 0.0) * 71.844 / 55.845 / total;
                 s.set(BloomeryContent.METAL.get(), MetalStack.of(MetalStack.Form.SLAG, g, 0, Math.min(100, feo)));
-                pendingSlag = s;
             }
         }
+        drops.add(s);
     }
 
-    /** Waiting outputs go to their slots: into an empty slot, or merged into the same kind of item already there. */
-    void deliver() {
-        pendingCake = deliver(pendingCake, OUT_CAKE);
-        pendingSlag = deliver(pendingSlag, OUT_SLAG);
-        pendingMatte = deliver(pendingMatte, OUT_MATTE);
+    /** The bloom pulled from the hearth pops out in front, as hot as the hearth. */
+    private void popBloom(Hearth.Bloom b) {
+        Map<String, Double> metal = Hearth.grams(b.metal());
+        double g = metal.values().stream().mapToDouble(Double::doubleValue).sum(), pores = Hearth.massOf(b.pores());
+        if (g < 1) return;
+        ItemStack s = new ItemStack(BloomeryContent.BLOOM.get());
+        s.set(BloomeryContent.METAL.get(), MetalStack.of(MetalStack.Form.BLOOM, metal, 100 * pores / (g + pores), 0));
+        if (level != null) s.set(BloomeryContent.HOT.get(), new Hot(temperature(), level.getGameTime()));
+        drops.add(s);
     }
 
-    private ItemStack deliver(ItemStack pending, int slot) {
-        if (pending.isEmpty()) return pending;
-        ItemStack there = items.getItem(slot);
-        if (there.isEmpty()) {
-            items.setItem(slot, pending);
-            return ItemStack.EMPTY;
+    /** The front of the hearth: where things land, a little out from the arch. */
+    private net.minecraft.world.phys.Vec3 front() {
+        Direction f = getBlockState().hasProperty(BloomeryBlock.FACING) ? getBlockState().getValue(BloomeryBlock.FACING) : Direction.NORTH;
+        return new net.minecraft.world.phys.Vec3(worldPosition.getX() + 0.5 + 0.75 * f.getStepX(), worldPosition.getY() + 0.25, worldPosition.getZ() + 0.5 + 0.75 * f.getStepZ());
+    }
+
+    /** What is waiting lands in front, thrown a little outward. */
+    private void dropPending(ServerLevel level) {
+        if (drops.isEmpty()) return;
+        var at = front();
+        Direction f = getBlockState().hasProperty(BloomeryBlock.FACING) ? getBlockState().getValue(BloomeryBlock.FACING) : Direction.NORTH;
+        for (ItemStack s : drops) {
+            var e = new net.minecraft.world.entity.item.ItemEntity(level, at.x, at.y, at.z, s, 0.12 * f.getStepX(), 0.15, 0.12 * f.getStepZ());
+            e.setDefaultPickUpDelay();
+            level.addFreshEntity(e);
         }
-        MetalStack a = there.get(BloomeryContent.METAL.get()), b = pending.get(BloomeryContent.METAL.get());
-        if (!there.is(pending.getItem()) || there.getCount() != 1 || a == null || b == null) return pending;
-        Map<String, Double> g = new LinkedHashMap<>(a.elementGrams());
-        b.elementGrams().forEach((e, v) -> g.merge(e, v, Double::sum));
-        double total = g.values().stream().mapToDouble(Double::doubleValue).sum();
-        MetalStack.Form form = a.form();
-        if (form == MetalStack.Form.CAKE || form == MetalStack.Form.CAST_IRON)
-            form = g.getOrDefault("Fe", 0.0) > 0.5 * total ? MetalStack.Form.CAST_IRON : MetalStack.Form.CAKE;
-        double feo = form == MetalStack.Form.SLAG && total > 0 ? Math.min(100, 100 * g.getOrDefault("Fe", 0.0) * 71.844 / 55.845 / total) : 0;
-        ItemStack merged = there.copy();
-        merged.set(BloomeryContent.METAL.get(), MetalStack.of(form, g, 0, feo));
-        items.setItem(slot, merged);
-        return ItemStack.EMPTY;
+        drops.clear();
+        setChanged();
+    }
+
+    /** Liquid running out of the tap: lava drips and a hiss at the front. */
+    private void lavaAtFront(ServerLevel level) {
+        var at = front();
+        level.sendParticles(ParticleTypes.LAVA, at.x, at.y + 0.1, at.z, 8, 0.1, 0.05, 0.1, 0.0);
+        level.sendParticles(ParticleTypes.DRIPPING_LAVA, at.x, at.y + 0.2, at.z, 6, 0.1, 0.05, 0.1, 0.0);
+        level.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.LAVA_POP, net.minecraft.sounds.SoundSource.BLOCKS, 1f, 0.8f);
     }
 
     /** Opens tap hole {@code hole} (0 lowest): the liquid above it runs out. */
@@ -817,27 +838,58 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         setChanged();
     }
 
-    /** Keeps the bloom slot showing the bloom as it stands (nothing while a claim waits for the worker). */
-    void showBloom() {
-        ItemStack shown = items.getItem(OUT_BLOOM);
-        if (!shown.isEmpty() && !shown.is(BloomeryContent.BLOOM.get())) return;
-        double g = 0;
-        for (double v : hearthView.bloom().values()) g += v;
-        if (claims > 0 || g < 1) {
-            if (!shown.isEmpty()) items.setItem(OUT_BLOOM, ItemStack.EMPTY);
-            return;
-        }
-        ItemStack s = new ItemStack(BloomeryContent.BLOOM.get());
-        s.set(BloomeryContent.METAL.get(), MetalStack.of(MetalStack.Form.BLOOM, hearthView.bloom(), hearthView.porePct(), 0));
-        items.setItem(OUT_BLOOM, s);
-    }
-
-    /** The player took the bloom: the worker opens the front and pulls it out (liquid above its base spills to the outputs). */
-    void bloomTaken(ItemStack taken) {
+    /** The front wall is broken open: the fire goes out, clay falls, and the worker pulls the bloom (liquid above its base spills out too). */
+    void breakFront(ServerLevel level) {
+        BlockState st = getBlockState();
+        if (st.hasProperty(BloomeryBlock.WALL)) level.setBlock(worldPosition, st.setValue(BloomeryBlock.WALL, 0), Block.UPDATE_ALL);
+        lit = false;
         claims++;
-        showBloom();
+        drops.add(new ItemStack(Items.CLAY_BALL, BloomeryBlock.WALL_DROPS));
+        level.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.DECORATED_POT_SHATTER, net.minecraft.sounds.SoundSource.BLOCKS, 1f, 0.7f);
         viewDirty = true;
         setChanged();
+    }
+
+    /** A shovel at the open front of a cold hearth: its frozen bands come out with the next job. Returns whether there is anything to dig. */
+    boolean digOut() {
+        if (hearthView.bandGrams() <= 0.5 && arrivals.isEmpty()) return false;
+        digRequested = true;
+        setChanged();
+        return true;
+    }
+
+    /**
+     * Charcoal or a piece dropped into the shaft mouth: onto the top of the charge (the highest filled layer, if it
+     * has room for it), else a new layer above it. Returns whether it went in.
+     */
+    boolean charge(ItemStack held) {
+        BloomeryConfig c = BloomerySettings.get();
+        boolean coal = held.is(Items.CHARCOAL);
+        if (!coal && !BloomeryMenu.isPiece(held)) return false;
+        int top = LAYERS;
+        for (int l = 0; l < LAYERS; l++)
+            if (!layerEmpty(l)) {
+                top = l;
+                break;
+            }
+        for (int l : new int[] {top, top - 1}) {
+            if (l < 0 || l >= LAYERS) continue;
+            if (coal) {
+                ItemStack there = items.getItem(charcoal(l));
+                if (there.getCount() >= c.maxCharcoalPerLayer()) continue;
+                items.setItem(charcoal(l), new ItemStack(Items.CHARCOAL, there.getCount() + 1));
+            } else {
+                int free = items.getItem(piece(l, 0)).isEmpty() ? 0 : items.getItem(piece(l, 1)).isEmpty() ? 1 : -1;
+                if (free < 0) continue;
+                ItemStack one = held.copyWithCount(1);
+                one.remove(BloomeryContent.SHAFT.get());
+                items.setItem(piece(l, free), one);
+            }
+            if (l == LAYERS - 1) bottomCharged = Math.max(bottomCharged, items.getItem(charcoal(l)).getCount());
+            setChanged();
+            return true;
+        }
+        return false;
     }
 
     /** One step of {@code hours} for every piece in the shaft (game tests): queued for the worker with the next job. */
@@ -950,8 +1002,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     private void reject(ItemStack s) {
-        if (items.getItem(OUT_SLAG).isEmpty()) items.setItem(OUT_SLAG, s);
-        else if (level != null) Containers.dropItemStack(level, worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5, s);
+        drops.add(s);
     }
 
     /** The hearth's liquids as they stand, lightest (top) first. */
@@ -1005,24 +1056,27 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         if (level == null) return;
-        // the bloom slot only shows the bloom: drop it once, as the bloom itself
         Containers.dropContents(level, pos, items);
-        for (ItemStack s : new ItemStack[] {pendingCake, pendingSlag, pendingMatte})
-            if (!s.isEmpty()) Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, s);
+        for (ItemStack s : drops) Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, s);
     }
 
     @Override
     protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
-        NonNullList<ItemStack> list = NonNullList.withSize(SIZE, ItemStack.EMPTY);
+        NonNullList<ItemStack> list = NonNullList.withSize(LEGACY_SIZE, ItemStack.EMPTY);
         ContainerHelper.loadAllItems(in, list);
         for (int i = 0; i < SIZE; i++) items.setItem(i, list.get(i));
+        drops.clear();
+        // an older save's output slots: their contents land in front
+        for (int i = SIZE; i < LEGACY_SIZE; i++) if (!list.get(i).isEmpty() && !list.get(i).is(BloomeryContent.BLOOM.get())) drops.add(list.get(i));
+        drops.addAll(in.read("drops", ItemStack.OPTIONAL_CODEC.listOf()).orElse(List.of()).stream().filter(x -> !x.isEmpty()).toList());
+        for (String old : new String[] {"pending_cake", "pending_slag", "pending_matte"})
+            in.read(old, ItemStack.OPTIONAL_CODEC).filter(x -> !x.isEmpty()).ifPresent(drops::add);
+        digRequested = in.getBooleanOr("dig", false);
+        sulfurUntil = in.getLongOr("sulfur_until", 0);
         lit = in.getBooleanOr("lit", false);
         temp = in.getDoubleOr("temp", Double.NaN);
         burned = in.getDoubleOr("burned", 0);
-        pendingCake = in.read("pending_cake", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-        pendingSlag = in.read("pending_slag", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-        pendingMatte = in.read("pending_matte", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         fuelBurned = in.getDoubleOr("fuel_burned", 0);
         restBurned = in.getDoubleOr("rest_burned", 0);
         stepTicks = in.getIntOr("step_ticks", 0);
@@ -1061,9 +1115,9 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         out.putBoolean("lit", lit);
         if (!Double.isNaN(temp)) out.putDouble("temp", temp);
         out.putDouble("burned", burned);
-        out.store("pending_cake", ItemStack.OPTIONAL_CODEC, pendingCake);
-        out.store("pending_slag", ItemStack.OPTIONAL_CODEC, pendingSlag);
-        out.store("pending_matte", ItemStack.OPTIONAL_CODEC, pendingMatte);
+        out.store("drops", ItemStack.OPTIONAL_CODEC.listOf(), List.copyOf(drops));
+        out.putBoolean("dig", digRequested);
+        out.putLong("sulfur_until", sulfurUntil);
         out.putInt("bottom_charged", bottomCharged);
         out.putDouble("fuel_burned", fuelBurned);
         out.putDouble("rest_burned", restBurned);
@@ -1122,13 +1176,16 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         return saveWithoutMetadata(registries);
     }
 
-    /** Lit state for the block's look. */
-    void syncLit(ServerLevel level) {
+    /** The block's look: lit, its glow from the hearth's heat, yellow smoke while sulfur burns off (both halves). */
+    void syncState(ServerLevel level) {
         BlockState s = getBlockState();
-        if (s.hasProperty(BloomeryBlock.LIT) && s.getValue(BloomeryBlock.LIT) != lit) {
-            level.setBlock(worldPosition, s.setValue(BloomeryBlock.LIT, lit), Block.UPDATE_ALL);
-            BlockState up = level.getBlockState(worldPosition.above());
-            if (up.is(s.getBlock())) level.setBlock(worldPosition.above(), up.setValue(BloomeryBlock.LIT, lit), Block.UPDATE_ALL);
-        }
+        if (!s.hasProperty(BloomeryBlock.LIT)) return;
+        int heat = BloomeryBlock.heatOf(temperature());
+        boolean sulfur = lit && level.getGameTime() < sulfurUntil;
+        if (s.getValue(BloomeryBlock.LIT) == lit && s.getValue(BloomeryBlock.HEAT) == heat && s.getValue(BloomeryBlock.SULFUR) == sulfur) return;
+        level.setBlock(worldPosition, s.setValue(BloomeryBlock.LIT, lit).setValue(BloomeryBlock.HEAT, heat).setValue(BloomeryBlock.SULFUR, sulfur), Block.UPDATE_ALL);
+        BlockState up = level.getBlockState(worldPosition.above());
+        if (up.is(s.getBlock()))
+            level.setBlock(worldPosition.above(), up.setValue(BloomeryBlock.LIT, lit).setValue(BloomeryBlock.HEAT, heat).setValue(BloomeryBlock.SULFUR, sulfur), Block.UPDATE_ALL);
     }
 }
