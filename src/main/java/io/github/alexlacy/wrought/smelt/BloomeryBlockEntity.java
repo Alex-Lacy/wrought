@@ -767,7 +767,10 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
         setChanged();
     }
 
-    /** A cake out of the hearth lands in front as its kind: metal (cast iron when mostly iron), slag or matte. */
+    /**
+     * A cake out of the hearth lands in front as its kind: metal (cast iron when mostly iron), slag or matte. It leaves
+     * at the hearth's temperature; one dug from a cold hearth carries no heat.
+     */
     private void output(Hearth.Cake cake) {
         Map<String, Double> g = new LinkedHashMap<>(Hearth.grams(cake.elements()));
         double total = g.values().stream().mapToDouble(Double::doubleValue).sum();
@@ -789,6 +792,7 @@ public class BloomeryBlockEntity extends BlockEntity implements MenuProvider {
                 s.set(BloomeryContent.METAL.get(), MetalStack.of(MetalStack.Form.SLAG, g, 0, Math.min(100, feo)));
             }
         }
+        if (level != null && temperature() >= COLD_C) s.set(BloomeryContent.HOT.get(), new Hot(temperature(), level.getGameTime()));
         drops.add(s);
     }
 

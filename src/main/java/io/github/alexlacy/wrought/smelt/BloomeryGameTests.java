@@ -315,6 +315,7 @@ public final class BloomeryGameTests {
                 ItemStack cake = droppedOf(helper, be, BloomeryContent.METAL_CAKE.get());
                 MetalStack cm = cake.get(BloomeryContent.METAL.get());
                 check(helper, cm != null && cm.elementGrams().getOrDefault("Cu", 0.0) > 400, "the cold hearth's copper should come out as a cake, got " + cake);
+                check(helper, cake.get(BloomeryContent.HOT.get()) == null, "a cake dug from a cold hearth should not be hot");
                 helper.succeed();
                 return;
             }
@@ -341,6 +342,7 @@ public final class BloomeryGameTests {
         double out = m == null ? 0 : m.elementGrams().getOrDefault("Cu", 0.0);
         check(helper, out > 1000 && Math.abs(before - after - out) < 10, String.format("tapping should run the copper above the hole out as a cake: %.0f g before, %.0f g after, cake %.0f g", before, after, out));
         check(helper, after > 100, "the copper below the lowest hole should stay, got " + be.molten());
+        check(helper, Hot.of(cake, level) > 1000, "a tapped cake should leave at the hearth's temperature, got " + cake);
         helper.succeed();
     }
 
@@ -370,6 +372,7 @@ public final class BloomeryGameTests {
         MetalStack m = cake.get(BloomeryContent.METAL.get());
         check(helper, m != null && Math.abs(m.grams() - want) < 0.1 * want, String.format("tapping at 8 cm should give a slag cake of about %.0f g, got %s", want, cake));
         check(helper, be.hearthView.tapPreview(BloomeryBlockEntity.FURNACE.holesCm().get(1)).isEmpty(), "nothing should be left above the 8 cm hole");
+        check(helper, Hot.burns(cake, level), "tapped slag should be hot enough to need tongs");
         helper.succeed();
     }
 
