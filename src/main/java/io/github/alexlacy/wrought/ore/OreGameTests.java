@@ -219,11 +219,15 @@ public final class OreGameTests {
 
     static void oreChest(GameTestHelper helper) {
         var all = OreChestCommand.contents(helper.getLevel(), null);
-        check(helper, all.size() == 42 && all.size() <= 54, "a full ore chest should hold 39 ore types and 3 ingots, got " + all.size());
+        int kit = OreChestCommand.kit().size();
+        check(helper, all.size() == 42 + kit && all.size() <= 54, "a full ore chest should hold 39 ore types, 3 ingots and the kit, got " + all.size());
+        check(helper, all.getLast().is(Items.CHARCOAL) && all.stream().anyMatch(s -> s.is(Items.LAVA_BUCKET)), "the smelting kit should follow the ingots");
+        for (Metal m : Metal.values())
+            check(helper, OreChestCommand.contents(helper.getLevel(), m).size() <= 27, m + " chest should fit in a single chest");
         check(helper, OreTypes.metal(all.getFirst()) == Metal.IRON && OreTypes.metal(all.get(38)) == Metal.GOLD, "iron first, gold last");
         check(helper, all.get(39).is(Items.IRON_INGOT) && all.get(41).is(Items.GOLD_INGOT), "trade ingots after the ores");
         var gold = OreChestCommand.contents(helper.getLevel(), Metal.GOLD);
-        check(helper, gold.size() == 12 && gold.stream().allMatch(s -> s.is(Items.RAW_GOLD) && s.getCount() == 64), "a gold chest should hold 12 stacks of 64 raw gold");
+        check(helper, gold.size() == 12 + kit && gold.subList(0, 12).stream().allMatch(s -> s.is(Items.RAW_GOLD) && s.getCount() == 64), "a gold chest should hold 12 stacks of 64 raw gold and the kit");
         helper.succeed();
     }
 

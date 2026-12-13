@@ -6,6 +6,8 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import io.github.alexlacy.wrought.roast.RoastingContent;
+import io.github.alexlacy.wrought.smelt.BloomeryContent;
 import io.github.alexlacy.wrought.sort.SortingBenchBlockEntity;
 import io.github.alexlacy.wrought.sort.SortingContent;
 import net.minecraft.commands.CommandSourceStack;
@@ -18,6 +20,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,7 +31,7 @@ import net.minecraft.world.level.block.state.properties.ChestType;
  * every ore type. With no metal, a double chest with 16 of each (iron, then copper, then gold, each by id) and 16 of
  * each trade ingot to compare; with a metal, a single chest of only that metal's ore types, 64 of each. Reads the ore
  * type registry, so ore types added later appear without code changes. A sorting bench with a full water gauge is placed
- * beside the chest.
+ * beside the chest. Both end with a smelting kit (see {@link #kit()}).
  */
 public final class OreChestCommand {
     private OreChestCommand() {}
@@ -59,6 +62,25 @@ public final class OreChestCommand {
             out.add(s);
         }
         if (only == null) for (Metal m : Metal.values()) out.add(new ItemStack(m.ingot(), 16));
+        out.addAll(kit());
+        return out;
+    }
+
+    /** CHARCOAL_STACKS stacks of charcoal come with the smelting kit. */
+    static final int CHARCOAL_STACKS = 4;
+
+    /** A smelting kit after the ores: kiln, bloomery, bellows with a redstone torch, fire, charcoal, tongs and a tapping rod. */
+    static List<ItemStack> kit() {
+        List<ItemStack> out = new ArrayList<>(List.of(
+                new ItemStack(RoastingContent.ROASTING_KILN_ITEM.get()),
+                new ItemStack(BloomeryContent.BLOOMERY_ITEM.get()),
+                new ItemStack(BloomeryContent.BELLOWS_ITEM.get()),
+                new ItemStack(Items.REDSTONE_TORCH),
+                new ItemStack(Items.FLINT_AND_STEEL),
+                new ItemStack(Items.LAVA_BUCKET),
+                new ItemStack(BloomeryContent.TONGS.get()),
+                new ItemStack(BloomeryContent.TAPPING_ROD.get())));
+        for (int i = 0; i < CHARCOAL_STACKS; i++) out.add(new ItemStack(Items.CHARCOAL, 64));
         return out;
     }
 
