@@ -925,7 +925,8 @@ public final class SmithGameTests {
     /**
      * The forge: only workpieces go in the fire; the fire is out, gentle or blown; fuel burns once a second, three
      * times as fast when blown; a piece above its burn point loses 1 unit for each full second there; taking a piece
-     * out at Red or hotter counts a heat and owes scale. A refused click is used up: flint and steel never sets a real fire.
+     * out of a lit fire at Red or hotter counts a heat and owes scale. A refused click is used up: flint and steel in
+     * either hand never sets a real fire.
      */
     static void forgeFire(GameTestHelper helper) {
         floor(helper);
@@ -938,15 +939,12 @@ public final class SmithGameTests {
         ItemStack flint = use(helper, player, forgePos, new ItemStack(Items.FLINT_AND_STEEL));
         check(helper, forge.fire() == ForgeBlock.Fire.OUT, "a forge with no fuel does not light");
         check(helper, noFire(helper) && flint.getDamageValue() == 0, "a refused flint and steel must not set a real fire beside the forge");
-        // A heat is counted, and scale owed, from Red; a piece taken out dark has had no heat.
+        // An unlit forge is only a place to lie: a piece taken out of it has had no heat, however hot it is.
         ItemStack counter = new ItemStack(BloomeryContent.TONGS.get());
         forge.put(billetAt(helper, 600), now(helper));
         use(helper, player, forgePos, counter);
-        check(helper, Pieces.view(TongsItem.held(counter)).heats == 1 && Pieces.view(TongsItem.held(counter)).scaleDue, "a piece taken out red has had a heat and owes scale");
-        forge.put(billetAt(helper, 500), now(helper));
+        check(helper, Pieces.view(TongsItem.held(counter)).heats == 0 && !Pieces.view(TongsItem.held(counter)).scaleDue, "a red piece taken out of an unlit forge has had no heat and owes no scale");
         TongsItem.setHeld(counter, ItemStack.EMPTY);
-        use(helper, player, forgePos, counter);
-        check(helper, Pieces.view(TongsItem.held(counter)).heats == 0 && !Pieces.view(TongsItem.held(counter)).scaleDue, "a piece taken out dark has had no heat");
         use(helper, player, forgePos, new ItemStack(Items.CHARCOAL, 3));
         check(helper, forge.fuel() == ForgeBlockEntity.FUEL_PER_CHARCOAL && player.getMainHandItem().getCount() == 2, "one click adds one charcoal");
         forge.setCharcoal(2);
@@ -955,6 +953,24 @@ public final class SmithGameTests {
         check(helper, forge.fire() == ForgeBlock.Fire.GENTLE && level.getBlockState(abs).getLightEmission(level, abs) == 10, "a lit forge burns gently with light 10");
         flint = use(helper, player, forgePos, new ItemStack(Items.FLINT_AND_STEEL));
         check(helper, noFire(helper) && flint.getDamageValue() == 0, "flint and steel on a lit forge must not set a real fire beside it");
+        // The same from the off hand, when the main hand's item has nothing to do with the forge.
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(SmithContent.STONE_HAMMER.get()));
+        ItemStack offFlint = new ItemStack(Items.FLINT_AND_STEEL);
+        player.setItemInHand(InteractionHand.OFF_HAND, offFlint);
+        BlockHitResult side = new BlockHitResult(Vec3.atCenterOf(abs), Direction.NORTH, abs, false);
+        check(helper, !level.getBlockState(abs).useItemOn(player.getMainHandItem(), level, player, InteractionHand.MAIN_HAND, side).consumesAction(),
+                "a hammer in the main hand passes on a forge, so the off hand is tried");
+        check(helper, level.getBlockState(abs).useItemOn(offFlint, level, player, InteractionHand.OFF_HAND, side).consumesAction() && noFire(helper) && offFlint.getDamageValue() == 0,
+                "flint and steel in the off hand on a lit forge is used up by the forge and sets no fire");
+        player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        // A heat is counted, and scale owed, from Red, out of a lit fire; a piece taken out dark has had no heat.
+        forge.put(billetAt(helper, 600), now(helper));
+        use(helper, player, forgePos, counter);
+        check(helper, Pieces.view(TongsItem.held(counter)).heats == 1 && Pieces.view(TongsItem.held(counter)).scaleDue, "a piece taken out of the fire red has had a heat and owes scale");
+        forge.put(billetAt(helper, 500), now(helper));
+        TongsItem.setHeld(counter, ItemStack.EMPTY);
+        use(helper, player, forgePos, counter);
+        check(helper, Pieces.view(TongsItem.held(counter)).heats == 0 && !Pieces.view(TongsItem.held(counter)).scaleDue, "a piece taken out dark has had no heat");
         // Loaded tongs on a full forge are refused, and the piece stays in the tongs.
         forge.put(billetAt(helper, 20), now(helper));
         ItemStack loaded = new ItemStack(BloomeryContent.TONGS.get());

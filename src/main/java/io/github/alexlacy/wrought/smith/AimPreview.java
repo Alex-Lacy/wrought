@@ -13,6 +13,7 @@ import java.util.List;
  * What the hammer's aim marker shows: the blow's footprint, and inside it only the cells the blow would change. Worked
  * out by running the blow rule on a copy of the piece, so it always agrees with the rule. The server never uses it.
  * <ul>
+ * <li>{@code cx, cy} is the aimed cell, which may lie in the margin of bare anvil round the grid.</li>
  * <li>The footprint is the rectangle of cells {@code x0..x1, y0..y1}: the face's 3 by 3 on metal, the 3 edge cells of an
  * edge blow, and the aimed cell alone for a punch, a gap or a miss.</li>
  * <li>Aimed at metal, it shows both blows at once, since either button may follow: {@link #face} for the face and
@@ -22,7 +23,7 @@ import java.util.List;
  * </ul>
  * Scale that is owed comes off first, as it does in the real blow, and is not counted as the blow's doing.
  */
-public record AimPreview(ForgeRule.Aim aim, int x0, int y0, int x1, int y1, List<Cell> face, List<Cell> peen, ForgeRule.Dir forward) {
+public record AimPreview(ForgeRule.Aim aim, int cx, int cy, int x0, int y0, int x1, int y1, List<Cell> face, List<Cell> peen, ForgeRule.Dir forward) {
     public enum Change { NONE, SLAG, METAL }
 
     /** One covered cell and what the blow would do to it. */
@@ -61,7 +62,7 @@ public record AimPreview(ForgeRule.Aim aim, int x0, int y0, int x1, int y1, List
                 for (int[] c : ForgeRule.brushPeen(p.g, cx, cy, fwd)) peen.add(new Cell(c[0], c[1], byPeen[c[1] * Grid.W + c[0]]));
             }
         }
-        return new AimPreview(aim, x0, y0, x1, y1, face, peen, fwd);
+        return new AimPreview(aim, cx, cy, x0, y0, x1, y1, face, peen, fwd);
     }
 
     /** Whether the blow of that button would change anything at all. */

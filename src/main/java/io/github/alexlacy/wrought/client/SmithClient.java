@@ -299,6 +299,15 @@ public final class SmithClient {
         return Minecraft.getInstance().options.advancedItemTooltips ? Component.translatable("heat.wrought.exact", name, Math.round(tempC)) : name;
     }
 
+    /** The standing hint while tongs in the main hand hold a finished head: how to take it out. Null otherwise. */
+    private static @Nullable Component takeHint(Minecraft mc) {
+        ItemStack main = mc.player.getMainHandItem();
+        if (!main.is(BloomeryContent.TONGS.get())) return null;
+        ItemStack held = TongsItem.held(main);
+        if (!Pieces.isHead(held)) return null;
+        return Component.translatable(held.is(SmithContent.ROUGH_PICK_HEAD.get()) ? "heat.wrought.take.rough_pick_head" : "heat.wrought.take.pick_head");
+    }
+
     /** The temperature of the piece the player is looking at or carrying in tongs; NaN if there is none. */
     private static double readTemp(Minecraft mc) {
         long now = mc.level.getGameTime();
@@ -322,9 +331,11 @@ public final class SmithClient {
         if (mc.level == null || mc.player == null) return;
         long now = mc.level.getGameTime();
         if (now - serverMessageAt < HOLD_TICKS && now >= serverMessageAt) return;
-        double temp = readTemp(mc);
-        if (!Double.isNaN(temp)) {
-            mc.gui.hud.setOverlayMessage(heatText(temp), false);
+        // A finished head in the tongs has no heat worth reading: the line says how to take it, for as long as it is there.
+        Component hint = takeHint(mc);
+        double temp = hint != null ? Double.NaN : readTemp(mc);
+        if (hint != null || !Double.isNaN(temp)) {
+            mc.gui.hud.setOverlayMessage(hint != null ? hint : heatText(temp), false);
             readoutShown = true;
         } else if (readoutShown) {
             mc.gui.hud.setOverlayMessage(Component.empty(), false);

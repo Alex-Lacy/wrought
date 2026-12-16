@@ -90,9 +90,14 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder {
         return fire0 > 0 ? Heat.inFire(temp0, fire0, dt) : Heat.cool(temp0, dt);
     }
 
-    /** Whether the piece in the fire is cooling in open air (the fire is out), for the fading cue. */
-    public boolean pieceCooling() {
-        return fire0 <= 0;
+    /**
+     * Ticks until the piece in the forge drops a heat state, for the fading cue: at the open-air pace when the fire is
+     * out, toward the fire's own heat when the fire is cooler than the piece, and never while the fire is heating it.
+     */
+    public double pieceTicksToDropState(long now) {
+        if (piece.isEmpty()) return Double.POSITIVE_INFINITY;
+        double temp = pieceTemp(now);
+        return fire0 > 0 ? Heat.ticksToDropStateInFire(temp, fire0) : Heat.ticksToDropState(temp);
     }
 
     /** Only workpieces go in the fire. A finished head is refused. */
@@ -118,14 +123,17 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder {
         changed();
     }
 
-    /** Taking a piece out at Red or hotter starts a new heat: its heat count rises by 1 and it owes scale. */
+    /**
+     * Taking a piece out of a lit fire at Red or hotter starts a new heat: its heat count rises by 1 and it owes scale.
+     * A forge that is unlit or burnt out is only a place to lie: nothing is counted, however hot the piece still is.
+     */
     @Override
     public ItemStack take(long now) {
         ItemStack out = piece;
         double temp = pieceTemp(now);
         piece = ItemStack.EMPTY;
         Piece p = Pieces.read(out);
-        if (p != null) {
+        if (p != null && lit) {
             ForgeRule.leaveFire(p, HeatState.of(temp));
             Pieces.write(out, p);
         }

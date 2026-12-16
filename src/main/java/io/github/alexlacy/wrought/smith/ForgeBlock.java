@@ -124,7 +124,8 @@ public class ForgeBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof ForgeBlockEntity be)) return InteractionResult.PASS;
-        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        // Flint and steel is the forge's own in either hand: left to pass, it would set a real fire beside the forge.
+        if (hand != InteractionHand.MAIN_HAND && !stack.is(Items.FLINT_AND_STEEL)) return InteractionResult.PASS;
         if (stack.is(Items.CHARCOAL)) {
             if (level.isClientSide()) return InteractionResult.SUCCESS;
             if (!be.addCharcoal()) {

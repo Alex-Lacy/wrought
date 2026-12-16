@@ -211,6 +211,8 @@
   "heat.wrought.dark_hot": "Dark, too hot to touch",
   "heat.wrought.cold": "Cold",
   "heat.wrought.exact": "%s, %s °C",
+  "heat.wrought.take.rough_pick_head": "Rough pick head. Sneak and right-click to take it.",
+  "heat.wrought.take.pick_head": "Pick head. Sneak and right-click to take it.",
   "smith.wrought.too_hot": "Too hot to touch. Use tongs.",
   "smith.wrought.too_hot_to_stow": "Too hot to put away. Cool it first.",
   "smith.wrought.already_cool": "It is already cool. Sneak and right-click to take it.",

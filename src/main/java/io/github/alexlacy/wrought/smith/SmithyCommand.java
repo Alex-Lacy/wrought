@@ -33,7 +33,7 @@ import net.minecraft.world.level.block.state.properties.AttachFace;
 /**
  * {@code /wrought smithy}, the feel check's kit: puts the player in survival mode and places a working smithy in front
  * of them on flat ground. Seen from where the player stands, three blocks ahead and from left to right: a bellows with a
- * lever on its near side (off), a lit forge with 16 charcoal, a gap, the stone anvil with open ground on all four
+ * lever on its near side (off), a forge with 16 charcoal and not lit, a gap, the stone anvil with open ground on all four
  * sides, a gap, and a full water cauldron. Two blocks behind that row: a chest with the tools, a grindstone and a
  * crafting table. Behind those, a row of 6 stone and 3 iron ore to mine.
  */

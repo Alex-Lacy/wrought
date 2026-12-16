@@ -75,4 +75,14 @@ public final class Heat {
         // Just under the threshold, so the piece reads as the lower state when the time is up.
         return ticksToCool(t0, s.fromC - 1e-6);
     }
+
+    /**
+     * Ticks until a piece at {@code t0} lying in a fire at {@code fireC} drops out of its heat state; infinite if it is
+     * Dark, if the fire is heating it, or if the fire is hot enough to hold it in its state.
+     */
+    public static double ticksToDropStateInFire(double t0, double fireC) {
+        HeatState s = HeatState.of(t0);
+        if (s == HeatState.DARK || t0 <= fireC) return Double.POSITIVE_INFINITY;
+        return ticksInFire(t0, fireC, s.fromC - 1e-6);
+    }
 }

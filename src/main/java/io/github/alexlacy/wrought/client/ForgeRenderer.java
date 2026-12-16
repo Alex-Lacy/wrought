@@ -34,7 +34,7 @@ public class ForgeRenderer implements BlockEntityRenderer<ForgeBlockEntity, Forg
         if (!state.lump) return;
         long now = level.getGameTime();
         double temp = be.pieceTemp(now);
-        state.colour = PieceRenderer.heatColour(temp, now, be.pieceCooling(), PieceRenderer.WORKPIECE_DARK);
+        state.colour = PieceRenderer.heatColour(temp, now, be.pieceTicksToDropState(now), PieceRenderer.WORKPIECE_DARK);
         state.light = temp >= Heat.GLOW_C ? LightCoordsUtil.FULL_BRIGHT : state.lightCoords;
     }
 

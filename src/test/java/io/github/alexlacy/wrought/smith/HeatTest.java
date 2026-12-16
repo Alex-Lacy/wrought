@@ -112,4 +112,21 @@ public class HeatTest {
         assertTrue(Double.isInfinite(Heat.ticksInFire(20, 850, 1150)));
         assertTrue(Double.isInfinite(Heat.ticksToDropState(300)));
     }
+
+    @Test
+    void aPieceHotterThanTheFireFadesTowardTheFiresHeat() {
+        // White and Yellow in a gentle fire (850) drop a state; the times match the law in the fire.
+        for (double t0 : new double[] {1350, 1200}) {
+            double ticks = Heat.ticksToDropStateInFire(t0, Heat.FIRE_GENTLE_C);
+            HeatState s = HeatState.of(t0);
+            assertEquals(s, HeatState.of(Heat.inFire(t0, Heat.FIRE_GENTLE_C, Math.floor(ticks) - 1)), "still in its state just before");
+            assertEquals(s.below(), HeatState.of(Heat.inFire(t0, Heat.FIRE_GENTLE_C, Math.ceil(ticks) + 1)), "the next state down just after");
+            assertTrue(ticks > Heat.ticksToDropState(t0), "slower than in open air: the fire holds it up");
+        }
+        // Orange settles at the fire's heat and never drops; a piece the fire is heating never drops; nor does a Dark one.
+        assertTrue(Double.isInfinite(Heat.ticksToDropStateInFire(1000, Heat.FIRE_GENTLE_C)));
+        assertTrue(Double.isInfinite(Heat.ticksToDropStateInFire(600, Heat.FIRE_GENTLE_C)));
+        assertTrue(Double.isInfinite(Heat.ticksToDropStateInFire(1350, Heat.FIRE_BLOWN_C)));
+        assertTrue(Double.isInfinite(Heat.ticksToDropStateInFire(300, Heat.FIRE_GENTLE_C)));
+    }
 }
