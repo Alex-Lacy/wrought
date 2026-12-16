@@ -21,6 +21,12 @@ public class HeatTest {
         return Double.POSITIVE_INFINITY;
     }
 
+    /** Seconds a piece from {@code t0}, hotter than its fire at {@code fire}, stays at {@code target} °C or hotter. */
+    static double secondsInFireBelow(double t0, double fire, double target) {
+        for (int t = 0; t < 20 * 600; t++) if (Heat.inFire(t0, fire, t) < target) return t / 20.0;
+        return Double.POSITIVE_INFINITY;
+    }
+
     static void near(double want, double got, String what) {
         assertEquals(want, got, 1.0, what);
     }
@@ -50,9 +56,21 @@ public class HeatTest {
     }
 
     @Test
-    void aPieceJustGoneDarkIsSafeToTouch42SecondsLater() {
-        near(42, secondsAbove(550, Heat.TOO_HOT_C), "safe to touch");
-        near(55 + 42, secondsAbove(1350, Heat.TOO_HOT_C), "from 1,350 °C");
+    void aPieceJustGoneDarkIsSafeToTouchAboutTwoMinutesFiftyLater() {
+        near(169, secondsAbove(550, Heat.TOO_HOT_C), "safe to touch");
+        near(55 + 169, secondsAbove(1350, Heat.TOO_HOT_C), "from 1,350 °C");
+    }
+
+    @Test
+    void aPieceHotterThanTheFireCoolsAtTheOpenAirPace() {
+        // Switching the bellows off under a white piece: it fades toward the gentle fire over a minute, not a second.
+        assertTrue(Heat.inFire(1400, Heat.FIRE_GENTLE_C, 20) > 1390, "one second later it has hardly cooled");
+        near(12, secondsInFireBelow(1400, Heat.FIRE_GENTLE_C, HeatState.WHITE.fromC), "leaves white");
+        near(36.5, secondsInFireBelow(1400, Heat.FIRE_GENTLE_C, HeatState.YELLOW.fromC), "leaves yellow");
+        assertTrue(Heat.inFire(1400, Heat.FIRE_GENTLE_C, 20 * 3600) >= Heat.FIRE_GENTLE_C, "and never falls below the fire");
+        assertEquals(Heat.COOL_GLOWING_TICKS * Math.log(550.0 / 450), Heat.ticksInFire(1400, 850, 1300), 1e-9);
+        // Heating is unchanged.
+        assertEquals(1500 + (20 - 1500) * Math.exp(-1.0 / 8), Heat.inFire(20, 1500, 20), 1e-9);
     }
 
     @Test

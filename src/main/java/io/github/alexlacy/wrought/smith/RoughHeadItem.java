@@ -1,5 +1,6 @@
 package io.github.alexlacy.wrought.smith;
 
+import io.github.alexlacy.wrought.smith.rule.Piece;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -19,7 +20,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
  * A rough head: a forged head, dark and scaled. Hold right-click on a vanilla grindstone with it in the main hand for
- * {@link #GRIND_TICKS} ticks and it becomes the finished head. The grindstone's own screen does not open meanwhile.
+ * {@link #GRIND_TICKS} ticks and it becomes the finished head, with the metal outside its pattern ground away. The grindstone's own screen does not open meanwhile.
  */
 public class RoughHeadItem extends PieceItem {
     public static final int GRIND_TICKS = 30;
@@ -89,6 +90,13 @@ public class RoughHeadItem extends PieceItem {
     @Override
     public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
         if (level.isClientSide() || grindstone(entity) == null) return stack;
-        return stack.transmuteCopy(SmithContent.PICK_HEAD.get());
+        ItemStack head = stack.transmuteCopy(SmithContent.PICK_HEAD.get());
+        // The metal outside the pattern is ground away from the kept grid.
+        Piece p = Pieces.read(head);
+        if (p != null && p.pattern != null) {
+            p.pattern.trim(p.g);
+            Pieces.write(head, p);
+        }
+        return head;
     }
 }

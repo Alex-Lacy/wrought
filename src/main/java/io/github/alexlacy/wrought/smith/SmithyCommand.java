@@ -41,7 +41,7 @@ public final class SmithyCommand {
     private SmithyCommand() {}
 
     /** Pages of the Smith's Notes: one per step, from the lang file. */
-    public static final int NOTE_PAGES = 9;
+    public static final int NOTE_PAGES = 11;
 
     /** Adds {@code smithy} under {@code /wrought}. */
     public static LiteralArgumentBuilder<CommandSourceStack> build() {
@@ -95,6 +95,11 @@ public final class SmithyCommand {
         return out;
     }
 
+    /** The kit's forge: full of fuel but not lit. The tester lights it, and no fuel burns while they read. */
+    static void stock(ForgeBlockEntity forge) {
+        forge.setCharcoal(ForgeBlockEntity.MAX_CHARCOAL);
+    }
+
     /** Builds the smithy. Returns false, placing nothing, if a spot is taken or has no solid ground under it. */
     public static boolean place(ServerLevel level, BlockPos origin, Direction ahead) {
         Map<BlockPos, BlockState> layout = layout(origin, ahead);
@@ -115,10 +120,7 @@ public final class SmithyCommand {
         });
         for (var e : layout.entrySet()) {
             BlockPos p = e.getKey();
-            if (level.getBlockEntity(p) instanceof ForgeBlockEntity forge) {
-                forge.setCharcoal(ForgeBlockEntity.MAX_CHARCOAL);
-                forge.light();
-            }
+            if (level.getBlockEntity(p) instanceof ForgeBlockEntity forge) stock(forge);
             if (e.getValue().is(Blocks.CHEST)) {
                 Container box = ChestBlock.getContainer((ChestBlock) Blocks.CHEST, e.getValue(), level, p, true);
                 if (box == null) continue;

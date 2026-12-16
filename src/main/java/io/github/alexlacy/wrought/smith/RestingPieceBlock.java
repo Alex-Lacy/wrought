@@ -65,7 +65,7 @@ public class RestingPieceBlock extends PieceHolderBlock {
         if (!(level.getBlockEntity(pos) instanceof PieceBlockEntity be)) return InteractionResult.PASS;
         if (hand == InteractionHand.MAIN_HAND && stack.getItem() instanceof HammerItem) {
             Handling.say(player, "needs_anvil");
-            return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+            return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
         }
         return Handling.useHolder(be, stack, level, pos, player, hand);
     }

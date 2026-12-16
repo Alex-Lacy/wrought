@@ -71,7 +71,7 @@ public final class BlowFeedback {
     }
 
     private static void clearRing(ServerLevel level, BlockPos pos) {
-        sound(level, pos, SoundEvents.ANVIL_LAND, 0.45f, 1.7f);
+        sound(level, pos, SoundEvents.BELL_BLOCK, 0.6f, 1.5f);
     }
 
     static void play(ServerLevel level, BlockPos pos, Direction.Axis axis, Player player, Before before, Piece after, int cx, int cy, HeatState heat,
@@ -82,6 +82,11 @@ public final class BlowFeedback {
 
         if (has(events, BlowEvent.Kind.MISS)) {
             tap(level, pos);
+            return;
+        }
+        if (has(events, BlowEvent.Kind.RAW)) {
+            tap(level, pos);
+            Handling.say(player, "blow.raw");
             return;
         }
         if (has(events, BlowEvent.Kind.GAP)) {
@@ -101,7 +106,7 @@ public final class BlowFeedback {
                 sound(level, pos, SoundEvents.ITEM_BREAK.value(), 0.9f, 0.7f);
                 Handling.say(player, "blow.crack");
             } else {
-                sound(level, pos, SoundEvents.ANVIL_HIT, 0.6f, 0.55f);
+                sound(level, pos, SoundEvents.SHIELD_BLOCK.value(), 0.6f, 0.55f);
                 Handling.say(player, before.crack() ? "blow.cold_cracked" : "blow.cold");
             }
             return;
@@ -170,7 +175,9 @@ public final class BlowFeedback {
             if (was == null || now.ordinal() > was.ordinal()) {
                 // Whole tones up from the chime's own note.
                 sound(level, pos, SoundEvents.NOTE_BLOCK_CHIME.value(), 0.9f, (float) Math.pow(2, now.ordinal() * 2 / 12.0));
-                Handling.say(player, "blow.grade", name);
+                // Fine is the top: nothing is gained by working on.
+                if (now == Grade.FINE) Handling.say(player, "blow.grade_fine");
+                else Handling.say(player, "blow.grade", name);
             } else {
                 Handling.say(player, "blow.grade_fell", name);
             }

@@ -65,6 +65,16 @@ public record Pattern(String name, String[] rows, int[] need, int[] durability) 
         return best;
     }
 
+    /** Grinding: every cell outside the pattern's metal cells is ground away. Cells inside keep their heights. */
+    public void trim(Grid g) {
+        for (int y = 0; y < Grid.H; y++)
+            for (int x = 0; x < Grid.W; x++)
+                if (rows[y].charAt(x) != 'X') {
+                    g.h[y * Grid.W + x] = 0;
+                    g.slag[y * Grid.W + x] = 0;
+                }
+    }
+
     /** A piece with less metal than this cannot meet the pattern. */
     public int minMetal() {
         return need[0] * FULL;

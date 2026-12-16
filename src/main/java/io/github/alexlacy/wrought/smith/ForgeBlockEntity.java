@@ -42,6 +42,8 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder {
     /** Seconds of gentle burning one charcoal gives. */
     public static final int FUEL_PER_CHARCOAL = 80;
     public static final int MAX_CHARCOAL = 16;
+    /** Players this near are told when the fire burns out (blocks). */
+    public static final double TELL_RANGE = 8;
 
     /** Fuel left, in seconds of gentle burning. */
     private int fuel;
@@ -88,7 +90,7 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder {
         return fire0 > 0 ? Heat.inFire(temp0, fire0, dt) : Heat.cool(temp0, dt);
     }
 
-    /** Whether the piece in the fire is cooling (the fire is out), for the fading cue. */
+    /** Whether the piece in the fire is cooling in open air (the fire is out), for the fading cue. */
     public boolean pieceCooling() {
         return fire0 <= 0;
     }
@@ -116,7 +118,7 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder {
         changed();
     }
 
-    /** Taking a piece out at Orange or hotter starts a new heat: its heat count rises by 1 and it owes scale. */
+    /** Taking a piece out at Red or hotter starts a new heat: its heat count rises by 1 and it owes scale. */
     @Override
     public ItemStack take(long now) {
         ItemStack out = piece;
@@ -204,6 +206,11 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder {
             lit = false;
             refreshFire();
             level.playSound(null, worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.4f, 1.2f);
+            // A fire that dies is not left for the smith to notice by the colour of the bed.
+            Component burntOut = Component.translatable("smith.wrought.forge.burnt_out");
+            for (var player : level.players())
+                if (player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5) <= TELL_RANGE * TELL_RANGE)
+                    player.sendOverlayMessage(burntOut);
         }
         setChanged();
     }
@@ -240,7 +247,8 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder {
         } else if (now % 10 == 0) {
             level.addParticle(ParticleTypes.ELECTRIC_SPARK, x + (random.nextDouble() - 0.5) * 0.2, y, z + (random.nextDouble() - 0.5) * 0.2,
                     (random.nextDouble() - 0.5) * 0.3, 0.4, (random.nextDouble() - 0.5) * 0.3);
-            level.playLocalSound(x, y, z, SoundEvents.CAMPFIRE_CRACKLE, SoundSource.BLOCKS, 0.5f, 1.2f, false);
+            // The warning has to carry over a blown fire.
+            level.playLocalSound(x, y, z, SoundEvents.CAMPFIRE_CRACKLE, SoundSource.BLOCKS, 1.0f, 1.8f, false);
         }
     }
 

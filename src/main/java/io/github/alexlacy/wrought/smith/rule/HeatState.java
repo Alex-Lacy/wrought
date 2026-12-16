@@ -8,7 +8,7 @@ import java.util.Locale;
  */
 public enum HeatState {
     DARK(Double.NEGATIVE_INFINITY, 0x000000, 0),
-    RED(550, 0xC22A0E, 4),
+    RED(550, 0x8A1A0A, 4),
     ORANGE(800, 0xF27A1A, 8),
     YELLOW(1150, 0xFFD25A, 12),
     WHITE(1300, 0xFFF6DC, 15);

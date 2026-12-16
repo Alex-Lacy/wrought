@@ -50,6 +50,11 @@ public final class Piece {
         return g.slagTotal() * 10 > slag0;
     }
 
+    /** The grade this piece would be given now: none without a pattern, and none for a bloom, however well it fills one. */
+    public Grade gradeNow() {
+        return pattern == null || isBloom() ? null : pattern.grade(g);
+    }
+
     /** Slag left, as a share of what it started with (0 if it started with none). */
     public double slagShare() {
         return slag0 <= 0 ? 0 : g.slagTotal() / (double) slag0;

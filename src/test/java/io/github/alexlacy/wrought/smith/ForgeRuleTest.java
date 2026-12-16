@@ -48,7 +48,7 @@ public class ForgeRuleTest {
             for (Reference.Step s : c.steps())
                 s.events().forEach(e -> kinds.add(e.isJsonArray() ? e.getAsJsonArray().get(0).getAsString() : e.getAsString()));
         }
-        assertEquals(621, steps, "fixture steps");
+        assertEquals(624, steps, "fixture steps");
         for (BlowEvent.Kind k : BlowEvent.Kind.values()) assertTrue(kinds.contains(k.id()), "no fixture reaches " + k.id());
     }
 
@@ -152,7 +152,7 @@ public class ForgeRuleTest {
                         assertTrue(p.g.slag(x, y) >= 0 && p.g.slag(x, y) <= 3, "slag out of range");
                         assertFalse(h == 0 && p.g.slag(x, y) != 0, "slag in an empty cell");
                     }
-                assertEquals(p.pattern == null ? null : p.pattern.grade(p.g), p.grade, "the stored grade must equal a fresh count");
+                assertEquals(p.gradeNow(), p.grade, "the stored grade must equal a fresh count");
                 assertTrue(p.cold >= 0 && p.cold <= 2, "cold blows 0 to 2");
             }
         }

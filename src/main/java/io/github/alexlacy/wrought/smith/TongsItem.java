@@ -55,7 +55,7 @@ public class TongsItem extends Item {
             return InteractionResult.SUCCESS;
         }
         Handling.say(player, "nowhere_to_set");
-        return InteractionResult.FAIL;
+        return InteractionResult.CONSUME;
     }
 
     @Override

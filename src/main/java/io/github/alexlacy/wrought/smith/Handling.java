@@ -61,31 +61,31 @@ public final class Handling {
         if (carried.isEmpty()) {
             if (!holder.hasPiece()) {
                 say(player, "nothing_to_take");
-                return InteractionResult.FAIL;
+                return InteractionResult.CONSUME;
             }
             if (!tongs && holder.pieceTemp(now) >= Heat.TOO_HOT_C) {
                 tooHot(level, pos, player);
-                return InteractionResult.FAIL;
+                return InteractionResult.CONSUME;
             }
             ItemStack piece = holder.take(now);
             if (tongs) TongsItem.setHeld(stack, piece);
             else player.setItemInHand(hand, Pieces.finish(piece));
-            level.playSound(null, pos, SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 0.5f, 1.3f);
+            level.playSound(null, pos, SoundEvents.LANTERN_PLACE, SoundSource.BLOCKS, 0.5f, 1.3f);
             return InteractionResult.SUCCESS;
         }
         if (holder.hasPiece()) {
             say(player, holder.fullKey());
-            return InteractionResult.FAIL;
+            return InteractionResult.CONSUME;
         }
         String no = holder.refuses(carried);
         if (no != null) {
             say(player, no);
-            return InteractionResult.FAIL;
+            return InteractionResult.CONSUME;
         }
         holder.put(carried.copyWithCount(1), now);
         if (tongs) TongsItem.setHeld(stack, ItemStack.EMPTY);
         else player.setItemInHand(hand, ItemStack.EMPTY);
-        level.playSound(null, pos, SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 0.5f, 0.9f);
+        level.playSound(null, pos, SoundEvents.LANTERN_PLACE, SoundSource.BLOCKS, 0.5f, 0.9f);
         return InteractionResult.SUCCESS;
     }
 
@@ -105,7 +105,7 @@ public final class Handling {
             return false;
         }
         be.put(piece.copyWithCount(1), level.getGameTime());
-        level.playSound(null, at, SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 0.5f, 0.8f);
+        level.playSound(null, at, SoundEvents.LANTERN_PLACE, SoundSource.BLOCKS, 0.5f, 0.8f);
         return true;
     }
 
@@ -128,11 +128,14 @@ public final class Handling {
         double temp = Pieces.temp(piece, now);
         if (temp < Heat.TOO_HOT_C) {
             say(player, "already_cool");
-            return InteractionResult.FAIL;
+            return InteractionResult.CONSUME;
         }
         HeatState state = HeatState.of(temp);
         Pieces.setTemp(piece, QUENCHED_C, now);
-        TongsItem.setHeld(tongs, Pieces.finish(piece));
+        ItemStack cooled = Pieces.finish(piece);
+        TongsItem.setHeld(tongs, cooled);
+        // The head is cool and still in the tongs: say how to get it out.
+        if (Pieces.isHead(cooled) && !Pieces.isHead(piece)) say(player, "quench.head");
         boolean loud = state.atLeast(HeatState.RED);
         level.playSound(null, water, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, loud ? 0.8f : 0.25f, loud ? 1.0f : 2.0f);
         if (level instanceof ServerLevel server)
@@ -146,11 +149,12 @@ public final class Handling {
     public static InteractionResult stow(Level level, Player player, ItemStack tongs, ItemStack piece) {
         if (Pieces.tooHot(piece, level.getGameTime())) {
             say(player, "too_hot_to_stow");
-            return InteractionResult.FAIL;
+            return InteractionResult.CONSUME;
         }
         TongsItem.setHeld(tongs, ItemStack.EMPTY);
         ItemStack out = Pieces.finish(piece);
-        if (!player.getInventory().add(out)) player.drop(out, false, net.minecraft.util.Prediction.SERVER_ONLY);
+        // A creative inventory swallows what it has no room for, so a full one is checked first.
+        if (player.getInventory().getFreeSlot() < 0 || !player.getInventory().add(out)) player.drop(out, false, net.minecraft.util.Prediction.SERVER_ONLY);
         return InteractionResult.SUCCESS;
     }
 

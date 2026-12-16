@@ -304,16 +304,24 @@ public final class ForgeRule {
         return lost;
     }
 
-    /** Call when the piece is taken out of a fire. A heat is counted, and scale is owed, at Orange or hotter. */
+    /** Scale as the first blow of a heat knocks it off, for the aim marker: the units lost, or 0 if none is owed. */
+    public static int shedScale(Piece p, WorkingTable metal) {
+        if (!p.scaleDue) return 0;
+        p.scaleDue = false;
+        return loseFromTallest(p.g, null, metal.scale(), THIN);
+    }
+
+    /** Call when the piece is taken out of a fire. A heat is counted, and scale is owed, at Red or hotter. */
     public static void leaveFire(Piece p, HeatState state) {
-        if (state.atLeast(HeatState.ORANGE)) {
+        if (state.atLeast(HeatState.RED)) {
             p.heats++;
             p.scaleDue = true;
         }
     }
 
     private static List<BlowEvent> regrade(Piece p, List<BlowEvent> ev) {
-        Grade now = p.pattern == null ? null : p.pattern.grade(p.g);
+        // A bloom has no grade, however well it fills the pattern: a head must be sound iron.
+        Grade now = p.gradeNow();
         if (now != p.grade) {
             p.grade = now;
             ev.add(BlowEvent.grade(now));
@@ -333,14 +341,16 @@ public final class ForgeRule {
         return regrade(p, new ArrayList<>());
     }
 
-    /** Whether the events are a miss or a gap: nothing changed and no blow was counted. */
+    /** Whether the events are a miss, a gap or a punch refused on a bloom: nothing changed and no blow was counted. */
     public static boolean uncounted(List<BlowEvent> ev) {
-        return ev.size() == 1 && (ev.get(0).kind() == BlowEvent.Kind.MISS || ev.get(0).kind() == BlowEvent.Kind.GAP);
+        if (ev.size() != 1) return false;
+        BlowEvent.Kind k = ev.get(0).kind();
+        return k == BlowEvent.Kind.MISS || k == BlowEvent.Kind.GAP || k == BlowEvent.Kind.RAW;
     }
 
     /**
      * One hammer blow. Returns the events, for sounds, sparks and messages. The order of the steps is part of the rule.
-     * A miss or a gap changes nothing and is not counted as a blow.
+     * A miss, a gap or a punch aimed at a bloom changes nothing and is not counted as a blow.
      */
     public static List<BlowEvent> blow(Piece p, Kind kind, int cx, int cy, Dir fwd, HeatState state, boolean punchHeld, WorkingTable metal) {
         boolean wasBloom = p.isBloom();
@@ -375,9 +385,11 @@ public final class ForgeRule {
     private static List<BlowEvent> strike(Piece p, Kind kind, int cx, int cy, Dir fwd, HeatState state, boolean punchHeld, WorkingTable metal) {
         Grid g = p.g;
         List<BlowEvent> ev = new ArrayList<>();
+        Aim aim = aim(p, cx, cy, fwd, punchHeld);
+        // 0. A bloom cannot be punched. Nothing happens and the blow is not counted.
+        if (aim == Aim.PUNCH && p.isBloom()) return one(BlowEvent.Kind.RAW);
         // 1. Miss and gap. An empty aimed cell gives an edge blow only if it is not a punched eye, not a cell of the
         //    pattern, and has metal on one of its four sides.
-        Aim aim = aim(p, cx, cy, fwd, punchHeld);
         if (aim == Aim.MISS) return one(BlowEvent.Kind.MISS);
         if (aim == Aim.GAP) return one(BlowEvent.Kind.GAP);
         boolean isPunch = aim == Aim.PUNCH;

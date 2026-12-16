@@ -17,6 +17,7 @@ import io.github.alexlacy.wrought.smith.SmithContent;
 import io.github.alexlacy.wrought.smith.StoneAnvilBlock;
 import io.github.alexlacy.wrought.smith.Striking;
 import io.github.alexlacy.wrought.smith.TongsItem;
+import io.github.alexlacy.wrought.smith.Workpiece;
 import io.github.alexlacy.wrought.smith.rule.Grid;
 import io.github.alexlacy.wrought.smith.rule.Heat;
 import io.github.alexlacy.wrought.smith.rule.HeatState;
@@ -335,7 +336,8 @@ public final class SmithClient {
 
     /**
      * A piece's tooltip: its metal, its heat if it is warm, and for a head or a pick the record of its forging, such as
-     * "Sound forging: 3 heats, 31 blows", with "Cracked" if it was. Tongs name what they hold.
+     * "Sound forging: 3 heats, 31 blows, 90 of 98 iron kept", with "Cracked" if it was. A piece still being worked
+     * shows its heats and blows so far. Tongs name what they hold.
      */
     private static void onTooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
@@ -350,9 +352,13 @@ public final class SmithClient {
             Piece piece = Pieces.isPiece(stack) || stack.is(SmithContent.WROUGHT_IRON_PICK.get()) ? Pieces.view(stack) : null;
             if (piece == null) return;
             add.add(Component.translatable("tooltip.wrought.bloomery_iron").withStyle(ChatFormatting.GRAY));
-            if (piece.grade != null && !Pieces.isWorkpiece(stack)) {
-                add.add(Component.translatable("tooltip.wrought.record", Component.translatable("smith.wrought.grade." + piece.grade.id()), piece.heats, piece.blows)
-                        .withStyle(ChatFormatting.GRAY));
+            Component heats = count("tooltip.wrought.heats", piece.heats), blows = count("tooltip.wrought.blows", piece.blows);
+            if (Pieces.isWorkpiece(stack)) {
+                if (piece.blows > 0 || piece.heats > 0) add.add(Component.translatable("tooltip.wrought.so_far", heats, blows).withStyle(ChatFormatting.GRAY));
+            } else if (piece.grade != null) {
+                Workpiece record = Pieces.record(stack);
+                add.add(Component.translatable("tooltip.wrought.record", Component.translatable("smith.wrought.grade." + piece.grade.id()), heats, blows,
+                        record.kept(), Math.max(record.metal0(), record.kept())).withStyle(ChatFormatting.GRAY));
             }
             if (piece.crack) add.add(Component.translatable("tooltip.wrought.cracked").withStyle(ChatFormatting.RED));
             double temp = mc.level == null ? Heat.AIR_C : Pieces.temp(stack, mc.level.getGameTime());
@@ -360,6 +366,11 @@ public final class SmithClient {
         }
         List<Component> tip = event.getToolTip();
         tip.addAll(Math.min(1, tip.size()), add);
+    }
+
+    /** "1 heat", "3 heats". */
+    private static Component count(String key, int n) {
+        return n == 1 ? Component.translatable(key + ".one") : Component.translatable(key + ".many", n);
     }
 
     /** Whether the smithy's own tooltip covers this stack, so the bloomery's metal tooltip leaves it alone. */

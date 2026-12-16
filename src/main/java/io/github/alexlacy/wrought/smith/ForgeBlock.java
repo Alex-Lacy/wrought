@@ -129,7 +129,7 @@ public class ForgeBlock extends BaseEntityBlock {
             if (level.isClientSide()) return InteractionResult.SUCCESS;
             if (!be.addCharcoal()) {
                 Handling.say(player, "forge.full");
-                return InteractionResult.FAIL;
+                return InteractionResult.CONSUME;
             }
             stack.consume(1, player);
             level.playSound(null, pos, SoundEvents.COMPOSTER_FILL, SoundSource.BLOCKS, 0.8f, 0.9f);
@@ -139,11 +139,11 @@ public class ForgeBlock extends BaseEntityBlock {
             if (level.isClientSide()) return InteractionResult.SUCCESS;
             if (be.lit()) {
                 Handling.say(player, "forge.already_lit");
-                return InteractionResult.FAIL;
+                return InteractionResult.CONSUME;
             }
             if (!be.light()) {
                 Handling.say(player, "forge.no_fuel");
-                return InteractionResult.FAIL;
+                return InteractionResult.CONSUME;
             }
             level.playSound(null, pos, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1f, 0.9f + level.getRandom().nextFloat() * 0.2f);
             stack.hurtAndBreak(1, player, hand.asEquipmentSlot());

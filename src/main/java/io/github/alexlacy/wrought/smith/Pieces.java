@@ -50,9 +50,20 @@ public final class Pieces {
         return isWorkpiece(stack) ? Piece.bloom() : null;
     }
 
-    /** Stores the piece on the stack, and keeps the metal's mass in step with the grid. */
+    /** The stack's whole record, with the metal it began with and kept; null if it carries none. */
+    public static Workpiece record(ItemStack stack) {
+        Workpiece w = stack.get(SmithContent.WORKPIECE.get());
+        if (w != null) return w;
+        return isWorkpiece(stack) ? Workpiece.of(Piece.bloom(), Piece.bloom().g.metal(), 0) : null;
+    }
+
+    /**
+     * Stores the piece on the stack, and keeps the metal's mass in step with the grid. The metal the piece began with
+     * and kept stay as they were; a piece stored for the first time began with the metal it has now.
+     */
     public static void write(ItemStack stack, Piece piece) {
-        stack.set(SmithContent.WORKPIECE.get(), Workpiece.of(piece));
+        Workpiece old = stack.get(SmithContent.WORKPIECE.get());
+        stack.set(SmithContent.WORKPIECE.get(), old != null ? old.with(piece) : Workpiece.of(piece, piece.g.metal(), 0));
         MetalStack metal = stack.get(BloomeryContent.METAL.get());
         Map<String, Double> composition = metal != null ? metal.composition() : bloomeryIron();
         MetalStack.Form form = metal != null ? metal.form() : MetalStack.Form.BLOOM;
@@ -107,13 +118,14 @@ public final class Pieces {
         if (!isWorkpiece(stack)) return stack;
         Piece p = read(stack);
         if (p.pattern == null) return stack;
-        Grade grade = p.pattern.grade(p.g);
+        Grade grade = p.gradeNow();
         if (grade == null) return stack;
         p.grade = p.crack ? Grade.ROUGH : grade;
         p.cold = 0;
         p.scaleDue = false;
         ItemStack head = stack.transmuteCopy(SmithContent.ROUGH_PICK_HEAD.get());
         write(head, p);
+        head.set(SmithContent.WORKPIECE.get(), head.get(SmithContent.WORKPIECE.get()).finished());
         return head;
     }
 

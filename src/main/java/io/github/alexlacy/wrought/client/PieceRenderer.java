@@ -34,9 +34,10 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Draws the piece on a stone anvil or resting on a block, straight from its grid: one box per cell, as tall as the
- * cell's height, in the piece's heat colour and full-bright while it glows. The sides are a step darker than the top so
- * heights can be read; height-1 cells are darker still; slag shows as dark pits; a crack is a dark line. Over that, for
- * everyone: the pattern's outline. For the smith holding the hammer only: the aim marker. Placeholder look, flat colour.
+ * cell's height, in the piece's heat colour and full-bright while it glows. Tops are shaded by height, thick metal
+ * brightest, and the sides are a step darker than the top, so heights can be read from above and from the side; slag
+ * shows as dark pits; a crack is a dark line. Over a workpiece, for everyone: the pattern's outline. For the smith
+ * holding the hammer only: the aim marker. A finished head is drawn bare. Placeholder look, flat colour.
  */
 public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, PieceRenderer.State> {
     /** One white pixel, tinted by vertex colour. */
@@ -45,8 +46,12 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
 
     // Placeholder colours. Dark metal by item; the markers.
     static final int WORKPIECE_DARK = 0x5E5A5C, ROUGH_HEAD = 0x4A4648, HEAD = 0x9A9AA0, PIT = 0x1E1A18, CRACK = 0x120E0C;
-    static final int DOT = 0xFFFFFF, RING = 0xE02020, MET = 0x30D040, AIM_BRIGHT = 0x20E8FF, AIM_DIM = 0x15191C;
-    static final float SIDE = 0.72f, THIN = 0.6f;
+    static final int DOT = 0xFFFFFF, DOT_BACK = 0x000000, RING = 0xE02020, MET = 0x30D040;
+    /** The aim marker: the footprint's thin outline, a cell that would give metal, a cell that would only lose slag. */
+    static final int AIM_OUTLINE = 0x0E6B78, AIM_METAL = 0x20E8FF, AIM_SLAG = 0xD81B8C;
+    static final float SIDE = 0.72f;
+    /** How bright a cell's top is, by its height: thick metal is brightest and finished thickness deepest, so thick and thin can be told from above. */
+    static final float[] TOP_SHADE = {0f, 0.65f, 0.78f, 0.86f, 0.93f, 1f, 1f, 1f};
 
     public static class State extends BlockEntityRenderState {
         @Nullable Piece piece;
@@ -54,6 +59,8 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         float base;
         int colour, light;
         @Nullable AimPreview aim;
+        /** Whether the piece is still being worked. A finished head shows no pattern outline. */
+        boolean workpiece;
     }
 
     @Override
@@ -80,6 +87,7 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         Level level = be.getLevel();
         state.piece = stack.isEmpty() ? null : Pieces.view(stack);
         state.aim = null;
+        state.workpiece = Pieces.isWorkpiece(stack);
         if (state.piece == null || level == null) return;
         state.axis = be.getBlockState().getValue(PieceHolderBlock.AXIS);
         state.base = be.getBlockState().getBlock() instanceof StoneAnvilBlock ? (float) Geometry.ANVIL_TOP : 0f;
@@ -87,7 +95,7 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         double temp = Pieces.temp(stack, now);
         state.colour = heatColour(temp, now, true, darkColour(stack));
         state.light = temp >= Heat.GLOW_C ? LightCoordsUtil.FULL_BRIGHT : state.lightCoords;
-        if (Pieces.isWorkpiece(stack)) state.aim = SmithClient.aimMarker(be, state.piece, HeatState.of(temp), partialTicks);
+        if (state.workpiece) state.aim = SmithClient.aimMarker(be, state.piece, HeatState.of(temp), partialTicks);
     }
 
     static int shade(int rgb, float f) {
@@ -151,7 +159,7 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
             for (int x = 0; x < Grid.W; x++) {
                 int h = g.h(x, y);
                 if (h <= 0) continue;
-                float tint = h == 1 ? THIN : 1f;
+                float tint = TOP_SHADE[Math.min(h, TOP_SHADE.length - 1)];
                 float top = state.base + h * unit;
                 pen.top(x, y, x + 1, y + 1, top, shade(state.colour, tint), light);
                 for (int[] s : SIDES) {
@@ -171,7 +179,7 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
             }
         }
         if (piece.crack) crack(pen, state, g);
-        if (piece.pattern != null) pattern(pen, state, piece, bright);
+        if (piece.pattern != null && state.workpiece) pattern(pen, state, piece, bright);
         if (state.aim != null) aim(pen, state, g, state.aim, bright);
     }
 
@@ -194,11 +202,19 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         }
     }
 
-    /** The pattern laid on the piece: dots where a cell still wants metal, a red ring on an unpunched eye, a green line round the pattern once it is met. */
+    /**
+     * The pattern laid on a workpiece: one dot where a cell still wants metal, a red ring on an unpunched eye, and a
+     * green line round the pattern once it is met, drawn at one height: the top of the tallest pattern cell.
+     */
     private static void pattern(Pen pen, State state, Piece piece, int light) {
         Pattern pattern = piece.pattern;
         Grid g = piece.g;
-        boolean met = pattern.grade(g) != null;
+        boolean met = piece.gradeNow() != null;
+        float edge = state.base;
+        for (int y = 0; y < Grid.H; y++)
+            for (int x = 0; x < Grid.W; x++)
+                if (pattern.mark(x, y) != '.') edge = Math.max(edge, top(state, g, x, y));
+        edge += 4 * EPS;
         for (int y = 0; y < Grid.H; y++) {
             for (int x = 0; x < Grid.W; x++) {
                 char mark = pattern.mark(x, y);
@@ -207,8 +223,8 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
                 if (mark == 'E' && !g.eye(x, y)) {
                     pen.square(x, y, 0.1f, 0.2f, top, 0xFF000000 | RING, light);
                 } else if (mark != 'E' && g.h(x, y) < Pattern.FULL) {
-                    for (float dx : new float[] {0.1f, 0.68f})
-                        for (float dy : new float[] {0.1f, 0.68f}) pen.top(x + dx, y + dy, x + dx + 0.22f, y + dy + 0.22f, top, 0xFF000000 | DOT, light);
+                    pen.top(x + 0.28f, y + 0.28f, x + 0.72f, y + 0.72f, top, 0xFF000000 | DOT_BACK, light);
+                    pen.top(x + 0.38f, y + 0.38f, x + 0.62f, y + 0.62f, top + EPS / 2, 0xFF000000 | DOT, light);
                 }
                 if (!met) continue;
                 for (int[] s : SIDES) {
@@ -216,21 +232,45 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
                     if (Grid.inside(nx, ny) && pattern.mark(nx, ny) != '.') continue;
                     float w = 0.2f;
                     float x0 = s[0] > 0 ? x + 1 - w : x, x1 = s[0] < 0 ? x + w : x + 1, y0 = s[1] > 0 ? y + 1 - w : y, y1 = s[1] < 0 ? y + w : y + 1;
-                    pen.top(x0, y0, x1, y1, top + EPS, 0xFF000000 | MET, light);
+                    pen.top(x0, y0, x1, y1, edge, 0xFF000000 | MET, light);
                 }
             }
         }
     }
 
-    /** The hammer's aim marker: a square on each cell the face would cover, a bar along the facing on each cell the peen would. Bright cells would give up metal. */
+    private static int aimColour(AimPreview.Change change) {
+        return 0xFF000000 | switch (change) {
+            case METAL -> AIM_METAL;
+            case SLAG -> AIM_SLAG;
+            case NONE -> AIM_OUTLINE;
+        };
+    }
+
+    /**
+     * The hammer's aim marker. The blow's footprint is one thin outline at the height of its tallest cell. Inside it,
+     * only the cells the blow would change are marked: a square where the face would take metal, in a second colour
+     * where it would only drive out slag. The peen's line of 3 is a short bar on each cell, lying the way the metal
+     * would move, coloured the same way and left in the outline's colour where it would do nothing.
+     */
     private static void aim(Pen pen, State state, Grid g, AimPreview aim, int light) {
+        float high = state.base;
+        for (int y = aim.y0(); y <= aim.y1(); y++)
+            for (int x = aim.x0(); x <= aim.x1(); x++) high = Math.max(high, top(state, g, x, y));
+        high += 5 * EPS;
+        float w = 0.1f, ax = aim.x0(), ay = aim.y0(), bx = aim.x1() + 1, by = aim.y1() + 1;
+        int outline = 0xFF000000 | AIM_OUTLINE;
+        pen.top(ax, ay, bx, ay + w, high, outline, light);
+        pen.top(ax, by - w, bx, by, high, outline, light);
+        pen.top(ax, ay + w, ax + w, by - w, high, outline, light);
+        pen.top(bx - w, ay + w, bx, by - w, high, outline, light);
         for (AimPreview.Cell c : aim.face())
-            pen.square(c.x(), c.y(), 0.04f, 0.14f, top(state, g, c.x(), c.y()) + 5 * EPS, 0xFF000000 | (c.gives() ? AIM_BRIGHT : AIM_DIM), light);
+            if (c.change() != AimPreview.Change.NONE)
+                pen.square(c.x(), c.y(), 0.14f, 0.16f, top(state, g, c.x(), c.y()) + 6 * EPS, aimColour(c.change()), light);
         ForgeRule.Dir f = aim.forward();
         for (AimPreview.Cell c : aim.peen()) {
-            float along = 0.32f, across = 0.12f, mx = c.x() + 0.5f, my = c.y() + 0.5f;
+            float along = 0.3f, across = 0.1f, mx = c.x() + 0.5f, my = c.y() + 0.5f;
             float hx = f.x() != 0 ? along : across, hy = f.y() != 0 ? along : across;
-            pen.top(mx - hx, my - hy, mx + hx, my + hy, top(state, g, c.x(), c.y()) + 6 * EPS, 0xFF000000 | (c.gives() ? AIM_BRIGHT : AIM_DIM), light);
+            pen.top(mx - hx, my - hy, mx + hx, my + hy, top(state, g, c.x(), c.y()) + 7 * EPS, aimColour(c.change()), light);
         }
     }
 }

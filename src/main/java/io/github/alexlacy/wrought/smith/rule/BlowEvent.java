@@ -13,6 +13,8 @@ public record BlowEvent(Kind kind, int amount, Grade grade) {
         MISS(false),
         /** A click on an empty cell of the pattern: not counted as a blow. */
         GAP(false),
+        /** A punch aimed at a red ring while the piece is still a bloom: refused, not counted as a blow. */
+        RAW(false),
         /** A bloom struck below its slag heat. */
         CRUMBLE(false),
         /** Units a crumbling bloom lost. */

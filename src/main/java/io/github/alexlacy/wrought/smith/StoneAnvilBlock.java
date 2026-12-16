@@ -53,10 +53,10 @@ public class StoneAnvilBlock extends PieceHolderBlock {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof PieceBlockEntity be)) return InteractionResult.PASS;
-        if (hand == InteractionHand.MAIN_HAND && stack.getItem() instanceof HammerItem) return InteractionResult.FAIL;
+        if (hand == InteractionHand.MAIN_HAND && stack.getItem() instanceof HammerItem) return InteractionResult.CONSUME;
         if (hand == InteractionHand.MAIN_HAND && stack.is(SmithContent.PICK_HEAD_PATTERN.get())) {
             if (level.isClientSide()) return InteractionResult.SUCCESS;
-            return Striking.layPattern(level, pos, be, player) ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+            return Striking.layPattern(level, pos, be, player) ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
         }
         return Handling.useHolder(be, stack, level, pos, player, hand);
     }

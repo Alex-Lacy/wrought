@@ -6,7 +6,9 @@ package io.github.alexlacy.wrought.smith.rule;
  * <ul>
  * <li>Out of the fire it cools toward {@link #AIR_C}: a time constant of {@link #COOL_GLOWING_TICKS} while it is at
  * {@link #GLOW_C} or hotter, {@link #COOL_DARK_TICKS} below that. The two stages join exactly at {@link #GLOW_C}.</li>
- * <li>In a lit fire it moves toward the fire's temperature with a time constant of {@link #FIRE_TICKS}.</li>
+ * <li>In a lit fire it heats toward the fire's temperature with a time constant of {@link #FIRE_TICKS}. A piece hotter
+ * than the fire cools toward the fire's temperature at the open-air pace, {@link #COOL_GLOWING_TICKS}: a fire does not
+ * chill iron.</li>
  * </ul>
  */
 public final class Heat {
@@ -16,7 +18,7 @@ public final class Heat {
     /** The cooling law changes pace here: the bottom of Red. */
     public static final double GLOW_C = 550;
     public static final double COOL_GLOWING_TICKS = 60 * 20;
-    public static final double COOL_DARK_TICKS = 30 * 20;
+    public static final double COOL_DARK_TICKS = 120 * 20;
     public static final double FIRE_TICKS = 8 * 20;
     /** Too hot to touch at this temperature or hotter (°C). */
     public static final double TOO_HOT_C = 150;
@@ -36,10 +38,15 @@ public final class Heat {
         return AIR_C + (t0 - AIR_C) * Math.exp(-dt / COOL_DARK_TICKS);
     }
 
+    /** The time constant of a piece at {@code t0} °C in a fire at {@code fireC}: quick to heat, slow to cool. */
+    private static double fireTicks(double t0, double fireC) {
+        return t0 > fireC ? COOL_GLOWING_TICKS : FIRE_TICKS;
+    }
+
     /** A piece at {@code t0} °C, {@code dt} ticks later, in a fire at {@code fireC}. */
     public static double inFire(double t0, double fireC, double dt) {
         if (dt <= 0) return t0;
-        return fireC + (t0 - fireC) * Math.exp(-dt / FIRE_TICKS);
+        return fireC + (t0 - fireC) * Math.exp(-dt / fireTicks(t0, fireC));
     }
 
     /** Ticks for a piece cooling in open air from {@code t0} to reach {@code target} °C; 0 if it is already there, infinite if it never is. */
@@ -58,7 +65,7 @@ public final class Heat {
         if (t0 == target) return 0;
         boolean onTheWay = t0 < fireC ? (target > t0 && target < fireC) : (target < t0 && target > fireC);
         if (!onTheWay) return Double.POSITIVE_INFINITY;
-        return FIRE_TICKS * Math.log((t0 - fireC) / (target - fireC));
+        return fireTicks(t0, fireC) * Math.log((t0 - fireC) / (target - fireC));
     }
 
     /** Ticks until a piece cooling in open air from {@code t0} drops out of its heat state; infinite for a Dark piece. */

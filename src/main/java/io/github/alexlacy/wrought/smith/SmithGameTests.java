@@ -82,6 +82,9 @@ public final class SmithGameTests {
         OreGameTests.add(event, env, "smith_forge_fuel_fire_and_burning", 400, SmithGameTests::forgeFire);
         OreGameTests.add(event, env, "smith_head_is_made_when_it_leaves_the_tongs", SmithGameTests::becomingAHead);
         OreGameTests.add(event, env, "smith_kit_and_layout", SmithGameTests::kit);
+        OreGameTests.add(event, env, "smith_a_bloom_has_no_grade_and_cannot_be_punched", SmithGameTests::rawBloom);
+        OreGameTests.add(event, env, "smith_fire_does_not_chill_a_hotter_piece", SmithGameTests::hotterThanTheFire);
+        OreGameTests.add(event, env, "smith_creative_stow_with_a_full_inventory_drops_the_piece", SmithGameTests::creativeStow);
     }
 
     // ---- helpers ----
@@ -212,6 +215,14 @@ public final class SmithGameTests {
         return n;
     }
 
+    /** No fire block anywhere in or just round the test area. */
+    static boolean noFire(GameTestHelper helper) {
+        AABB box = helper.getBounds().inflate(1);
+        for (BlockPos pos : BlockPos.betweenClosed((int) box.minX, (int) box.minY, (int) box.minZ, (int) box.maxX, (int) box.maxY, (int) box.maxZ))
+            if (helper.getLevel().getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock) return false;
+        return true;
+    }
+
     static int itemsOf(GameTestHelper helper, net.minecraft.world.item.Item item) {
         return items(helper).stream().filter(e -> e.getItem().is(item)).mapToInt(e -> e.getItem().getCount()).sum();
     }
@@ -250,7 +261,13 @@ public final class SmithGameTests {
         void start() {
             helper.onEachTick(() -> {
                 if (done) return;
-                while (!steps.isEmpty() && steps.peek().getAsBoolean()) steps.poll();
+                try {
+                    while (!steps.isEmpty() && steps.peek().getAsBoolean()) steps.poll();
+                } catch (RuntimeException e) {
+                    // The first failure is the one to report: a failed step must not run again on the next tick.
+                    done = true;
+                    throw e;
+                }
                 if (steps.isEmpty()) {
                     done = true;
                     helper.succeed();
@@ -291,13 +308,22 @@ public final class SmithGameTests {
             check(helper, forge.fuel() == ForgeBlockEntity.MAX_CHARCOAL * ForgeBlockEntity.FUEL_PER_CHARCOAL, "16 charcoal should fill the forge, fuel " + forge.fuel());
             use(helper, player, forgePos, new ItemStack(Items.FLINT_AND_STEEL));
             check(helper, forge.fire() == ForgeBlock.Fire.GENTLE, "flint and steel should light the forge, fire " + forge.fire());
-            ItemStack left = use(helper, player, forgePos, Pieces.newBloom());
+            // The cold bloom goes on the anvil first and takes the pattern; a bare hand takes it back, still a bloom.
+            ItemStack left = use(helper, player, anvilPos, Pieces.newBloom());
+            check(helper, left.isEmpty() && anvil.hasPiece(), "a bare hand should set a cold bloom on the anvil");
+            use(helper, player, anvilPos, pattern);
+            check(helper, Pieces.view(anvil.piece()).pattern == Pattern.PICK_HEAD, "the pattern should be on the piece");
+            check(helper, player.getMainHandItem().is(SmithContent.PICK_HEAD_PATTERN.get()), "the pattern item is not used up");
+            String laid = Reference.mismatch(Pieces.read(anvil.piece()), reference.steps().getFirst().after());
+            check(helper, laid == null, "step 0 (the pattern): " + laid);
+            ItemStack bloom = use(helper, player, anvilPos, ItemStack.EMPTY);
+            check(helper, Pieces.isWorkpiece(bloom) && Pieces.view(bloom).pattern == Pattern.PICK_HEAD && !anvil.hasPiece(), "a bare hand takes the cold bloom back with its pattern, got " + bloom);
+            left = use(helper, player, forgePos, bloom);
             check(helper, left.isEmpty() && forge.hasPiece(), "a bare hand should put a cold bloom in the fire");
             helper.pullLever(bellowsPos.above());
         });
         script.after(2, () -> check(helper, forge.fire() == ForgeBlock.Fire.BLOWN, "the lever on the bellows should blow the fire, fire " + forge.fire()));
 
-        boolean[] patternLaid = {false};
         int n = 0;
         for (Reference.Step step : reference.steps()) {
             int index = n++;
@@ -316,12 +342,7 @@ public final class SmithGameTests {
                         check(helper, !TongsItem.held(tongs).isEmpty() && Pieces.isWorkpiece(TongsItem.held(tongs)), "step " + index + ": the tongs should lift the piece out of the fire");
                         use(helper, player, anvilPos, tongs);
                         check(helper, anvil.hasPiece() && TongsItem.held(tongs).isEmpty(), "step " + index + ": the tongs should set the piece on the anvil");
-                        if (!patternLaid[0]) {
-                            use(helper, player, anvilPos, pattern);
-                            patternLaid[0] = true;
-                            check(helper, Pieces.view(anvil.piece()).pattern == Pattern.PICK_HEAD, "the pattern should be on the piece");
-                            check(helper, player.getMainHandItem().is(SmithContent.PICK_HEAD_PATTERN.get()), "the pattern item is not used up");
-                        }
+                        check(helper, Pieces.view(anvil.piece()).pattern == Pattern.PICK_HEAD, "step " + index + ": the outline laid earlier should still be on the piece");
                         String m = Reference.mismatch(Pieces.read(anvil.piece()), step.after());
                         check(helper, m == null, "step " + index + " (out of the fire): " + m);
                     });
@@ -374,6 +395,14 @@ public final class SmithGameTests {
             check(helper, player.isUsingItem(), "grinding should go on while the smith looks at the grindstone");
             ItemStack ground = head.finishUsingItem(level, player);
             check(helper, ground.is(SmithContent.PICK_HEAD.get()), "30 ticks on the grindstone should give a pick head, got " + ground);
+            // Grinding takes the metal outside the pattern off the kept grid and leaves the pattern's cells as forged.
+            Piece roughGrid = Pieces.view(head), groundGrid = Pieces.view(ground);
+            for (int y = 0; y < Grid.H; y++)
+                for (int x = 0; x < Grid.W; x++) {
+                    int want = Pattern.PICK_HEAD.mark(x, y) == 'X' ? roughGrid.g.h(x, y) : 0;
+                    check(helper, groundGrid.g.h(x, y) == want, "ground head cell " + x + "," + y + " should be " + want + ", got " + groundGrid.g.h(x, y));
+                }
+            check(helper, groundGrid.g.metal() < 88 && groundGrid.g.metal() >= 64, "grinding should take the excess off, left " + groundGrid.g.metal());
 
             // Hafting: the head and two sticks, any arrangement.
             CraftingInput input = CraftingInput.of(2, 2, List.of(new ItemStack(Items.STICK), ground, ItemStack.EMPTY, new ItemStack(Items.STICK)));
@@ -383,8 +412,10 @@ public final class SmithGameTests {
             check(helper, pick.is(SmithContent.WROUGHT_IRON_PICK.get()), "hafting should give a wrought-iron pick, got " + pick);
             check(helper, pick.getMaxDamage() == 250 && pick.getDamageValue() == 0, "a Fine pick should have 250 durability, got " + pick.getMaxDamage());
             Piece record = Pieces.view(pick);
-            check(helper, record != null && record.grade == Grade.FINE && record.heats == 4 && record.blows == 44 && !record.crack && record.g.metal() == 88,
+            check(helper, record != null && record.grade == Grade.FINE && record.heats == 4 && record.blows == 44 && !record.crack && record.g.equals(groundGrid.g),
                     "the pick should keep the head's record");
+            Workpiece kept = Pieces.record(pick);
+            check(helper, kept.kept() == 88 && kept.metal0() == 98, "the record should say 88 of 98 iron kept, got " + kept.kept() + " of " + kept.metal0());
 
             // The pick mines iron ore.
             BlockPos oreAbs = helper.absolutePos(orePos);
@@ -894,7 +925,7 @@ public final class SmithGameTests {
     /**
      * The forge: only workpieces go in the fire; the fire is out, gentle or blown; fuel burns once a second, three
      * times as fast when blown; a piece above its burn point loses 1 unit for each full second there; taking a piece
-     * out at Orange or hotter counts a heat and owes scale.
+     * out at Red or hotter counts a heat and owes scale. A refused click is used up: flint and steel never sets a real fire.
      */
     static void forgeFire(GameTestHelper helper) {
         floor(helper);
@@ -904,14 +935,33 @@ public final class SmithGameTests {
         ForgeBlockEntity forge = forge(helper, forgePos);
         ItemStack head = use(helper, player, forgePos, new ItemStack(SmithContent.PICK_HEAD.get()));
         check(helper, !forge.hasPiece() && head.is(SmithContent.PICK_HEAD.get()), "a finished head is refused by the forge");
-        use(helper, player, forgePos, new ItemStack(Items.FLINT_AND_STEEL));
+        ItemStack flint = use(helper, player, forgePos, new ItemStack(Items.FLINT_AND_STEEL));
         check(helper, forge.fire() == ForgeBlock.Fire.OUT, "a forge with no fuel does not light");
+        check(helper, noFire(helper) && flint.getDamageValue() == 0, "a refused flint and steel must not set a real fire beside the forge");
+        // A heat is counted, and scale owed, from Red; a piece taken out dark has had no heat.
+        ItemStack counter = new ItemStack(BloomeryContent.TONGS.get());
+        forge.put(billetAt(helper, 600), now(helper));
+        use(helper, player, forgePos, counter);
+        check(helper, Pieces.view(TongsItem.held(counter)).heats == 1 && Pieces.view(TongsItem.held(counter)).scaleDue, "a piece taken out red has had a heat and owes scale");
+        forge.put(billetAt(helper, 500), now(helper));
+        TongsItem.setHeld(counter, ItemStack.EMPTY);
+        use(helper, player, forgePos, counter);
+        check(helper, Pieces.view(TongsItem.held(counter)).heats == 0 && !Pieces.view(TongsItem.held(counter)).scaleDue, "a piece taken out dark has had no heat");
         use(helper, player, forgePos, new ItemStack(Items.CHARCOAL, 3));
         check(helper, forge.fuel() == ForgeBlockEntity.FUEL_PER_CHARCOAL && player.getMainHandItem().getCount() == 2, "one click adds one charcoal");
         forge.setCharcoal(2);
         use(helper, player, forgePos, new ItemStack(Items.FLINT_AND_STEEL));
         BlockPos abs = helper.absolutePos(forgePos);
         check(helper, forge.fire() == ForgeBlock.Fire.GENTLE && level.getBlockState(abs).getLightEmission(level, abs) == 10, "a lit forge burns gently with light 10");
+        flint = use(helper, player, forgePos, new ItemStack(Items.FLINT_AND_STEEL));
+        check(helper, noFire(helper) && flint.getDamageValue() == 0, "flint and steel on a lit forge must not set a real fire beside it");
+        // Loaded tongs on a full forge are refused, and the piece stays in the tongs.
+        forge.put(billetAt(helper, 20), now(helper));
+        ItemStack loaded = new ItemStack(BloomeryContent.TONGS.get());
+        TongsItem.setHeld(loaded, billetAt(helper, 20));
+        useTop(helper, player, forgePos, loaded);
+        check(helper, !TongsItem.held(loaded).isEmpty() && pieces(helper) == 1, "loaded tongs on a full forge keep their piece and set nothing down");
+        forge.take(now(helper));
         int fuel0 = forge.fuel();
         long t0 = now(helper);
         Script script = new Script(helper);
@@ -994,6 +1044,91 @@ public final class SmithGameTests {
         helper.succeed();
     }
 
+    /**
+     * A bloom has no grade and cannot be punched: a punch aimed at a red ring on a bloom is refused and not counted,
+     * and a bloom that fills its pattern, eyes and all, does not become a head by quenching or by hand. With the slag
+     * out it does.
+     */
+    static void rawBloom(GameTestHelper helper) {
+        floor(helper);
+        Player player = smith(helper, 0.5, 1, 1.5);
+        BlockPos pos = new BlockPos(1, 1, 1), cauldron = new BlockPos(1, 1, 0);
+        PieceBlockEntity anvil = anvil(helper, pos);
+        helper.setBlock(cauldron, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
+        ItemStack bloom = bloomAt(helper, 1350);
+        Piece p = Pieces.read(bloom);
+        ForgeRule.setPattern(p, Pattern.PICK_HEAD);
+        Pieces.write(bloom, p);
+        anvil.put(bloom, now(helper));
+        Piece before = Pieces.read(anvil.piece());
+        Striking.Outcome raw = strike(helper, player, pos, 5, 4, false, ForgeRule.Dir.PX, true);
+        check(helper, raw.result() == Striking.Result.STRUCK && raw.events().size() == 1 && has(raw.events(), BlowEvent.Kind.RAW), "a punch on a bloom should be refused as raw, got " + Reference.json(raw.events()));
+        check(helper, before.equals(Pieces.read(anvil.piece())) && Pieces.view(anvil.piece()).blows == 0, "a refused punch changes nothing and is not counted");
+        anvil.take(now(helper));
+
+        // The reviewer's piece: every pattern cell filled and both eyes open, but still full of slag.
+        ItemStack slaggy = fineBilletAt(helper, 900);
+        Piece q = Pieces.read(slaggy);
+        for (int x = 2; x <= 9; x++) q.g.set(x, 3, 2, 1, false);
+        check(helper, q.isBloom() && Pattern.PICK_HEAD.grade(q.g) == Grade.FINE, "the test piece should fill the pattern and still be a bloom");
+        ForgeRule.setPattern(q, Pattern.PICK_HEAD);
+        check(helper, q.grade == null, "a bloom has no grade, got " + q.grade);
+        Pieces.write(slaggy, q);
+        check(helper, Pieces.isWorkpiece(Pieces.finish(slaggy)), "a bloom does not become a head");
+        ItemStack tongs = new ItemStack(BloomeryContent.TONGS.get());
+        TongsItem.setHeld(tongs, slaggy);
+        use(helper, player, cauldron, tongs);
+        check(helper, Pieces.isWorkpiece(TongsItem.held(tongs)) && Math.abs(Pieces.temp(TongsItem.held(tongs), now(helper)) - Handling.QUENCHED_C) < 1,
+                "quenched, a slag-filled bloom cools but stays a workpiece, got " + TongsItem.held(tongs));
+        anvil.put(TongsItem.held(tongs).copy(), now(helper));
+        ItemStack taken = use(helper, player, pos, ItemStack.EMPTY);
+        check(helper, Pieces.isWorkpiece(taken), "a bare hand takes a cool bloom as a bloom, got " + taken);
+        // The same piece with the slag out is a Fine head.
+        for (int x = 2; x <= 9; x++) q.g.set(x, 3, 2, 0, false);
+        Pieces.write(taken, q);
+        ItemStack head = Pieces.finish(taken);
+        check(helper, head.is(SmithContent.ROUGH_PICK_HEAD.get()) && Pieces.view(head).grade == Grade.FINE, "with the slag out it is a Fine rough head, got " + head);
+        check(helper, Pieces.record(head).kept() == 64, "a head's iron kept is fixed when it is made, got " + Pieces.record(head).kept());
+        helper.succeed();
+    }
+
+    /** A piece hotter than the fire cools toward it at the open-air pace: switching the bellows off does not chill a white piece in a second. */
+    static void hotterThanTheFire(GameTestHelper helper) {
+        floor(helper);
+        ForgeBlockEntity forge = forge(helper, new BlockPos(1, 1, 1));
+        forge.setCharcoal(4);
+        forge.light();
+        check(helper, forge.fire() == ForgeBlock.Fire.GENTLE, "the fire should be gentle, fire " + forge.fire());
+        forge.put(billetAt(helper, 1400), now(helper));
+        helper.runAfterDelay(20, () -> {
+            double temp = forge.pieceTemp(now(helper));
+            check(helper, temp > 1385 && temp < 1400, "a white piece in a gentle fire should have hardly cooled in a second, at " + temp);
+            check(helper, Pieces.view(forge.piece()).g.metal() == 98, "and it does not burn");
+            helper.succeed();
+        });
+    }
+
+    /** Sneak-use with loaded tongs in creative mode and a full inventory drops the piece at the feet. It is never swallowed. */
+    static void creativeStow(GameTestHelper helper) {
+        floor(helper);
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
+        Vec3 at = helper.absoluteVec(new Vec3(1.5, 1, 1.5));
+        player.setPos(at.x, at.y, at.z);
+        player.getAbilities().instabuild = true;
+        for (int i = 0; i < 36; i++) player.getInventory().setItem(i, new ItemStack(Items.STONE, 64));
+        ItemStack tongs = new ItemStack(BloomeryContent.TONGS.get());
+        TongsItem.setHeld(tongs, fineBilletAt(helper, 40));
+        player.setItemInHand(InteractionHand.MAIN_HAND, tongs);
+        player.setShiftKeyDown(true);
+        tongs.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        player.setShiftKeyDown(false);
+        check(helper, TongsItem.held(tongs).isEmpty(), "the tongs should let the piece go");
+        helper.runAfterDelay(2, () -> {
+            check(helper, itemsOf(helper, SmithContent.ROUGH_PICK_HEAD.get()) == 1 && pieces(helper) == 1, "with no room, the head should drop at the feet, found " + pieces(helper) + " pieces");
+            helper.succeed();
+        });
+    }
+
     /** The kit holds what the spec lists, and the smithy's layout leaves the anvil open on all four sides, two blocks from the forge. */
     static void kit(GameTestHelper helper) {
         List<ItemStack> kit = SmithyCommand.kit();
@@ -1005,6 +1140,12 @@ public final class SmithGameTests {
         var book = kit.stream().filter(s -> s.is(Items.WRITTEN_BOOK)).findFirst().orElseThrow().get(DataComponents.WRITTEN_BOOK_CONTENT);
         check(helper, book != null && book.pages().size() == SmithyCommand.NOTE_PAGES, "the Smith's Notes have one page per step");
         check(helper, kit.stream().noneMatch(s -> s.isDamageableItem() && s.is(BloomeryContent.TONGS.get())), "tongs have no durability in this build");
+        // The kit's forge is full of fuel and not lit: the tester lights it, and nothing burns while they read.
+        floor(helper);
+        ForgeBlockEntity kitForge = forge(helper, new BlockPos(1, 1, 1));
+        SmithyCommand.stock(kitForge);
+        check(helper, kitForge.fuel() == ForgeBlockEntity.MAX_CHARCOAL * ForgeBlockEntity.FUEL_PER_CHARCOAL && !kitForge.lit() && kitForge.fire() == ForgeBlock.Fire.OUT,
+                "the kit's forge should be fuelled and unlit, fuel " + kitForge.fuel() + ", fire " + kitForge.fire());
 
         BlockPos origin = BlockPos.ZERO;
         for (Direction ahead : Direction.Plane.HORIZONTAL) {
