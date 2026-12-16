@@ -57,7 +57,7 @@ public final class BloomeryContent {
     public static final DeferredItem<Item> SLAG = ITEMS.registerSimpleItem("slag", p -> p.stacksTo(1));
     public static final DeferredItem<Item> MATTE = ITEMS.registerSimpleItem("matte", p -> p.stacksTo(1));
     /** Hold a hot bloom with these. */
-    public static final DeferredItem<Item> TONGS = ITEMS.registerSimpleItem("tongs", p -> p.stacksTo(1).durability(250));
+    public static final DeferredItem<Item> TONGS = ITEMS.registerItem("tongs", io.github.alexlacy.wrought.smith.TongsItem::new, p -> p.stacksTo(1));
     /** Opens the bloomery's tap hole (a pickaxe does too). */
     public static final DeferredItem<Item> TAPPING_ROD = ITEMS.registerSimpleItem("tapping_rod", p -> p.stacksTo(1).durability(128));
 
@@ -76,6 +76,5 @@ public final class BloomeryContent {
         MENUS.register(modBus);
         COMPONENTS.register(modBus);
         gameBus.addListener(BloomerySettings::onReload);
-        gameBus.addListener(BloomeryBlock::onPickup);
     }
 }

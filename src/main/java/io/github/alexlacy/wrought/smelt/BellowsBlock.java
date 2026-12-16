@@ -26,9 +26,10 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A bellows: set it with its nozzle against the bloomery's base. It works while it has a redstone signal, stroking on
- * its own; the signal's strength sets the speed ({@link #speed}). The plain bellows goes to speed 5, the reinforced one
- * to 8. It has no screen.
+ * A bellows: set it with its nozzle against a forge or the bloomery's base. It works while it has a redstone signal,
+ * stroking on its own at one pace whatever the signal. A forge only asks whether it is working. The bloomery still
+ * reads the signal's strength for its air ({@link #speed}): the plain bellows goes to speed 5, the reinforced one to 8.
+ * It has no screen.
  */
 public class BellowsBlock extends BaseEntityBlock {
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
@@ -37,8 +38,8 @@ public class BellowsBlock extends BaseEntityBlock {
     /** The redstone signal it gets, 0 to 15. */
     public static final IntegerProperty POWER = BlockStateProperties.POWER;
     private static final VoxelShape OPEN = Block.column(14, 0, 12), SHUT = Block.column(14, 0, 8);
-    /** Ticks per half stroke at each speed: faster air, faster strokes. Only the look: the air is the speed itself. */
-    static final int[] HALF_STROKE = {20, 17, 14, 12, 10, 8, 6, 4};
+    /** Ticks between a press and a release, on any signal. Only the look and the sound. */
+    static final int HALF_STROKE = 10;
 
     private final boolean reinforced;
 
@@ -88,7 +89,18 @@ public class BellowsBlock extends BaseEntityBlock {
     }
 
     private static boolean target(BlockState s) {
-        return s.getBlock() instanceof BloomeryBlock;
+        return s.getBlock() instanceof BloomeryBlock || s.getBlock() instanceof io.github.alexlacy.wrought.smith.ForgeBlock;
+    }
+
+    /** Its sides hold a lever or a button, although the model stands a pixel in from the block's edge. */
+    @Override
+    protected VoxelShape getBlockSupportShape(BlockState state, BlockGetter level, BlockPos pos) {
+        return net.minecraft.world.phys.shapes.Shapes.block();
+    }
+
+    /** A forge the nozzle points at works its fire out again: a working bellows blows it. */
+    private static void tellForge(Level level, BlockPos pos, BlockState state) {
+        if (level.getBlockEntity(pos.relative(state.getValue(FACING))) instanceof io.github.alexlacy.wrought.smith.ForgeBlockEntity forge) forge.refreshFire();
     }
 
     @Override
@@ -103,7 +115,9 @@ public class BellowsBlock extends BaseEntityBlock {
 
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
-        if (!level.isClientSide() && state.getValue(POWERED) && !old.is(this)) level.scheduleTick(pos, this, 1);
+        if (level.isClientSide() || old.is(this)) return;
+        if (state.getValue(POWERED)) level.scheduleTick(pos, this, 1);
+        tellForge(level, pos, state);
     }
 
     /** A signal starts it stroking and its strength sets the speed; losing it lets the stroke finish and stop. */
@@ -114,12 +128,8 @@ public class BellowsBlock extends BaseEntityBlock {
         boolean powered = power > 0;
         if (powered == state.getValue(POWERED) && power == state.getValue(POWER)) return;
         level.setBlock(pos, state.setValue(POWERED, powered).setValue(POWER, power), Block.UPDATE_CLIENTS);
+        tellForge(level, pos, state);
         if (powered && !level.getBlockTicks().hasScheduledTick(pos, this)) level.scheduleTick(pos, this, 1);
-    }
-
-    /** Ticks between a press and a release at this speed: 20 at speed 1 down to 4 at speed 8. */
-    static int halfStroke(int speed) {
-        return HALF_STROKE[Math.max(1, Math.min(HALF_STROKE.length, speed)) - 1];
     }
 
     @Override
@@ -135,6 +145,6 @@ public class BellowsBlock extends BaseEntityBlock {
                     1, 0.03, 0.03, 0.03, 0.02);
         } else return;
         if (pressed && !state.getValue(POWERED)) return;
-        level.scheduleTick(pos, this, halfStroke(Math.max(1, speed(level.getBlockState(pos)))));
+        level.scheduleTick(pos, this, HALF_STROKE);
     }
 }

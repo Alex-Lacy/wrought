@@ -1,0 +1,180 @@
+package io.github.alexlacy.wrought.smith;
+
+import io.github.alexlacy.wrought.smelt.BloomeryContent;
+import io.github.alexlacy.wrought.smith.rule.Heat;
+import io.github.alexlacy.wrought.smith.rule.HeatState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.TriState;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LayeredCauldronBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+
+/**
+ * Moving pieces by hand and by tongs (spec section 5). Every refusal says why on the action bar. "Too hot" always
+ * means {@link Heat#TOO_HOT_C} or hotter.
+ */
+public final class Handling {
+    private Handling() {}
+
+    /** A quenched piece comes out at this temperature (°C). */
+    public static final double QUENCHED_C = 40;
+
+    /** Shows a refusal or a result on the player's action bar. */
+    public static void say(Player player, String key, Object... args) {
+        if (!player.level().isClientSide()) player.sendOverlayMessage(Component.translatable("smith.wrought." + key, args));
+    }
+
+    static void tooHot(Level level, BlockPos pos, Player player) {
+        say(player, "too_hot");
+        level.playSound(null, pos, SoundEvents.GENERIC_BURN, SoundSource.PLAYERS, 0.35f, 1.6f);
+    }
+
+    /**
+     * Right-click on a forge, anvil or resting piece with the main hand: tongs take or put a piece, a piece in the hand
+     * is put in, and an empty hand takes a piece that is not too hot. Returns PASS for anything else, so the block can
+     * go on to its own actions.
+     */
+    public static InteractionResult useHolder(PieceHolder holder, ItemStack stack, Level level, BlockPos pos, Player player, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        boolean tongs = stack.is(BloomeryContent.TONGS.get());
+        if (!tongs && !stack.isEmpty() && !Pieces.isPiece(stack)) return InteractionResult.PASS;
+        if (stack.isEmpty() && !holder.hasPiece()) return InteractionResult.PASS;
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
+        long now = level.getGameTime();
+        ItemStack carried = tongs ? TongsItem.held(stack) : stack;
+        if (carried.isEmpty()) {
+            if (!holder.hasPiece()) {
+                say(player, "nothing_to_take");
+                return InteractionResult.FAIL;
+            }
+            if (!tongs && holder.pieceTemp(now) >= Heat.TOO_HOT_C) {
+                tooHot(level, pos, player);
+                return InteractionResult.FAIL;
+            }
+            ItemStack piece = holder.take(now);
+            if (tongs) TongsItem.setHeld(stack, piece);
+            else player.setItemInHand(hand, Pieces.finish(piece));
+            level.playSound(null, pos, SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 0.5f, 1.3f);
+            return InteractionResult.SUCCESS;
+        }
+        if (holder.hasPiece()) {
+            say(player, holder.fullKey());
+            return InteractionResult.FAIL;
+        }
+        String no = holder.refuses(carried);
+        if (no != null) {
+            say(player, no);
+            return InteractionResult.FAIL;
+        }
+        holder.put(carried.copyWithCount(1), now);
+        if (tongs) TongsItem.setHeld(stack, ItemStack.EMPTY);
+        else player.setItemInHand(hand, ItemStack.EMPTY);
+        level.playSound(null, pos, SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 0.5f, 0.9f);
+        return InteractionResult.SUCCESS;
+    }
+
+    /** Whether a piece can be set down on this face: the top of a block that is sturdy on top, with air above. */
+    public static boolean canRest(Level level, BlockPos pos, Direction face) {
+        return face == Direction.UP && level.getBlockState(pos).isFaceSturdy(level, pos, Direction.UP) && level.getBlockState(pos.above()).isAir();
+    }
+
+    /** Sets the piece down as a resting piece on top of {@code pos}. Returns false, and places nothing, if it cannot lie there. */
+    public static boolean rest(Level level, BlockPos pos, Direction face, Player player, ItemStack piece) {
+        if (!Pieces.isPiece(piece) || !canRest(level, pos, face)) return false;
+        BlockPos at = pos.above();
+        BlockState state = SmithContent.RESTING_PIECE.get().defaultBlockState().setValue(PieceHolderBlock.AXIS, Geometry.axisFor(player.getDirection()));
+        if (!level.setBlock(at, state, 3)) return false;
+        if (!(level.getBlockEntity(at) instanceof PieceBlockEntity be)) {
+            level.removeBlock(at, false);
+            return false;
+        }
+        be.put(piece.copyWithCount(1), level.getGameTime());
+        level.playSound(null, at, SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 0.5f, 0.8f);
+        return true;
+    }
+
+    /** A water source, a waterlogged block or a filled water cauldron. */
+    public static boolean holdsWater(Level level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (state.is(Blocks.WATER_CAULDRON)) return true;
+        var fluid = state.getFluidState();
+        return fluid.is(FluidTags.WATER) && fluid.isSource();
+    }
+
+    /**
+     * Quench: a piece that is too hot to touch drops to {@link #QUENCHED_C}. Red or hotter hisses and throws 12 steam
+     * puffs; below Red it gives a short fizz and 3. A cauldron loses a level if the piece was Orange or hotter. Bloomery
+     * iron is otherwise unchanged: water does not harden it. The piece stays in the tongs, and becomes a rough head if
+     * it meets its pattern.
+     */
+    public static InteractionResult quench(Level level, BlockPos water, Vec3 at, Player player, ItemStack tongs, ItemStack piece) {
+        long now = level.getGameTime();
+        double temp = Pieces.temp(piece, now);
+        if (temp < Heat.TOO_HOT_C) {
+            say(player, "already_cool");
+            return InteractionResult.FAIL;
+        }
+        HeatState state = HeatState.of(temp);
+        Pieces.setTemp(piece, QUENCHED_C, now);
+        TongsItem.setHeld(tongs, Pieces.finish(piece));
+        boolean loud = state.atLeast(HeatState.RED);
+        level.playSound(null, water, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, loud ? 0.8f : 0.25f, loud ? 1.0f : 2.0f);
+        if (level instanceof ServerLevel server)
+            server.sendParticles(ParticleTypes.CLOUD, at.x, Math.max(at.y, water.getY() + 0.9), at.z, loud ? 12 : 3, 0.12, 0.05, 0.12, 0.02);
+        BlockState cauldron = level.getBlockState(water);
+        if (state.atLeast(HeatState.ORANGE) && cauldron.is(Blocks.WATER_CAULDRON)) LayeredCauldronBlock.lowerFillLevel(cauldron, level, water);
+        return InteractionResult.SUCCESS;
+    }
+
+    /** Sneak-right-click with loaded tongs: a piece that is not too hot moves to the inventory, or drops at the feet if that is full. */
+    public static InteractionResult stow(Level level, Player player, ItemStack tongs, ItemStack piece) {
+        if (Pieces.tooHot(piece, level.getGameTime())) {
+            say(player, "too_hot_to_stow");
+            return InteractionResult.FAIL;
+        }
+        TongsItem.setHeld(tongs, ItemStack.EMPTY);
+        ItemStack out = Pieces.finish(piece);
+        if (!player.getInventory().add(out)) player.drop(out, false, net.minecraft.util.Prediction.SERVER_ONLY);
+        return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * Dropped pieces: a player cannot pick up a dropped piece that is too hot; it lies there until it cools. With empty
+     * tongs in the main hand, walking over it picks it up into the tongs. (Hoppers and containers are not gated.)
+     */
+    static void onPickup(ItemEntityPickupEvent.Pre event) {
+        Player player = event.getPlayer();
+        ItemEntity entity = event.getItemEntity();
+        ItemStack stack = entity.getItem();
+        Level level = player.level();
+        if (level.isClientSide() || !Pieces.tooHot(stack, level.getGameTime())) return;
+        event.setCanPickup(TriState.FALSE);
+        ItemStack main = player.getMainHandItem();
+        if (entity.hasPickUpDelay() || !main.is(BloomeryContent.TONGS.get()) || !TongsItem.held(main).isEmpty()) return;
+        TongsItem.setHeld(main, stack.split(1));
+        player.take(entity, 1);
+        if (stack.isEmpty()) entity.discard();
+        else entity.setItem(stack);
+    }
+
+    /** No player can break a resting piece, in any game mode: it is picked up, not mined. */
+    static void onBreak(BreakBlockEvent event) {
+        if (event.getState().getBlock() instanceof RestingPieceBlock) event.setCanceled(true);
+    }
+}

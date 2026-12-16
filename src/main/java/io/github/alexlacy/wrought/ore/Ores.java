@@ -34,6 +34,7 @@ public final class Ores {
     private static void commands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("wrought")
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                .then(OreChestCommand.build()));
+                .then(OreChestCommand.build())
+                .then(io.github.alexlacy.wrought.smith.SmithyCommand.build()));
     }
 }

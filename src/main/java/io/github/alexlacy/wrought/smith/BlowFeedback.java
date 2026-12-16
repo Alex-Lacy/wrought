@@ -1,0 +1,181 @@
+package io.github.alexlacy.wrought.smith;
+
+import io.github.alexlacy.wrought.smith.rule.BlowEvent;
+import io.github.alexlacy.wrought.smith.rule.ForgeRule;
+import io.github.alexlacy.wrought.smith.rule.Grade;
+import io.github.alexlacy.wrought.smith.rule.HeatState;
+import io.github.alexlacy.wrought.smith.rule.Piece;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * What a blow looks and sounds like (spec section 10), played by the server from the blow's events. The sound events
+ * are vanilla stand-ins: what matters is the difference the smith can hear. One blow shows at most one message, the
+ * most pressing one.
+ */
+public final class BlowFeedback {
+    private BlowFeedback() {}
+
+    /** What the piece was like just before the blow, for telling what the blow changed. */
+    record Before(boolean bloom, boolean crack, Grade grade, boolean runningShort, ForgeRule.Aim aim) {
+        static Before of(Piece p, ForgeRule.Aim aim) {
+            return new Before(p.isBloom(), p.crack, p.grade, Striking.runningShort(p), aim);
+        }
+    }
+
+    private static int amount(List<BlowEvent> events, BlowEvent.Kind kind) {
+        int n = 0;
+        for (BlowEvent e : events) if (e.kind() == kind) n += e.amount();
+        return n;
+    }
+
+    private static boolean has(List<BlowEvent> events, BlowEvent.Kind kind) {
+        for (BlowEvent e : events) if (e.kind() == kind) return true;
+        return false;
+    }
+
+    /** A blow on a hot piece that moved no metal and drove out no slag. */
+    static boolean movedNothing(List<BlowEvent> events) {
+        boolean shaping = has(events, BlowEvent.Kind.FACE) || has(events, BlowEvent.Kind.PEEN) || has(events, BlowEvent.Kind.UPSET);
+        return shaping && amount(events, BlowEvent.Kind.FACE) + amount(events, BlowEvent.Kind.PEEN) + amount(events, BlowEvent.Kind.UPSET)
+                + amount(events, BlowEvent.Kind.SLAG) == 0;
+    }
+
+    private static void sound(ServerLevel level, BlockPos pos, SoundEvent sound, float volume, float pitch) {
+        level.playSound(null, pos, sound, SoundSource.BLOCKS, volume, pitch);
+    }
+
+    private static void sparks(ServerLevel level, Vec3 at, ParticleOptions particle, int count, double spread, double speed) {
+        if (count > 0) level.sendParticles(particle, at.x, at.y, at.z, count, spread, 0.02, spread, speed);
+    }
+
+    /** The light tap of a hammer on bare stone: a miss, a gap, or an anvil with no workpiece. */
+    static void tap(ServerLevel level, BlockPos pos) {
+        sound(level, pos, SoundEvents.STONE_HIT, 0.35f, 1.7f);
+    }
+
+    private static void ring(ServerLevel level, BlockPos pos, float volume, float pitch) {
+        sound(level, pos, SoundEvents.ANVIL_PLACE, volume, pitch);
+    }
+
+    private static void clearRing(ServerLevel level, BlockPos pos) {
+        sound(level, pos, SoundEvents.ANVIL_LAND, 0.45f, 1.7f);
+    }
+
+    static void play(ServerLevel level, BlockPos pos, Direction.Axis axis, Player player, Before before, Piece after, int cx, int cy, HeatState heat,
+            List<BlowEvent> events, boolean firstDeadBlow) {
+        int tx = Math.max(0, Math.min(Geometry.GRID_W - 1, cx)), ty = Math.max(0, Math.min(Geometry.GRID_H - 1, cy));
+        Vec3 at = Geometry.cell(pos, axis, Geometry.ANVIL_TOP, tx, ty, (after.g.h(tx, ty) + 1) * Geometry.UNIT);
+        String message = null;
+
+        if (has(events, BlowEvent.Kind.MISS)) {
+            tap(level, pos);
+            return;
+        }
+        if (has(events, BlowEvent.Kind.GAP)) {
+            tap(level, pos);
+            Handling.say(player, "blow.gap");
+            return;
+        }
+        if (has(events, BlowEvent.Kind.CRUMBLE)) {
+            sound(level, pos, SoundEvents.GRAVEL_BREAK, 0.8f, 0.8f);
+            sparks(level, at, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.BLACKSTONE.defaultBlockState()),
+                    4 + 4 * amount(events, BlowEvent.Kind.LOST), 0.08, 0.05);
+            Handling.say(player, Striking.runningShort(after) && !before.runningShort() ? "blow.short" : "blow.crumble");
+            return;
+        }
+        if (has(events, BlowEvent.Kind.COLD)) {
+            if (has(events, BlowEvent.Kind.CRACK)) {
+                sound(level, pos, SoundEvents.ITEM_BREAK.value(), 0.9f, 0.7f);
+                Handling.say(player, "blow.crack");
+            } else {
+                sound(level, pos, SoundEvents.ANVIL_HIT, 0.6f, 0.55f);
+                Handling.say(player, before.crack() ? "blow.cold_cracked" : "blow.cold");
+            }
+            return;
+        }
+
+        int slag = amount(events, BlowEvent.Kind.SLAG);
+        int moved = amount(events, BlowEvent.Kind.FACE) + amount(events, BlowEvent.Kind.PEEN) + amount(events, BlowEvent.Kind.UPSET);
+        boolean punch = has(events, BlowEvent.Kind.PUNCH), punchCold = has(events, BlowEvent.Kind.PUNCH_TOO_COLD);
+        boolean edge = has(events, BlowEvent.Kind.UPSET);
+
+        if (has(events, BlowEvent.Kind.SCALE)) {
+            sound(level, pos, SoundEvents.AXE_SCRAPE.value(), 0.5f, 1.3f);
+            sparks(level, at, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.COAL_BLOCK.defaultBlockState()), 6, 0.15, 0.05);
+        }
+        if (punch) {
+            sound(level, pos, SoundEvents.SMITHING_TABLE_USE, 0.7f, 0.6f);
+            sparks(level, at, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.COAL_BLOCK.defaultBlockState()), 2, 0.01, 0.0);
+        } else if (punchCold) {
+            sound(level, pos, SoundEvents.NETHERITE_BLOCK_HIT, 0.6f, 0.6f);
+            message = "blow.punch_cold";
+        } else if (moved + slag == 0) {
+            // A dead knock: hot metal, and nothing moved.
+            sound(level, pos, SoundEvents.NETHERITE_BLOCK_HIT, 0.6f, 0.6f);
+            if (firstDeadBlow) message = "blow.nothing_moved";
+        } else {
+            // A bloom thuds; the thud gives way to a ring in three steps as the slag falls below 66%, 33% and 10%.
+            double share = before.bloom() ? after.slagShare() : 0;
+            float ringVolume = share >= 0.66 ? 0f : share >= 0.33 ? 0.15f : share >= 0.10 ? 0.3f : 0.5f;
+            if (share >= 0.10) sound(level, pos, SoundEvents.DEEPSLATE_PLACE, share >= 0.66 ? 0.9f : share >= 0.33 ? 0.7f : 0.5f, 0.55f);
+            if (ringVolume > 0) {
+                // Red rings flatter and shorter; an edge blow lower and heavier.
+                if (heat == HeatState.RED) sound(level, pos, SoundEvents.CHAIN_PLACE, ringVolume + 0.2f, 0.8f);
+                else ring(level, pos, edge ? ringVolume + 0.1f : ringVolume, edge ? 0.75f : 1.25f);
+            }
+            sparks(level, at, ParticleTypes.LAVA, slag, 0.1, 0.0);
+            if (moved > 0) sparks(level, at, ParticleTypes.CRIT, 2, 0.05, 0.15);
+        }
+
+        if (has(events, BlowEvent.Kind.HEAL)) {
+            clearRing(level, pos);
+            sparks(level, at, ParticleTypes.ELECTRIC_SPARK, 8, 0.2, 0.3);
+            message = "blow.heal";
+        }
+        if (has(events, BlowEvent.Kind.BILLET)) {
+            clearRing(level, pos);
+            sparks(level, at, ParticleTypes.CRIT, 8, 0.2, 0.3);
+            if (message == null) message = "blow.billet";
+        }
+        boolean nowShort = Striking.runningShort(after) && !before.runningShort();
+        if (nowShort) message = "blow.short";
+        if (message != null && !"blow.nothing_moved".equals(message)) Handling.say(player, message);
+        boolean graded = !nowShort && grade(level, pos, player, before.grade(), events);
+        if (!graded && "blow.nothing_moved".equals(message)) Handling.say(player, message);
+    }
+
+    /**
+     * A change of grade: a rise chimes, one note higher per grade, and names the grade; a fall names the lower grade
+     * without the chime. Returns whether it put a message on the action bar.
+     */
+    static boolean grade(ServerLevel level, BlockPos pos, Player player, Grade was, List<BlowEvent> events) {
+        for (BlowEvent e : events) {
+            if (e.kind() != BlowEvent.Kind.GRADE) continue;
+            Grade now = e.grade();
+            if (now == null) return false;
+            Component name = Component.translatable("smith.wrought.grade." + now.id());
+            if (was == null || now.ordinal() > was.ordinal()) {
+                // Whole tones up from the chime's own note.
+                sound(level, pos, SoundEvents.NOTE_BLOCK_CHIME.value(), 0.9f, (float) Math.pow(2, now.ordinal() * 2 / 12.0));
+                Handling.say(player, "blow.grade", name);
+            } else {
+                Handling.say(player, "blow.grade_fell", name);
+            }
+            return true;
+        }
+        return false;
+    }
+}
