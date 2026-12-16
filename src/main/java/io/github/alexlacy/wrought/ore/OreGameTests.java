@@ -238,9 +238,16 @@ public final class OreGameTests {
     }
 
     static final class Instance extends GameTestInstance {
-        static final MapCodec<Instance> CODEC = MapCodec.unit(() -> {
-            throw new UnsupportedOperationException("Wrought game tests are registered in code");
-        });
+        /**
+         * Tests are registered in code, but the test registry is still sent to a client that joins a dev
+         * world, so this has to decode. The client's copy keeps the test's settings and has no body; tests
+         * always run from the server's own registry.
+         */
+        static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(
+                data -> new Instance(data, "client copy", helper -> {
+                    throw new UnsupportedOperationException("Wrought game tests are registered in code and run on the server");
+                }),
+                instance -> instance.info());
 
         private final String name;
         private final Consumer<GameTestHelper> body;

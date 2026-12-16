@@ -5,6 +5,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.alexlacy.wrought.Wrought;
 import io.github.alexlacy.wrought.smelt.BloomeryContent;
 import io.github.alexlacy.wrought.smith.AimPreview;
+import io.github.alexlacy.wrought.smith.ForgeBlock;
 import io.github.alexlacy.wrought.smith.ForgeBlockEntity;
 import io.github.alexlacy.wrought.smith.Geometry;
 import io.github.alexlacy.wrought.smith.HammerItem;
@@ -33,7 +34,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ItemOwner;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -62,6 +65,7 @@ public final class SmithClient {
 
     /** Presses of the attack and use buttons not yet turned into blows. Cleared at the end of every tick. */
     private static int attackPresses, usePresses;
+    private static boolean useWasFresh;
     /** Game time at which the server last put a message on the action bar: it holds the bar for 3 seconds. */
     private static long serverMessageAt = Long.MIN_VALUE / 2;
     private static final int HOLD_TICKS = 60;
@@ -220,7 +224,20 @@ public final class SmithClient {
         if (!event.isAttack() && !event.isUseItem()) return;
         Minecraft mc = Minecraft.getInstance();
         BlockPos pos = hammerTarget(mc);
-        if (pos == null) return;
+        if (pos == null) {
+            // Putting down and taking up is one act per press. Without this, holding the button a moment too long
+            // repeats the use every 4 ticks and the piece goes straight back where it came from.
+            if (event.isUseItem() && handlesPiece(mc)) {
+                if (usePresses > 0) {
+                    usePresses = 0;
+                    useWasFresh = true;
+                } else if (!useWasFresh) {
+                    event.setCanceled(true);
+                    event.setSwingHand(false);
+                }
+            }
+            return;
+        }
         // The hammer owns both buttons here: the anvil is never mined, used or placed against.
         event.setCanceled(true);
         event.setSwingHand(false);
@@ -233,6 +250,20 @@ public final class SmithClient {
             if (fresh) usePresses--;
         }
         if (fresh) click(mc, pos, event.isAttack());
+    }
+
+    /**
+     * Whether a use here would move a piece: tongs or a piece in the main hand, or a forge, anvil or resting piece under
+     * the crosshair. Feeding the forge charcoal is left alone, so holding the button still stokes it.
+     */
+    private static boolean handlesPiece(Minecraft mc) {
+        LocalPlayer player = mc.player;
+        if (player == null || mc.level == null) return false;
+        ItemStack main = player.getMainHandItem();
+        if (main.is(BloomeryContent.TONGS.get()) || Pieces.isPiece(main)) return true;
+        if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return false;
+        Block block = mc.level.getBlockState(hit.getBlockPos()).getBlock();
+        return (block instanceof PieceHolderBlock || block instanceof ForgeBlock) && !main.is(Items.CHARCOAL);
     }
 
     /** One real click on the anvil: the arm swings at once, and unless the hammer is cooling down the blow goes to the server. */
@@ -285,6 +316,7 @@ public final class SmithClient {
 
     private static void onTickEnd(ClientTickEvent.Post event) {
         attackPresses = usePresses = 0;
+        useWasFresh = false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
         long now = mc.level.getGameTime();
