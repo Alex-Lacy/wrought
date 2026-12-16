@@ -18,7 +18,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -33,8 +35,10 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public final class Striking {
     private Striking() {}
 
-    /** Ticks after any click on the anvil, a miss included, before the hammer strikes again. */
+    /** Ticks after any click on the anvil, a miss included, before the hammer strikes again. The client shows it as the cooldown sweep. */
     public static final int COOLDOWN_TICKS = 6;
+    /** The server lets a blow through this many ticks after the last, so that two clicks a full cooldown apart are never lost to a late or early packet. */
+    public static final int SERVER_GAP_TICKS = 4;
     /** A cell that is neither on the grid nor on the margin round it: the click was on the anvil but not on its top. */
     public static final int OFF = -100;
     private static final String LAST_STRIKE = "wrought_last_strike", TOLD_NOTHING_MOVED = "wrought_told_nothing_moved";
@@ -79,7 +83,7 @@ public final class Striking {
     /** Whether this player's hammer may strike at game time {@code now}. */
     public static boolean ready(Player player, long now) {
         long last = player.getPersistentData().getLongOr(LAST_STRIKE, Long.MIN_VALUE / 2);
-        return now - last >= COOLDOWN_TICKS || now < last;
+        return now - last >= SERVER_GAP_TICKS || now < last;
     }
 
     /**
@@ -97,7 +101,8 @@ public final class Striking {
         long now = level.getGameTime();
         if (!ready(player, now)) return Outcome.IGNORED;
         player.getPersistentData().putLong(LAST_STRIKE, now);
-        player.getCooldowns().addCooldown(hammer, COOLDOWN_TICKS);
+        // Others see the arm swing; the striker's own client swung at the click.
+        player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
 
         Direction.Axis axis = state.getValue(PieceHolderBlock.AXIS);
         ItemStack stack = be.piece();

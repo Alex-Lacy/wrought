@@ -9,6 +9,7 @@ import struct
 import zlib
 
 OUT = "src/main/resources/assets/wrought/textures/item"
+MISC = "src/main/resources/assets/wrought/textures/misc"
 
 # outline, shade, body, light for each metal's washed ore
 PALETTES = {
@@ -37,6 +38,18 @@ SORTED = [
     ".....###....#...",
     "................",
 ]
+
+
+# Materials of the smithy's placeholder sprites: outline, shade, body, light.
+GREEN_WOOD = ((0x3A, 0x3C, 0x1E), (0x6E, 0x72, 0x38), (0x9A, 0xA2, 0x52), (0xC8, 0xD0, 0x7C))
+STONE = ((0x3A, 0x3A, 0x3A), (0x6A, 0x6A, 0x6A), (0x8E, 0x8E, 0x8E), (0xB8, 0xB8, 0xB8))
+WOOD = ((0x3E, 0x2A, 0x14), (0x6A, 0x4E, 0x28), (0x8A, 0x6A, 0x3A), (0xB8, 0x93, 0x5A))
+DARK_IRON = ((0x26, 0x22, 0x22), (0x52, 0x4A, 0x48), (0x7C, 0x72, 0x6C), (0xA8, 0xA0, 0x98))
+SCALED_IRON = ((0x1C, 0x1A, 0x1A), (0x3A, 0x36, 0x36), (0x52, 0x4C, 0x4A), (0x6E, 0x68, 0x66))
+BRIGHT_IRON = ((0x2E, 0x2C, 0x2C), (0x5E, 0x5A, 0x58), (0x8E, 0x8A, 0x86), (0xC8, 0xC4, 0xBE))
+GROUND_EDGE = (0xEC, 0xEC, 0xF0)
+# The five heat states: Dark is dark iron; the rest are the flat heat colours of the spec.
+HEATS = {"dark": (0x7C, 0x72, 0x6C), "red": (0xC2, 0x2A, 0x0E), "orange": (0xF2, 0x7A, 0x1A), "yellow": (0xFF, 0xD2, 0x5A), "white": (0xFF, 0xF6, 0xDC)}
 
 
 # Bloomery products. Bloom: a spongy round lump with slag pits ('#' inside). Cake: a flat, round-bottomed disc.
@@ -114,9 +127,9 @@ PRODUCTS = {
         "................",
         "................",
     ]),
-    # Smith's tools in plain iron. Tongs: two arms crossing at a rivet, jaws top right, handles bottom left.
-    # Tapping rod: a long bar with a sharpened tip, top right.
-    "tongs": (((0x2E, 0x2C, 0x2C), (0x5E, 0x5A, 0x58), (0x8E, 0x8A, 0x86), (0xC8, 0xC4, 0xBE)), [
+    # Tongs: green wood, two arms crossing at a peg, jaws top right, handles bottom left.
+    # Tapping rod: plain iron, a long bar with a sharpened tip, top right.
+    "tongs": (GREEN_WOOD, [
         "................",
         "..........##.##.",
         ".........#lb#lb#",
@@ -155,8 +168,183 @@ PRODUCTS = {
 }
 
 
-def png(path, rows, palette):
+# The smithy. Each sprite: its main material ('#', 's', 'b', 'l'), then its rows. A second material uses 'W' (outline),
+# 'w' (body) and 'v' (light); 'e' is a ground edge. Stone hammer: a stone head on a stick, flat end left, wedge end right.
+# Punch: a short stone spike. Pattern: a flat wooden cut-out of the pick head. Workpiece: a ragged pitted lump (bloom), a
+# rough bar (billet), the head's outline in dark iron (unfinished head). Rough head: dark and scaled. Head: bright, with a
+# ground edge. Pick: the head on a stick.
+SMITHY = {
+    "stone_hammer": (STONE, WOOD, [
+        "................",
+        "................",
+        "..#########.....",
+        ".#llllllllb##...",
+        ".#lbbbbbbbbbb##.",
+        ".#bbbbbbbbbbsss#",
+        ".#bbbbbbbbbss##.",
+        ".#ssssssssss#...",
+        "..####WvW###....",
+        "......WvW.......",
+        "......WvW.......",
+        "......WwW.......",
+        "......WwW.......",
+        "......WwW.......",
+        "......WwW.......",
+        ".......W........",
+    ]),
+    "punch": (STONE, WOOD, [
+        "................",
+        "................",
+        "..........###...",
+        ".........#llb#..",
+        "........#lbbbs#.",
+        ".......#lbbbs#..",
+        "......#lbbbs#...",
+        ".....#lbbss#....",
+        "....#lbbs##.....",
+        "....#bbs#.......",
+        "...#bss#........",
+        "...#ss#.........",
+        "..#s##..........",
+        "..##............",
+        "................",
+        "................",
+    ]),
+    "pick_head_pattern": (WOOD, WOOD, [
+        "................",
+        "................",
+        "................",
+        "................",
+        ".....######.....",
+        "..###llllll###..",
+        ".#llllbbbbbbll#.",
+        "#lbbbb#..#bbbbb#",
+        "#bbbbb#..#bbbbs#",
+        ".##bbbbbbbbss##.",
+        "...##########...",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+    ]),
+    "workpiece_bloom": (DARK_IRON, WOOD, [
+        "................",
+        "................",
+        ".....##.###.....",
+        "....#lb#lbb##...",
+        "..##lbbbbb#bs#..",
+        ".#llb#bbbbbbbs#.",
+        ".#lbbbbbb#bbss#.",
+        "..#bbbbbbbbbbs#.",
+        ".#lb#bbbbbb#ss#.",
+        ".#bbbbb#bbbbss#.",
+        ".#sbbbbbbbsbs#..",
+        "..#ssb#bbssss#..",
+        "...##ssss#s##...",
+        ".....####.#.....",
+        "................",
+        "................",
+    ]),
+    "workpiece_billet": (DARK_IRON, WOOD, [
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "..############..",
+        ".#llllllllbbbb#.",
+        ".#lbbbbbbbbbbs#.",
+        ".#bbbbbbbbbbss#.",
+        ".#bssbbbbsssss#.",
+        "..############..",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+    ]),
+    "workpiece_unfinished": (DARK_IRON, WOOD, [
+        "................",
+        "................",
+        "................",
+        "................",
+        ".....#######....",
+        "..###llllbbb##..",
+        ".#llbbbbbbbbbb#.",
+        "#lbbbbbbbbbbbbs#",
+        "#bbbbbbbbbbbsss#",
+        ".##bbbbbbssss##.",
+        "...###########..",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+    ]),
+    "rough_pick_head": (SCALED_IRON, WOOD, [
+        "................",
+        "................",
+        "................",
+        "................",
+        ".....######.....",
+        "..###bblbbs###..",
+        ".#bblbbbsbbblb#.",
+        "#bsbbb#..#bbsbb#",
+        "#bbblb#..#lbbbs#",
+        ".##sbbbbbbbss##.",
+        "...##########...",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+    ]),
+    "pick_head": (BRIGHT_IRON, WOOD, [
+        "................",
+        "................",
+        "................",
+        "................",
+        ".....######.....",
+        "..###llllll###..",
+        ".#llllbbbbbbll#.",
+        "#ebbbb#..#bbbbe#",
+        "#ebbbb#..#bbbse#",
+        ".##eeeeeeeeee##.",
+        "...##########...",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+    ]),
+    "wrought_iron_pick": (BRIGHT_IRON, WOOD, [
+        "................",
+        "....########....",
+        "...#lllllllb#...",
+        "....#####Wbbs#..",
+        "........WvW#bs#.",
+        ".......WvW.#bs#.",
+        "......WvW..#bs#.",
+        ".....WvW...#ss#.",
+        "....WvW.....##..",
+        "...WvW..........",
+        "..WvW...........",
+        ".WvW............",
+        ".WW.............",
+        "................",
+        "................",
+        "................",
+    ]),
+}
+
+# A piece gripped in the tongs' jaws: 'O' its outline, 'h' its heat colour. Laid over the empty tongs.
+HELD_LUMP = [(0, 10, "OOOO"), (1, 9, "OhhhhO"), (2, 9, "OhhhhO"), (3, 10, "OOOO")]
+
+
+def png(path, rows, palette, extra=None):
     key = {"#": palette[0], "s": palette[1], "b": palette[2], "l": palette[3]}
+    key.update(extra or {})
     raw = b""
     for row in rows:
         raw += b"\x00"
@@ -179,6 +367,20 @@ def main():
     for name, (palette, rows) in PRODUCTS.items():
         assert all(len(r) == 16 for r in rows) and len(rows) == 16, name
         png(os.path.join(OUT, f"{name}.png"), rows, palette)
+    for name, (palette, second, rows) in SMITHY.items():
+        assert all(len(r) == 16 for r in rows) and len(rows) == 16, name
+        png(os.path.join(OUT, f"{name}.png"), rows, palette, {"W": second[0], "w": second[2], "v": second[3], "e": GROUND_EDGE})
+    # The tongs holding a piece, one sprite for each heat state.
+    palette, empty = PRODUCTS["tongs"]
+    for heat, colour in HEATS.items():
+        rows = [list(r) for r in empty]
+        for row, col, cells in HELD_LUMP:
+            rows[row][col:col + len(cells)] = cells
+        outline = tuple(c * 2 // 5 for c in colour)
+        png(os.path.join(OUT, f"tongs_{heat}.png"), ["".join(r) for r in rows], palette, {"O": outline, "h": colour})
+    # One white pixel block for the pieces drawn in the world, which are tinted by code.
+    os.makedirs(MISC, exist_ok=True)
+    png(os.path.join(MISC, "white.png"), ["l" * 16] * 16, ((0xFF, 0xFF, 0xFF),) * 4)
 
 
 if __name__ == "__main__":

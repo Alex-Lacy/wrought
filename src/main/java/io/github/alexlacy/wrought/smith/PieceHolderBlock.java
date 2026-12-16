@@ -10,6 +10,8 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
@@ -103,6 +105,16 @@ public abstract class PieceHolderBlock extends BaseEntityBlock {
             int ticks = ticksToNextChange(be, now);
             if (ticks > 0) level.scheduleTick(pos, state.getBlock(), ticks);
         }
+    }
+
+    /** Smoke wisps from a piece that has gone dark but is still too hot to touch. */
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        if (!(level.getBlockEntity(pos) instanceof PieceBlockEntity be) || !be.hasPiece()) return;
+        double temp = be.pieceTemp(level.getGameTime());
+        if (temp < Heat.TOO_HOT_C || temp >= Heat.GLOW_C) return;
+        double y = pos.getY() + (this instanceof StoneAnvilBlock ? Geometry.ANVIL_TOP : 0) + 0.15;
+        level.addParticle(ParticleTypes.SMOKE, pos.getX() + 0.35 + random.nextDouble() * 0.3, y, pos.getZ() + 0.35 + random.nextDouble() * 0.3, 0, 0.02, 0);
     }
 
     @Override

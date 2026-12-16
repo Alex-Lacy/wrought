@@ -1,0 +1,337 @@
+package io.github.alexlacy.wrought.client;
+
+import com.mojang.serialization.MapCodec;
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.alexlacy.wrought.Wrought;
+import io.github.alexlacy.wrought.smelt.BloomeryContent;
+import io.github.alexlacy.wrought.smith.AimPreview;
+import io.github.alexlacy.wrought.smith.ForgeBlockEntity;
+import io.github.alexlacy.wrought.smith.Geometry;
+import io.github.alexlacy.wrought.smith.HammerItem;
+import io.github.alexlacy.wrought.smith.PieceBlockEntity;
+import io.github.alexlacy.wrought.smith.PieceHolderBlock;
+import io.github.alexlacy.wrought.smith.PieceItem;
+import io.github.alexlacy.wrought.smith.Pieces;
+import io.github.alexlacy.wrought.smith.SmithContent;
+import io.github.alexlacy.wrought.smith.StoneAnvilBlock;
+import io.github.alexlacy.wrought.smith.Striking;
+import io.github.alexlacy.wrought.smith.TongsItem;
+import io.github.alexlacy.wrought.smith.rule.Grid;
+import io.github.alexlacy.wrought.smith.rule.Heat;
+import io.github.alexlacy.wrought.smith.rule.HeatState;
+import io.github.alexlacy.wrought.smith.rule.Piece;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.item.properties.numeric.RangeSelectItemModelProperty;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.ItemOwner;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RegisterRangeSelectItemModelPropertyEvent;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The smithy on the client: the hammer's clicks on the anvil, the aim, the look-at heat readout, the tooltips and the
+ * item looks that follow heat.
+ * <p>
+ * <b>Clicks.</b> While a hammer is in the main hand and the crosshair is on a stone anvil, both mouse buttons belong to
+ * the hammer: right is the face, left the peen. The game asks to act on a held button again and again (every tick for
+ * attack, every fourth for use); each ask is cancelled, so the anvil is never mined or used, and only an ask that
+ * follows a real press of the button strikes. One click, one blow.
+ */
+public final class SmithClient {
+    private SmithClient() {}
+
+    /** Presses of the attack and use buttons not yet turned into blows. Cleared at the end of every tick. */
+    private static int attackPresses, usePresses;
+    /** Game time at which the server last put a message on the action bar: it holds the bar for 3 seconds. */
+    private static long serverMessageAt = Long.MIN_VALUE / 2;
+    private static final int HOLD_TICKS = 60;
+    /** Whether the action bar is showing the heat readout, so it can be cleared when there is nothing to read. */
+    private static boolean readoutShown;
+
+    public static void register(IEventBus modBus, IEventBus gameBus) {
+        modBus.addListener(SmithClient::renderers);
+        modBus.addListener(SmithClient::itemProperties);
+        gameBus.addListener(SmithClient::onMouse);
+        gameBus.addListener(SmithClient::onKey);
+        gameBus.addListener(SmithClient::onInteraction);
+        gameBus.addListener(SmithClient::onTickEnd);
+        gameBus.addListener(SmithClient::onSystemMessage);
+        gameBus.addListener(SmithClient::onTooltip);
+    }
+
+    private static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(SmithContent.PIECE_BE.get(), ctx -> new PieceRenderer());
+        event.registerBlockEntityRenderer(SmithContent.FORGE_BE.get(), ctx -> new ForgeRenderer());
+    }
+
+    // ---- item looks ----
+
+    /** 0 for empty tongs, then 1 to 5 for a held piece that is Dark, Red, Orange, Yellow or White now. */
+    public record HeldHeat() implements RangeSelectItemModelProperty {
+        public static final MapCodec<HeldHeat> MAP_CODEC = MapCodec.unit(new HeldHeat());
+
+        @Override
+        public float get(ItemStack stack, @Nullable ClientLevel level, @Nullable ItemOwner owner, int seed) {
+            ItemStack held = TongsItem.held(stack);
+            if (held.isEmpty()) return 0;
+            ClientLevel now = level != null ? level : Minecraft.getInstance().level;
+            return now == null ? 1 : 1 + Pieces.state(held, now.getGameTime()).ordinal();
+        }
+
+        @Override
+        public MapCodec<HeldHeat> type() {
+            return MAP_CODEC;
+        }
+    }
+
+    /** 0 bloom, 1 billet, 2 unfinished head. */
+    public record WorkpieceStage() implements RangeSelectItemModelProperty {
+        public static final MapCodec<WorkpieceStage> MAP_CODEC = MapCodec.unit(new WorkpieceStage());
+
+        @Override
+        public float get(ItemStack stack, @Nullable ClientLevel level, @Nullable ItemOwner owner, int seed) {
+            return PieceItem.stage(stack);
+        }
+
+        @Override
+        public MapCodec<WorkpieceStage> type() {
+            return MAP_CODEC;
+        }
+    }
+
+    private static void itemProperties(RegisterRangeSelectItemModelPropertyEvent event) {
+        event.register(Wrought.id("held_heat"), HeldHeat.MAP_CODEC);
+        event.register(Wrought.id("workpiece_stage"), WorkpieceStage.MAP_CODEC);
+    }
+
+    // ---- aiming ----
+
+    /** The stone anvil the player's hammer is over: hammer in the main hand, crosshair on the anvil. Null otherwise. */
+    private static @Nullable BlockPos hammerTarget(Minecraft mc) {
+        LocalPlayer player = mc.player;
+        if (player == null || mc.level == null || !(player.getMainHandItem().getItem() instanceof HammerItem)) return null;
+        if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return null;
+        return mc.level.getBlockState(hit.getBlockPos()).getBlock() instanceof StoneAnvilBlock ? hit.getBlockPos() : null;
+    }
+
+    /**
+     * The aimed cell: the first cell whose metal the ray from the eye enters, or else the cell where the ray meets the
+     * anvil's top, which may be on the margin round the grid. {@link Striking#OFF} in both parts if the ray meets
+     * neither.
+     */
+    static int[] aimedCell(BlockPos pos, Direction.Axis axis, @Nullable Piece piece, Vec3 eye, Vec3 look) {
+        // Into grid space: x and y in cells, h in units of height above the anvil's top.
+        double ox = Geometry.gridX(axis, eye.x - pos.getX(), eye.z - pos.getZ()), oy = Geometry.gridY(axis, eye.x - pos.getX(), eye.z - pos.getZ());
+        double oh = (eye.y - pos.getY() - Geometry.ANVIL_TOP) / Geometry.UNIT;
+        double dx = Geometry.gridDx(axis, look.x, look.z), dy = Geometry.gridDy(axis, look.x, look.z), dh = look.y / Geometry.UNIT;
+        double best = Double.POSITIVE_INFINITY;
+        int bx = Striking.OFF, by = Striking.OFF;
+        if (piece != null) {
+            for (int y = 0; y < Grid.H; y++) {
+                for (int x = 0; x < Grid.W; x++) {
+                    int h = piece.g.h(x, y);
+                    if (h <= 0) continue;
+                    double t = enter(ox, oy, oh, dx, dy, dh, x, y, h);
+                    if (t < best) {
+                        best = t;
+                        bx = x;
+                        by = y;
+                    }
+                }
+            }
+        }
+        if (bx != Striking.OFF) return new int[] {bx, by};
+        if (dh >= 0) return new int[] {Striking.OFF, Striking.OFF};
+        double t = -oh / dh;
+        if (t < 0) return new int[] {Striking.OFF, Striking.OFF};
+        int cx = (int) Math.floor(ox + dx * t), cy = (int) Math.floor(oy + dy * t);
+        if (cx < -1 || cx > Grid.W || cy < -1 || cy > Grid.H) return new int[] {Striking.OFF, Striking.OFF};
+        return new int[] {cx, cy};
+    }
+
+    /** Where along the ray it enters the box of cell (x, y) with height h; infinity if it misses. */
+    private static double enter(double ox, double oy, double oh, double dx, double dy, double dh, int x, int y, int h) {
+        double near = 0, far = Double.POSITIVE_INFINITY;
+        double[] o = {ox, oy, oh}, d = {dx, dy, dh}, lo = {x, y, 0}, hi = {x + 1, y + 1, h};
+        for (int i = 0; i < 3; i++) {
+            if (Math.abs(d[i]) < 1e-9) {
+                if (o[i] < lo[i] || o[i] > hi[i]) return Double.POSITIVE_INFINITY;
+                continue;
+            }
+            double a = (lo[i] - o[i]) / d[i], b = (hi[i] - o[i]) / d[i];
+            near = Math.max(near, Math.min(a, b));
+            far = Math.min(far, Math.max(a, b));
+            if (near > far) return Double.POSITIVE_INFINITY;
+        }
+        return near;
+    }
+
+    /** The marker to draw on this anvil's piece for the local player, or null if they are not aiming a hammer at it. */
+    static @Nullable AimPreview aimMarker(PieceBlockEntity be, Piece piece, HeatState heat, float partialTicks) {
+        Minecraft mc = Minecraft.getInstance();
+        BlockPos target = hammerTarget(mc);
+        if (target == null || !target.equals(be.getBlockPos())) return null;
+        LocalPlayer player = mc.player;
+        Direction.Axis axis = be.getBlockState().getValue(PieceHolderBlock.AXIS);
+        int[] cell = aimedCell(target, axis, piece, player.getEyePosition(partialTicks), player.getViewVector(partialTicks));
+        if (cell[0] == Striking.OFF) return null;
+        return AimPreview.of(piece, cell[0], cell[1], Geometry.forward(axis, player.getDirection()), heat,
+                player.getOffhandItem().is(SmithContent.PUNCH.get()), Pieces.table(be.piece()));
+    }
+
+    // ---- clicks ----
+
+    private static void onMouse(InputEvent.MouseButton.Pre event) {
+        if (event.getAction() != InputConstants.PRESS) return;
+        Minecraft mc = Minecraft.getInstance();
+        InputConstants.Key button = InputConstants.Type.MOUSE.getOrCreate(event.getButton());
+        if (mc.options.keyAttack.matches(button)) attackPresses++;
+        if (mc.options.keyUse.matches(button)) usePresses++;
+    }
+
+    private static void onKey(InputEvent.Key event) {
+        if (event.getAction() != InputConstants.PRESS) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.options.keyAttack.matches(event.getKeyEvent())) attackPresses++;
+        if (mc.options.keyUse.matches(event.getKeyEvent())) usePresses++;
+    }
+
+    private static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
+        if (!event.isAttack() && !event.isUseItem()) return;
+        Minecraft mc = Minecraft.getInstance();
+        BlockPos pos = hammerTarget(mc);
+        if (pos == null) return;
+        // The hammer owns both buttons here: the anvil is never mined, used or placed against.
+        event.setCanceled(true);
+        event.setSwingHand(false);
+        boolean fresh;
+        if (event.isAttack()) {
+            fresh = attackPresses > 0;
+            if (fresh) attackPresses--;
+        } else {
+            fresh = usePresses > 0;
+            if (fresh) usePresses--;
+        }
+        if (fresh) click(mc, pos, event.isAttack());
+    }
+
+    /** One real click on the anvil: the arm swings at once, and unless the hammer is cooling down the blow goes to the server. */
+    private static void click(Minecraft mc, BlockPos pos, boolean peen) {
+        LocalPlayer player = mc.player;
+        ItemStack hammer = player.getMainHandItem();
+        player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+        if (player.getCooldowns().isOnCooldown(hammer)) return;
+        player.getCooldowns().addCooldown(hammer, Striking.COOLDOWN_TICKS);
+        BlockState state = mc.level.getBlockState(pos);
+        Direction.Axis axis = state.getValue(PieceHolderBlock.AXIS);
+        Piece piece = mc.level.getBlockEntity(pos) instanceof PieceBlockEntity be && Pieces.isWorkpiece(be.piece()) ? Pieces.view(be.piece()) : null;
+        int[] cell = aimedCell(pos, axis, piece, player.getEyePosition(1f), player.getViewVector(1f));
+        ClientPacketDistributor.sendToServer(new Striking.StrikePayload(pos, cell[0], cell[1], peen, Geometry.forward(axis, player.getDirection()).index()));
+    }
+
+    // ---- the heat readout ----
+
+    private static void onSystemMessage(ClientChatReceivedEvent.System event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (event.isOverlay() && mc.level != null) {
+            serverMessageAt = mc.level.getGameTime();
+            readoutShown = false;
+        }
+    }
+
+    /** "Orange heat", with the temperature when advanced tooltips are on. A dark piece reads as too hot to touch, or cold. */
+    static Component heatText(double tempC) {
+        HeatState state = HeatState.of(tempC);
+        String key = state != HeatState.DARK ? "heat.wrought." + state.id() : tempC >= Heat.TOO_HOT_C ? "heat.wrought.dark_hot" : "heat.wrought.cold";
+        Component name = Component.translatable(key);
+        return Minecraft.getInstance().options.advancedItemTooltips ? Component.translatable("heat.wrought.exact", name, Math.round(tempC)) : name;
+    }
+
+    /** The temperature of the piece the player is looking at or carrying in tongs; NaN if there is none. */
+    private static double readTemp(Minecraft mc) {
+        long now = mc.level.getGameTime();
+        if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+            var be = mc.level.getBlockEntity(hit.getBlockPos());
+            if (be instanceof PieceBlockEntity piece && piece.hasPiece()) return piece.pieceTemp(now);
+            if (be instanceof ForgeBlockEntity forge && forge.hasPiece()) return forge.pieceTemp(now);
+        }
+        ItemStack main = mc.player.getMainHandItem();
+        if (main.is(BloomeryContent.TONGS.get())) {
+            ItemStack held = TongsItem.held(main);
+            if (!held.isEmpty()) return Pieces.temp(held, now);
+        }
+        return Double.NaN;
+    }
+
+    private static void onTickEnd(ClientTickEvent.Post event) {
+        attackPresses = usePresses = 0;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return;
+        long now = mc.level.getGameTime();
+        if (now - serverMessageAt < HOLD_TICKS && now >= serverMessageAt) return;
+        double temp = readTemp(mc);
+        if (!Double.isNaN(temp)) {
+            mc.gui.hud.setOverlayMessage(heatText(temp), false);
+            readoutShown = true;
+        } else if (readoutShown) {
+            mc.gui.hud.setOverlayMessage(Component.empty(), false);
+            readoutShown = false;
+        }
+    }
+
+    // ---- tooltips ----
+
+    /**
+     * A piece's tooltip: its metal, its heat if it is warm, and for a head or a pick the record of its forging, such as
+     * "Sound forging: 3 heats, 31 blows", with "Cracked" if it was. Tongs name what they hold.
+     */
+    private static void onTooltip(ItemTooltipEvent event) {
+        ItemStack stack = event.getItemStack();
+        List<Component> add = new ArrayList<>();
+        Minecraft mc = Minecraft.getInstance();
+        if (stack.is(BloomeryContent.TONGS.get())) {
+            ItemStack held = TongsItem.held(stack);
+            if (held.isEmpty()) return;
+            add.add(Component.translatable("tooltip.wrought.tongs.holding", held.getHoverName()).withStyle(ChatFormatting.GRAY));
+            if (mc.level != null) add.add(heatText(Pieces.temp(held, mc.level.getGameTime())).copy().withStyle(ChatFormatting.GOLD));
+        } else {
+            Piece piece = Pieces.isPiece(stack) || stack.is(SmithContent.WROUGHT_IRON_PICK.get()) ? Pieces.view(stack) : null;
+            if (piece == null) return;
+            add.add(Component.translatable("tooltip.wrought.bloomery_iron").withStyle(ChatFormatting.GRAY));
+            if (piece.grade != null && !Pieces.isWorkpiece(stack)) {
+                add.add(Component.translatable("tooltip.wrought.record", Component.translatable("smith.wrought.grade." + piece.grade.id()), piece.heats, piece.blows)
+                        .withStyle(ChatFormatting.GRAY));
+            }
+            if (piece.crack) add.add(Component.translatable("tooltip.wrought.cracked").withStyle(ChatFormatting.RED));
+            double temp = mc.level == null ? Heat.AIR_C : Pieces.temp(stack, mc.level.getGameTime());
+            if (temp >= Heat.TOO_HOT_C) add.add(heatText(temp).copy().withStyle(ChatFormatting.GOLD));
+        }
+        List<Component> tip = event.getToolTip();
+        tip.addAll(Math.min(1, tip.size()), add);
+    }
+
+    /** Whether the smithy's own tooltip covers this stack, so the bloomery's metal tooltip leaves it alone. */
+    static boolean owns(ItemStack stack) {
+        return Pieces.isPiece(stack) || stack.is(SmithContent.WROUGHT_IRON_PICK.get());
+    }
+}

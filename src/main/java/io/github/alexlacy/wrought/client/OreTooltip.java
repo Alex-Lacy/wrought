@@ -96,7 +96,7 @@ public final class OreTooltip {
         ItemStack stack = event.getItemStack();
         var metal = stack.get(io.github.alexlacy.wrought.smelt.BloomeryContent.METAL.get());
         if (metal != null) {
-            metalTooltip(event, metal);
+            if (!SmithClient.owns(stack)) metalTooltip(event, metal);
             return;
         }
         if (stack.typeHolder().getData(OreData.ITEM_GRADE) != null) {

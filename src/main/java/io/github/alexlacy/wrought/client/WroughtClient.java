@@ -12,6 +12,7 @@ public class WroughtClient {
     public WroughtClient(IEventBus modBus) {
         NeoForge.EVENT_BUS.addListener(OreTooltip::onTooltip);
         modBus.addListener(WroughtClient::screens);
+        SmithClient.register(modBus, NeoForge.EVENT_BUS);
     }
 
     private static void screens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {
