@@ -64,11 +64,17 @@ public final class OreGameTests {
         io.github.alexlacy.wrought.sort.SortingGameTests.register(event, env);
         io.github.alexlacy.wrought.roast.RoastingGameTests.register(event, env);
         io.github.alexlacy.wrought.smelt.BloomeryGameTests.register(event, env);
+        io.github.alexlacy.wrought.smith.SmithGameTests.register(event, env);
     }
 
     public static void add(RegisterGameTestsEvent event, Holder<TestEnvironmentDefinition<?>> env, String name, Consumer<GameTestHelper> body) {
+        add(event, env, name, 100, body);
+    }
+
+    /** A test that may run for {@code maxTicks} game ticks before it counts as timed out. */
+    public static void add(RegisterGameTestsEvent event, Holder<TestEnvironmentDefinition<?>> env, String name, int maxTicks, Consumer<GameTestHelper> body) {
         TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(
-                env, Level.OVERWORLD, Wrought.id("empty3x3x3"), 100, 0, true, Rotation.NONE, false, 1, 1, false, 0);
+                env, Level.OVERWORLD, Wrought.id("empty3x3x3"), maxTicks, 0, true, Rotation.NONE, false, 1, 1, false, 0);
         event.registerTest(Wrought.id(name), new Instance(data, name, body));
     }
 
