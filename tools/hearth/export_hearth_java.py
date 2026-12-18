@@ -1,4 +1,4 @@
-"""Export everything the Java hearth (io.github.alexlacy.wrought.hearth) needs from the Python reference.
+"""Export everything the Java hearth (wrought.hearth) needs from the Python reference.
 
     python3 -I tools/hearth/export_hearth_java.py <path to the hearth reference folder>
 
