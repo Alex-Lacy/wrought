@@ -1,0 +1,2433 @@
+[
+ {
+  "ore": "alluvial_gold",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.5345864202389858,
+   "kaolinite": 0.006960760680195119,
+   "quartz": 0.22274434176624408,
+   "hematite": 0.05004076445907506,
+   "metakaolin": 0.18566771285549985
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "alluvial_gold",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.535106265070218,
+   "quartz": 0.22296094377925751,
+   "hematite": 0.050089425314963104,
+   "metakaolin": 0.19184336583556144
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "alluvial_gold",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "native_gold": 0.535106265070218,
+   "quartz": 0.22296094377925751,
+   "hematite": 0.050089425314963104,
+   "metakaolin": 0.19184336583556144
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "alluvial_gold",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "native_gold": 0.535106265070218,
+   "quartz": 0.22296094377925751,
+   "hematite": 0.050089425314963104,
+   "metakaolin": 0.19184336583556144
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "alluvial_gold",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "native_gold": 0.5351062650702181,
+   "quartz": 0.22296094377925754,
+   "hematite": 0.05008942531496311,
+   "metakaolin": 0.19184336583556127
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "alpine_gold",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.3958333333333333,
+   "quartz": 0.6041666666666666
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "alpine_gold",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.3958333333333333,
+   "quartz": 0.6041666666666666
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "alpine_gold",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "native_gold": 0.3958333333333333,
+   "quartz": 0.6041666666666666
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "alpine_gold",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "native_gold": 0.3958333333333333,
+   "quartz": 0.6041666666666666
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "alpine_gold",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "native_gold": 0.3958333333333333,
+   "quartz": 0.6041666666666666
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "arsenical_gold",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.26684253732804253,
+   "quartz": 0.6115141480434308,
+   "arsenopyrite": 0.03245436468800957,
+   "pyrite": 0.01803578821649131,
+   "hematite": 0.07004546133057644,
+   "pyrrhotite": 0.0011077003934492618
+  },
+  "front": 0.7792367179961932
+ },
+ {
+  "ore": "arsenical_gold",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.27122488928279137,
+   "quartz": 0.6215570379397304,
+   "arsenopyrite": 0.011649573268505705,
+   "hematite": 0.09017987390827033,
+   "pyrrhotite": 0.0053886256007022884
+  },
+  "front": 0.8969165859633828
+ },
+ {
+  "ore": "arsenical_gold",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "native_gold": 0.27304711525006375,
+   "quartz": 0.6257329724480629,
+   "hematite": 0.10121991230187335
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "arsenical_gold",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "native_gold": 0.27304711525006375,
+   "quartz": 0.6257329724480629,
+   "hematite": 0.10121991230187335
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "arsenical_gold",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "native_gold": 0.27304711525006375,
+   "quartz": 0.6257329724480629,
+   "hematite": 0.10121991230187329
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "banded_hematite",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "hematite": 0.8163265306122449,
+   "quartz": 0.1836734693877551
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "banded_hematite",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "hematite": 0.8163265306122449,
+   "quartz": 0.1836734693877551
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "banded_hematite",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "hematite": 0.8163265306122449,
+   "quartz": 0.1836734693877551
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "banded_hematite",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "hematite": 0.8163265306122449,
+   "quartz": 0.1836734693877551
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "banded_hematite",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "hematite": 0.8163265306122449,
+   "quartz": 0.1836734693877551
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "banded_magnetite",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "magnetite": 0.6252349186341875,
+   "quartz": 0.33630214788804197,
+   "hematite": 0.0384629334777706
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "banded_magnetite",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "magnetite": 0.4783475207808195,
+   "quartz": 0.3346314955742705,
+   "hematite": 0.18702098364491
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "banded_magnetite",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "magnetite": 0.18099384848325295,
+   "quartz": 0.331249485899565,
+   "hematite": 0.487756665617182
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "banded_magnetite",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "magnetite": 0.013847856478654181,
+   "quartz": 0.32934841853530494,
+   "hematite": 0.6568037249860409
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "banded_magnetite",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "magnetite": 0.368539447154812,
+   "quartz": 0.3333825721475162,
+   "hematite": 0.2980779806976718
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "basalt_titanomagnetite",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "magnetite": 0.44762956513739055,
+   "ilmenite": 0.15808233473572184,
+   "anorthite": 0.36675101658687465,
+   "hematite": 0.02753708354001298
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "basalt_titanomagnetite",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "magnetite": 0.3429512164752935,
+   "ilmenite": 0.15751930854575857,
+   "anorthite": 0.36544479582615985,
+   "hematite": 0.13408467915278807
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "basalt_titanomagnetite",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "magnetite": 0.13013580371920735,
+   "ilmenite": 0.15637465301248965,
+   "anorthite": 0.362789194988976,
+   "hematite": 0.350700348279327
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "basalt_titanomagnetite",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "magnetite": 0.009972785198647898,
+   "ilmenite": 0.15572834050033388,
+   "anorthite": 0.36128974996077456,
+   "hematite": 0.4730091243402437
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "basalt_titanomagnetite",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "magnetite": 0.2645037512024388,
+   "ilmenite": 0.1570973685930428,
+   "anorthite": 0.36446589513585925,
+   "hematite": 0.21393298506865924
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "bog_copper",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "chalcopyrite": 0.11334173471372383,
+   "pyrite": 0.08269881771859759,
+   "kaolinite": 0.014280181520915536,
+   "quartz": 0.26112331923959864,
+   "tenorite": 0.03576092187325141,
+   "hematite": 0.10681378776940362,
+   "metakaolin": 0.3809021404360993,
+   "pyrrhotite": 0.005079096728410149
+  },
+  "front": 0.6179113499639763
+ },
+ {
+  "ore": "bog_copper",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "chalcopyrite": 0.052454123883991906,
+   "pyrite": 4.414134767336592e-12,
+   "quartz": 0.2700999295964828,
+   "tenorite": 0.06507163543581602,
+   "hematite": 0.16522960727256183,
+   "metakaolin": 0.4067059359051592,
+   "pyrrhotite": 0.04043876790157398
+  },
+  "front": 0.7410632291493879
+ },
+ {
+  "ore": "bog_copper",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "quartz": 0.2734974637901753,
+   "tenorite": 0.08891301784575376,
+   "hematite": 0.22576770802651253,
+   "metakaolin": 0.4118218103375584
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "bog_copper",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "quartz": 0.2734974637901753,
+   "tenorite": 0.08891301784575376,
+   "hematite": 0.22576770802651253,
+   "metakaolin": 0.4118218103375584
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "bog_copper",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "chalcopyrite": 0.006522250439408196,
+   "pyrite": 0.0006948552454364994,
+   "quartz": 0.27317634820013026,
+   "tenorite": 0.08598147823281323,
+   "hematite": 0.22166953652319865,
+   "metakaolin": 0.4113382870105506,
+   "pyrrhotite": 0.0006172443484625842
+  },
+  "front": 0.9975152761791692
+ },
+ {
+  "ore": "bog_iron",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "quartz": 0.13228458842462582,
+   "kaolinite": 0.0020669466941347758,
+   "pyrolusite": 1.2918416838342366e-05,
+   "iron_phosphate": 0.03771045026134081,
+   "hematite": 0.7607929345718373,
+   "metakaolin": 0.05513266192100757,
+   "bixbyite": 0.011999499710215418
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "bog_iron",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "quartz": 0.13232291740236474,
+   "iron_phosphate": 0.037721376726969236,
+   "hematite": 0.761013371553956,
+   "metakaolin": 0.05692762468027434,
+   "bixbyite": 0.012014709636435727
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "bog_iron",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "quartz": 0.13232291740236474,
+   "iron_phosphate": 0.037721376726969236,
+   "hematite": 0.761013371553956,
+   "metakaolin": 0.05692762468027434,
+   "bixbyite": 0.012014709636435727
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "bog_iron",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "quartz": 0.13232291740236474,
+   "iron_phosphate": 0.037721376726969236,
+   "hematite": 0.761013371553956,
+   "metakaolin": 0.05692762468027434,
+   "bixbyite": 0.012014709636435727
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "bog_iron",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "quartz": 0.13232291740236474,
+   "iron_phosphate": 0.037721376726969236,
+   "hematite": 0.761013371553956,
+   "metakaolin": 0.05692762468027428,
+   "bixbyite": 0.012014709636435724
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "clay_ironstone",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "siderite": 8.867603449643156e-07,
+   "kaolinite": 0.006019025189499493,
+   "quartz": 0.1062669274835774,
+   "calcite": 0.06641682967723588,
+   "apatite": 0.01992504890317076,
+   "metakaolin": 0.16054834979941968,
+   "hematite": 0.6408229321867519
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "clay_ironstone",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "quartz": 0.10730762376548185,
+   "calcite": 0.04672513148286852,
+   "apatite": 0.020120179456027846,
+   "lime": 0.01139745631777432,
+   "metakaolin": 0.16735033439243807,
+   "hematite": 0.6470992745854094
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "clay_ironstone",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "quartz": 0.10878690093510417,
+   "calcite": 0.016018298037474715,
+   "apatite": 0.02039754392533203,
+   "lime": 0.029120144708437525,
+   "metakaolin": 0.1696573235914201,
+   "hematite": 0.6560197888022313
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "clay_ironstone",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "quartz": 0.10951545258176792,
+   "calcite": 0.0008950239615402321,
+   "apatite": 0.020534147359081486,
+   "lime": 0.03784866028041972,
+   "metakaolin": 0.17079352768776468,
+   "hematite": 0.6604131881294261
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "clay_ironstone",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "quartz": 0.10635630100050372,
+   "calcite": 0.06647268812531483,
+   "apatite": 0.01994180643759445,
+   "metakaolin": 0.16586671023557317,
+   "hematite": 0.6413624942010138
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "clean_hematite",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "hematite": 0.8682328907048007,
+   "quartz": 0.09908069458631258,
+   "calcite": 0.030643513789581207,
+   "apatite": 0.002042900919305414
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "clean_hematite",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "hematite": 0.8717958217381334,
+   "quartz": 0.09948728789246937,
+   "calcite": 0.02143665651243852,
+   "apatite": 0.0020512842864426673,
+   "lime": 0.005228949570516029
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "clean_hematite",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "hematite": 0.8772686532494469,
+   "quartz": 0.10011183454728985,
+   "calcite": 0.007294485879575571,
+   "apatite": 0.0020641615370575227,
+   "lime": 0.013260864786630114
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "clean_hematite",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "hematite": 0.8799343671702043,
+   "quartz": 0.10041603954765864,
+   "calcite": 0.00040609893621421984,
+   "apatite": 0.0020704338051063635,
+   "lime": 0.017173060540816496
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "clean_hematite",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "hematite": 0.8682328907048007,
+   "quartz": 0.09908069458631258,
+   "calcite": 0.030643513789581207,
+   "apatite": 0.002042900919305414
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "cobalt_copper",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "chalcopyrite": 0.17362593179937028,
+   "bornite": 0.1319056569680145,
+   "quartz": 0.4899453383238886,
+   "tenorite": 0.15335854463947696,
+   "hematite": 0.05116452826924972
+  },
+  "front": 0.5630799753504796
+ },
+ {
+  "ore": "cobalt_copper",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "chalcopyrite": 0.09552853760050876,
+   "bornite": 0.057473324679823336,
+   "quartz": 0.49694135976193826,
+   "tenorite": 0.2509611376805525,
+   "hematite": 0.09909564027717715
+  },
+  "front": 0.6616699962303914
+ },
+ {
+  "ore": "cobalt_copper",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "chalcopyrite": 0.004582461498784643,
+   "bornite": 0.0027778911826782126,
+   "quartz": 0.5043084816756103,
+   "tenorite": 0.3387425595296594,
+   "hematite": 0.1495886061132675
+  },
+  "front": 0.9840075613730876
+ },
+ {
+  "ore": "cobalt_copper",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "quartz": 0.5046802216048709,
+   "tenorite": 0.34318334650582594,
+   "hematite": 0.15213643188930326
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "cobalt_copper",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "chalcopyrite": 0.04752135843237469,
+   "bornite": 0.06929685726672359,
+   "quartz": 0.49983784744935894,
+   "tenorite": 0.26436901775645016,
+   "hematite": 0.11897491909509267
+  },
+  "front": 0.9551560185495367
+ },
+ {
+  "ore": "electrum",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.2441860465116279,
+   "quartz": 0.7558139534883721
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "electrum",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.2441860465116279,
+   "quartz": 0.7558139534883721
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "electrum",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "native_gold": 0.2441860465116279,
+   "quartz": 0.7558139534883721
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "electrum",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "native_gold": 0.2441860465116279,
+   "quartz": 0.7558139534883721
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "electrum",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "native_gold": 0.2441860465116279,
+   "quartz": 0.7558139534883721
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "fahlore",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "tetrahedrite": 0.17031128797011083,
+   "tennantite": 0.12773346597758306,
+   "chalcopyrite": 0.10232759693216358,
+   "quartz": 0.47325051201132934,
+   "calcite": 0.03190452889964018,
+   "tenorite": 0.06958770877350483,
+   "hematite": 0.024884899435668177
+  },
+  "front": 0.5404702630047273
+ },
+ {
+  "ore": "fahlore",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "tetrahedrite": 0.0839054540658493,
+   "tennantite": 0.06292909054938697,
+   "chalcopyrite": 0.06277031779930753,
+   "quartz": 0.5112234190062172,
+   "calcite": 0.0240110925185383,
+   "lime": 0.005856920450238127,
+   "tenorite": 0.2016388259983055,
+   "hematite": 0.04766487961215715
+  },
+  "front": 0.6357393910882774
+ },
+ {
+  "ore": "fahlore",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "tetrahedrite": 0.009413648531272228,
+   "tennantite": 0.007060236398454174,
+   "chalcopyrite": 0.007003433527602862,
+   "quartz": 0.5476098043416606,
+   "calcite": 0.008697455320505932,
+   "lime": 0.015811365036146545,
+   "tenorite": 0.32713926421881934,
+   "hematite": 0.07726479262553823
+  },
+  "front": 0.9620590559055424
+ },
+ {
+  "ore": "fahlore",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "quartz": 0.5537327790971441,
+   "calcite": 0.00048813586683114804,
+   "lime": 0.020642227904811034,
+   "tenorite": 0.34392696275845597,
+   "hematite": 0.08120989437275776
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "fahlore",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "tetrahedrite": 0.10399571763499495,
+   "tennantite": 0.07799678822624619,
+   "chalcopyrite": 0.03625647194124276,
+   "quartz": 0.5030299484866473,
+   "calcite": 0.033912131358650385,
+   "tenorite": 0.18680984320703697,
+   "hematite": 0.05799909914518146
+  },
+  "front": 0.931276252735457
+ },
+ {
+  "ore": "flour_gold",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.23198312598383272,
+   "kaolinite": 0.01610993930443281,
+   "quartz": 0.32219878608865654,
+   "metakaolin": 0.429708148623078
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "flour_gold",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.23250588899818206,
+   "quartz": 0.3229248458308084,
+   "metakaolin": 0.44456926517100953
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "flour_gold",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "native_gold": 0.23250588899818206,
+   "quartz": 0.3229248458308084,
+   "metakaolin": 0.44456926517100953
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "flour_gold",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "native_gold": 0.23250588899818206,
+   "quartz": 0.3229248458308084,
+   "metakaolin": 0.44456926517100953
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "flour_gold",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "native_gold": 0.23250588899818214,
+   "quartz": 0.3229248458308085,
+   "metakaolin": 0.44456926517100925
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "granite_magnetite",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "magnetite": 0.766106816894116,
+   "quartz": 0.1217492848254585,
+   "calcite": 0.05072886867727437,
+   "pyrolusite": 9.907982163530154e-06,
+   "apatite": 0.005072886867727437,
+   "hematite": 0.04712903047615189,
+   "bixbyite": 0.009203204277108242
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "granite_magnetite",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "magnetite": 0.5894330483159542,
+   "quartz": 0.12182837320580392,
+   "calcite": 0.03536528320252974,
+   "apatite": 0.005076182216908497,
+   "lime": 0.008626498367678972,
+   "hematite": 0.23045242987551326,
+   "bixbyite": 0.009218184815611428
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "granite_magnetite",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "magnetite": 0.22478817529967382,
+   "quartz": 0.12155016036431551,
+   "calcite": 0.011931747164914847,
+   "apatite": 0.005064590015179813,
+   "lime": 0.021691081240587634,
+   "hematite": 0.6057771121678994,
+   "bixbyite": 0.009197133747428943
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "granite_magnetite",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "magnetite": 0.01725963312070183,
+   "quartz": 0.12128169678748901,
+   "calcite": 0.0006607897008263897,
+   "apatite": 0.005053404032812042,
+   "lime": 0.027943391437631346,
+   "hematite": 0.8186242645599047,
+   "bixbyite": 0.009176820360634668
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "granite_magnetite",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "magnetite": 0.4506940438415847,
+   "quartz": 0.12045682377958628,
+   "calcite": 0.05019034324149428,
+   "apatite": 0.005019034324149428,
+   "hematite": 0.3645253487460044,
+   "bixbyite": 0.009114406067180942
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "ironsand",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "magnetite": 0.6746382956287038,
+   "ilmenite": 0.20421553607430504,
+   "quartz": 0.07964405906897898,
+   "hematite": 0.041502109228012216
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "ironsand",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "magnetite": 0.5159419653906113,
+   "ilmenite": 0.20312132138542868,
+   "quartz": 0.0792173153403172,
+   "hematite": 0.20171939788364276
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "ironsand",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "magnetite": 0.19506363581108943,
+   "ilmenite": 0.2009088582425113,
+   "quartz": 0.07835445471457943,
+   "hematite": 0.5256730512318198
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "ironsand",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "magnetite": 0.014917681943139666,
+   "ilmenite": 0.199666747926739,
+   "quartz": 0.07787003169142821,
+   "hematite": 0.7075455384386931
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "ironsand",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "magnetite": 0.3973872561382664,
+   "ilmenite": 0.20230388405650782,
+   "quartz": 0.07889851478203806,
+   "hematite": 0.32141034502318766
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "laterite_copper",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "chrysocolla": 0.0001990298086304259,
+   "kaolinite": 0.01910686162852087,
+   "tenorite": 0.21449450477361484,
+   "quartz": 0.07340799622716124,
+   "hematite": 0.18314511037571438,
+   "metakaolin": 0.5096464971863583
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "laterite_copper",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "tenorite": 0.215170232625868,
+   "quartz": 0.07367860680929299,
+   "hematite": 0.18364074290839666,
+   "metakaolin": 0.5275104176564424
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "laterite_copper",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "tenorite": 0.215170232625868,
+   "quartz": 0.07367860680929299,
+   "hematite": 0.18364074290839666,
+   "metakaolin": 0.5275104176564424
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "laterite_copper",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "tenorite": 0.215170232625868,
+   "quartz": 0.07367860680929299,
+   "hematite": 0.18364074290839666,
+   "metakaolin": 0.5275104176564424
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "laterite_copper",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "tenorite": 0.2151702326258681,
+   "quartz": 0.07367860680929302,
+   "hematite": 0.18364074290839671,
+   "metakaolin": 0.5275104176564421
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "laterite_iron",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "kaolinite": 0.0091794672985591,
+   "quartz": 0.06330667102454555,
+   "hematite": 0.6826655215515822,
+   "metakaolin": 0.24484834012531315
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "laterite_iron",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "quartz": 0.06338787937590963,
+   "hematite": 0.6835412292872932,
+   "metakaolin": 0.2530708913367973
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "laterite_iron",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "quartz": 0.06338787937590963,
+   "hematite": 0.6835412292872932,
+   "metakaolin": 0.2530708913367973
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "laterite_iron",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "quartz": 0.06338787937590963,
+   "hematite": 0.6835412292872932,
+   "metakaolin": 0.2530708913367973
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "laterite_iron",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "quartz": 0.06338787937590964,
+   "hematite": 0.6835412292872933,
+   "metakaolin": 0.2530708913367971
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "limonite",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "kaolinite": 0.00467108557130284,
+   "quartz": 0.06228114095070455,
+   "apatite": 0.02491245638028182,
+   "hematite": 0.7835412081458408,
+   "metakaolin": 0.12459410895186998
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "limonite",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "quartz": 0.06232176980664053,
+   "apatite": 0.024928707922656213,
+   "hematite": 0.7840523481535497,
+   "metakaolin": 0.12869717411715342
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "limonite",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "quartz": 0.06232176980664053,
+   "apatite": 0.024928707922656213,
+   "hematite": 0.7840523481535497,
+   "metakaolin": 0.12869717411715342
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "limonite",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "quartz": 0.06232176980664053,
+   "apatite": 0.024928707922656213,
+   "hematite": 0.7840523481535497,
+   "metakaolin": 0.12869717411715342
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "limonite",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "quartz": 0.062321769806640545,
+   "apatite": 0.024928707922656217,
+   "hematite": 0.78405234815355,
+   "metakaolin": 0.1286971741171534
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "manganese_nodule",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "pyrolusite": 0.00038976261049675264,
+   "kaolinite": 0.006236201767948033,
+   "quartz": 0.046563639867345366,
+   "hematite": 0.4184313040650516,
+   "metakaolin": 0.16634120498564234,
+   "bixbyite": 0.36203788670351594
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "manganese_nodule",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "quartz": 0.046605875082091804,
+   "hematite": 0.4188108391708587,
+   "metakaolin": 0.17186279595315793,
+   "bixbyite": 0.36272048979389154
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "manganese_nodule",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "quartz": 0.046605875082091804,
+   "hematite": 0.4188108391708587,
+   "metakaolin": 0.17186279595315793,
+   "bixbyite": 0.36272048979389154
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "manganese_nodule",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "quartz": 0.046605875082091804,
+   "hematite": 0.4188108391708587,
+   "metakaolin": 0.17186279595315793,
+   "bixbyite": 0.36272048979389154
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "manganese_nodule",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "quartz": 0.04660587508209181,
+   "hematite": 0.41881083917085876,
+   "metakaolin": 0.17186279595315782,
+   "bixbyite": 0.3627204897938916
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "native_copper",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "native_copper": 0.6972419271482664,
+   "quartz": 0.20081031339409067,
+   "anorthite": 0.08154733538846322,
+   "tenorite": 0.02040042406917964
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "native_copper",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "native_copper": 0.32208844886585974,
+   "quartz": 0.18467563159371364,
+   "anorthite": 0.07499518034262484,
+   "tenorite": 0.41824073919780175
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "native_copper",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "native_copper": 0.035545360517310776,
+   "quartz": 0.17235192457713944,
+   "anorthite": 0.06999062926990435,
+   "tenorite": 0.7221120856356454
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "native_copper",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "native_copper": 0.0001186851860973691,
+   "quartz": 0.1708282864748581,
+   "anorthite": 0.06937189298471394,
+   "tenorite": 0.7596811353543306
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "native_copper",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "native_copper": 0.548266586617332,
+   "quartz": 0.19440314978048293,
+   "anorthite": 0.0789454415352215,
+   "tenorite": 0.17838482206696357
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "nickel_copper",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "chalcopyrite": 0.35026726234763395,
+   "pyrite": 0.12451984925921472,
+   "quartz": 0.33736079772386346,
+   "tenorite": 0.061824653078668544,
+   "hematite": 0.11837982694222213,
+   "pyrrhotite": 0.007647610648397155
+  },
+  "front": 0.4488973908746008
+ },
+ {
+  "ore": "nickel_copper",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "chalcopyrite": 0.24745438398466388,
+   "pyrite": 9.255030805792492e-12,
+   "quartz": 0.35387796663233034,
+   "tenorite": 0.1168505012843176,
+   "hematite": 0.1970299672704882,
+   "pyrrhotite": 0.08478718081894497
+  },
+  "front": 0.5213922373360473
+ },
+ {
+  "ore": "nickel_copper",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "chalcopyrite": 0.07757591375089785,
+   "quartz": 0.36509038832785556,
+   "tenorite": 0.19758719825711987,
+   "hematite": 0.33316599382480777,
+   "pyrrhotite": 0.026580505839318917
+  },
+  "front": 0.8545664983778645
+ },
+ {
+  "ore": "nickel_copper",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "quartz": 0.37021060663786765,
+   "tenorite": 0.23445604727990987,
+   "hematite": 0.39533334608222254
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "nickel_copper",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "chalcopyrite": 0.13388704816533425,
+   "pyrite": 0.01545861913845881,
+   "quartz": 0.36108622759653086,
+   "tenorite": 0.17064262209043357,
+   "hematite": 0.30519349298554305,
+   "pyrrhotite": 0.013731990023699433
+  },
+  "front": 0.9071065084195338
+ },
+ {
+  "ore": "noric_siderite",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "siderite": 9.616673517785472e-07,
+   "pyrolusite": 3.938989472884929e-05,
+   "dolomite": 0.16032496103285698,
+   "quartz": 0.10756067253957781,
+   "lime": 0.0003089870940912667,
+   "periclase": 0.0002220770697479254,
+   "bixbyite": 0.036587999620926646,
+   "hematite": 0.6949549510807187
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "noric_siderite",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "dolomite": 0.005585233820689266,
+   "quartz": 0.11616404908676144,
+   "lime": 0.05129091759713822,
+   "periclase": 0.03686411795985982,
+   "bixbyite": 0.03955316322094907,
+   "hematite": 0.7505425183146022
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "noric_siderite",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "dolomite": 1.844317792036347e-07,
+   "quartz": 0.11647455584255306,
+   "lime": 0.05313101025273124,
+   "periclase": 0.03818664046268666,
+   "bixbyite": 0.03965888891224156,
+   "hematite": 0.7525487200980083
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "noric_siderite",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "quartz": 0.11647456609623379,
+   "lime": 0.053131071017021546,
+   "periclase": 0.038186684135564246,
+   "bixbyite": 0.039658892403558466,
+   "hematite": 0.7525487863476219
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "noric_siderite",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "dolomite": 0.15210765054094105,
+   "quartz": 0.1080179796255153,
+   "lime": 0.003016532876022499,
+   "periclase": 0.002168060720709218,
+   "bixbyite": 0.03677947534124018,
+   "hematite": 0.6979103008955716
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "nubian_gold",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.3695652173913043,
+   "quartz": 0.6304347826086956
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "nubian_gold",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.3695652173913043,
+   "quartz": 0.6304347826086956
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "nubian_gold",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "native_gold": 0.3695652173913043,
+   "quartz": 0.6304347826086956
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "nubian_gold",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "native_gold": 0.3695652173913043,
+   "quartz": 0.6304347826086956
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "nubian_gold",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "native_gold": 0.3695652173913043,
+   "quartz": 0.6304347826086956
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "oxide_copper",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "chrysocolla": 0.00012104011701324723,
+   "quartz": 0.3545058236878589,
+   "calcite": 0.09915606385725213,
+   "tenorite": 0.5462170723378758
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "oxide_copper",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "quartz": 0.35930812066187245,
+   "calcite": 0.07000828133073703,
+   "tenorite": 0.5536067851012122,
+   "lime": 0.01707681290617838
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "oxide_copper",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "quartz": 0.36678083654207855,
+   "calcite": 0.0241662258933814,
+   "tenorite": 0.5651204302890669,
+   "lime": 0.0439325072754732
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "oxide_copper",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "quartz": 0.3704993110404195,
+   "calcite": 0.0013549057752344912,
+   "tenorite": 0.570849698830828,
+   "lime": 0.05729608435351793
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "oxide_copper",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "quartz": 0.3545564218514626,
+   "calcite": 0.0991580099943692,
+   "tenorite": 0.5462855681541682
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "placer_gold",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.6235909006811936,
+   "quartz": 0.32254701759372084,
+   "magnetite": 0.05074064075646723,
+   "hematite": 0.0031214409686182573
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "placer_gold",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.6233383457639979,
+   "quartz": 0.322416385739999,
+   "magnetite": 0.03899807328804717,
+   "hematite": 0.015247195207955836
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "placer_gold",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "native_gold": 0.6228199257555368,
+   "quartz": 0.32214823745976046,
+   "magnetite": 0.01489408040629889,
+   "hematite": 0.040137756378403805
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "placer_gold",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "native_gold": 0.6225242279770079,
+   "quartz": 0.32199529033293517,
+   "magnetite": 0.0011455810573540773,
+   "hematite": 0.054334900632702764
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "placer_gold",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "native_gold": 0.6231480260544027,
+   "quartz": 0.32231794451089796,
+   "magnetite": 0.03014913835021407,
+   "hematite": 0.024384891084485376
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "porphyry_copper",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "chalcopyrite": 0.2766548413191593,
+   "bornite": 0.08575454750550898,
+   "molybdenite": 0.002908520206198016,
+   "quartz": 0.47875763133812443,
+   "tenorite": 0.08090127028258327,
+   "hematite": 0.06807130709652831,
+   "molybdite": 0.006951882251897798
+  },
+  "front": 0.5293828853891274
+ },
+ {
+  "ore": "porphyry_copper",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "chalcopyrite": 0.17022257765285304,
+   "bornite": 0.04265485544894949,
+   "molybdenite": 0.004255577522103885,
+   "quartz": 0.48671230777303925,
+   "tenorite": 0.1656612039598719,
+   "hematite": 0.12459400536006136,
+   "molybdite": 0.0058994722831209575
+  },
+  "front": 0.6065430355434485
+ },
+ {
+  "ore": "porphyry_copper",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "chalcopyrite": 0.025157544561429355,
+   "bornite": 0.0063339428093279575,
+   "molybdenite": 0.0006289444746628289,
+   "quartz": 0.49728823548970225,
+   "tenorite": 0.2632659287348231,
+   "hematite": 0.19795324182447657,
+   "molybdite": 0.009372162105577854
+  },
+  "front": 0.9430869021028148
+ },
+ {
+  "ore": "porphyry_copper",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "quartz": 0.49912318579260334,
+   "tenorite": 0.28022106395993385,
+   "hematite": 0.21068132444412851,
+   "molybdite": 0.00997442580333436
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "porphyry_copper",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "chalcopyrite": 0.08295677373099127,
+   "bornite": 0.047366628793252194,
+   "quartz": 0.49253810356829314,
+   "tenorite": 0.20302392535921432,
+   "hematite": 0.16427173834282896,
+   "molybdite": 0.00984283020542019
+  },
+  "front": 0.9442259515805329
+ },
+ {
+  "ore": "pyrite_iron",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "pyrite": 0.5838343232260974,
+   "quartz": 0.19183938535082656,
+   "pyrrhotite": 0.03585723572399227,
+   "hematite": 0.18846905569908365
+  },
+  "front": 0.363843509901157
+ },
+ {
+  "ore": "pyrite_iron",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "pyrite": 5.021777739261299e-11,
+   "quartz": 0.22476496402460908,
+   "pyrrhotite": 0.46005506210180774,
+   "hematite": 0.3151799738233653
+  },
+  "front": 0.44245101148715715
+ },
+ {
+  "ore": "pyrite_iron",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "quartz": 0.23308509443400346,
+   "pyrrhotite": 0.20626900013441787,
+   "hematite": 0.5606459054315787
+  },
+  "front": 0.75894270471347
+ },
+ {
+  "ore": "pyrite_iron",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "quartz": 0.2396955051164172,
+   "pyrrhotite": 0.0046339279250991955,
+   "hematite": 0.7556705669584836
+  },
+  "front": 0.9947339433197513
+ },
+ {
+  "ore": "pyrite_iron",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "pyrite": 0.10857851327299337,
+   "quartz": 0.22797570470308245,
+   "pyrrhotite": 0.09645098619083474,
+   "hematite": 0.5669947958330894
+  },
+  "front": 0.8456169120940746
+ },
+ {
+  "ore": "pyritic_gold",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.2395872576966382,
+   "pyrite": 0.07984028605592809,
+   "quartz": 0.5880778143462938,
+   "pyrrhotite": 0.004903534861669499,
+   "hematite": 0.08759110703947041
+  },
+  "front": 0.6785010485312961
+ },
+ {
+  "ore": "pyritic_gold",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.2453828496793428,
+   "pyrite": 3.0701842703862505e-12,
+   "quartz": 0.6023033583038414,
+   "pyrrhotite": 0.028126569683355012,
+   "hematite": 0.12418722233039063
+  },
+  "front": 0.8364516349481761
+ },
+ {
+  "ore": "pyritic_gold",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "native_gold": 0.24632987406444337,
+   "quartz": 0.6046278727036337,
+   "hematite": 0.14904225323192283
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "pyritic_gold",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "native_gold": 0.24632987406444337,
+   "quartz": 0.6046278727036337,
+   "hematite": 0.14904225323192283
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "pyritic_gold",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "native_gold": 0.24632987406444334,
+   "quartz": 0.6046278727036337,
+   "hematite": 0.149042253231923
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "quartz_vein_gold",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.2934782608695652,
+   "quartz": 0.7065217391304348
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "quartz_vein_gold",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.2934782608695652,
+   "quartz": 0.7065217391304348
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "quartz_vein_gold",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "native_gold": 0.2934782608695652,
+   "quartz": 0.7065217391304348
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "quartz_vein_gold",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "native_gold": 0.2934782608695652,
+   "quartz": 0.7065217391304348
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "quartz_vein_gold",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "native_gold": 0.2934782608695652,
+   "quartz": 0.7065217391304348
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "red_bed_copper",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "chalcocite": 0.047062499648524,
+   "quartz": 0.5835667368736432,
+   "kaolinite": 0.002662257011284866,
+   "tenorite": 0.2956968465304209,
+   "metakaolin": 0.07101165993612693
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "red_bed_copper",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "chalcocite": 0.04108428177936079,
+   "quartz": 0.5837850101136004,
+   "tenorite": 0.3018009319593373,
+   "metakaolin": 0.0733297761477014
+  },
+  "front": 0.867061936840261
+ },
+ {
+  "ore": "red_bed_copper",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "quartz": 0.5837943537338331,
+   "tenorite": 0.34287469645766877,
+   "metakaolin": 0.0733309498084981
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "red_bed_copper",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "quartz": 0.5837943537338331,
+   "tenorite": 0.34287469645766877,
+   "metakaolin": 0.0733309498084981
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "red_bed_copper",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "chalcocite": 7.937238840345857e-09,
+   "quartz": 0.5837943537320279,
+   "tenorite": 0.34287468852246183,
+   "metakaolin": 0.07333094980827129
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "red_bed_hematite",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "hematite": 0.591576315383147,
+   "quartz": 0.2688983251741577,
+   "kaolinite": 0.005041843597015452,
+   "metakaolin": 0.13448351584567977
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "red_bed_hematite",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "hematite": 0.5919928804479364,
+   "quartz": 0.26908767293088015,
+   "metakaolin": 0.13891944662118344
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "red_bed_hematite",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "hematite": 0.5919928804479364,
+   "quartz": 0.26908767293088015,
+   "metakaolin": 0.13891944662118344
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "red_bed_hematite",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "hematite": 0.5919928804479364,
+   "quartz": 0.26908767293088015,
+   "metakaolin": 0.13891944662118344
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "red_bed_hematite",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "hematite": 0.5919928804479365,
+   "quartz": 0.2690876729308802,
+   "metakaolin": 0.13891944662118333
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "river_gold",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.5,
+   "quartz": 0.5
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "river_gold",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.5,
+   "quartz": 0.5
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "river_gold",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "native_gold": 0.5,
+   "quartz": 0.5
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "river_gold",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "native_gold": 0.5,
+   "quartz": 0.5
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "river_gold",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "native_gold": 0.5,
+   "quartz": 0.5
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "seafloor_sulfide",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "chalcopyrite": 0.2904149914382761,
+   "sphalerite": 0.12341205093305722,
+   "pyrite": 0.20180727694230788,
+   "quartz": 0.11318321120308428,
+   "tenorite": 0.045828284838865335,
+   "hematite": 0.12697538791059484,
+   "pyrrhotite": 0.012394357118560491,
+   "zincite": 0.0859844396152538
+  },
+  "front": 0.4180288088727808
+ },
+ {
+  "ore": "seafloor_sulfide",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "chalcopyrite": 0.2355063418224583,
+   "sphalerite": 0.1463540542074927,
+   "pyrite": 1.698716368062487e-11,
+   "quartz": 0.11984628096116748,
+   "tenorite": 0.07973773510268481,
+   "hematite": 0.18497924235237725,
+   "pyrrhotite": 0.15562279033028326,
+   "zincite": 0.0779535552065491
+  },
+  "front": 0.43855149797581117
+ },
+ {
+  "ore": "seafloor_sulfide",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "chalcopyrite": 0.11420411421434976,
+   "sphalerite": 0.07917439340251908,
+   "quartz": 0.12477362344864047,
+   "tenorite": 0.13979296230251553,
+   "hematite": 0.3242982292731984,
+   "pyrrhotite": 0.07546631975871282,
+   "zincite": 0.14229035760006395
+  },
+  "front": 0.7384885250981386
+ },
+ {
+  "ore": "seafloor_sulfide",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "chalcopyrite": 0.011719235383542246,
+   "sphalerite": 0.011314709923337978,
+   "quartz": 0.12917403061453173,
+   "tenorite": 0.1908921664081791,
+   "hematite": 0.44284078410378497,
+   "pyrrhotite": 0.0077441403163301835,
+   "zincite": 0.20631493325029382
+  },
+  "front": 0.9740787723472435
+ },
+ {
+  "ore": "seafloor_sulfide",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "chalcopyrite": 0.13530853766504017,
+   "sphalerite": 2.610140649900206e-07,
+   "pyrite": 0.03271449036806498,
+   "quartz": 0.12551036239027238,
+   "tenorite": 0.1317627204287707,
+   "hematite": 0.3359982861808966,
+   "pyrrhotite": 0.02906049054841178,
+   "zincite": 0.20964485140447836
+  },
+  "front": 0.8700059426189766
+ },
+ {
+  "ore": "shield_magnetite",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "magnetite": 0.8275976492959468,
+   "quartz": 0.08156364338675005,
+   "calcite": 0.020390910846687513,
+   "pyrolusite": 1.9912998873718278e-05,
+   "apatite": 0.0010195455423343757,
+   "hematite": 0.050911797122216565,
+   "bixbyite": 0.018496540807190962
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "shield_magnetite",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "magnetite": 0.6338661051623695,
+   "quartz": 0.08124782968581111,
+   "calcite": 0.014151149346346488,
+   "apatite": 0.001015597871072639,
+   "lime": 0.0034518277723930998,
+   "hematite": 0.24782455711932616,
+   "bixbyite": 0.018442933042680906
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "shield_magnetite",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "magnetite": 0.2400277155666479,
+   "quartz": 0.08049033643619057,
+   "calcite": 0.004740711196251991,
+   "apatite": 0.001006129205452382,
+   "lime": 0.008618281151518112,
+   "hematite": 0.6468458413454317,
+   "bixbyite": 0.018270985098507397
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "shield_magnetite",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "magnetite": 0.018366116491761834,
+   "quartz": 0.08003525181857943,
+   "calcite": 0.00026163784728753636,
+   "apatite": 0.0010004406477322429,
+   "lime": 0.011064108251856176,
+   "hematite": 0.8711047622360293,
+   "bixbyite": 0.018167682706753518
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "shield_magnetite",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "magnetite": 0.4864544887102094,
+   "quartz": 0.08062914984661215,
+   "calcite": 0.020157287461653038,
+   "apatite": 0.001007864373082652,
+   "hematite": 0.39344871441983537,
+   "bixbyite": 0.018302495188607416
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "sulfide_copper",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "bornite": 0.2339885553221195,
+   "chalcopyrite": 0.24465817750030092,
+   "pyrite": 0.20130156922984188,
+   "quartz": 0.13659903096086837,
+   "tenorite": 0.061483738076621795,
+   "hematite": 0.10960563074100184,
+   "pyrrhotite": 0.012363298169245664
+  },
+  "front": 0.3823807662764631
+ },
+ {
+  "ore": "sulfide_copper",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "bornite": 0.1593106019205405,
+   "chalcopyrite": 0.19089506574173568,
+   "pyrite": 1.606422472226209e-11,
+   "quartz": 0.14576802745608625,
+   "tenorite": 0.16766939823346416,
+   "hematite": 0.18918934394932094,
+   "pyrrhotite": 0.14716756268278833
+  },
+  "front": 0.4456107279996502
+ },
+ {
+  "ore": "sulfide_copper",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "bornite": 0.07210579072733993,
+   "chalcopyrite": 0.08622871487896956,
+   "quartz": 0.15023164216272428,
+   "tenorite": 0.29368889788713676,
+   "hematite": 0.3312681391537804,
+   "pyrrhotite": 0.06647681519004904
+  },
+  "front": 0.7570187352996935
+ },
+ {
+  "ore": "sulfide_copper",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "bornite": 0.0024888496689066146,
+   "chalcopyrite": 0.002951769604608476,
+   "quartz": 0.15378481989248322,
+   "tenorite": 0.3941445701383996,
+   "hematite": 0.4443543459548392,
+   "pyrrhotite": 0.002275644740762874
+  },
+  "front": 0.9918744858283661
+ },
+ {
+  "ore": "sulfide_copper",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "bornite": 0.1749261635085413,
+   "chalcopyrite": 0.12769348985730963,
+   "pyrite": 0.03881000037873018,
+   "quartz": 0.14730362350975287,
+   "tenorite": 0.18665653897658346,
+   "hematite": 0.29013501278213333,
+   "pyrrhotite": 0.0344751709869493
+  },
+  "front": 0.8237688036556303
+ },
+ {
+  "ore": "sulfide_gold",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.1400557034025249,
+   "pyrite": 0.22480590289585076,
+   "chalcopyrite": 0.08110220659977625,
+   "sphalerite": 0.058879465489610074,
+   "quartz": 0.2917827154219269,
+   "tenorite": 0.015435954331433353,
+   "hematite": 0.12583026686042678,
+   "pyrrhotite": 0.013806859123559525,
+   "zincite": 0.04830092587489138
+  },
+  "front": 0.47037933063349513
+ },
+ {
+  "ore": "sulfide_gold",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.14892803384327707,
+   "pyrite": 1.7335550910967654e-11,
+   "chalcopyrite": 0.05885784518476347,
+   "sphalerite": 0.06562695754844895,
+   "quartz": 0.3102667371734939,
+   "tenorite": 0.02828288085272392,
+   "hematite": 0.18038256688955984,
+   "pyrrhotite": 0.1588144351463757,
+   "zincite": 0.0488405433440217
+  },
+  "front": 0.5257481282910588
+ },
+ {
+  "ore": "sulfide_gold",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "native_gold": 0.15314885739381637,
+   "chalcopyrite": 0.018173707389780303,
+   "sphalerite": 0.02408522914279106,
+   "quartz": 0.3190601195704508,
+   "tenorite": 0.04744253657912894,
+   "hematite": 0.3025792558895637,
+   "pyrrhotite": 0.04903774142980662,
+   "zincite": 0.08647255260466227
+  },
+  "front": 0.8575997435315088
+ },
+ {
+  "ore": "sulfide_gold",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "native_gold": 0.1551757183444294,
+   "quartz": 0.32328274655089456,
+   "tenorite": 0.056052282586637144,
+   "hematite": 0.35749078522918326,
+   "zincite": 0.10799846728885569
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "sulfide_gold",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "native_gold": 0.15338701463236534,
+   "pyrite": 0.01853371090527468,
+   "chalcopyrite": 0.023416622499144543,
+   "sphalerite": 2.7308211005732153e-08,
+   "quartz": 0.31955628048409446,
+   "tenorite": 0.04525596011001225,
+   "hematite": 0.3166332195208931,
+   "pyrrhotite": 0.016463613662632434,
+   "zincite": 0.10675355087737208
+  },
+  "front": 0.9472523353144577
+ },
+ {
+  "ore": "telluride_gold",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.23690997076961337,
+   "pyrite": 0.13939722218468,
+   "arsenopyrite": 0.030100475106314233,
+   "quartz": 0.47381994153922674,
+   "hematite": 0.11121105911781475,
+   "pyrrhotite": 0.00856133128235097
+  },
+  "front": 0.5627240913427318
+ },
+ {
+  "ore": "telluride_gold",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "native_gold": 0.24780183310009898,
+   "pyrite": 8.14258219911141e-12,
+   "arsenopyrite": 0.019352083583442453,
+   "quartz": 0.49560366620019797,
+   "hematite": 0.16264659957533506,
+   "pyrrhotite": 0.07459581753278297
+  },
+  "front": 0.6876210562051845
+ },
+ {
+  "ore": "telluride_gold",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "native_gold": 0.2528499813953381,
+   "arsenopyrite": 9.246052185485954e-05,
+   "quartz": 0.5056999627906762,
+   "hematite": 0.24100119086735167,
+   "pyrrhotite": 0.0003564044247792815
+  },
+  "front": 0.9985373347834834
+ },
+ {
+  "ore": "telluride_gold",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "native_gold": 0.2528742162634994,
+   "quartz": 0.5057484325269987,
+   "hematite": 0.24137735120950177
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "telluride_gold",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "native_gold": 0.25286821942820564,
+   "pyrite": 3.5120468522403785e-05,
+   "arsenopyrite": 1.5117593049701383e-05,
+   "quartz": 0.5057364388564113,
+   "hematite": 0.2413139059175152,
+   "pyrrhotite": 3.1197736295699994e-05
+  },
+  "front": 0.999965269488758
+ },
+ {
+  "ore": "vein_chalcopyrite",
+  "temp_c": 550,
+  "hours": 5,
+  "minerals": {
+   "chalcopyrite": 0.40843499274496725,
+   "pyrite": 0.05904632658555162,
+   "quartz": 0.34955623776067574,
+   "tenorite": 0.07549115161065645,
+   "hematite": 0.10384485488153887,
+   "pyrrhotite": 0.0036264364166099707
+  },
+  "front": 0.4619374254912296
+ },
+ {
+  "ore": "vein_chalcopyrite",
+  "temp_c": 750,
+  "hours": 5,
+  "minerals": {
+   "chalcopyrite": 0.28287988369892597,
+   "pyrite": 4.328173201125125e-12,
+   "quartz": 0.3613812927313598,
+   "tenorite": 0.13845733789815856,
+   "hematite": 0.1776302287973067,
+   "pyrrhotite": 0.0396512568699208
+  },
+  "front": 0.5303356978637499
+ },
+ {
+  "ore": "vein_chalcopyrite",
+  "temp_c": 750,
+  "hours": 20,
+  "minerals": {
+   "chalcopyrite": 0.08472360823967873,
+   "quartz": 0.37264635916952826,
+   "tenorite": 0.23248879712646622,
+   "hematite": 0.2982654953387808,
+   "pyrrhotite": 0.011875740125546035
+  },
+  "front": 0.86358612022297
+ },
+ {
+  "ore": "vein_chalcopyrite",
+  "temp_c": 750,
+  "hours": 60,
+  "minerals": {
+   "quartz": 0.3774628486382053,
+   "tenorite": 0.27269284761245943,
+   "hematite": 0.3498443037493353
+  },
+  "front": 1.0
+ },
+ {
+  "ore": "vein_chalcopyrite",
+  "temp_c": 550,
+  "hours": 50,
+  "minerals": {
+   "chalcopyrite": 0.15225808977604016,
+   "pyrite": 0.007117552741397295,
+   "quartz": 0.3686834629316387,
+   "tenorite": 0.2003522423556455,
+   "hematite": 0.2652660846772739,
+   "pyrrhotite": 0.006322567518004502
+  },
+  "front": 0.9109208800717354
+ }
+]

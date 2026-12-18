@@ -1,0 +1,13 @@
+{
+  "metal": "iron",
+  "minerals": {
+    "hematite": 0.85,
+    "quartz": 0.097,
+    "calcite": 0.03,
+    "apatite": 0.002,
+    "water": 0.018
+  },
+  "traces": {
+    "Mn": 0.003
+  }
+}

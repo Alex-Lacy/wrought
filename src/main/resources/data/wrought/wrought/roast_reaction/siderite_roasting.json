@@ -1,0 +1,14 @@
+{
+  "kind": "thermal",
+  "reactants": {
+    "siderite": 4,
+    "O2": 1
+  },
+  "products": {
+    "hematite": 2,
+    "CO2": 4
+  },
+  "half_life_hours": 0.25,
+  "reference_temp_c": 550,
+  "activation_energy_kj": 150
+}

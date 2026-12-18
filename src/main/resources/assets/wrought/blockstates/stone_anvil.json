@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "wrought:block/stone_anvil"
+    },
+    "axis=z": {
+      "model": "wrought:block/stone_anvil",
+      "y": 90
+    }
+  }
+}

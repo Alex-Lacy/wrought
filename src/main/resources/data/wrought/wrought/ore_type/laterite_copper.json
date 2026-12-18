@@ -1,0 +1,11 @@
+{
+  "metal": "copper",
+  "minerals": {
+    "malachite": 0.12,
+    "chrysocolla": 0.15,
+    "kaolinite": 0.45,
+    "goethite": 0.15,
+    "water": 0.13
+  },
+  "traces": {}
+}

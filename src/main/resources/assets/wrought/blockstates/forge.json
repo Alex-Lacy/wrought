@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "fire=out": {
+      "model": "wrought:block/forge_out"
+    },
+    "fire=gentle": {
+      "model": "wrought:block/forge_gentle"
+    },
+    "fire=blown": {
+      "model": "wrought:block/forge_blown"
+    }
+  }
+}

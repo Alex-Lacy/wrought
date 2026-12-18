@@ -1,0 +1,18 @@
+{
+  "kind": "carbonate",
+  "reactants": {
+    "dolomite": 1
+  },
+  "products": {
+    "lime": 1,
+    "periclase": 1,
+    "CO2": 2
+  },
+  "half_life_hours": 1.0,
+  "reference_temp_c": 750,
+  "activation_energy_kj": 180,
+  "co2_equilibrium": {
+    "a": 8.5561,
+    "b": 8308
+  }
+}

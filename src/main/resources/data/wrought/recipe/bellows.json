@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": "#minecraft:planks",
+    "L": "minecraft:leather",
+    "N": "minecraft:stick"
+  },
+  "pattern": [
+    "PPP",
+    "LLN",
+    "PPP"
+  ],
+  "result": {
+    "id": "wrought:bellows"
+  }
+}

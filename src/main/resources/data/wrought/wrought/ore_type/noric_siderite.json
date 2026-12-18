@@ -1,0 +1,11 @@
+{
+  "metal": "iron",
+  "minerals": {
+    "siderite": 0.75,
+    "pyrolusite": 0.03,
+    "dolomite": 0.12,
+    "quartz": 0.08,
+    "water": 0.02
+  },
+  "traces": {}
+}

@@ -1,0 +1,116 @@
+{
+  "layers": 6,
+  "max_charcoal_per_layer": 4,
+  "ticks_per_game_hour": 2400,
+  "heat": {
+    "heat_minutes": 1.0,
+    "cool_minutes": 4.0,
+    "no_air_temp_c": 700,
+    "no_air_burn_kg_per_hour": 2,
+    "ambient_c": 20,
+    "height_cap_c": 1400,
+    "ratio_heat_c": 150,
+    "too_cold_c": 900,
+    "matte_freeze_c": 1000,
+    "slag_freeze_c": 1150,
+    "shaft_heat_cost_c_per_kg": 0
+  },
+  "charcoal_kg": 1,
+  "ingot_kg": 1,
+  "bellows_max_speed": 5,
+  "reinforced_bellows_max_speed": 8,
+  "speeds": [
+    {
+      "burn_kg_per_hour": 4,
+      "target_c": 1030
+    },
+    {
+      "burn_kg_per_hour": 6,
+      "target_c": 1110
+    },
+    {
+      "burn_kg_per_hour": 8,
+      "target_c": 1190
+    },
+    {
+      "burn_kg_per_hour": 10,
+      "target_c": 1270
+    },
+    {
+      "burn_kg_per_hour": 12,
+      "target_c": 1350
+    },
+    {
+      "burn_kg_per_hour": 14,
+      "target_c": 1400
+    },
+    {
+      "burn_kg_per_hour": 16,
+      "target_c": 1440
+    },
+    {
+      "burn_kg_per_hour": 18,
+      "target_c": 1480
+    }
+  ],
+  "smelt": {
+    "slag_base_ratio": 2.3,
+    "feo_floor": 0.35,
+    "prill_loss": 0.03,
+    "phosphorus_partition": 2.5,
+    "phosphorus_temp_scale": 80,
+    "carbon_base_pct": 0.5,
+    "gas_min_ratio": 0.3,
+    "gas_full_ratio": 1.0,
+    "charcoal_mj_per_kg": 9.0,
+    "shaft_heat_kj_per_mol": {
+      "water": 44,
+      "goethite": 25,
+      "siderite": 83,
+      "calcite": 178,
+      "dolomite": 300,
+      "malachite": 70,
+      "azurite": 100,
+      "kaolinite": 270,
+      "pyrolusite": 40,
+      "pyrite": 150,
+      "chrysocolla": 150
+    },
+    "layer_drop_c": 150,
+    "shaft_co2": 0.2,
+    "reduction": {
+      "zone_below_hearth_c": 150,
+      "min_c": 700,
+      "full_reduction_hours": 2.0,
+      "reference_c": 1000,
+      "activation_kj_per_mol": 60,
+      "reference_porosity": 0.4,
+      "porosity_base": 0.15,
+      "mineral_factor": {
+        "hematite": 1.0,
+        "magnetite": 0.7,
+        "ilmenite": 0.05,
+        "tenorite": 20.0
+      }
+    },
+    "porosity": {
+      "initial": {
+        "goethite": 0.25,
+        "kaolinite": 0.25,
+        "water": 0.0,
+        "hematite": 0.08,
+        "magnetite": 0.03,
+        "siderite": 0.05,
+        "ilmenite": 0.03,
+        "pyrite": 0.03,
+        "quartz": 0.02,
+        "calcite": 0.05,
+        "dolomite": 0.05,
+        "pyrolusite": 0.2,
+        "apatite": 0.05
+      },
+      "other_initial": 0.05,
+      "max": 0.7
+    }
+  }
+}

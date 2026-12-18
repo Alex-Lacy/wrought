@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "wrought:forged",
+    "handle": false,
+    "rough": false,
+    "transforms": "minecraft:item/generated",
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "wrought:item/pick_head"
+    }
+  }
+}

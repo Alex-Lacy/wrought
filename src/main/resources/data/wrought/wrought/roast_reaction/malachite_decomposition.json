@@ -1,0 +1,14 @@
+{
+  "kind": "thermal",
+  "reactants": {
+    "malachite": 1
+  },
+  "products": {
+    "tenorite": 2,
+    "CO2": 1,
+    "H2O": 1
+  },
+  "half_life_hours": 0.25,
+  "reference_temp_c": 380,
+  "activation_energy_kj": 150
+}

@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "wrought:roasting_kiln",
+            "state": {
+              "half": "lower"
+            }
+          },
+          "name": "wrought:roasting_kiln"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "wrought:blocks/roasting_kiln"
+}
