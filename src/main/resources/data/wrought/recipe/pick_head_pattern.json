@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "P": "#minecraft:planks"
+  },
+  "pattern": [
+    "PPP",
+    "P  "
+  ],
+  "result": {
+    "id": "wrought:pick_head_pattern"
+  }
+}

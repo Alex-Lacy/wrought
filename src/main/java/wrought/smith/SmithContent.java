@@ -6,6 +6,8 @@ import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.util.Unit;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.ToolMaterial;
@@ -66,6 +68,10 @@ public final class SmithContent {
     /** A piece's heat: how hot, and since when. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Hot>> HOT = COMPONENTS.register("hot",
             () -> new DataComponentType.Builder<Hot>().persistent(Hot.CODEC).networkSynchronized(Hot.STREAM_CODEC).build());
+
+    /** On a piece whose kind and traits have been told at an anvil, so they are said once. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Unit>> TOLD = COMPONENTS.register("told",
+            () -> new DataComponentType.Builder<Unit>().persistent(Unit.CODEC).networkSynchronized(StreamCodec.unit(Unit.INSTANCE)).build());
 
     /** Hold a hot piece with these. */
     public static final DeferredItem<Item> TONGS = ITEMS.registerItem("tongs", TongsItem::new, p -> p.stacksTo(1));

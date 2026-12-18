@@ -4,13 +4,26 @@ import wrought.smith.rule.Finish;
 import wrought.smith.rule.Heat;
 import wrought.smith.rule.HeatState;
 import wrought.smith.rule.Piece;
+import io.netty.buffer.ByteBuf;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Unit;
+import net.neoforged.neoforge.network.PacketDistributor;
+import wrought.Wrought;
+import wrought.smith.rule.MetalKind;
+import wrought.smith.rule.MetalTrait;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -53,6 +66,44 @@ public final class Handling {
         SAID.put(player, line);
         player.sendOverlayMessage(line);
     }
+
+    /** The lines that tell a smith how this metal forges, in the order they are shown: the kind, unless it is plain bloomery iron, then each trait. */
+    public static List<String> metalLines(MetalRecord metal) {
+        List<String> keys = new ArrayList<>();
+        if (metal.kind() != MetalKind.BLOOMERY_IRON) keys.add("smith.wrought.metal." + metal.kind().key());
+        for (MetalTrait t : metal.traits()) keys.add("smith.wrought.metal." + t.key());
+        return keys;
+    }
+
+    /**
+     * The first time a piece is set down on an anvil, the smith is told its kind and traits, one line after another. The
+     * piece is marked so it is said once.
+     */
+    static void tellMetal(Player player, ItemStack piece) {
+        if (player.level().isClientSide() || piece.has(SmithContent.TOLD.get())) return;
+        List<String> keys = metalLines(Pieces.metal(piece));
+        if (keys.isEmpty()) return;
+        piece.set(SmithContent.TOLD.get(), Unit.INSTANCE);
+        MutableComponent all = Component.empty();
+        for (int i = 0; i < keys.size(); i++) all.append(i > 0 ? " " : "").append(Component.translatable(keys.get(i)));
+        SAID.put(player, all);
+        if (player instanceof ServerPlayer smith) PacketDistributor.sendToPlayer(smith, new MetalLinesPayload(keys));
+    }
+
+    /** The lines to show a smith who has just set a piece on the anvil, each for {@link #METAL_LINE_TICKS}. */
+    public record MetalLinesPayload(List<String> keys) implements CustomPacketPayload {
+        public static final Type<MetalLinesPayload> TYPE = new Type<>(Wrought.id("metal_lines"));
+        public static final StreamCodec<ByteBuf, MetalLinesPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(256).apply(ByteBufCodecs.list(8)), MetalLinesPayload::keys, MetalLinesPayload::new);
+
+        @Override
+        public Type<MetalLinesPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** How long each of the metal's lines stays on the action bar. */
+    public static final int METAL_LINE_TICKS = 80;
 
     /** The last line said to each player. The game tests read it: a scripted player has no screen. */
     private static final Map<Player, Component> SAID = Collections.synchronizedMap(new WeakHashMap<>());
@@ -125,7 +176,9 @@ public final class Handling {
             say(player, no);
             return InteractionResult.CONSUME;
         }
-        holder.put(carried.copyWithCount(1), now);
+        ItemStack down = carried.copyWithCount(1);
+        if (level.getBlockState(pos).getBlock() instanceof StoneAnvilBlock) tellMetal(player, down);
+        holder.put(down, now);
         if (tongs) TongsItem.setHeld(stack, ItemStack.EMPTY);
         else player.setItemInHand(hand, ItemStack.EMPTY);
         level.playSound(null, pos, SoundEvents.LANTERN_PLACE, SoundSource.BLOCKS, 0.5f, 0.9f);

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "wrought:blocks/bloomery_hearth",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "wrought:bloomery_hearth"
+        }
+      ]
+    }
+  ]
+}

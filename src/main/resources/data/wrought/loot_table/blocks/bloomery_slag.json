@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "wrought:blocks/bloomery_slag",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "wrought:bloomery_slag",
+          "functions": [
+            {
+              "function": "minecraft:copy_state",
+              "block": "wrought:bloomery_slag",
+              "properties": [
+                "kind",
+                "beads",
+                "lumps"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

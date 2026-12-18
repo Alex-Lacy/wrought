@@ -17,6 +17,7 @@ import wrought.smith.rule.Worth;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
@@ -1489,11 +1490,16 @@ public final class SmithGameTests {
         List<ItemStack> kit = SmithyCommand.kit();
         long blooms = kit.stream().filter(s -> Pieces.isWorkpiece(s) && Pieces.read(s).equals(Piece.bloom())).count();
         check(helper, blooms == 3, "the kit should hold 3 feel-check blooms, got " + blooms);
-        for (var item : List.of(SmithContent.TONGS.get(), SmithContent.STONE_HAMMER.get(), SmithContent.PUNCH.get(), SmithContent.PICK_HEAD_PATTERN.get(), Items.FLINT_AND_STEEL, Items.WRITTEN_BOOK))
+        for (var item : List.of(SmithContent.STONE_HAMMER.get(), SmithContent.PUNCH.get(), SmithContent.PICK_HEAD_PATTERN.get(), Items.FLINT_AND_STEEL,
+                wrought.bloomery.BloomeryContent.SMITHS_NOTES.get(), wrought.bloomery.BloomeryContent.HEARTH_ITEM.get(), wrought.bloomery.BloomeryContent.SHAFT_ITEM.get(), Items.CAMPFIRE))
             check(helper, kit.stream().filter(s -> s.is(item)).count() == 1, "the kit should hold one " + item);
+        check(helper, kit.stream().filter(s -> s.is(SmithContent.TONGS.get())).count() == 2, "the kit should hold two tongs");
         check(helper, kit.stream().anyMatch(s -> s.is(Items.CHARCOAL) && s.getCount() == 16) && kit.stream().anyMatch(s -> s.is(Items.STICK) && s.getCount() == 8), "16 charcoal and 8 sticks");
-        var book = kit.stream().filter(s -> s.is(Items.WRITTEN_BOOK)).findFirst().orElseThrow().get(DataComponents.WRITTEN_BOOK_CONTENT);
-        check(helper, book != null && book.pages().size() == SmithyCommand.NOTE_PAGES, "the Smith's Notes have one page per step");
+        check(helper, kit.stream().anyMatch(s -> s.is(Items.CHARCOAL) && s.getCount() == 64) && kit.stream().anyMatch(s -> s.is(Items.STICK) && s.getCount() == 16)
+                && kit.stream().anyMatch(s -> s.is(Items.WHEAT) && s.getCount() == 8) && kit.stream().anyMatch(s -> s.is(Items.TORCH) && s.getCount() == 8),
+                "64 charcoal, 16 sticks, 8 wheat and 8 torches for the furnace");
+        SmithyCommand.KIT_ORE.forEach((ore, n) -> check(helper, kit.stream().anyMatch(s -> wrought.ore.OrePieces.isPiece(s) && s.getCount() == n
+                && wrought.ore.OrePieces.oreId(s).equals("wrought:" + ore) && wrought.ore.OrePieces.roasts(s) == 0), "the kit should hold " + n + " raw " + ore));
         check(helper, kit.stream().noneMatch(s -> s.isDamageableItem() && s.is(SmithContent.TONGS.get())), "tongs have no durability in this build");
         // The kit's forge is full of fuel and not lit: the tester lights it, and nothing burns while they read.
         floor(helper);
@@ -1509,8 +1515,21 @@ public final class SmithGameTests {
             for (var e : layout.entrySet()) {
                 if (e.getValue().is(SmithContent.STONE_ANVIL.get())) anvilAt = e.getKey();
                 if (e.getValue().is(SmithContent.FORGE.get())) forgeAt = e.getKey();
-                if (e.getValue().getBlock() instanceof BellowsBlock) bellowsAt = e.getKey();
+                if (e.getValue().getBlock() instanceof BellowsBlock && layout.get(e.getKey().relative(e.getValue().getValue(BellowsBlock.FACING))).is(SmithContent.FORGE.get()))
+                    bellowsAt = e.getKey();
             }
+            // The furnace: pit packed, step dug, shaft on the hearth, the arch toward the player, its own bellows on a side that is not the arch.
+            BlockPos hearthAt = layout.entrySet().stream().filter(e -> e.getValue().is(wrought.bloomery.BloomeryContent.HEARTH.get())).map(Map.Entry::getKey).findFirst().orElse(null);
+            check(helper, hearthAt != null, "the layout should hold a bloomery hearth");
+            BlockState hearth = layout.get(hearthAt);
+            Direction arch = hearth.getValue(wrought.bloomery.HearthBlock.FACING);
+            check(helper, arch == ahead.getOpposite() && hearth.getValue(wrought.bloomery.HearthBlock.PACKED), "the arch faces the player and the pit is packed");
+            check(helper, layout.get(hearthAt.below()).is(wrought.bloomery.BloomeryContent.PACKING.get()) && layout.get(hearthAt.above()).is(wrought.bloomery.BloomeryContent.SHAFT.get()),
+                    "packing under the hearth and the shaft on it");
+            check(helper, layout.get(hearthAt.relative(arch).below()).isAir() && !layout.containsKey(hearthAt.relative(arch)), "a step is dug in front of the arch, and the arch is clear");
+            long blowing = Direction.Plane.HORIZONTAL.stream().filter(d -> d != arch).map(hearthAt::relative)
+                    .filter(p -> layout.containsKey(p) && layout.get(p).getBlock() instanceof BellowsBlock && p.relative(layout.get(p).getValue(BellowsBlock.FACING)).equals(hearthAt)).count();
+            check(helper, blowing == 1, "the furnace has its own bellows");
             check(helper, anvilAt != null && forgeAt != null && bellowsAt != null, "the layout should hold an anvil, a forge and a bellows");
             for (Direction d : Direction.Plane.HORIZONTAL) check(helper, !layout.containsKey(anvilAt.relative(d)), "the anvil needs open ground on its " + d + " side");
             check(helper, anvilAt.distManhattan(forgeAt) == 2, "the anvil stands two blocks from the forge");

@@ -12,7 +12,10 @@ import wrought.smith.HammerItem;
 import wrought.smith.PieceBlockEntity;
 import wrought.smith.PieceHolderBlock;
 import wrought.smith.PieceItem;
+import wrought.smith.MetalRecord;
+import wrought.smith.MetalText;
 import wrought.smith.Pieces;
+import wrought.smith.rule.MetalTrait;
 import wrought.smith.SmithContent;
 import wrought.smith.StoneAnvilBlock;
 import wrought.smith.Striking;
@@ -34,6 +37,7 @@ import net.minecraft.client.renderer.item.properties.numeric.RangeSelectItemMode
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ItemOwner;
 import net.minecraft.world.item.ItemStack;
@@ -355,6 +359,7 @@ public final class SmithClient {
         if (event.isOverlay() && mc.level != null) {
             serverMessageAt = mc.level.getGameTime();
             readoutShown = false;
+            BloomeryClient.clearMetalLines();
         }
     }
 
@@ -406,9 +411,18 @@ public final class SmithClient {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
         long now = mc.level.getGameTime();
+        // A metal set on the anvil for the first time is named before anything else is read.
+        Component metal = BloomeryClient.metalLine(now);
+        if (metal != null) {
+            mc.gui.hud.setOverlayMessage(metal, false);
+            readoutShown = true;
+            return;
+        }
         if (now - serverMessageAt < HOLD_TICKS && now >= serverMessageAt) return;
         // A finished head in the tongs has no heat worth reading: the line says how to take it, for as long as it is there.
         Component hint = takeHint(mc);
+        // A furnace that is looked at reads out its charge; otherwise a piece reads out its heat.
+        if (hint == null) hint = BloomeryClient.furnaceLine(mc, now);
         ItemStack read = hint != null ? ItemStack.EMPTY : readPiece(mc);
         if (hint != null || !read.isEmpty()) {
             mc.gui.hud.setOverlayMessage(hint != null ? hint : readout(read, now), false);
@@ -438,7 +452,22 @@ public final class SmithClient {
         } else {
             Piece piece = Pieces.isPiece(stack) || stack.is(SmithContent.WROUGHT_IRON_PICK.get()) ? Pieces.view(stack) : null;
             if (piece == null) return;
-            add.add(Component.translatable("tooltip.wrought.bloomery_iron").withStyle(ChatFormatting.GRAY));
+            // The source and the metal first: "Bog iron: steely iron, cold-short".
+            MetalRecord metal = Pieces.metal(stack);
+            add.add(MetalText.line(metal).withStyle(ChatFormatting.GRAY));
+            if (Pieces.isWorkpiece(stack) && piece.isBloom()) {
+                // A bloom says its size in words and its place in the log.
+                MutableComponent size = MetalText.bloomSize(piece.g.metal());
+                if (metal.smelt() > 0) size.append(". ").append(Component.translatable("tooltip.wrought.smelt", metal.smelt()));
+                add.add(size.withStyle(ChatFormatting.GRAY));
+            }
+            if (event.getFlags().hasShiftDown()) {
+                // "Carbon 0.37, phosphorus 1.45. Slag in it: 45. Sulfide through it."
+                MutableComponent make = Component.empty().append(MetalText.makeup(metal.composition())).append(".");
+                if (Pieces.isWorkpiece(stack) && piece.isBloom()) make.append(" ").append(Component.translatable("tooltip.wrought.slag_in_it", piece.g.slagTotal()));
+                if (metal.has(MetalTrait.SULFUROUS)) make.append(" ").append(Component.translatable("tooltip.wrought.sulfide_through"));
+                add.add(make.withStyle(ChatFormatting.DARK_GRAY));
+            }
             Component heats = count("tooltip.wrought.heats", piece.heats), blows = count("tooltip.wrought.blows", piece.blows);
             if (Pieces.isWorkpiece(stack)) {
                 if (piece.blows > 0 || piece.heats > 0) add.add(Component.translatable("tooltip.wrought.so_far", heats, blows).withStyle(ChatFormatting.GRAY));

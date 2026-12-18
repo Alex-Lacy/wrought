@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#minecraft:planks",
+    "minecraft:charcoal"
+  ],
+  "result": {
+    "id": "wrought:smiths_notes"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "wrought:block/bloomery_shaft"
+    },
+    "lit=true": {
+      "model": "wrought:block/bloomery_shaft_lit"
+    }
+  }
+}

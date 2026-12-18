@@ -1,0 +1,10 @@
+{
+  "type": "wrought:campfire_roasting",
+  "category": "misc",
+  "cookingtime": 600,
+  "experience": 0,
+  "ingredient": "minecraft:raw_iron",
+  "result": {
+    "id": "minecraft:raw_iron"
+  }
+}

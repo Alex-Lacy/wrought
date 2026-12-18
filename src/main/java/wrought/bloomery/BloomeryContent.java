@@ -29,7 +29,7 @@ public final class BloomeryContent {
     static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Wrought.MODID);
 
     public static final DeferredBlock<HearthBlock> HEARTH = BLOCKS.registerBlock("bloomery_hearth", HearthBlock::new,
-            p -> p.strength(1.5f, 4.0f).sound(SoundType.GRAVEL).mapColor(MapColor.CLAY).pushReaction(PushReaction.IMMOVEABLE).lightLevel(HearthBlock::light));
+            p -> p.strength(1.5f, 4.0f).sound(SoundType.GRAVEL).mapColor(MapColor.CLAY).pushReaction(PushReaction.IMMOVEABLE).lightLevel(HearthBlock::light).noOcclusion());
     public static final DeferredItem<BlockItem> HEARTH_ITEM = ITEMS.registerSimpleBlockItem(HEARTH);
 
     public static final DeferredBlock<ShaftBlock> SHAFT = BLOCKS.registerBlock("bloomery_shaft", ShaftBlock::new,

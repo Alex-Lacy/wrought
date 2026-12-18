@@ -1,0 +1,76 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "kind": "sulfide"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_slag_sulfide"
+      }
+    },
+    {
+      "when": {
+        "kind": "pale"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_slag_pale"
+      }
+    },
+    {
+      "when": {
+        "kind": "black"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_slag_black"
+      }
+    },
+    {
+      "when": {
+        "kind": "stony"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_slag_stony"
+      }
+    },
+    {
+      "when": {
+        "kind": "blistered"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_slag_blistered"
+      }
+    },
+    {
+      "when": {
+        "kind": "sinter"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_slag_sinter"
+      }
+    },
+    {
+      "when": {
+        "beads": "true"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_slag_beads"
+      }
+    },
+    {
+      "when": {
+        "lumps": "true"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_slag_lumps"
+      }
+    },
+    {
+      "when": {
+        "glow": "true"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_slag_glow"
+      }
+    }
+  ]
+}
