@@ -3,6 +3,7 @@ package io.github.alexlacy.wrought.smith;
 import io.github.alexlacy.wrought.smith.rule.BlowEvent;
 import io.github.alexlacy.wrought.smith.rule.ForgeRule;
 import io.github.alexlacy.wrought.smith.rule.Grade;
+import io.github.alexlacy.wrought.smith.rule.HeadLines;
 import io.github.alexlacy.wrought.smith.rule.HeatState;
 import io.github.alexlacy.wrought.smith.rule.Piece;
 import io.github.alexlacy.wrought.smith.rule.Worth;
@@ -30,7 +31,7 @@ public final class BlowFeedback {
     private BlowFeedback() {}
 
     /** What the piece was like just before the blow, for telling what the blow changed. */
-    record Before(boolean bloom, boolean crack, Grade grade, boolean runningShort, boolean lowIron, ForgeRule.Aim aim) {
+    public record Before(boolean bloom, boolean crack, Grade grade, boolean runningShort, boolean lowIron, ForgeRule.Aim aim) {
         static Before of(Piece p, ForgeRule.Aim aim) {
             return new Before(p.isBloom(), p.crack, p.grade, Striking.runningShort(p), Worth.lowIron(p), aim);
         }
@@ -64,7 +65,7 @@ public final class BlowFeedback {
 
     /** Droplets of slag a blow throws for each unit it drives out, the most one blow throws, and the billet blow's burst. */
     static final int DROPLETS_PER_SLAG = 3, MAX_DROPLETS = 27, BILLET_DROPLETS = 8;
-    /** The slag one blow has to drive out for the loudest splat and hiss. */
+    /** The slag one blow has to drive out for the loudest hiss. */
     static final int LOUDEST_SLAG = 6;
 
     /**
@@ -161,21 +162,20 @@ public final class BlowFeedback {
             sound(level, pos, SoundEvents.NETHERITE_BLOCK_HIT, 0.6f, 0.6f);
             if (firstDeadBlow) message = "blow.nothing_moved";
         } else {
-            // On a bloom the hammer lands dead, with a splat and no ring; the splat gives way to a ring in three
-            // steps as the slag falls below 66%, 33% and 10%. Both the splat and the hiss of the slag that left are
-            // louder the more slag this blow drove out.
+            // A bloom thuds, with no ring; the thud gives way to a ring in three steps as the slag falls below 66%,
+            // 33% and 10%. Under it, quietly, the hiss of the slag that left: louder the more this blow drove out.
             double share = before.bloom() ? after.slagShare() : 0;
             float ringVolume = share >= 0.66 ? 0f : share >= 0.33 ? 0.15f : share >= 0.10 ? 0.3f : 0.5f;
-            float wet = Math.min(1f, slag / (float) LOUDEST_SLAG);
-            if (share >= 0.10) sound(level, pos, SoundEvents.MUD_PLACE, (share >= 0.66 ? 0.6f : share >= 0.33 ? 0.45f : 0.3f) + 0.4f * wet, 0.6f);
-            if (slag > 0) sound(level, pos, SoundEvents.LAVA_EXTINGUISH, 0.12f + 0.5f * wet, 1.7f);
+            if (share >= 0.10) sound(level, pos, SoundEvents.DEEPSLATE_PLACE, share >= 0.66 ? 0.9f : share >= 0.33 ? 0.7f : 0.5f, 0.55f);
+            if (slag > 0) sound(level, pos, SoundEvents.LAVA_EXTINGUISH, 0.06f + 0.24f * Math.min(1f, slag / (float) LOUDEST_SLAG), 1.7f);
             if (ringVolume > 0) {
                 // Red rings flatter and shorter; an edge blow lower and heavier.
                 if (heat == HeatState.RED) sound(level, pos, SoundEvents.CHAIN_PLACE, ringVolume + 0.2f, 0.8f);
                 else ring(level, pos, edge ? ringVolume + 0.1f : ringVolume, edge ? 0.75f : 1.25f);
             }
             droplets(level, axis, at, tx, ty, Math.min(MAX_DROPLETS, DROPLETS_PER_SLAG * slag));
-            if (moved > 0) sparks(level, at, ParticleTypes.CRIT, 2, 0.05, 0.15);
+            // Two small sparks for metal that moved, unless slag left: the droplets are the show then.
+            if (moved > 0 && slag == 0) sparks(level, at, ParticleTypes.CRIT, 2, 0.05, 0.15);
         }
 
         if (has(events, BlowEvent.Kind.HEAL)) {
@@ -194,7 +194,7 @@ public final class BlowFeedback {
         if (nowShort) message = "blow.short";
         else if (nowLow) message = "blow.low_iron";
         if (message != null && !"blow.nothing_moved".equals(message)) Handling.say(player, message);
-        boolean graded = !nowShort && grade(level, pos, player, before.grade(), events, after, !nowLow);
+        boolean graded = !nowShort && grade(level, pos, player, before, events, after, !nowLow);
         if (!graded && "blow.nothing_moved".equals(message)) Handling.say(player, message);
     }
 
@@ -203,37 +203,56 @@ public final class BlowFeedback {
         return p.pattern == null ? 0 : p.pattern.cells() - p.pattern.filled(p.g);
     }
 
-    /** "Sound, 1 square empty": where a piece that meets its pattern stands. */
-    public static Component standing(Grade grade, int empty) {
-        Component name = Component.translatable("smith.wrought.grade." + grade.id());
-        return empty == 0 ? Component.translatable("smith.wrought.standing.none", name)
-                : empty == 1 ? Component.translatable("smith.wrought.standing.one", name) : Component.translatable("smith.wrought.standing.many", name, empty);
+    /**
+     * "Sound, 1 square empty": where a piece that meets its pattern stands. A cracked one stands at Rough whatever its
+     * shape, since that is what the quench will give: "Rough, cracked".
+     */
+    public static Component standing(Piece p) {
+        if (p.crack) return Component.translatable("smith.wrought.standing.cracked", Component.translatable("smith.wrought.grade." + Grade.ROUGH.id()));
+        Component name = Component.translatable("smith.wrought.grade." + p.grade.id());
+        int empty = emptySquares(p);
+        return Component.translatable("smith.wrought." + HeadLines.standing(empty), name, empty);
+    }
+
+    /** The pitch of the chime for a grade: whole tones up from the chime's own note. */
+    private static float chimePitch(Grade grade) {
+        return (float) Math.pow(2, grade.ordinal() * 2 / 12.0);
     }
 
     /**
-     * A change of grade: a rise chimes, one note higher per grade, and says where the head stands and what filling
-     * the rest would gain; a fall says what was lost, without the chime. The count is the real number of empty
-     * squares. {@code speak} is whether the action bar is free for it. Returns whether it put a message there.
+     * What a blow did to the head's grade, on the action bar and in the chime.
+     * <ul>
+     * <li>A rise chimes, one note higher per grade, and says where the head stands and what filling the rest would
+     * gain. The count is the real number of empty squares.</li>
+     * <li>A fall says what was lost, without the chime; a fall below the pattern says it is no longer a head.</li>
+     * <li>A cracked piece will quench Rough whatever its shape, so it is told that, with the Rough chime on a rise,
+     * and never promised more.</li>
+     * <li>A blow that welds a crack shut names the true grade at once, with its chime: what mending gained.</li>
+     * </ul>
+     * {@code speak} is whether the action bar is free for it. Returns whether it put a message there.
      */
-    static boolean grade(ServerLevel level, BlockPos pos, Player player, Grade was, List<BlowEvent> events, Piece after, boolean speak) {
-        for (BlowEvent e : events) {
-            if (e.kind() != BlowEvent.Kind.GRADE) continue;
-            Grade now = e.grade();
-            if (now == null) return false;
-            int empty = emptySquares(after);
-            String count = empty == 0 ? "none" : empty == 1 ? "one" : "many";
-            boolean rose = was == null || now.ordinal() > was.ordinal();
-            // Whole tones up from the chime's own note.
-            if (rose) sound(level, pos, SoundEvents.NOTE_BLOCK_CHIME.value(), 0.9f, (float) Math.pow(2, now.ordinal() * 2 / 12.0));
-            if (!speak) return false;
-            if (rose) {
-                Component tool = Component.translatable("smith.wrought.tool." + after.pattern.name());
-                Handling.say(player, "blow.head." + now.id() + "." + count, empty, tool);
-            } else {
-                Handling.say(player, "blow.head_fell." + count, Component.translatable("smith.wrought.grade." + now.id()), empty);
-            }
+    static boolean grade(ServerLevel level, BlockPos pos, Player player, Before before, List<BlowEvent> events, Piece after, boolean speak) {
+        BlowEvent change = null;
+        for (BlowEvent e : events) if (e.kind() == BlowEvent.Kind.GRADE) change = e;
+        boolean mended = before.crack() && !after.crack;
+        Grade was = before.grade(), now = change != null ? change.grade() : mended ? after.grade : null;
+        if (change == null && now == null) return false;
+        int empty = emptySquares(after);
+        if (now == null) {
+            if (!speak || after.pattern == null) return false;
+            Handling.say(player, HeadLines.gone(empty), Component.translatable("smith.wrought.head." + after.pattern.name()), empty);
             return true;
         }
-        return false;
+        boolean rose = was == null || now.ordinal() > was.ordinal();
+        if (after.crack) {
+            if (rose) sound(level, pos, SoundEvents.NOTE_BLOCK_CHIME.value(), 0.9f, chimePitch(Grade.ROUGH));
+            if (speak) Handling.say(player, "blow.head.cracked");
+            return speak;
+        }
+        if (rose || mended) sound(level, pos, SoundEvents.NOTE_BLOCK_CHIME.value(), 0.9f, chimePitch(now));
+        if (!speak) return false;
+        if (rose || mended) Handling.say(player, HeadLines.rise(now, empty), empty, Component.translatable("smith.wrought.tool." + after.pattern.name()));
+        else Handling.say(player, HeadLines.fall(empty), Component.translatable("smith.wrought.grade." + now.id()), empty);
+        return true;
     }
 }

@@ -24,8 +24,6 @@ import org.jspecify.annotations.Nullable;
  */
 public class PieceBlockEntity extends BlockEntity implements PieceHolder {
     private ItemStack piece = ItemStack.EMPTY;
-    /** Client only: counts up each time the piece changes, so the renderer rebuilds its boxes only then. */
-    public int revision;
     /** Client only: the game time at which the piece here last became Fine, for the outline's one flash. */
     public long fineAt = Long.MIN_VALUE / 2;
     /** Client only: the cells whose last slag left at game time {@link #cleanedAt}, for their flash. */
@@ -113,7 +111,6 @@ public class PieceBlockEntity extends BlockEntity implements PieceHolder {
         super.loadAdditional(in);
         ItemStack was = piece;
         piece = in.read("piece", ItemStack.CODEC).orElse(ItemStack.EMPTY);
-        revision++;
         if (level != null && level.isClientSide() && Pieces.isWorkpiece(was) && Pieces.isWorkpiece(piece)) {
             Piece before = Pieces.view(was), after = Pieces.view(piece);
             if (after.grade == Grade.FINE && before.grade != Grade.FINE) fineAt = level.getGameTime();

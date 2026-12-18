@@ -7,7 +7,10 @@ import io.github.alexlacy.wrought.smith.rule.HeatState;
 import io.github.alexlacy.wrought.smith.rule.Piece;
 import io.github.alexlacy.wrought.smith.rule.WorkingTable;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * What the hammer's landing marks show for one aim: the blow's footprint and, for each blow that could follow the
@@ -28,9 +31,20 @@ public record AimPreview(ForgeRule.Aim aim, int cx, int cy, int x0, int y0, int 
     /**
      * One blow as it would fall. {@code moves} are its unit moves in the order they would happen: a square may both
      * give and receive. {@code slag} is whether it would drive out any slag, which the marks do not show: the pits
-     * already do. {@code punched} is whether a punch would go through.
+     * already do. {@code punched} is whether a punch would go through. {@code units} is the same moves counted: how
+     * many units each distinct move carries, in the order they first happen, worked out once for the marks.
      */
-    public record Blow(What what, List<ForgeRule.Move> moves, boolean slag, boolean punched) {
+    public record Blow(What what, List<ForgeRule.Move> moves, Map<ForgeRule.Move, Integer> units, boolean slag, boolean punched) {
+        public Blow(What what, List<ForgeRule.Move> moves, boolean slag, boolean punched) {
+            this(what, List.copyOf(moves), units(moves), slag, punched);
+        }
+
+        private static Map<ForgeRule.Move, Integer> units(List<ForgeRule.Move> moves) {
+            Map<ForgeRule.Move, Integer> units = new LinkedHashMap<>();
+            for (ForgeRule.Move m : moves) units.merge(m, 1, Integer::sum);
+            return Collections.unmodifiableMap(units);
+        }
+
         /** Whether this blow would move no metal and no slag. */
         public boolean nothing() {
             return moves.isEmpty() && !slag && !punched;
@@ -86,6 +100,6 @@ public record AimPreview(ForgeRule.Aim aim, int cx, int cy, int x0, int y0, int 
         for (BlowEvent e : events) if (e.kind() == BlowEvent.Kind.PUNCH) punched = true;
         boolean slag = false;
         for (BlowEvent e : events) if (e.kind() == BlowEvent.Kind.SLAG && e.amount() > 0) slag = true;
-        return new Blow(what, List.copyOf(moves), slag, punched);
+        return new Blow(what, moves, slag, punched);
     }
 }

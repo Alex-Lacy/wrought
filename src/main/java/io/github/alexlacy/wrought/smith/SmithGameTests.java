@@ -88,6 +88,8 @@ public final class SmithGameTests {
         OreGameTests.add(event, env, "smith_forward_follows_the_smith_round_the_anvil", SmithGameTests::forwardRoundTheAnvil);
         OreGameTests.add(event, env, "smith_action_bar_says_where_the_head_stands", SmithGameTests::whereTheHeadStands);
         OreGameTests.add(event, env, "smith_a_bloom_stands_taller_by_its_slag", SmithGameTests::slagHeight);
+        OreGameTests.add(event, env, "smith_only_a_hammer_blow_can_punch", SmithGameTests::onlyAHammerPunches);
+        OreGameTests.add(event, env, "smith_a_head_graded_clean_reads_as_sound", SmithGameTests::oldCleanGrade);
         OreGameTests.add(event, env, "smith_kit_and_layout", SmithGameTests::kit);
         OreGameTests.add(event, env, "smith_a_bloom_has_no_grade_and_cannot_be_punched", SmithGameTests::rawBloom);
         OreGameTests.add(event, env, "smith_fire_does_not_chill_a_hotter_piece", SmithGameTests::hotterThanTheFire);
@@ -1134,6 +1136,55 @@ public final class SmithGameTests {
         helper.succeed();
     }
 
+    /**
+     * Sneaking with the punch in the other hand can never punch by itself: a punch is a hammer blow. Sneak-right-click
+     * with an empty hand takes the piece whole, a strike without the hammer is no strike, and a sneaking hammer blow
+     * without the punch is an ordinary blow.
+     */
+    static void onlyAHammerPunches(GameTestHelper helper) {
+        floor(helper);
+        Player player = smith(helper, 0.5, 1, 1.5);
+        BlockPos pos = new BlockPos(1, 1, 1);
+        PieceBlockEntity anvil = anvil(helper, pos);
+        anvil.put(fineBilletAt(helper, 1000), now(helper));
+        Piece before = Pieces.read(anvil.piece());
+        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(SmithContent.PUNCH.get()));
+        player.setShiftKeyDown(true);
+        // No hammer: the strike message is ignored, whatever it claims.
+        for (ItemStack main : new ItemStack[] {ItemStack.EMPTY, new ItemStack(SmithContent.PUNCH.get()), new ItemStack(BloomeryContent.TONGS.get())}) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, main);
+            Striking.Outcome out = Striking.strike(player, helper.absolutePos(pos), 3, 3, false, ForgeRule.Dir.PX.index(), true);
+            check(helper, out.result() == Striking.Result.IGNORED && before.equals(Pieces.read(anvil.piece())), "a strike without the hammer should do nothing, with " + main);
+        }
+        // The hammer, sneaking, but no punch in the other hand: an ordinary blow.
+        Striking.Outcome plain = strike(helper, player, pos, 3, 3, false, ForgeRule.Dir.PX, false, true);
+        check(helper, plain.result() == Striking.Result.STRUCK && !has(plain.events(), BlowEvent.Kind.PUNCH) && !Pieces.read(anvil.piece()).g.eye(3, 3),
+                "sneaking without the punch should not punch, got " + Reference.json(plain.events()));
+        // Sneak-right-click with tongs and the punch in the other hand takes the piece, holes as they were.
+        Piece lying = Pieces.read(anvil.piece());
+        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(SmithContent.PUNCH.get()));
+        ItemStack tongs = use(helper, player, pos, new ItemStack(BloomeryContent.TONGS.get()));
+        check(helper, !anvil.hasPiece() && lying.g.equals(Pieces.read(TongsItem.held(tongs)).g), "sneaking to take the piece should take it unchanged");
+        player.setShiftKeyDown(false);
+        helper.succeed();
+    }
+
+    /** A head from the first build, whose middle grade was called Clean, is Sound: it keeps a grade, a record and its durability. */
+    static void oldCleanGrade(GameTestHelper helper) {
+        ItemStack head = Pieces.finish(fineBilletAt(helper, 20));
+        Workpiece made = head.get(SmithContent.WORKPIECE.get());
+        com.google.gson.JsonObject json = Workpiece.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, made).getOrThrow().getAsJsonObject();
+        check(helper, json.get("grade").getAsString().equals("fine"), "the test head should be written as fine, got " + json.get("grade"));
+        json.addProperty("grade", "clean");
+        Workpiece old = Workpiece.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, json).getOrThrow();
+        check(helper, old.view().grade == Grade.SOUND, "an old Clean head should read as Sound, got " + old.view().grade);
+        head.set(SmithContent.WORKPIECE.get(), old);
+        check(helper, Pieces.durability(head) == Worth.durability(old.view(), Pieces.table(head)) && Pieces.durability(head) > 0, "an old Clean head should keep a durability");
+        json.addProperty("grade", "nonsense");
+        check(helper, Workpiece.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, json).getOrThrow().view().grade == null, "an unknown grade is no grade");
+        helper.succeed();
+    }
+
     /** Every cell's drawn height, summed, and the tallest of them, in units. */
     private static int[] drawn(Grid g) {
         int sum = 0, tallest = 0;
@@ -1167,6 +1218,10 @@ public final class SmithGameTests {
         check(helper, drawn(after.g)[0] == drawn(before.g)[0] - slag, "the lump should sink by the slag that left: " + drawn(before.g)[0] + " to " + drawn(after.g)[0] + " for " + slag);
 
         int box = (int) Math.round(Geometry.MAX_DRAWN_PIXELS * 2);
+        // The tallest cell a grid can hold, under the most slag, is still inside the box.
+        Grid tall = new Grid();
+        tall.set(0, 0, Grid.HMAX, Geometry.SLAG_MAX, false);
+        check(helper, drawn(tall)[1] == box, "the box should be sized for the tallest cell, " + drawn(tall)[1] + " units against " + box);
         Piece p = Piece.bloom();
         int tallest = drawn(p.g)[1];
         for (Reference.Step step : Reference.walkthrough().steps()) {
@@ -1290,6 +1345,35 @@ public final class SmithGameTests {
             String said = Handling.lastSaid(player);
             check(helper, said.equals("A square was lost. Now Sound: 1 square empty."), "a fall should say what was lost, said \"" + said + "\"");
         });
+        // A fall below the pattern: a free punch through a square of a Rough head with 4 squares empty already.
+        script.when(() -> Striking.ready(player, now(helper)), () -> {
+            anvil.update(thinnedBilletAt(helper, new int[][] {{9, 3}, {9, 5}, {8, 5}, {7, 5}}, 8));
+            check(helper, Pieces.view(anvil.piece()).grade == Grade.ROUGH, "the test piece should be Rough, is " + Pieces.view(anvil.piece()).grade);
+            strike(helper, player, pos, 2, 4, false, ForgeRule.Dir.PX, true, true);
+            String said = Handling.lastSaid(player);
+            check(helper, Pieces.view(anvil.piece()).grade == null && said.equals("A square was lost. No longer a pick head: 5 squares empty."),
+                    "a fall below Rough should say so, said \"" + said + "\"");
+        });
+        // A cracked piece is never promised more than Rough: the blow that would make it Sound says it is cracked.
+        script.when(() -> Striking.ready(player, now(helper)), () -> {
+            ItemStack billet = thinnedBilletAt(helper, thin[1], 8);
+            Piece p = Pieces.read(billet);
+            p.crack = true;
+            Pieces.write(billet, p);
+            anvil.update(billet);
+            strike(helper, player, pos, 3, 4, false, ForgeRule.Dir.PX, false);
+            String said = Handling.lastSaid(player);
+            check(helper, Pieces.view(anvil.piece()).grade == Grade.SOUND && Pieces.view(anvil.piece()).crack, "the piece should be Sound by shape and still cracked");
+            check(helper, said.equals("Rough head: it is cracked. Weld it shut at white heat, or quench it."), "a cracked head should be told so, said \"" + said + "\"");
+        });
+        // A white blow welds the crack shut and names the true grade at once.
+        script.when(() -> Striking.ready(player, now(helper)), () -> {
+            setTemp(helper, anvil, 1320);
+            Striking.Outcome out = strike(helper, player, pos, 9, 4, false, ForgeRule.Dir.PX, false);
+            String said = Handling.lastSaid(player);
+            check(helper, has(out.events(), BlowEvent.Kind.HEAL) && !Pieces.view(anvil.piece()).crack, "a white blow should weld the crack, got " + Reference.json(out.events()));
+            check(helper, said.equals("Sound head: 2 squares empty. Fill them for a Fine head, or quench it."), "mending should name the true grade, said \"" + said + "\"");
+        });
         // Low iron, once: the first blow of a heat burns 2 units as scale and leaves 70, within 6 of the 64 a Fine head needs.
         script.when(() -> Striking.ready(player, now(helper)), () -> {
             ItemStack billet = thinnedBilletAt(helper, new int[0][], 3);
@@ -1309,7 +1393,7 @@ public final class SmithGameTests {
             String said = Handling.lastSaid(player);
             check(helper, !said.startsWith("Little spare iron"), "low iron is told once, said again: \"" + said + "\"");
         });
-        // The finish is named when the piece becomes a head: bright is told, plain says how to take it.
+        // The finish is named when the piece becomes a head: thin scale is told, plain says how to take it.
         script.then(() -> {
             anvil.take(now(helper));
             for (int[] c : new int[][] {{1, 1}, {3, 1}, {4, 0}}) {
@@ -1322,8 +1406,8 @@ public final class SmithGameTests {
                 use(helper, player, cauldron, tongs);
                 check(helper, TongsItem.held(tongs).is(SmithContent.ROUGH_PICK_HEAD.get()), "quenched, it should be a head");
                 String said = Handling.lastSaid(player);
-                String bright = c[0] == 1 ? "Bright finish: forged in 1 heat." : "Bright finish: forged in " + c[0] + " heats.";
-                check(helper, said.equals(c[1] == 1 ? bright : "A rough pick head. Sneak and right-click to take it in hand."), c[0] + " heats: said \"" + said + "\"");
+                String scale = c[0] == 1 ? "Thin scale: forged in 1 heat. It will grind bright." : "Thin scale: forged in " + c[0] + " heats. It will grind bright.";
+                check(helper, said.equals(c[1] == 1 ? scale : "An unground pick head. Sneak and right-click to take it."), c[0] + " heats: said \"" + said + "\"");
                 helper.setBlock(cauldron, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
             }
         });

@@ -3,7 +3,6 @@ package io.github.alexlacy.wrought.smith;
 import io.github.alexlacy.wrought.Wrought;
 import io.github.alexlacy.wrought.smith.rule.BlowEvent;
 import io.github.alexlacy.wrought.smith.rule.ForgeRule;
-import io.github.alexlacy.wrought.smith.rule.Grade;
 import io.github.alexlacy.wrought.smith.rule.HeatState;
 import io.github.alexlacy.wrought.smith.rule.Pattern;
 import io.github.alexlacy.wrought.smith.rule.Piece;
@@ -199,7 +198,7 @@ public final class Striking {
             Handling.say(player, "pattern.already");
             return false;
         }
-        Grade was = p.grade;
+        BlowFeedback.Before was = BlowFeedback.Before.of(p, null);
         List<BlowEvent> events = ForgeRule.setPattern(p, pattern);
         ItemStack next = stack.copy();
         Pieces.write(next, p);

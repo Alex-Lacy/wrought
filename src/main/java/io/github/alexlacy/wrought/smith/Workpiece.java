@@ -113,7 +113,8 @@ public final class Workpiece {
             p.scaleDue = scaleDue;
             p.heats = Math.max(0, heats);
             p.blows = Math.max(0, blows);
-            p.grade = Grade.byId(grade.orElse(null));
+            // The first build's middle grade was called Clean: a head from it is Sound.
+            p.grade = Grade.byId(grade.map(id -> id.equals("clean") ? Grade.SOUND.id() : id).orElse(null));
             return DataResult.success(new Workpiece(p, Math.max(0, metal0), Math.max(0, kept)));
         }
     }

@@ -6,7 +6,6 @@ import io.github.alexlacy.wrought.smith.rule.ForgeRule;
 import io.github.alexlacy.wrought.smith.rule.Grid;
 import io.github.alexlacy.wrought.smith.rule.Pattern;
 import io.github.alexlacy.wrought.smith.rule.Piece;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.util.LightCoordsUtil;
 
@@ -87,18 +86,12 @@ final class LandingMarks {
         Ctx c = new Ctx(pen, base, piece.g, piece.pattern);
         int light = LightCoordsUtil.FULL_BRIGHT;
         float w = 0.08f;
-        for (ForgeRule.Move m : count(draw).keySet()) {
+        for (ForgeRule.Move m : draw.units().keySet()) {
             float x = m.dx() + 0.5f, y = m.dy() + 0.5f, high = c.top(m.sx(), m.sy()), low = c.top(m.dx(), m.dy());
             if (high - low < EPS) continue;
             pen.wall(x - w, y, x + w, y, low, high, DRAW, light);
             pen.wall(x, y - w, x, y + w, low, high, DRAW, light);
         }
-    }
-
-    private static Map<ForgeRule.Move, Integer> count(AimPreview.Blow blow) {
-        Map<ForgeRule.Move, Integer> units = new LinkedHashMap<>();
-        for (ForgeRule.Move m : blow.moves()) units.merge(m, 1, Integer::sum);
-        return units;
     }
 
     private static void blow(Ctx c, AimPreview aim, AimPreview.Blow blow, boolean dark) {
@@ -149,7 +142,7 @@ final class LandingMarks {
      * the giving square's height, pointing outward. Several units over one edge are chevrons one behind the other.
      */
     private static void chevrons(Ctx c, AimPreview.Blow blow, int argb, float grow) {
-        for (Map.Entry<ForgeRule.Move, Integer> e : count(blow).entrySet()) {
+        for (Map.Entry<ForgeRule.Move, Integer> e : blow.units().entrySet()) {
             ForgeRule.Move m = e.getKey();
             int dx = Integer.signum(m.dx() - m.sx()), dy = Integer.signum(m.dy() - m.sy());
             if (dx != 0 && dy != 0) dy = 0;
@@ -180,7 +173,7 @@ final class LandingMarks {
      * above the landing square's centre, with a knob where it starts and a square mark at its end.
      */
     private static void lines(Ctx c, AimPreview.Blow blow, int argb, float grow, boolean dark) {
-        for (Map.Entry<ForgeRule.Move, Integer> e : count(blow).entrySet()) {
+        for (Map.Entry<ForgeRule.Move, Integer> e : blow.units().entrySet()) {
             ForgeRule.Move m = e.getKey();
             float half = (e.getValue() >= 2 ? 0.17f : 0.09f) + grow;
             float ax = m.sx() + 0.5f, ay = m.sy() + 0.5f, bx = m.dx() + 0.5f, by = m.dy() + 0.5f;

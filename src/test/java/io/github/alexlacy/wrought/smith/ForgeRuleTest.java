@@ -3,6 +3,7 @@ package io.github.alexlacy.wrought.smith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,6 +12,7 @@ import io.github.alexlacy.wrought.smith.rule.Finish;
 import io.github.alexlacy.wrought.smith.rule.ForgeRule;
 import io.github.alexlacy.wrought.smith.rule.Grade;
 import io.github.alexlacy.wrought.smith.rule.Grid;
+import io.github.alexlacy.wrought.smith.rule.HeadLines;
 import io.github.alexlacy.wrought.smith.rule.HeatState;
 import io.github.alexlacy.wrought.smith.rule.Pattern;
 import io.github.alexlacy.wrought.smith.rule.Piece;
@@ -26,6 +28,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 
 /** The blow rule against the reference (spec section 13, tests 1, 2, 7 and 8). */
@@ -312,6 +315,43 @@ public class ForgeRuleTest {
             }
         assertEquals(64, q.g.metal());
         assertTrue(Worth.lowIron(q), "a head with exactly enough has none to spare");
+    }
+
+    /**
+     * The action bar's lines about the head are picked by grade and by how many squares are empty. For the pattern
+     * there is, every line the rule can reach is written, and no line is written that it cannot reach.
+     */
+    @Test
+    void everyHeadLineCanBeReachedAndEveryReachableLineIsWritten() throws Exception {
+        Set<String> written = new TreeSet<>();
+        try (var in = ForgeRuleTest.class.getResourceAsStream("/assets/wrought/lang/en_us.json")) {
+            assertNotNull(in, "the language file should be on the test classpath");
+            var json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            for (String key : json.keySet()) {
+                if (!key.startsWith("smith.wrought.")) continue;
+                String k = key.substring("smith.wrought.".length());
+                if ((k.startsWith("blow.head.") && !k.equals("blow.head.cracked")) || k.startsWith("blow.head_fell.") || k.startsWith("blow.head_gone.")
+                        || (k.startsWith("standing.") && !k.equals("standing.cracked"))) written.add(k);
+            }
+        }
+        Pattern pattern = Pattern.PICK_HEAD;
+        int cells = pattern.cells();
+        Set<String> reachable = new TreeSet<>();
+        for (int filled = 0; filled <= cells; filled++) {
+            Grade grade = null;
+            for (Grade g : Grade.values()) if (filled >= pattern.need()[g.ordinal()]) grade = g;
+            int empty = cells - filled;
+            if (grade == null) {
+                // Below the pattern: reached by losing a square from a head, so never with every square filled.
+                if (filled + 1 >= pattern.need()[0]) reachable.add(HeadLines.gone(empty));
+                continue;
+            }
+            reachable.add(HeadLines.rise(grade, empty));
+            reachable.add(HeadLines.standing(empty));
+            // A fall ends at this grade only if a square more would have been a higher one.
+            if (grade != Grade.FINE && filled + 1 >= pattern.need()[grade.ordinal() + 1]) reachable.add(HeadLines.fall(empty));
+        }
+        assertEquals(reachable, written);
     }
 
     /** The item's picture: four looks by height, and a key that tells two shapes or two finishes apart and nothing else. */

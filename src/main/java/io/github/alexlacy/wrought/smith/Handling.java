@@ -58,14 +58,15 @@ public final class Handling {
     }
 
     /**
-     * The finish is named when the piece becomes a head, never before and never as a loss: a bright one is told, a
-     * plain or fire-scaled one says nothing. Returns whether it spoke.
+     * The finish is named when the piece becomes a head, never before and never as a loss. A head forged in few
+     * enough heats is still black from the fire, so it is told as thin scale that will grind bright; a plain or
+     * fire-scaled one says nothing. Returns whether it spoke.
      */
     static boolean sayFinish(Player player, ItemStack head) {
         Piece p = Pieces.view(head);
         if (p == null || Finish.of(p) != Finish.BRIGHT) return false;
-        if (p.heats == 1) say(player, "finish.bright.one");
-        else say(player, "finish.bright.many", p.heats);
+        if (p.heats == 1) say(player, "finish.thin_scale.one");
+        else say(player, "finish.thin_scale.many", p.heats);
         return true;
     }
 

@@ -49,8 +49,12 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
 
     // Placeholder colours. Dark metal by item; the markers.
     static final int WORKPIECE_DARK = 0x5E5A5C, ROUGH_HEAD = 0x4A4648, HEAD = 0x9A9AA0, PIT = 0x1E1A18, CRACK = 0x120E0C, CRUST = 0x2A211C;
-    /** How far a slag-holding cell's top is darkened toward the crust colour. */
-    static final float CRUST_SHARE = 0.55f;
+    /**
+     * How far a slag-holding cell's top is darkened toward the crust colour, by heat state from Dark to White. The
+     * hotter the piece, the thinner the crust shows, so the heat colour is still what the smith reads: a crusted White
+     * cell stays brighter than a clean Yellow one.
+     */
+    static final float[] CRUST_SHARE = {0.55f, 0.55f, 0.35f, 0.2f, 0.15f};
     /** How long a cell flashes when its last slag leaves. */
     static final int CLEAN_FLASH_TICKS = 2;
     static final int DOT = 0xFFFFFF, DOT_BACK = 0x000000, RING = 0xE02020, MET = 0x30D040, MET_FLASH = 0xFFFFFF;
@@ -70,6 +74,8 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         boolean workpiece;
         /** Whether the last square of the outline has just been filled: the outline flashes once. */
         boolean flash;
+        /** How far slag darkens a cell's top at the piece's heat. */
+        float crust;
         /** The cells whose last slag has just left, which flash brighter; null if none. */
         boolean @Nullable [] cleaned;
     }
@@ -110,6 +116,7 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         double temp = Pieces.temp(stack, now);
         state.colour = heatColour(temp, now, Heat.ticksToDropState(temp), darkColour(stack));
         state.light = temp >= Heat.GLOW_C ? LightCoordsUtil.FULL_BRIGHT : state.lightCoords;
+        state.crust = CRUST_SHARE[HeatState.of(temp).ordinal()];
         long sinceClean = now - be.cleanedAt;
         state.cleaned = state.workpiece && sinceClean >= 0 && sinceClean < CLEAN_FLASH_TICKS ? be.cleaned : null;
         long sinceFine = now - be.fineAt;
@@ -207,7 +214,7 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
                 float top = state.base + h * unit;
                 int face = shade(state.colour, tint);
                 // Slag crusts the top dark. The moment the last of it leaves, the clean metal flashes.
-                if (g.slag(x, y) > 0) face = mix(face, CRUST, CRUST_SHARE);
+                if (g.slag(x, y) > 0) face = mix(face, CRUST, state.crust);
                 else if (state.cleaned != null && state.cleaned[y * Grid.W + x]) face = mix(state.colour, 0xFFFFFF, 0.6f);
                 pen.top(x, y, x + 1, y + 1, top, 0xFF000000 | face, light);
                 for (int[] s : SIDES) {

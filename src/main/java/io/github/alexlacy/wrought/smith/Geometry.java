@@ -37,8 +37,10 @@ public final class Geometry {
         return h <= 0 ? 0 : h + g.slag(x, y);
     }
 
-    /** The tallest a piece is drawn, in pixels above the face it lies on: 5 units of metal under 3 of slag. */
-    public static final double MAX_DRAWN_PIXELS = 4;
+    /** The most slag a cell holds, in units. */
+    public static final int SLAG_MAX = 3;
+    /** The tallest a piece can be drawn, in pixels above the face it lies on: the tallest cell under the most slag. */
+    public static final double MAX_DRAWN_PIXELS = (Grid.HMAX + SLAG_MAX) / 2.0;
 
     /** Block-local x of a grid point (in cells, fractions allowed). */
     public static double localX(Direction.Axis axis, double gx, double gy) {

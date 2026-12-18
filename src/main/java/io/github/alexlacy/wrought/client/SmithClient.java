@@ -189,13 +189,15 @@ public final class SmithClient {
     /** Where along the ray it enters the box of cell (x, y) with height h; infinity if it misses. */
     private static double enter(double ox, double oy, double oh, double dx, double dy, double dh, int x, int y, int h) {
         double near = 0, far = Double.POSITIVE_INFINITY;
-        double[] o = {ox, oy, oh}, d = {dx, dy, dh}, lo = {x, y, 0}, hi = {x + 1, y + 1, h};
+        // One slab at a time, x then y then height. Run every frame for every cell, so it keeps nothing.
         for (int i = 0; i < 3; i++) {
-            if (Math.abs(d[i]) < 1e-9) {
-                if (o[i] < lo[i] || o[i] > hi[i]) return Double.POSITIVE_INFINITY;
+            double o = i == 0 ? ox : i == 1 ? oy : oh, d = i == 0 ? dx : i == 1 ? dy : dh;
+            double lo = i == 0 ? x : i == 1 ? y : 0, hi = i == 0 ? x + 1 : i == 1 ? y + 1 : h;
+            if (Math.abs(d) < 1e-9) {
+                if (o < lo || o > hi) return Double.POSITIVE_INFINITY;
                 continue;
             }
-            double a = (lo[i] - o[i]) / d[i], b = (hi[i] - o[i]) / d[i];
+            double a = (lo - o) / d, b = (hi - o) / d;
             near = Math.max(near, Math.min(a, b));
             far = Math.min(far, Math.max(a, b));
             if (near > far) return Double.POSITIVE_INFINITY;
@@ -214,15 +216,25 @@ public final class SmithClient {
 
     private static @Nullable AimKey aimKey;
     private static @Nullable AimPreview aimCached;
-    /** The anvil a blow has gone to and not yet been answered for, and when it went. Its marks are hidden until the answer. */
+    /**
+     * The anvil this player's blows have gone to, how many of them the server has not yet answered, and when the last
+     * went. The marks are hidden until every one is answered: an answer to an earlier blow must not bring them back
+     * while a later one is still on its way.
+     */
     private static @Nullable BlockPos awaiting;
+    private static int unanswered;
     private static long awaitingSince;
     /** If no answer comes in this long, the marks come back anyway. */
     private static final int ANSWER_WAIT_TICKS = 20;
 
+    private static void clearAwaiting() {
+        awaiting = null;
+        unanswered = 0;
+    }
+
     private static void payloadHandlers(RegisterClientPayloadHandlersEvent event) {
         event.register(Striking.StruckPayload.TYPE, (payload, ctx) -> {
-            if (payload.pos().equals(awaiting)) awaiting = null;
+            if (payload.pos().equals(awaiting) && --unanswered <= 0) clearAwaiting();
         });
     }
 
@@ -237,7 +249,7 @@ public final class SmithClient {
         if (target.equals(awaiting)) {
             long waited = mc.level.getGameTime() - awaitingSince;
             if (waited >= 0 && waited < ANSWER_WAIT_TICKS) return null;
-            awaiting = null;
+            clearAwaiting();
         }
         LocalPlayer player = mc.player;
         Direction.Axis axis = be.getBlockState().getValue(PieceHolderBlock.AXIS);
@@ -329,7 +341,11 @@ public final class SmithClient {
         ClientPacketDistributor.sendToServer(new Striking.StrikePayload(pos, cell[0], cell[1], peen, Geometry.forward(axis, player.getDirection()).index(),
                 player.isShiftKeyDown()));
         // Until the server answers, this client's copy of the piece may be a blow behind: no marks rather than wrong ones.
-        awaiting = pos.immutable();
+        if (!pos.equals(awaiting)) {
+            awaiting = pos.immutable();
+            unanswered = 0;
+        }
+        unanswered++;
         awaitingSince = mc.level.getGameTime();
     }
 
@@ -371,12 +387,18 @@ public final class SmithClient {
         return main.is(BloomeryContent.TONGS.get()) ? TongsItem.held(main) : ItemStack.EMPTY;
     }
 
-    /** The readout for a piece: its heat, and once a workpiece meets its pattern, where it stands: "Orange heat. Sound, 1 square empty." */
+    /**
+     * The readout for a piece: its heat. Once a workpiece has a pattern it counts the heats, since each one costs a
+     * little: "Orange heat, heat 3." Once it meets the pattern it says where it stands: "Orange heat, heat 3. Sound, 1
+     * square empty." A piece that has had no heat yet has no count.
+     */
     static Component readout(ItemStack stack, long now) {
         Component heat = heatText(Pieces.temp(stack, now));
         Piece p = Pieces.isWorkpiece(stack) ? Pieces.view(stack) : null;
-        if (p == null || p.pattern == null || p.grade == null) return heat;
-        return Component.translatable("heat.wrought.graded", heat, BlowFeedback.standing(p.grade, BlowFeedback.emptySquares(p)));
+        if (p == null || p.pattern == null) return heat;
+        if (p.heats > 0) heat = Component.translatable("heat.wrought.counted", heat, p.heats);
+        if (p.grade == null) return p.heats > 0 ? Component.translatable("heat.wrought.sentence", heat) : heat;
+        return Component.translatable("heat.wrought.graded", heat, BlowFeedback.standing(p));
     }
 
     private static void onTickEnd(ClientTickEvent.Post event) {
@@ -431,6 +453,9 @@ public final class SmithClient {
                 };
                 add.add(Component.translatable(key, Component.translatable("smith.wrought.grade." + piece.grade.id()), heats, blows,
                         record.kept(), Math.max(record.metal0(), record.kept())).withStyle(ChatFormatting.GRAY));
+                // What it is worth: the pick's own durability, or what the tables say this head will make.
+                int uses = Pieces.isHead(stack) ? Pieces.durability(stack) : stack.getMaxDamage();
+                if (uses > 0) add.add(Component.translatable("tooltip.wrought.uses", uses).withStyle(ChatFormatting.GRAY));
             }
             if (piece.crack) add.add(Component.translatable("tooltip.wrought.cracked").withStyle(ChatFormatting.RED));
             double temp = mc.level == null ? Heat.AIR_C : Pieces.temp(stack, mc.level.getGameTime());

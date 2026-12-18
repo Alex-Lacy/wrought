@@ -44,7 +44,7 @@ import org.jspecify.annotations.Nullable;
  * The item model {@code wrought:forged}: a head, or a pick with its handle, drawn from the stack's own kept grid, so
  * every one shows how it was forged. It is an ordinary flat item 1 pixel thick, like {@code item/generated}, so it
  * works wherever items are drawn: the inventory, both hands, item frames and on the ground. Each shape is built once
- * and kept; a stack with no grid shows the {@code fallback} model.
+ * and kept; a stack with no grid, or with no metal in its grid, shows the {@code fallback} model.
  * <p>
  * Placeholder layout and colours, for Visual to decide: grid column c is picture column c + 2 and grid row r is
  * picture row r; the handle is as wide as the eyes and runs from them down to the picture's last row, behind the head.
@@ -54,12 +54,16 @@ public class ForgedItemModel implements ItemModel {
     /** A plain white sprite on the item atlas; every pixel of the picture is this sprite in its own colour. */
     private static final Material BLANK = new Material(Identifier.fromNamespaceAndPath(Wrought.MODID, "item/forged_blank"));
     /** How many shapes are kept; the least recently drawn is dropped first. */
-    static final int KEPT_SHAPES = 512;
+    static final int KEPT_SHAPES = 128;
     /** Shapes built since the game started, for checking that pictures are built once and kept. */
     public static final AtomicInteger BUILT = new AtomicInteger();
 
     static final int SIZE = 16, COLUMN_OFFSET = 2;
-    static final int METAL_BRIGHT = 0xD2D5DC, METAL_PLAIN = 0x9A9AA0, METAL_SCALED = 0x77747A, HANDLE = 0x6E5230;
+    static final int METAL_BRIGHT = 0xB4B8C2, METAL_PLAIN = 0x8E8E96, METAL_SCALED = 0x706D73, HANDLE = 0x6E5230;
+    /** The dark line round the head, so its outline, notches and holes show at the size of a slot. */
+    static final int EDGE = 0xFF26222A;
+    /** No part of a colour goes above this, so a bright head with a lump on it is still not a white blob. */
+    static final int BRIGHTEST = 0xD4;
     static final float ROUGH_SHADE = 0.6f, THIN_SHADE = 0.72f, HEAVY_SHADE = 1.18f, FLECK_SHADE = 0.45f;
 
     private final Unbaked unbaked;
@@ -92,26 +96,30 @@ public class ForgedItemModel implements ItemModel {
     public void update(ItemStackRenderState output, ItemStack stack, ItemModelResolver resolver, ItemDisplayContext displayContext, @Nullable ClientLevel level,
             @Nullable ItemOwner owner, int seed) {
         Workpiece record = stack.get(SmithContent.WORKPIECE.get());
-        if (record == null) {
+        // No grid, or a grid with no metal in it: the plain sprite, never an item that cannot be seen.
+        ForgedShape shape = record == null ? null : record.shape();
+        if (shape == null || shape.empty()) {
             fallback.update(output, stack, resolver, displayContext, level, owner, seed);
             return;
         }
         ItemModel model;
         synchronized (shapes) {
-            model = shapes.computeIfAbsent(record.shape(), shape -> build(shape, record.view().pattern));
+            model = shapes.get(shape);
+            if (model == null) shapes.put(shape, model = build(shape));
         }
         // The built model names itself as the picture's identity, so two shapes never share one cached icon.
         model.update(output, stack, resolver, displayContext, level, owner, seed);
     }
 
     private static int shade(int rgb, float f) {
-        int r = Math.min(255, (int) ((rgb >> 16 & 255) * f)), g = Math.min(255, (int) ((rgb >> 8 & 255) * f)), b = Math.min(255, (int) ((rgb & 255) * f));
+        int r = Math.min(BRIGHTEST, (int) ((rgb >> 16 & 255) * f)), g = Math.min(BRIGHTEST, (int) ((rgb >> 8 & 255) * f)), b = Math.min(BRIGHTEST, (int) ((rgb & 255) * f));
         return 0xFF000000 | r << 16 | g << 8 | b;
     }
 
     /** The 16 by 16 picture, row 0 at the top: ARGB, 0 where nothing is drawn. */
-    static int[] picture(ForgedShape shape, @Nullable Pattern pattern, boolean handle, boolean rough) {
+    static int[] picture(ForgedShape shape, boolean handle, boolean rough) {
         int[] picture = new int[SIZE * SIZE];
+        Pattern pattern = Pattern.byName(shape.pattern());
         if (handle && pattern != null)
             for (int y = 0; y < Grid.H; y++)
                 for (int x = 0; x < Grid.W; x++)
@@ -127,16 +135,28 @@ public class ForgedItemModel implements ItemModel {
                 if (shape.finish() == Finish.SCALED && Math.floorMod(x * 7 + y * 13, 5) == 0) f *= FLECK_SHADE;
                 picture[y * SIZE + x + COLUMN_OFFSET] = shade(metal, f);
             }
-        return picture;
+        // The dark line: every empty pixel next to a head pixel, the handle left as it is.
+        int[] edged = picture.clone();
+        for (int y = 0; y < Grid.H; y++)
+            for (int x = 0; x < Grid.W; x++) {
+                if (shape.look(x, y) == ForgedShape.NOTCH) continue;
+                for (int[] d : NEIGHBOURS) {
+                    int px = x + COLUMN_OFFSET + d[0], row = y + d[1];
+                    if (px >= 0 && px < SIZE && row >= 0 && row < SIZE && picture[row * SIZE + px] == 0) edged[row * SIZE + px] = EDGE;
+                }
+            }
+        return edged;
     }
+
+    private static final int[][] NEIGHBOURS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
     private static int at(int[] picture, int x, int row) {
         return x < 0 || x >= SIZE || row < 0 || row >= SIZE ? 0 : picture[row * SIZE + x];
     }
 
-    private ItemModel build(ForgedShape shape, @Nullable Pattern pattern) {
+    private ItemModel build(ForgedShape shape) {
         BUILT.incrementAndGet();
-        int[] picture = picture(shape, pattern, unbaked.handle, unbaked.rough);
+        int[] picture = picture(shape, unbaked.handle, unbaked.rough);
         QuadCollection.Builder quads = new QuadCollection.Builder();
         for (int row = 0; row < SIZE; row++) {
             // The picture's row 0 is the top of the item.
