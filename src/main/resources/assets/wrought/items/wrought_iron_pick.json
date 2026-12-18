@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "wrought:forged",
+    "handle": true,
+    "rough": false,
+    "transforms": "minecraft:item/handheld",
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "wrought:item/wrought_iron_pick"
+    }
+  }
+}
