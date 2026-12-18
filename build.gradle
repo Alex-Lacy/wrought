@@ -177,5 +177,9 @@ tasks.named('test', Test).configure {
     testLogging { events 'passed', 'failed', 'skipped' }
     // No tests yet during the rebuild; don't fail the build for that.
     failOnNoDiscoveredTests = false
+    // The random-charge run (wrought.bloomery.RandomChargeRun) is long and only runs when it is given its charges.
+    ['wrought.randomCharges', 'wrought.randomChargeThreads'].each { name ->
+        if (System.getProperty(name) != null) systemProperty name, System.getProperty(name)
+    }
 }
 

@@ -2,6 +2,8 @@ package wrought.smith;
 
 import wrought.ore.OreGameTests;
 import wrought.smith.BellowsBlock;
+import wrought.smith.rule.MetalTrait;
+import wrought.smith.rule.MetalKind;
 import wrought.smith.rule.BlowEvent;
 import wrought.smith.rule.Finish;
 import wrought.smith.rule.ForgeRule;
@@ -94,6 +96,9 @@ public final class SmithGameTests {
         OreGameTests.add(event, env, "smith_a_bloom_has_no_grade_and_cannot_be_punched", SmithGameTests::rawBloom);
         OreGameTests.add(event, env, "smith_fire_does_not_chill_a_hotter_piece", SmithGameTests::hotterThanTheFire);
         OreGameTests.add(event, env, "smith_creative_stow_with_a_full_inventory_drops_the_piece", SmithGameTests::creativeStow);
+        OreGameTests.add(event, env, "smith_forge_lights_from_a_torch_which_is_used_up", SmithGameTests::forgeTorch);
+        OreGameTests.add(event, env, "smith_hot_short_and_red_as_dark_blows_on_the_anvil", SmithGameTests::metalBlows);
+        OreGameTests.add(event, env, "smith_anvil_names_the_metal_once", SmithGameTests::metalNamedOnce);
     }
 
     // ---- helpers ----
@@ -1539,6 +1544,112 @@ public final class SmithGameTests {
             long stone = layout.values().stream().filter(s -> s.is(Blocks.STONE)).count(), ore = layout.values().stream().filter(s -> s.is(Blocks.IRON_ORE)).count();
             check(helper, stone == 6 && ore == 3, "6 stone and 3 iron ore to mine");
         }
+        helper.succeed();
+    }
+
+    // ---- first iron: metal kinds and traits at the forge and the anvil ----
+
+    /** A torch, a soul torch or a fire charge lights the forge and is used up; one that cannot light it is kept. */
+    static void forgeTorch(GameTestHelper helper) {
+        floor(helper);
+        Player player = smith(helper, 1.5, 1, 1.5);
+        BlockPos forgePos = new BlockPos(1, 1, 1);
+        ForgeBlockEntity forge = forge(helper, forgePos);
+        ItemStack torch = use(helper, player, forgePos, new ItemStack(Items.TORCH, 4));
+        check(helper, forge.fire() == ForgeBlock.Fire.OUT && torch.getCount() == 4 && noFire(helper), "a torch on a forge with no fuel lights nothing and is kept");
+        check(helper, helper.getLevel().getBlockState(helper.absolutePos(forgePos).above()).isAir(), "and it is not stuck on the forge as a torch");
+        for (ItemStack fire : List.of(new ItemStack(Items.TORCH, 4), new ItemStack(Items.SOUL_TORCH, 4), new ItemStack(Items.FIRE_CHARGE, 4))) {
+            forge.setCharcoal(2);
+            ItemStack left = use(helper, player, forgePos, fire);
+            check(helper, forge.lit() && left.getCount() == 3, fire.getItem() + " should light the forge and one be used up");
+            left = use(helper, player, forgePos, left);
+            check(helper, left.getCount() == 3 && noFire(helper), fire.getItem() + " on a lit forge is kept and sets no fire");
+            helper.setBlock(forgePos, Blocks.AIR);
+            forge = forge(helper, forgePos);
+        }
+        helper.succeed();
+    }
+
+    static ItemStack billetOf(GameTestHelper helper, double tempC, MetalKind kind, MetalTrait... traits) {
+        ItemStack billet = Pieces.bloom(98, 0, new MetalRecord(kind, List.of(traits), MetalRecord.PLAIN.composition(), MetalRecord.MIXED, 0));
+        Pieces.setTemp(billet, tempC, now(helper));
+        return billet;
+    }
+
+    /**
+     * Sulfurous metal struck at red or orange is hot-short: the blow counts, moves nothing and loses one unit. At
+     * yellow it moves as iron does. Hard steel at red is struck as if dark, and phosphoric metal cracks at its first
+     * cold blow.
+     */
+    static void metalBlows(GameTestHelper helper) {
+        floor(helper);
+        BlockPos pos = new BlockPos(1, 1, 1);
+        PieceBlockEntity anvil = anvil(helper, pos);
+        Player[] smiths = new Player[8];
+        for (int i = 0; i < smiths.length; i++) smiths[i] = smith(helper, 0.5, 1, 1.5);
+        // Sulfurous: red and orange are hot-short.
+        int n = 0;
+        for (double temp : new double[] {600, 900}) {
+            anvil.put(billetOf(helper, temp, MetalKind.BLOOMERY_IRON, MetalTrait.SULFUROUS), now(helper));
+            Piece before = Pieces.read(anvil.piece());
+            List<BlowEvent> ev = strike(helper, smiths[n++], pos, 5, 4, false, ForgeRule.Dir.PX, false).events();
+            Piece after = Pieces.read(anvil.piece());
+            check(helper, has(ev, BlowEvent.Kind.HOT_SHORT) && !has(ev, BlowEvent.Kind.FACE), "sulfurous metal at " + temp + " should be hot-short, events " + Reference.json(ev));
+            check(helper, after.g.metal() == before.g.metal() - 1 && after.blows == before.blows + 1, "a hot-short blow counts and loses one unit: " + after.g.metal() + " for " + before.g.metal());
+        }
+        anvil.put(billetOf(helper, 1200, MetalKind.BLOOMERY_IRON, MetalTrait.SULFUROUS), now(helper));
+        int metal = Pieces.read(anvil.piece()).g.metal();
+        List<BlowEvent> ev = strike(helper, smiths[n++], pos, 5, 4, false, ForgeRule.Dir.PX, false).events();
+        check(helper, !has(ev, BlowEvent.Kind.HOT_SHORT) && has(ev, BlowEvent.Kind.FACE) && Pieces.read(anvil.piece()).g.metal() == metal, "at yellow it moves as iron does, events " + Reference.json(ev));
+        // Hard steel: red is struck as dark; orange moves.
+        anvil.put(billetOf(helper, 600, MetalKind.HARD_STEEL), now(helper));
+        ev = strike(helper, smiths[n++], pos, 5, 4, false, ForgeRule.Dir.PX, false).events();
+        check(helper, has(ev, BlowEvent.Kind.COLD) && !has(ev, BlowEvent.Kind.FACE) && Pieces.view(anvil.piece()).cold == 1, "hard steel at red is struck as if dark, events " + Reference.json(ev));
+        anvil.put(billetOf(helper, 900, MetalKind.HARD_STEEL), now(helper));
+        ev = strike(helper, smiths[n++], pos, 5, 4, false, ForgeRule.Dir.PX, false).events();
+        check(helper, has(ev, BlowEvent.Kind.FACE) && !has(ev, BlowEvent.Kind.COLD), "hard steel moves at orange, events " + Reference.json(ev));
+        // The same red blow moves plain iron.
+        anvil.put(billetOf(helper, 600, MetalKind.BLOOMERY_IRON), now(helper));
+        ev = strike(helper, smiths[n++], pos, 5, 4, false, ForgeRule.Dir.PX, false).events();
+        check(helper, has(ev, BlowEvent.Kind.FACE) && !has(ev, BlowEvent.Kind.COLD), "bloomery iron moves at red");
+        // Phosphoric and cold-short: the first cold blow cracks.
+        for (MetalTrait trait : List.of(MetalTrait.PHOSPHORIC, MetalTrait.COLD_SHORT)) {
+            anvil.put(billetOf(helper, 300, MetalKind.BLOOMERY_IRON, trait), now(helper));
+            strike(helper, smiths[n++], pos, 5, 4, false, ForgeRule.Dir.PX, false);
+            check(helper, Pieces.view(anvil.piece()).crack, trait + " metal should crack at its first cold blow");
+        }
+        helper.succeed();
+    }
+
+    /** Set on an anvil for the first time, a piece's kind and traits are told, one line each; after that it says nothing, and plain bloomery iron never does. */
+    static void metalNamedOnce(GameTestHelper helper) {
+        floor(helper);
+        BlockPos pos = new BlockPos(1, 1, 1);
+        PieceBlockEntity anvil = anvil(helper, pos);
+        Player player = smith(helper, 0.5, 1, 1.5);
+        ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
+        TongsItem.setHeld(tongs, billetOf(helper, 900, MetalKind.STEELY_IRON, MetalTrait.COLD_SHORT));
+        Handling.lastSaid(player);
+        use(helper, player, pos, tongs);
+        check(helper, anvil.hasPiece(), "the tongs should set the piece on the anvil");
+        String told = Handling.lastSaid(player);
+        check(helper, told.equals("Steely iron: stiffer under the hammer, and it burns sooner. Cold-short: brittle with phosphorus. Never strike it cold."), "the anvil should name the metal, said \"" + told + "\"");
+        use(helper, player, pos, tongs);
+        check(helper, !anvil.hasPiece() && !TongsItem.held(tongs).isEmpty(), "the tongs should lift it again");
+        Handling.lastSaid(player);
+        use(helper, player, pos, tongs);
+        told = Handling.lastSaid(player);
+        check(helper, anvil.hasPiece() && told.isEmpty(), "set down a second time it says nothing, said \"" + told + "\"");
+        use(helper, player, pos, tongs);
+        TongsItem.setHeld(tongs, billetOf(helper, 900, MetalKind.HARD_STEEL));
+        use(helper, player, pos, tongs);
+        told = Handling.lastSaid(player);
+        check(helper, told.equals("Hard steel: it will not move at red, and it must never see white."), "hard steel is named, said \"" + told + "\"");
+        use(helper, player, pos, tongs);
+        TongsItem.setHeld(tongs, billetOf(helper, 900, MetalKind.BLOOMERY_IRON));
+        use(helper, player, pos, tongs);
+        told = Handling.lastSaid(player);
+        check(helper, anvil.hasPiece() && told.isEmpty(), "plain bloomery iron needs no line, said \"" + told + "\"");
         helper.succeed();
     }
 }

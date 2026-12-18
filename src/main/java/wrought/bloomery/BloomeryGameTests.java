@@ -340,6 +340,7 @@ public final class BloomeryGameTests {
             // The log: one entry, under the lighter's name.
             List<LogEntry> log = SmeltLog.get(level.getServer()).entries(player.getUUID());
             check(helper, log.size() == 1 && log.getFirst().number() == 1, "the smelt should be written once in the lighter's log");
+            check(helper, LogEntry.fromJson(log.getFirst().toJson()).equals(log.getFirst()), "an entry should read back from its saved form as it was written");
             List<String> lines = LogText.lines(log.getFirst()).stream().map(Component::getString).toList();
             check(helper, lines.get(0).equals("Smelt 1") && lines.get(1).equals("3 limonite, 6 charcoal") && lines.get(2).equals("Fire: 2.0 charcoal per ore, lazy and blue"),
                     "the entry should give the charge and the fire: " + lines);
