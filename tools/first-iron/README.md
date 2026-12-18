@@ -41,3 +41,18 @@ The reference folder path inside `test4.py` is set on its line 4.
   It drives the carbon step and the pale slag. `slag_pct` is the whole slag block, for the log.
 - `why` is a list of one or two keys. The game adds `no_pit` after `sulfur` when the slag had nowhere to run.
 - `roasts_to_finish` is how many 30-second steps the campfire gives the piece; 0 means it is refused.
+
+## The Java random-charge run (technical test 4, Java side)
+
+`random_charges.py` writes the charges `test4.py` draws, without solving them, so the Java run smelts the same
+charges from the same generator. The run itself is the JUnit test `wrought.bloomery.RandomChargeRun`, which only
+runs when it is given a charges file:
+
+    python3 tools/first-iron/random_charges.py iron 10000 0 > build/charges_iron.json
+    ./gradlew test --tests wrought.bloomery.RandomChargeRun -Dwrought.randomCharges=build/charges_iron.json
+
+    python3 tools/first-iron/random_charges.py all 2000 100000 > build/charges_all.json
+    ./gradlew test --tests wrought.bloomery.RandomChargeRun -Dwrought.randomCharges=build/charges_all.json
+
+The report is written to `build/reports/random_charges_<pool>.txt`. The pass marks of spec section 17 are asserted
+for the iron pool; the run over all ore types is reported and not judged.
