@@ -5,6 +5,7 @@ import io.github.alexlacy.wrought.smith.rule.ForgeRule;
 import io.github.alexlacy.wrought.smith.rule.Grade;
 import io.github.alexlacy.wrought.smith.rule.HeatState;
 import io.github.alexlacy.wrought.smith.rule.Piece;
+import io.github.alexlacy.wrought.smith.rule.Worth;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,9 +30,9 @@ public final class BlowFeedback {
     private BlowFeedback() {}
 
     /** What the piece was like just before the blow, for telling what the blow changed. */
-    record Before(boolean bloom, boolean crack, Grade grade, boolean runningShort, ForgeRule.Aim aim) {
+    record Before(boolean bloom, boolean crack, Grade grade, boolean runningShort, boolean lowIron, ForgeRule.Aim aim) {
         static Before of(Piece p, ForgeRule.Aim aim) {
-            return new Before(p.isBloom(), p.crack, p.grade, Striking.runningShort(p), aim);
+            return new Before(p.isBloom(), p.crack, p.grade, Striking.runningShort(p), Worth.lowIron(p), aim);
         }
     }
 
@@ -156,30 +157,48 @@ public final class BlowFeedback {
             if (message == null) message = "blow.billet";
         }
         boolean nowShort = Striking.runningShort(after) && !before.runningShort();
+        // The one warning that iron is running low. It is said once, so it outranks everything but running short.
+        boolean nowLow = !nowShort && Worth.lowIron(after) && !before.lowIron();
         if (nowShort) message = "blow.short";
+        else if (nowLow) message = "blow.low_iron";
         if (message != null && !"blow.nothing_moved".equals(message)) Handling.say(player, message);
-        boolean graded = !nowShort && grade(level, pos, player, before.grade(), events);
+        boolean graded = !nowShort && grade(level, pos, player, before.grade(), events, after, !nowLow);
         if (!graded && "blow.nothing_moved".equals(message)) Handling.say(player, message);
     }
 
+    /** How many squares of its outline the piece has still to fill. */
+    public static int emptySquares(Piece p) {
+        return p.pattern == null ? 0 : p.pattern.cells() - p.pattern.filled(p.g);
+    }
+
+    /** "Sound, 1 square empty": where a piece that meets its pattern stands. */
+    public static Component standing(Grade grade, int empty) {
+        Component name = Component.translatable("smith.wrought.grade." + grade.id());
+        return empty == 0 ? Component.translatable("smith.wrought.standing.none", name)
+                : empty == 1 ? Component.translatable("smith.wrought.standing.one", name) : Component.translatable("smith.wrought.standing.many", name, empty);
+    }
+
     /**
-     * A change of grade: a rise chimes, one note higher per grade, and names the grade; a fall names the lower grade
-     * without the chime. Returns whether it put a message on the action bar.
+     * A change of grade: a rise chimes, one note higher per grade, and says where the head stands and what filling
+     * the rest would gain; a fall says what was lost, without the chime. The count is the real number of empty
+     * squares. {@code speak} is whether the action bar is free for it. Returns whether it put a message there.
      */
-    static boolean grade(ServerLevel level, BlockPos pos, Player player, Grade was, List<BlowEvent> events) {
+    static boolean grade(ServerLevel level, BlockPos pos, Player player, Grade was, List<BlowEvent> events, Piece after, boolean speak) {
         for (BlowEvent e : events) {
             if (e.kind() != BlowEvent.Kind.GRADE) continue;
             Grade now = e.grade();
             if (now == null) return false;
-            Component name = Component.translatable("smith.wrought.grade." + now.id());
-            if (was == null || now.ordinal() > was.ordinal()) {
-                // Whole tones up from the chime's own note.
-                sound(level, pos, SoundEvents.NOTE_BLOCK_CHIME.value(), 0.9f, (float) Math.pow(2, now.ordinal() * 2 / 12.0));
-                // Fine is the top: nothing is gained by working on.
-                if (now == Grade.FINE) Handling.say(player, "blow.grade_fine");
-                else Handling.say(player, "blow.grade", name);
+            int empty = emptySquares(after);
+            String count = empty == 0 ? "none" : empty == 1 ? "one" : "many";
+            boolean rose = was == null || now.ordinal() > was.ordinal();
+            // Whole tones up from the chime's own note.
+            if (rose) sound(level, pos, SoundEvents.NOTE_BLOCK_CHIME.value(), 0.9f, (float) Math.pow(2, now.ordinal() * 2 / 12.0));
+            if (!speak) return false;
+            if (rose) {
+                Component tool = Component.translatable("smith.wrought.tool." + after.pattern.name());
+                Handling.say(player, "blow.head." + now.id() + "." + count, empty, tool);
             } else {
-                Handling.say(player, "blow.grade_fell", name);
+                Handling.say(player, "blow.head_fell." + count, Component.translatable("smith.wrought.grade." + now.id()), empty);
             }
             return true;
         }

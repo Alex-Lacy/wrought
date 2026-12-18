@@ -8,6 +8,7 @@ import io.github.alexlacy.wrought.smith.rule.Heat;
 import io.github.alexlacy.wrought.smith.rule.HeatState;
 import io.github.alexlacy.wrought.smith.rule.Piece;
 import io.github.alexlacy.wrought.smith.rule.WorkingTable;
+import io.github.alexlacy.wrought.smith.rule.Worth;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.world.item.ItemStack;
@@ -129,10 +130,8 @@ public final class Pieces {
         return head;
     }
 
-    /** The durability of a tool made from this head: by its grade, times 0.75 if it was cracked when finished. */
-    public static int durability(Piece p) {
-        if (p == null || p.pattern == null || p.grade == null) return io.github.alexlacy.wrought.smith.rule.Pattern.PICK_HEAD.durability(Grade.ROUGH);
-        int d = p.pattern.durability(p.grade);
-        return p.crack ? (int) Math.floor(d * 0.75) : d;
+    /** The durability of the tool made from this head: by its tool and metal, its grade and its finish ({@link Worth}). 0 if it is no head. */
+    public static int durability(ItemStack head) {
+        return Worth.durability(view(head), table(head));
     }
 }

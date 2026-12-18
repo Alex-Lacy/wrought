@@ -7,8 +7,8 @@ package io.github.alexlacy.wrought.smith.rule;
  * <li>Out of the fire it cools toward {@link #AIR_C}: a time constant of {@link #COOL_GLOWING_TICKS} while it is at
  * {@link #GLOW_C} or hotter, {@link #COOL_DARK_TICKS} below that. The two stages join exactly at {@link #GLOW_C}.</li>
  * <li>In a lit fire it heats toward the fire's temperature with a time constant of {@link #FIRE_TICKS}. A piece hotter
- * than the fire cools toward the fire's temperature at the open-air pace, {@link #COOL_GLOWING_TICKS}: a fire does not
- * chill iron.</li>
+ * than the fire cools toward the fire's temperature with its own time constant, {@link #COOL_IN_FIRE_TICKS}: a fire
+ * does not chill iron, and a burning piece does not linger once the bellows stop.</li>
  * </ul>
  */
 public final class Heat {
@@ -17,8 +17,11 @@ public final class Heat {
     public static final double AIR_C = 20;
     /** The cooling law changes pace here: the bottom of Red. */
     public static final double GLOW_C = 550;
-    public static final double COOL_GLOWING_TICKS = 60 * 20;
+    /** The two cooling paces are the same for now. They stay two numbers so that they can be told apart again. */
+    public static final double COOL_GLOWING_TICKS = 120 * 20;
     public static final double COOL_DARK_TICKS = 120 * 20;
+    /** A piece hotter than the fire it lies in cools toward the fire at this pace. */
+    public static final double COOL_IN_FIRE_TICKS = 60 * 20;
     public static final double FIRE_TICKS = 8 * 20;
     /** Too hot to touch at this temperature or hotter (°C). */
     public static final double TOO_HOT_C = 150;
@@ -40,7 +43,7 @@ public final class Heat {
 
     /** The time constant of a piece at {@code t0} °C in a fire at {@code fireC}: quick to heat, slow to cool. */
     private static double fireTicks(double t0, double fireC) {
-        return t0 > fireC ? COOL_GLOWING_TICKS : FIRE_TICKS;
+        return t0 > fireC ? COOL_IN_FIRE_TICKS : FIRE_TICKS;
     }
 
     /** A piece at {@code t0} °C, {@code dt} ticks later, in a fire at {@code fireC}. */

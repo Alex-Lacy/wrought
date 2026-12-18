@@ -13,7 +13,7 @@ import net.minecraft.world.level.Level;
 
 /**
  * Hafting, the feel check's stand-in for the handle system: a pick head and 2 sticks, in any arrangement, give a
- * wrought-iron pick that keeps the head's record and gets its durability from the head's grade.
+ * wrought-iron pick that keeps the head's record and gets its durability from the head's grade and finish.
  */
 public class HaftRecipe extends CustomRecipe {
     public static final HaftRecipe INSTANCE = new HaftRecipe();
@@ -51,7 +51,9 @@ public class HaftRecipe extends CustomRecipe {
     public static ItemStack pick(ItemStack head) {
         ItemStack pick = head.transmuteCopy(SmithContent.WROUGHT_IRON_PICK.get());
         pick.remove(io.github.alexlacy.wrought.smelt.BloomeryContent.HOT.get());
-        pick.set(DataComponents.MAX_DAMAGE, Pieces.durability(Pieces.view(head)));
+        // A head the tables do not know keeps the durability the item was registered with.
+        int durability = Pieces.durability(head);
+        if (durability > 0) pick.set(DataComponents.MAX_DAMAGE, durability);
         pick.set(DataComponents.DAMAGE, 0);
         return pick;
     }

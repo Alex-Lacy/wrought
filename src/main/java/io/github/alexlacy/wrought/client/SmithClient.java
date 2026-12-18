@@ -5,6 +5,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.alexlacy.wrought.Wrought;
 import io.github.alexlacy.wrought.smelt.BloomeryContent;
 import io.github.alexlacy.wrought.smith.AimPreview;
+import io.github.alexlacy.wrought.smith.BlowFeedback;
 import io.github.alexlacy.wrought.smith.ForgeBlock;
 import io.github.alexlacy.wrought.smith.ForgeBlockEntity;
 import io.github.alexlacy.wrought.smith.Geometry;
@@ -18,6 +19,8 @@ import io.github.alexlacy.wrought.smith.StoneAnvilBlock;
 import io.github.alexlacy.wrought.smith.Striking;
 import io.github.alexlacy.wrought.smith.TongsItem;
 import io.github.alexlacy.wrought.smith.Workpiece;
+import io.github.alexlacy.wrought.smith.rule.Finish;
+import io.github.alexlacy.wrought.smith.rule.ForgeRule;
 import io.github.alexlacy.wrought.smith.rule.Grid;
 import io.github.alexlacy.wrought.smith.rule.Heat;
 import io.github.alexlacy.wrought.smith.rule.HeatState;
@@ -49,6 +52,7 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterRangeSelectItemModelPropertyEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import org.jspecify.annotations.Nullable;
 
@@ -76,6 +80,7 @@ public final class SmithClient {
     public static void register(IEventBus modBus, IEventBus gameBus) {
         modBus.addListener(SmithClient::renderers);
         modBus.addListener(SmithClient::itemProperties);
+        modBus.addListener(SmithClient::payloadHandlers);
         gameBus.addListener(SmithClient::onMouse);
         gameBus.addListener(SmithClient::onKey);
         gameBus.addListener(SmithClient::onInteraction);
@@ -191,17 +196,53 @@ public final class SmithClient {
         return near;
     }
 
-    /** The marker to draw on this anvil's piece for the local player, or null if they are not aiming a hammer at it. */
+    /** Everything a set of landing marks depends on. The marks are worked out again only when one of these changes. */
+    private record AimKey(BlockPos pos, ItemStack stack, int cx, int cy, ForgeRule.Dir forward, HeatState heat, boolean punchHeld, boolean sneak) {
+        boolean same(AimKey o) {
+            // The piece by identity: the block entity holds a new stack after every change the server sends.
+            return o != null && stack == o.stack && cx == o.cx && cy == o.cy && heat == o.heat && punchHeld == o.punchHeld && sneak == o.sneak
+                    && forward.equals(o.forward) && pos.equals(o.pos);
+        }
+    }
+
+    private static @Nullable AimKey aimKey;
+    private static @Nullable AimPreview aimCached;
+    /** The anvil a blow has gone to and not yet been answered for, and when it went. Its marks are hidden until the answer. */
+    private static @Nullable BlockPos awaiting;
+    private static long awaitingSince;
+    /** If no answer comes in this long, the marks come back anyway. */
+    private static final int ANSWER_WAIT_TICKS = 20;
+
+    private static void payloadHandlers(RegisterClientPayloadHandlersEvent event) {
+        event.register(Striking.StruckPayload.TYPE, (payload, ctx) -> {
+            if (payload.pos().equals(awaiting)) awaiting = null;
+        });
+    }
+
+    /**
+     * The landing marks to draw on this anvil's piece for the local player, or null if they are not aiming a hammer at
+     * it, or a blow of theirs is still on its way to the server. {@code heat} is the heat state the piece is drawn in.
+     */
     static @Nullable AimPreview aimMarker(PieceBlockEntity be, Piece piece, HeatState heat, float partialTicks) {
         Minecraft mc = Minecraft.getInstance();
         BlockPos target = hammerTarget(mc);
         if (target == null || !target.equals(be.getBlockPos())) return null;
+        if (target.equals(awaiting)) {
+            long waited = mc.level.getGameTime() - awaitingSince;
+            if (waited >= 0 && waited < ANSWER_WAIT_TICKS) return null;
+            awaiting = null;
+        }
         LocalPlayer player = mc.player;
         Direction.Axis axis = be.getBlockState().getValue(PieceHolderBlock.AXIS);
         int[] cell = aimedCell(target, axis, piece, player.getEyePosition(partialTicks), player.getViewVector(partialTicks));
         if (cell[0] == Striking.OFF) return null;
-        return AimPreview.of(piece, cell[0], cell[1], Geometry.forward(axis, player.getDirection()), heat,
-                player.getOffhandItem().is(SmithContent.PUNCH.get()), Pieces.table(be.piece()));
+        AimKey key = new AimKey(target, be.piece(), cell[0], cell[1], Geometry.forward(axis, player.getDirection()), heat,
+                player.getOffhandItem().is(SmithContent.PUNCH.get()), player.isShiftKeyDown());
+        if (!key.same(aimKey)) {
+            aimKey = key;
+            aimCached = AimPreview.of(piece, key.cx, key.cy, key.forward, heat, key.punchHeld, key.sneak, Pieces.table(key.stack));
+        }
+        return aimCached;
     }
 
     // ---- clicks ----
@@ -278,7 +319,11 @@ public final class SmithClient {
         Direction.Axis axis = state.getValue(PieceHolderBlock.AXIS);
         Piece piece = mc.level.getBlockEntity(pos) instanceof PieceBlockEntity be && Pieces.isWorkpiece(be.piece()) ? Pieces.view(be.piece()) : null;
         int[] cell = aimedCell(pos, axis, piece, player.getEyePosition(1f), player.getViewVector(1f));
-        ClientPacketDistributor.sendToServer(new Striking.StrikePayload(pos, cell[0], cell[1], peen, Geometry.forward(axis, player.getDirection()).index()));
+        ClientPacketDistributor.sendToServer(new Striking.StrikePayload(pos, cell[0], cell[1], peen, Geometry.forward(axis, player.getDirection()).index(),
+                player.isShiftKeyDown()));
+        // Until the server answers, this client's copy of the piece may be a blow behind: no marks rather than wrong ones.
+        awaiting = pos.immutable();
+        awaitingSince = mc.level.getGameTime();
     }
 
     // ---- the heat readout ----
@@ -308,20 +353,23 @@ public final class SmithClient {
         return Component.translatable(held.is(SmithContent.ROUGH_PICK_HEAD.get()) ? "heat.wrought.take.rough_pick_head" : "heat.wrought.take.pick_head");
     }
 
-    /** The temperature of the piece the player is looking at or carrying in tongs; NaN if there is none. */
-    private static double readTemp(Minecraft mc) {
-        long now = mc.level.getGameTime();
+    /** The piece the player is looking at or carrying in tongs; empty if there is none. */
+    private static ItemStack readPiece(Minecraft mc) {
         if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
             var be = mc.level.getBlockEntity(hit.getBlockPos());
-            if (be instanceof PieceBlockEntity piece && piece.hasPiece()) return piece.pieceTemp(now);
-            if (be instanceof ForgeBlockEntity forge && forge.hasPiece()) return forge.pieceTemp(now);
+            if (be instanceof PieceBlockEntity piece && piece.hasPiece()) return piece.piece();
+            if (be instanceof ForgeBlockEntity forge && forge.hasPiece()) return forge.piece();
         }
         ItemStack main = mc.player.getMainHandItem();
-        if (main.is(BloomeryContent.TONGS.get())) {
-            ItemStack held = TongsItem.held(main);
-            if (!held.isEmpty()) return Pieces.temp(held, now);
-        }
-        return Double.NaN;
+        return main.is(BloomeryContent.TONGS.get()) ? TongsItem.held(main) : ItemStack.EMPTY;
+    }
+
+    /** The readout for a piece: its heat, and once a workpiece meets its pattern, where it stands: "Orange heat. Sound, 1 square empty." */
+    static Component readout(ItemStack stack, long now) {
+        Component heat = heatText(Pieces.temp(stack, now));
+        Piece p = Pieces.isWorkpiece(stack) ? Pieces.view(stack) : null;
+        if (p == null || p.pattern == null || p.grade == null) return heat;
+        return Component.translatable("heat.wrought.graded", heat, BlowFeedback.standing(p.grade, BlowFeedback.emptySquares(p)));
     }
 
     private static void onTickEnd(ClientTickEvent.Post event) {
@@ -333,9 +381,9 @@ public final class SmithClient {
         if (now - serverMessageAt < HOLD_TICKS && now >= serverMessageAt) return;
         // A finished head in the tongs has no heat worth reading: the line says how to take it, for as long as it is there.
         Component hint = takeHint(mc);
-        double temp = hint != null ? Double.NaN : readTemp(mc);
-        if (hint != null || !Double.isNaN(temp)) {
-            mc.gui.hud.setOverlayMessage(hint != null ? hint : heatText(temp), false);
+        ItemStack read = hint != null ? ItemStack.EMPTY : readPiece(mc);
+        if (hint != null || !read.isEmpty()) {
+            mc.gui.hud.setOverlayMessage(hint != null ? hint : readout(read, now), false);
             readoutShown = true;
         } else if (readoutShown) {
             mc.gui.hud.setOverlayMessage(Component.empty(), false);
@@ -347,7 +395,7 @@ public final class SmithClient {
 
     /**
      * A piece's tooltip: its metal, its heat if it is warm, and for a head or a pick the record of its forging, such as
-     * "Sound forging: 3 heats, 31 blows, 90 of 98 iron kept", with "Cracked" if it was. A piece still being worked
+     * "Fine forging, bright finish: 2 heats, 25 blows, 92 of 98 iron kept", with "Cracked" if it was. A piece still being worked
      * shows its heats and blows so far. Tongs name what they hold.
      */
     private static void onTooltip(ItemTooltipEvent event) {
@@ -368,7 +416,13 @@ public final class SmithClient {
                 if (piece.blows > 0 || piece.heats > 0) add.add(Component.translatable("tooltip.wrought.so_far", heats, blows).withStyle(ChatFormatting.GRAY));
             } else if (piece.grade != null) {
                 Workpiece record = Pieces.record(stack);
-                add.add(Component.translatable("tooltip.wrought.record", Component.translatable("smith.wrought.grade." + piece.grade.id()), heats, blows,
+                // "Fine forging, bright finish: ...". A plain finish adds no word.
+                String key = switch (Finish.of(piece)) {
+                    case BRIGHT -> "tooltip.wrought.record.bright";
+                    case SCALED -> "tooltip.wrought.record.scaled";
+                    case PLAIN -> "tooltip.wrought.record";
+                };
+                add.add(Component.translatable(key, Component.translatable("smith.wrought.grade." + piece.grade.id()), heats, blows,
                         record.kept(), Math.max(record.metal0(), record.kept())).withStyle(ChatFormatting.GRAY));
             }
             if (piece.crack) add.add(Component.translatable("tooltip.wrought.cracked").withStyle(ChatFormatting.RED));

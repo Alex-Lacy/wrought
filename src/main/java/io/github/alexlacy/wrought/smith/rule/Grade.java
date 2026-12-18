@@ -2,9 +2,9 @@ package io.github.alexlacy.wrought.smith.rule;
 
 import java.util.Locale;
 
-/** How well a workpiece fills its pattern. The cells each grade needs come from the {@link Pattern}. */
+/** How well a workpiece fills its pattern: the shape only. The cells each grade needs come from the {@link Pattern}. */
 public enum Grade {
-    ROUGH, SOUND, CLEAN, FINE;
+    ROUGH, SOUND, FINE;
 
     public String id() {
         return name().toLowerCase(Locale.ROOT);

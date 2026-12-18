@@ -1,8 +1,13 @@
 package io.github.alexlacy.wrought.smith;
 
 import io.github.alexlacy.wrought.smelt.BloomeryContent;
+import io.github.alexlacy.wrought.smith.rule.Finish;
 import io.github.alexlacy.wrought.smith.rule.Heat;
 import io.github.alexlacy.wrought.smith.rule.HeatState;
+import io.github.alexlacy.wrought.smith.rule.Piece;
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -37,7 +42,38 @@ public final class Handling {
 
     /** Shows a refusal or a result on the player's action bar. */
     public static void say(Player player, String key, Object... args) {
-        if (!player.level().isClientSide()) player.sendOverlayMessage(Component.translatable("smith.wrought." + key, args));
+        if (player.level().isClientSide()) return;
+        Component line = Component.translatable("smith.wrought." + key, args);
+        SAID.put(player, line);
+        player.sendOverlayMessage(line);
+    }
+
+    /** The last line said to each player. The game tests read it: a scripted player has no screen. */
+    private static final Map<Player, Component> SAID = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** The last line {@link #say} put on this player's action bar, as text; empty if none. Reading it forgets it. */
+    static String lastSaid(Player player) {
+        Component line = SAID.remove(player);
+        return line == null ? "" : line.getString();
+    }
+
+    /**
+     * The finish is named when the piece becomes a head, never before and never as a loss: a bright one is told, a
+     * plain or fire-scaled one says nothing. Returns whether it spoke.
+     */
+    static boolean sayFinish(Player player, ItemStack head) {
+        Piece p = Pieces.view(head);
+        if (p == null || Finish.of(p) != Finish.BRIGHT) return false;
+        if (p.heats == 1) say(player, "finish.bright.one");
+        else say(player, "finish.bright.many", p.heats);
+        return true;
+    }
+
+    /** {@link Pieces#finish} for a piece a player is taking: if that makes it a head, its finish is named. */
+    static ItemStack finished(Player player, ItemStack piece) {
+        ItemStack out = Pieces.finish(piece);
+        if (Pieces.isHead(out) && !Pieces.isHead(piece)) sayFinish(player, out);
+        return out;
     }
 
     static void tooHot(Level level, BlockPos pos, Player player) {
@@ -69,7 +105,7 @@ public final class Handling {
             }
             ItemStack piece = holder.take(now);
             if (tongs) TongsItem.setHeld(stack, piece);
-            else player.setItemInHand(hand, Pieces.finish(piece));
+            else player.setItemInHand(hand, finished(player, piece));
             level.playSound(null, pos, SoundEvents.LANTERN_PLACE, SoundSource.BLOCKS, 0.5f, 1.3f);
             return InteractionResult.SUCCESS;
         }
@@ -134,8 +170,9 @@ public final class Handling {
         Pieces.setTemp(piece, QUENCHED_C, now);
         ItemStack cooled = Pieces.finish(piece);
         TongsItem.setHeld(tongs, cooled);
-        // The head is cool and still in the tongs: say how to get it out.
-        if (Pieces.isHead(cooled) && !Pieces.isHead(piece)) say(player, "quench.head");
+        // The head is cool and still in the tongs: name a bright finish, or else say how to get it out. The client's
+        // standing hint says how to take it for as long as the tongs hold it.
+        if (Pieces.isHead(cooled) && !Pieces.isHead(piece) && !sayFinish(player, cooled)) say(player, "quench.head");
         boolean loud = state.atLeast(HeatState.RED);
         level.playSound(null, water, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, loud ? 0.8f : 0.25f, loud ? 1.0f : 2.0f);
         if (level instanceof ServerLevel server)
@@ -152,7 +189,7 @@ public final class Handling {
             return InteractionResult.CONSUME;
         }
         TongsItem.setHeld(tongs, ItemStack.EMPTY);
-        ItemStack out = Pieces.finish(piece);
+        ItemStack out = finished(player, piece);
         // A creative inventory swallows what it has no room for, so a full one is checked first.
         if (player.getInventory().getFreeSlot() < 0 || !player.getInventory().add(out)) player.drop(out, false, net.minecraft.util.Prediction.SERVER_ONLY);
         return InteractionResult.SUCCESS;

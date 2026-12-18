@@ -10,7 +10,6 @@ import io.github.alexlacy.wrought.smith.PieceHolderBlock;
 import io.github.alexlacy.wrought.smith.Pieces;
 import io.github.alexlacy.wrought.smith.SmithContent;
 import io.github.alexlacy.wrought.smith.StoneAnvilBlock;
-import io.github.alexlacy.wrought.smith.rule.ForgeRule;
 import io.github.alexlacy.wrought.smith.rule.Grid;
 import io.github.alexlacy.wrought.smith.rule.Heat;
 import io.github.alexlacy.wrought.smith.rule.HeatState;
@@ -37,21 +36,21 @@ import org.jspecify.annotations.Nullable;
  * cell's height, in the piece's heat colour and full-bright while it glows. Tops are shaded by height, thick metal
  * brightest, and the sides are a step darker than the top, so heights can be read from above and from the side; slag
  * shows as dark pits; a crack is a dark line. Over a workpiece, for everyone: the pattern's marks, and a green line
- * round it once it is met. For the smith holding the hammer only: the aim marker. A finished head is drawn bare.
- * Placeholder look, flat colour.
+ * round it once it is met. For the smith holding the hammer only: the landing marks ({@link LandingMarks}). A finished
+ * head is drawn bare. Placeholder look, flat colour.
  */
 public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, PieceRenderer.State> {
     /** One white pixel, tinted by vertex colour. */
     static final Identifier WHITE = Wrought.id("textures/misc/white.png");
     static final RenderType TYPE = RenderTypes.entityCutout(WHITE);
-    /** Flat colour with no depth test, drawn after the metal: for the two guide lines that taller metal must not hide. */
+    /** Flat colour with no depth test, drawn after the metal: for the green edge and the landing marks, which taller metal must not hide. */
     static final RenderType OVER = RenderTypes.textSeeThrough(WHITE);
 
     // Placeholder colours. Dark metal by item; the markers.
     static final int WORKPIECE_DARK = 0x5E5A5C, ROUGH_HEAD = 0x4A4648, HEAD = 0x9A9AA0, PIT = 0x1E1A18, CRACK = 0x120E0C;
-    static final int DOT = 0xFFFFFF, DOT_BACK = 0x000000, RING = 0xE02020, MET = 0x30D040;
-    /** The aim marker: the footprint's thin outline, a cell that would give metal, a cell that would only lose slag. */
-    static final int AIM_OUTLINE = 0x0E6B78, AIM_METAL = 0x20E8FF, AIM_SLAG = 0xD81B8C;
+    static final int DOT = 0xFFFFFF, DOT_BACK = 0x000000, RING = 0xE02020, MET = 0x30D040, MET_FLASH = 0xFFFFFF;
+    /** How long the outline flashes, white and broad, when its last square fills. */
+    static final int FLASH_TICKS = 8;
     static final float SIDE = 0.72f;
     /** How bright a cell's top is, by its height: thick metal is brightest and finished thickness deepest, so thick and thin can be told from above. */
     static final float[] TOP_SHADE = {0f, 0.65f, 0.78f, 0.86f, 0.93f, 1f, 1f, 1f};
@@ -64,6 +63,8 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         @Nullable AimPreview aim;
         /** Whether the piece is still being worked. A finished head shows no pattern outline. */
         boolean workpiece;
+        /** Whether the last square of the outline has just been filled: the outline flashes once. */
+        boolean flash;
     }
 
     @Override
@@ -102,6 +103,8 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         double temp = Pieces.temp(stack, now);
         state.colour = heatColour(temp, now, Heat.ticksToDropState(temp), darkColour(stack));
         state.light = temp >= Heat.GLOW_C ? LightCoordsUtil.FULL_BRIGHT : state.lightCoords;
+        long sinceFine = now - be.fineAt;
+        state.flash = state.workpiece && sinceFine >= 0 && sinceFine < FLASH_TICKS;
         if (state.workpiece) state.aim = SmithClient.aimMarker(be, state.piece, HeatState.of(temp), partialTicks);
     }
 
@@ -133,6 +136,16 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
             vertex(x1, y1, low, argb, light);
         }
 
+        /**
+         * A flat four-cornered shape through four points, each {grid x, grid y, height}, given in order round the
+         * shape, either way round. For the pass without a depth test, which draws one side only.
+         */
+        void quad(float[] a, float[] b, float[] c, float[] d, int argb) {
+            float turn = a[0] * b[1] - b[0] * a[1] + b[0] * c[1] - c[0] * b[1] + c[0] * d[1] - d[0] * c[1] + d[0] * a[1] - a[0] * d[1];
+            float[][] order = turn > 0 ? new float[][] {a, d, c, b} : new float[][] {a, b, c, d};
+            for (float[] v : order) vertex(v[0], v[1], v[2], argb, LightCoordsUtil.FULL_BRIGHT);
+        }
+
         /** A square outline inside a cell. */
         void square(int cx, int cy, float inset, float width, float y, int argb, int light) {
             float a = cx + inset, b = cx + 1 - inset, c = cy + inset, d = cy + 1 - inset;
@@ -156,8 +169,8 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         if (!met && state.aim == null) return;
         collector.submitCustomGeometry(poseStack, OVER, (pose, buffer) -> {
             Pen pen = new Pen(pose, buffer, state.axis);
-            if (met) metEdge(pen, state, piece.pattern);
-            if (state.aim != null) aimOutline(pen, state, piece.g, state.aim);
+            if (met) metEdge(pen, state, piece.pattern, state.flash);
+            if (state.aim != null) LandingMarks.draw(pen, state.base, piece, state.aim);
         });
     }
 
@@ -194,7 +207,7 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         }
         if (piece.crack) crack(pen, state, g);
         if (piece.pattern != null && state.workpiece) pattern(pen, state, piece, bright);
-        if (state.aim != null) aim(pen, state, g, state.aim, bright);
+        if (state.aim != null) LandingMarks.stalks(pen, state.base, piece, state.aim);
     }
 
     /** A jagged dark line across the piece, along its middle column of metal. */
@@ -238,9 +251,10 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
     /**
      * The green line round a pattern that is met. It runs along the pattern's boundary at finished thickness, one
      * pixel above the face the piece lies on, and is drawn over the metal, so it sits on the metal that matters, taller
-     * metal beside it cannot hide it, and it does not shift with the view.
+     * metal beside it cannot hide it, and it does not shift with the view. It is one outline whatever the grade; when
+     * the last square fills it flashes once, white and broad.
      */
-    private static void metEdge(Pen pen, State state, Pattern pattern) {
+    private static void metEdge(Pen pen, State state, Pattern pattern, boolean flash) {
         float edge = state.base + Pattern.FULL * (float) Geometry.UNIT + EPS;
         int light = LightCoordsUtil.FULL_BRIGHT;
         for (int y = 0; y < Grid.H; y++) {
@@ -249,52 +263,11 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
                 for (int[] s : SIDES) {
                     int nx = x + s[0], ny = y + s[1];
                     if (Grid.inside(nx, ny) && pattern.mark(nx, ny) != '.') continue;
-                    float w = 0.2f;
+                    float w = flash ? 0.36f : 0.2f;
                     float x0 = s[0] > 0 ? x + 1 - w : x, x1 = s[0] < 0 ? x + w : x + 1, y0 = s[1] > 0 ? y + 1 - w : y, y1 = s[1] < 0 ? y + w : y + 1;
-                    pen.top(x0, y0, x1, y1, edge, 0xFF000000 | MET, light);
+                    pen.top(x0, y0, x1, y1, edge, 0xFF000000 | (flash ? MET_FLASH : MET), light);
                 }
             }
-        }
-    }
-
-    private static int aimColour(AimPreview.Change change) {
-        return 0xFF000000 | switch (change) {
-            case METAL -> AIM_METAL;
-            case SLAG -> AIM_SLAG;
-            case NONE -> AIM_OUTLINE;
-        };
-    }
-
-    /**
-     * The thin outline round the blow's footprint. It lies at the top of the aimed cell, which is the bare face for an
-     * edge blow, so it is anchored where the crosshair is, and it is drawn over the metal so that taller cells beside
-     * the aimed one cannot bury it.
-     */
-    private static void aimOutline(Pen pen, State state, Grid g, AimPreview aim) {
-        float high = top(state, g, aim.cx(), aim.cy()) + 5 * EPS;
-        float w = 0.1f, ax = aim.x0(), ay = aim.y0(), bx = aim.x1() + 1, by = aim.y1() + 1;
-        int outline = 0xFF000000 | AIM_OUTLINE, light = LightCoordsUtil.FULL_BRIGHT;
-        pen.top(ax, ay, bx, ay + w, high, outline, light);
-        pen.top(ax, by - w, bx, by, high, outline, light);
-        pen.top(ax, ay + w, ax + w, by - w, high, outline, light);
-        pen.top(bx - w, ay + w, bx, by - w, high, outline, light);
-    }
-
-    /**
-     * The hammer's aim marker inside the footprint's outline: only the cells the blow would change are marked, a
-     * square where the face would take metal, in a second colour where it would only drive out slag. The peen's line
-     * of 3 is a short bar on each cell, lying the way the metal would move, coloured the same way and left in the
-     * outline's colour where it would do nothing.
-     */
-    private static void aim(Pen pen, State state, Grid g, AimPreview aim, int light) {
-        for (AimPreview.Cell c : aim.face())
-            if (c.change() != AimPreview.Change.NONE)
-                pen.square(c.x(), c.y(), 0.14f, 0.16f, top(state, g, c.x(), c.y()) + 6 * EPS, aimColour(c.change()), light);
-        ForgeRule.Dir f = aim.forward();
-        for (AimPreview.Cell c : aim.peen()) {
-            float along = 0.3f, across = 0.1f, mx = c.x() + 0.5f, my = c.y() + 0.5f;
-            float hx = f.x() != 0 ? along : across, hy = f.y() != 0 ? along : across;
-            pen.top(mx - hx, my - hy, mx + hx, my + hy, top(state, g, c.x(), c.y()) + 7 * EPS, aimColour(c.change()), light);
         }
     }
 }

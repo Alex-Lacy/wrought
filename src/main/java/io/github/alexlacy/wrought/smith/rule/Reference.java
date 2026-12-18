@@ -16,14 +16,16 @@ import java.util.List;
  * Reads the reference's fixture files ({@code forge_rule_fixtures.json}, {@code forge_rule_walkthrough.json}) and
  * replays them against {@link ForgeRule}. A case is {@code {"name", "initial": snapshot, "steps": [...]}}; each step
  * has an {@code op} ({@code leave_fire}, {@code set_pattern}, {@code burn} or {@code blow}), its arguments, the
- * {@code events} it returned and the snapshot {@code after} it.
+ * {@code events} it returned and the snapshot {@code after} it. A blow step also has {@code free} and {@code moves}, the
+ * unit moves {@code [sx, sy, dx, dy]} in order; the preview from the piece before the step must return the same events
+ * and moves.
  */
 public final class Reference {
     private Reference() {}
 
     /** One step of a case. Only the fields its op uses are set. */
     public record Step(String op, HeatState state, Pattern pattern, ForgeRule.Kind kind, int cx, int cy, ForgeRule.Dir fwd, boolean punchHeld,
-                       JsonArray events, JsonObject after) {
+                       boolean free, List<ForgeRule.Move> moves, JsonArray events, JsonObject after) {
         public boolean isBlow() {
             return op.equals("blow");
         }
@@ -31,7 +33,7 @@ public final class Reference {
 
     public record Case(String name, JsonObject initial, List<Step> steps) {}
 
-    /** The walkthrough shipped with the mod: one whole forging, 44 blows over 4 heats to a Fine head. */
+    /** The walkthrough shipped with the mod: one whole forging, 25 blows over 2 heats to a Fine head with 92 units left. */
     public static Case walkthrough() {
         try (InputStream in = Reference.class.getResourceAsStream("/wrought/forge_rule_walkthrough.json")) {
             if (in == null) throw new IllegalStateException("forge_rule_walkthrough.json is missing");
@@ -62,8 +64,16 @@ public final class Reference {
                 JsonArray f = s.getAsJsonArray("fwd");
                 fwd = new ForgeRule.Dir(f.get(0).getAsInt(), f.get(1).getAsInt());
             }
+            List<ForgeRule.Move> moves = new ArrayList<>();
+            if (s.has("moves")) {
+                for (JsonElement m : s.getAsJsonArray("moves")) {
+                    JsonArray a = m.getAsJsonArray();
+                    moves.add(new ForgeRule.Move(a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt(), a.get(3).getAsInt()));
+                }
+            }
             steps.add(new Step(op, state, pattern, kind, s.has("cx") ? s.get("cx").getAsInt() : 0, s.has("cy") ? s.get("cy").getAsInt() : 0, fwd,
-                    s.has("punch_held") && s.get("punch_held").getAsBoolean(), s.getAsJsonArray("events"), s.getAsJsonObject("after")));
+                    s.has("punch_held") && s.get("punch_held").getAsBoolean(), s.has("free") && s.get("free").getAsBoolean(), moves,
+                    s.getAsJsonArray("events"), s.getAsJsonObject("after")));
         }
         return new Case(o.get("name").getAsString(), o.getAsJsonObject("initial"), steps);
     }
@@ -112,6 +122,11 @@ public final class Reference {
 
     /** Runs one step on the piece and returns its events. */
     public static List<BlowEvent> apply(Piece p, Step s, WorkingTable metal) {
+        return apply(p, s, metal, null);
+    }
+
+    /** Runs one step on the piece and returns its events; a blow's unit moves are added to {@code moves} if it is not null. */
+    public static List<BlowEvent> apply(Piece p, Step s, WorkingTable metal, List<ForgeRule.Move> moves) {
         switch (s.op) {
             case "leave_fire" -> {
                 ForgeRule.leaveFire(p, s.state);
@@ -124,7 +139,7 @@ public final class Reference {
                 return ForgeRule.burn(p);
             }
             case "blow" -> {
-                return ForgeRule.blow(p, s.kind, s.cx, s.cy, s.fwd, s.state, s.punchHeld, metal);
+                return ForgeRule.blow(p, s.kind, s.cx, s.cy, s.fwd, s.state, s.punchHeld, s.free, metal, moves);
             }
             default -> throw new IllegalArgumentException("unknown op " + s.op);
         }
@@ -147,15 +162,29 @@ public final class Reference {
         return null;
     }
 
-    /** Replays a whole case; returns the first difference from the reference, or null if every step matches. */
+    /**
+     * Replays a whole case; returns the first difference from the reference, or null if every step matches: events,
+     * moves, grid, slag and record. Before each blow the preview is run too: it must give the step's events and moves
+     * and leave the piece unchanged.
+     */
     public static String replay(Case c, WorkingTable metal) {
         Piece p = piece(c.initial);
         String m = mismatch(p, c.initial);
         if (m != null) return c.name + " initial: " + m;
         for (int i = 0; i < c.steps.size(); i++) {
             Step s = c.steps.get(i);
-            JsonArray got = json(apply(p, s, metal));
-            if (!got.equals(s.events)) return c.name + " step " + i + " (" + s.op + "): events " + got + " want " + s.events;
+            String at = c.name + " step " + i + " (" + s.op + "): ";
+            if (s.isBlow()) {
+                Piece was = p.copy();
+                ForgeRule.Preview pre = ForgeRule.preview(p, s.kind, s.cx, s.cy, s.fwd, s.state, s.punchHeld, s.free, metal);
+                if (!p.equals(was)) return at + "the preview changed the piece";
+                if (!json(pre.events()).equals(s.events)) return at + "preview events " + json(pre.events()) + " want " + s.events;
+                if (!pre.moves().equals(s.moves)) return at + "preview moves " + pre.moves() + " want " + s.moves;
+            }
+            List<ForgeRule.Move> moves = new ArrayList<>();
+            JsonArray got = json(apply(p, s, metal, moves));
+            if (!got.equals(s.events)) return at + "events " + got + " want " + s.events;
+            if (s.isBlow() && !moves.equals(s.moves)) return at + "moves " + moves + " want " + s.moves;
             m = mismatch(p, s.after);
             if (m != null) return c.name + " step " + i + " (" + s.op + "): " + m;
         }

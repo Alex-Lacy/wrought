@@ -49,16 +49,16 @@ public class HeatTest {
 
     @Test
     void aPieceTakenOutAt1350() {
-        near(2, secondsAbove(1350, HeatState.WHITE.fromC), "white");
-        near(10, secondsAbove(1350, HeatState.YELLOW.fromC), "yellow or hotter");
-        near(32, secondsAbove(1350, HeatState.ORANGE.fromC), "orange or hotter");
-        near(55, secondsAbove(1350, HeatState.RED.fromC), "red or hotter");
+        near(4.5, secondsAbove(1350, HeatState.WHITE.fromC), "white");
+        near(19.5, secondsAbove(1350, HeatState.YELLOW.fromC), "yellow or hotter");
+        near(64, secondsAbove(1350, HeatState.ORANGE.fromC), "orange or hotter");
+        near(110, secondsAbove(1350, HeatState.RED.fromC), "red or hotter");
     }
 
     @Test
     void aPieceJustGoneDarkIsSafeToTouchAboutTwoMinutesFiftyLater() {
         near(169, secondsAbove(550, Heat.TOO_HOT_C), "safe to touch");
-        near(55 + 169, secondsAbove(1350, Heat.TOO_HOT_C), "from 1,350 °C");
+        near(110 + 169, secondsAbove(1350, Heat.TOO_HOT_C), "from 1,350 °C");
     }
 
     @Test
@@ -68,7 +68,7 @@ public class HeatTest {
         near(12, secondsInFireBelow(1400, Heat.FIRE_GENTLE_C, HeatState.WHITE.fromC), "leaves white");
         near(36.5, secondsInFireBelow(1400, Heat.FIRE_GENTLE_C, HeatState.YELLOW.fromC), "leaves yellow");
         assertTrue(Heat.inFire(1400, Heat.FIRE_GENTLE_C, 20 * 3600) >= Heat.FIRE_GENTLE_C, "and never falls below the fire");
-        assertEquals(Heat.COOL_GLOWING_TICKS * Math.log(550.0 / 450), Heat.ticksInFire(1400, 850, 1300), 1e-9);
+        assertEquals(Heat.COOL_IN_FIRE_TICKS * Math.log(550.0 / 450), Heat.ticksInFire(1400, 850, 1300), 1e-9);
         // Heating is unchanged.
         assertEquals(1500 + (20 - 1500) * Math.exp(-1.0 / 8), Heat.inFire(20, 1500, 20), 1e-9);
     }

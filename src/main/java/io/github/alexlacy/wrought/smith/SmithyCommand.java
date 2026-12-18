@@ -41,7 +41,7 @@ public final class SmithyCommand {
     private SmithyCommand() {}
 
     /** Pages of the Smith's Notes: one per step, from the lang file. */
-    public static final int NOTE_PAGES = 11;
+    public static final int NOTE_PAGES = 9;
 
     /** Adds {@code smithy} under {@code /wrought}. */
     public static LiteralArgumentBuilder<CommandSourceStack> build() {

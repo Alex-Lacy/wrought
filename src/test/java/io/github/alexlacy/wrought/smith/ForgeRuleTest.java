@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.alexlacy.wrought.smith.rule.BlowEvent;
+import io.github.alexlacy.wrought.smith.rule.Finish;
 import io.github.alexlacy.wrought.smith.rule.ForgeRule;
 import io.github.alexlacy.wrought.smith.rule.Grade;
 import io.github.alexlacy.wrought.smith.rule.Grid;
@@ -14,10 +15,12 @@ import io.github.alexlacy.wrought.smith.rule.Pattern;
 import io.github.alexlacy.wrought.smith.rule.Piece;
 import io.github.alexlacy.wrought.smith.rule.Reference;
 import io.github.alexlacy.wrought.smith.rule.WorkingTable;
+import io.github.alexlacy.wrought.smith.rule.Worth;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
@@ -35,11 +38,14 @@ public class ForgeRuleTest {
         }
     }
 
-    /** Test 1: every step of the 39 fixture cases: grid, slag, record fields and events. */
+    /**
+     * Tests 1 and 2: every step of the 42 fixture cases: grid, slag, record fields, events and moves, and for every blow
+     * step the preview from the piece before it, which must give the same events and moves and leave the piece alone.
+     */
     @Test
     void reproducesEveryFixtureStep() throws IOException {
         List<Reference.Case> cases = fixtures();
-        assertEquals(39, cases.size(), "fixture cases");
+        assertEquals(42, cases.size(), "fixture cases");
         int steps = 0;
         Set<String> kinds = new HashSet<>();
         for (Reference.Case c : cases) {
@@ -48,20 +54,22 @@ public class ForgeRuleTest {
             for (Reference.Step s : c.steps())
                 s.events().forEach(e -> kinds.add(e.isJsonArray() ? e.getAsJsonArray().get(0).getAsString() : e.getAsString()));
         }
-        assertEquals(624, steps, "fixture steps");
+        assertEquals(638, steps, "fixture steps");
         for (BlowEvent.Kind k : BlowEvent.Kind.values()) assertTrue(kinds.contains(k.id()), "no fixture reaches " + k.id());
     }
 
-    /** Test 1: the whole walkthrough, 44 blows over 4 heats to a Fine head with 88 units left. */
+    /** Test 1: the whole walkthrough, 25 blows over 2 heats to a Fine head with 92 units left and a bright finish. */
     @Test
     void reproducesTheWalkthrough() {
         Reference.Case w = Reference.walkthrough();
         assertNull(Reference.replay(w, IRON));
         Piece p = Reference.piece(w.steps().getLast().after());
         assertEquals(Grade.FINE, p.grade);
-        assertEquals(44, p.blows);
-        assertEquals(4, p.heats);
-        assertEquals(88, p.g.metal());
+        assertEquals(25, p.blows);
+        assertEquals(2, p.heats);
+        assertEquals(92, p.g.metal());
+        assertEquals(Finish.BRIGHT, Finish.of(p));
+        assertEquals(450, Worth.durability(p, IRON));
     }
 
     @Test
@@ -111,8 +119,9 @@ public class ForgeRuleTest {
     }
 
     /**
-     * Test 2: over 10,000 random blows on random pieces, metal changes only by the losses the events report, heights
-     * stay 0 to 7, no eye holds metal, and the stored grade always equals a fresh count.
+     * Test 3: over 10,000 random blows on random pieces, metal changes only by the losses the events report, heights
+     * stay 0 to 7, no hole holds metal, the stored grade always equals a fresh count, and the preview equals the blow:
+     * the same events and moves, every move within reach, and the piece untouched by the preview.
      */
     @Test
     void randomBlowsKeepTheBooks() {
@@ -132,8 +141,23 @@ public class ForgeRuleTest {
                     ev = ForgeRule.burn(p);
                 } else {
                     int cx = rnd.nextInt(Grid.W + 2) - 1, cy = rnd.nextInt(Grid.H + 2) - 1;
-                    ev = ForgeRule.blow(p, rnd.nextInt(3) == 0 ? ForgeRule.Kind.PEEN : ForgeRule.Kind.FACE, cx, cy, dirs[rnd.nextInt(4)],
-                            states[rnd.nextInt(states.length)], rnd.nextInt(3) == 0, IRON);
+                    ForgeRule.Kind kind = rnd.nextInt(3) == 0 ? ForgeRule.Kind.PEEN : ForgeRule.Kind.FACE;
+                    ForgeRule.Dir fwd = dirs[rnd.nextInt(4)];
+                    HeatState state = states[rnd.nextInt(states.length)];
+                    boolean punch = rnd.nextInt(3) == 0, free = rnd.nextInt(4) == 0;
+                    ForgeRule.Preview pre = ForgeRule.preview(p, kind, cx, cy, fwd, state, punch, free, IRON);
+                    assertEquals(was, p, "the preview must not change the piece");
+                    List<ForgeRule.Move> moves = new ArrayList<>();
+                    ev = ForgeRule.blow(p, kind, cx, cy, fwd, state, punch, free, IRON, moves);
+                    assertEquals(ev, pre.events(), "the preview's events must be the blow's");
+                    assertEquals(moves, pre.moves(), "the preview's moves must be the blow's");
+                    boolean draw = has(ev, BlowEvent.Kind.PEEN);
+                    for (ForgeRule.Move m : moves) {
+                        int far = Math.abs(m.sx() - m.dx()) + Math.abs(m.sy() - m.dy());
+                        assertTrue(far >= 1 && far <= (draw ? ForgeRule.REACH : 1), "a move out of reach: " + m + " in " + ev);
+                        if (draw) assertTrue(m.dx() - m.sx() == far * fwd.x() && m.dy() - m.sy() == far * fwd.y(), "a draw must go straight ahead: " + m);
+                    }
+                    if (!punch) assertFalse(has(ev, BlowEvent.Kind.PUNCH) || has(ev, BlowEvent.Kind.RAW), "no punch without the punch held");
                     if (ForgeRule.uncounted(ev)) assertEquals(was, p, "a miss or a gap must change nothing");
                     else assertEquals(blowsBefore + 1, p.blows, "a counted blow");
                 }
@@ -173,11 +197,11 @@ public class ForgeRuleTest {
     @Test
     void aBloomStruckAtOrangeCrumbles() {
         Piece p = Piece.bloom();
-        List<BlowEvent> ev = ForgeRule.blow(p, ForgeRule.Kind.FACE, 5, 4, N, HeatState.ORANGE, false, IRON);
+        List<BlowEvent> ev = ForgeRule.blow(p, ForgeRule.Kind.FACE, 5, 4, N, HeatState.ORANGE, false, false, IRON);
         assertTrue(has(ev, BlowEvent.Kind.CRUMBLE));
         assertEquals(97, p.g.metal(), "1 unit lost at Orange");
         assertEquals(45, p.g.slagTotal(), "no slag leaves below Yellow");
-        ForgeRule.blow(p, ForgeRule.Kind.PEEN, 5, 4, N, HeatState.RED, false, IRON);
+        ForgeRule.blow(p, ForgeRule.Kind.PEEN, 5, 4, N, HeatState.RED, false, false, IRON);
         assertEquals(95, p.g.metal(), "2 units lost at Red");
         assertEquals(45, p.g.slagTotal());
     }
@@ -186,17 +210,104 @@ public class ForgeRuleTest {
     @Test
     void coldBlowsCrackAndWhiteHeatMends() {
         Piece p = billet();
-        assertFalse(has(ForgeRule.blow(p, ForgeRule.Kind.FACE, 5, 4, N, HeatState.DARK, false, IRON), BlowEvent.Kind.CRACK));
+        assertFalse(has(ForgeRule.blow(p, ForgeRule.Kind.FACE, 5, 4, N, HeatState.DARK, false, false, IRON), BlowEvent.Kind.CRACK));
         assertEquals(1, p.cold);
-        ForgeRule.blow(p, ForgeRule.Kind.FACE, 5, 4, N, HeatState.RED, false, IRON);
+        ForgeRule.blow(p, ForgeRule.Kind.FACE, 5, 4, N, HeatState.RED, false, false, IRON);
         assertEquals(0, p.cold, "a red blow resets the count");
-        assertFalse(has(ForgeRule.blow(p, ForgeRule.Kind.FACE, 5, 4, N, HeatState.DARK, false, IRON), BlowEvent.Kind.CRACK));
+        assertFalse(has(ForgeRule.blow(p, ForgeRule.Kind.FACE, 5, 4, N, HeatState.DARK, false, false, IRON), BlowEvent.Kind.CRACK));
         assertFalse(p.crack);
-        assertTrue(has(ForgeRule.blow(p, ForgeRule.Kind.FACE, 5, 4, N, HeatState.DARK, false, IRON), BlowEvent.Kind.CRACK));
+        assertTrue(has(ForgeRule.blow(p, ForgeRule.Kind.FACE, 5, 4, N, HeatState.DARK, false, false, IRON), BlowEvent.Kind.CRACK));
         assertTrue(p.crack);
-        ForgeRule.blow(p, ForgeRule.Kind.FACE, 5, 4, N, HeatState.YELLOW, false, IRON);
+        ForgeRule.blow(p, ForgeRule.Kind.FACE, 5, 4, N, HeatState.YELLOW, false, false, IRON);
         assertTrue(p.crack, "yellow does not mend");
-        assertTrue(has(ForgeRule.blow(p, ForgeRule.Kind.FACE, 5, 4, N, HeatState.WHITE, false, IRON), BlowEvent.Kind.HEAL));
+        assertTrue(has(ForgeRule.blow(p, ForgeRule.Kind.FACE, 5, 4, N, HeatState.WHITE, false, false, IRON), BlowEvent.Kind.HEAL));
         assertFalse(p.crack);
+    }
+
+    static Piece met() {
+        Piece p = Reference.piece(Reference.walkthrough().steps().getLast().after());
+        assertEquals(Grade.FINE, p.gradeNow());
+        return p;
+    }
+
+    /** Test 13: a free punch needs the punch and sneaking, is refused on a bloom, and a hole in a square of the outline lowers the grade for good. */
+    @Test
+    void aFreePunchNeedsThePunchAndSneaking() {
+        Piece p = met();
+        int x = 2, y = 3;
+        assertEquals('X', Pattern.PICK_HEAD.mark(x, y));
+        assertFalse(has(ForgeRule.blow(p.copy(), ForgeRule.Kind.FACE, x, y, N, HeatState.YELLOW, true, false, IRON), BlowEvent.Kind.PUNCH), "not sneaking");
+        assertFalse(has(ForgeRule.blow(p.copy(), ForgeRule.Kind.FACE, x, y, N, HeatState.YELLOW, false, true, IRON), BlowEvent.Kind.PUNCH), "no punch held");
+        List<BlowEvent> ev = ForgeRule.blow(p, ForgeRule.Kind.FACE, x, y, N, HeatState.YELLOW, true, true, IRON);
+        assertTrue(has(ev, BlowEvent.Kind.PUNCH));
+        assertTrue(p.g.eye(x, y) && p.g.h(x, y) == 0);
+        assertEquals(Grade.SOUND, p.grade, "one square of the outline is now a hole");
+        // The hole can never be filled again: gathers and draws round it leave it a hole.
+        for (int i = 0; i < 40; i++) {
+            ForgeRule.blow(p, i % 2 == 0 ? ForgeRule.Kind.PEEN : ForgeRule.Kind.FACE, x - 1 + i % 3, y - 1 + i % 2, ForgeRule.Dir.byIndex(i), HeatState.WHITE, false, false, IRON);
+            assertTrue(p.g.eye(x, y) && p.g.h(x, y) == 0, "metal entered a hole");
+            assertTrue(p.gradeNow() != Grade.FINE, "a hole in the outline can never be Fine again");
+        }
+        Piece bloom = Piece.bloom();
+        Piece was = bloom.copy();
+        ev = ForgeRule.blow(bloom, ForgeRule.Kind.FACE, 5, 4, N, HeatState.WHITE, true, true, IRON);
+        assertTrue(ev.size() == 1 && ev.get(0).kind() == BlowEvent.Kind.RAW, "a bloom cannot be punched");
+        assertEquals(was, bloom);
+    }
+
+    /**
+     * Test 14: durability follows the tool and metal, the grade and the finish, rounded down at each step. A Fine head
+     * forged in 3 heats gives 450, and in 4 heats 400.
+     */
+    @Test
+    void durabilityFollowsTheGradeAndTheFinish() {
+        Piece p = met();
+        p.heats = 3;
+        assertEquals(450, Worth.durability(p, IRON));
+        p.heats = 4;
+        assertEquals(Finish.PLAIN, Finish.of(p));
+        assertEquals(400, Worth.durability(p, IRON));
+        p.heats = 9;
+        assertEquals(Finish.SCALED, Finish.of(p));
+        assertEquals(400, Worth.durability(p, IRON), "fire scale is a look only");
+        p.grade = Grade.SOUND;
+        assertEquals(325, Worth.durability(p, IRON));
+        p.heats = 2;
+        assertEquals(365, Worth.durability(p, IRON));
+        p.grade = Grade.ROUGH;
+        assertEquals(281, Worth.durability(p, IRON));
+        p.heats = 5;
+        assertEquals(250, Worth.durability(p, IRON));
+        p.crack = true;
+        assertEquals(187, Worth.durability(p, IRON), "a cracked head is Rough times 3/4");
+        p.heats = 2;
+        assertEquals(187, Worth.durability(p, IRON), "and a bright finish adds nothing to it");
+        assertEquals(3, Grade.values().length, "three grades");
+        // The heat limits are the pattern's own, and a pair of tool and metal with no line in the table is worth nothing here.
+        Pattern slow = new Pattern("slow", Pattern.PICK_HEAD.rows(), Pattern.PICK_HEAD.need(), 6, 12);
+        assertEquals(Finish.BRIGHT, Finish.of(6, slow));
+        assertEquals(Finish.PLAIN, Finish.of(6, Pattern.PICK_HEAD));
+        assertEquals(Finish.SCALED, Finish.of(12, slow));
+        p.pattern = slow;
+        assertEquals(0, Worth.durability(p, IRON));
+    }
+
+    /** The low-iron warning: within 6 units of what a Fine head needs, which for the pick is 72 before its eyes are punched and 70 after. */
+    @Test
+    void lowIronIsCountedFromThePattern() {
+        Piece p = Piece.bloom();
+        assertFalse(Worth.lowIron(p), "no pattern, no warning");
+        ForgeRule.setPattern(p, Pattern.PICK_HEAD);
+        assertEquals(66, Pattern.PICK_HEAD.fineMetal(p.g));
+        assertFalse(Worth.lowIron(p));
+        Piece q = met();
+        assertEquals(64, Pattern.PICK_HEAD.fineMetal(q.g));
+        assertFalse(Worth.lowIron(q), "the walkthrough ends with 92 units: plenty");
+        Pattern.PICK_HEAD.trim(q.g);
+        for (int y = 0; y < Grid.H; y++)
+            for (int x = 0; x < Grid.W; x++)
+                if (Pattern.PICK_HEAD.mark(x, y) == 'X') q.g.set(x, y, Pattern.FULL, 0, false);
+        assertEquals(64, q.g.metal());
+        assertTrue(Worth.lowIron(q), "a head with exactly enough has none to spare");
     }
 }

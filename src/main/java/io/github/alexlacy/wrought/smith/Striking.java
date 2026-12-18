@@ -7,6 +7,7 @@ import io.github.alexlacy.wrought.smith.rule.Grade;
 import io.github.alexlacy.wrought.smith.rule.HeatState;
 import io.github.alexlacy.wrought.smith.rule.Pattern;
 import io.github.alexlacy.wrought.smith.rule.Piece;
+import io.github.alexlacy.wrought.smith.rule.Worth;
 import io.netty.buffer.ByteBuf;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -16,6 +17,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -24,13 +26,18 @@ import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /**
  * Hammer blows on the stone anvil. The server owns the piece: a click is one small message from the client (the anvil,
- * the aimed cell, face or peen, and forward) and the server decides the rest, applies
- * {@link ForgeRule#blow} and plays the blow's sounds and sparks from its events ({@link BlowFeedback}).
+ * the aimed cell, face or peen, forward, and whether the smith is sneaking) and the server decides the rest, applies
+ * {@link ForgeRule#blow} and plays the blow's sounds and sparks from its events ({@link BlowFeedback}). The server
+ * never casts its own ray: it strikes the cell the client aimed at, so the landing marks the smith saw are what happens.
  * {@link #strike} is the whole handler and can be called directly, without a connection.
+ * <p>
+ * Every strike message is answered with a {@link StruckPayload}, sent after the piece's new state, so the client knows
+ * when the piece it holds is the one the server holds and can show the landing marks again.
  */
 public final class Striking {
     private Striking() {}
@@ -58,8 +65,12 @@ public final class Striking {
         static final Outcome NO_WORKPIECE = new Outcome(Result.NO_WORKPIECE, List.of());
     }
 
-    /** One click on an anvil. {@code cx, cy} is the aimed cell (it may be on the margin, or {@link #OFF}); {@code fwd} is a {@link ForgeRule.Dir} index. */
-    public record StrikePayload(BlockPos pos, int cx, int cy, boolean peen, int fwd) implements CustomPacketPayload {
+    /**
+     * One click on an anvil. {@code cx, cy} is the aimed cell (it may be on the margin, or {@link #OFF}); {@code fwd} is
+     * a {@link ForgeRule.Dir} index; {@code sneak} is whether the smith was sneaking, which with the punch in the other
+     * hand punches a hole anywhere.
+     */
+    public record StrikePayload(BlockPos pos, int cx, int cy, boolean peen, int fwd, boolean sneak) implements CustomPacketPayload {
         public static final Type<StrikePayload> TYPE = new Type<>(Wrought.id("strike"));
         public static final StreamCodec<ByteBuf, StrikePayload> STREAM_CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, StrikePayload::pos,
@@ -67,6 +78,7 @@ public final class Striking {
                 ByteBufCodecs.VAR_INT, StrikePayload::cy,
                 ByteBufCodecs.BOOL, StrikePayload::peen,
                 ByteBufCodecs.VAR_INT, StrikePayload::fwd,
+                ByteBufCodecs.BOOL, StrikePayload::sneak,
                 StrikePayload::new);
 
         @Override
@@ -75,9 +87,37 @@ public final class Striking {
         }
     }
 
+    /** The server's answer to a strike message, whatever came of it: the client's copy of the piece at {@code pos} is now current. */
+    public record StruckPayload(BlockPos pos) implements CustomPacketPayload {
+        public static final Type<StruckPayload> TYPE = new Type<>(Wrought.id("struck"));
+        public static final StreamCodec<ByteBuf, StruckPayload> STREAM_CODEC = StreamCodec.composite(BlockPos.STREAM_CODEC, StruckPayload::pos, StruckPayload::new);
+
+        @Override
+        public Type<StruckPayload> type() {
+            return TYPE;
+        }
+    }
+
     static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToServer(StrikePayload.TYPE, StrikePayload.STREAM_CODEC,
-                (payload, ctx) -> strike(ctx.player(), payload.pos(), payload.cx(), payload.cy(), payload.peen(), payload.fwd()));
+        event.registrar("2")
+                .playToServer(StrikePayload.TYPE, StrikePayload.STREAM_CODEC, (payload, ctx) -> {
+                    Outcome out = strike(ctx.player(), payload.pos(), payload.cx(), payload.cy(), payload.peen(), payload.fwd(), payload.sneak());
+                    if (ctx.player() instanceof ServerPlayer striker) answer(striker, payload.pos(), out);
+                })
+                // The client's handler is registered by the client.
+                .playToClient(StruckPayload.TYPE, StruckPayload.STREAM_CODEC);
+    }
+
+    /**
+     * Tells the striker the blow is settled. A block entity's change normally goes out at the end of the tick; the
+     * striker gets it here first, so the answer always arrives after the piece it speaks of.
+     */
+    private static void answer(ServerPlayer striker, BlockPos pos, Outcome out) {
+        if (out.result() == Result.STRUCK && striker.level().isLoaded(pos) && striker.level().getBlockEntity(pos) instanceof PieceBlockEntity be) {
+            var update = be.getUpdatePacket();
+            if (update != null) striker.connection.send(update);
+        }
+        PacketDistributor.sendToPlayer(striker, new StruckPayload(pos));
     }
 
     /** Whether this player's hammer may strike at game time {@code now}. */
@@ -91,7 +131,7 @@ public final class Striking {
      * and that the anvil holds a workpiece, then applies the blow. Blows from two smiths are applied in the order they
      * arrive.
      */
-    public static Outcome strike(Player player, BlockPos pos, int cx, int cy, boolean peen, int fwd) {
+    public static Outcome strike(Player player, BlockPos pos, int cx, int cy, boolean peen, int fwd, boolean sneak) {
         if (!(player.level() instanceof ServerLevel level) || !level.isLoaded(pos)) return Outcome.IGNORED;
         ItemStack hammer = player.getMainHandItem();
         if (!(hammer.getItem() instanceof HammerItem) || fwd < 0 || fwd > 3) return Outcome.IGNORED;
@@ -116,8 +156,8 @@ public final class Striking {
         HeatState heat = Pieces.state(stack, now);
         boolean punchHeld = player.getOffhandItem().is(SmithContent.PUNCH.get());
         ForgeRule.Dir forward = ForgeRule.Dir.byIndex(fwd);
-        BlowFeedback.Before before = BlowFeedback.Before.of(p, ForgeRule.aim(p, cx, cy, forward, punchHeld));
-        List<BlowEvent> events = ForgeRule.blow(p, peen ? ForgeRule.Kind.PEEN : ForgeRule.Kind.FACE, cx, cy, forward, heat, punchHeld,
+        BlowFeedback.Before before = BlowFeedback.Before.of(p, ForgeRule.aim(p, cx, cy, forward, punchHeld, sneak));
+        List<BlowEvent> events = ForgeRule.blow(p, peen ? ForgeRule.Kind.PEEN : ForgeRule.Kind.FACE, cx, cy, forward, heat, punchHeld, sneak,
                 Pieces.table(stack));
         if (!ForgeRule.uncounted(events)) {
             if (p.g.metal() <= 0) {
@@ -166,7 +206,8 @@ public final class Striking {
         be.update(next);
         level.playSound(null, pos, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.6f, 1.4f);
         if (runningShort(p)) Handling.say(player, "blow.short");
-        else if (level instanceof ServerLevel server) BlowFeedback.grade(server, pos, player, was, events);
+        else if (Worth.lowIron(p)) Handling.say(player, "blow.low_iron");
+        else if (level instanceof ServerLevel server) BlowFeedback.grade(server, pos, player, was, events, p, true);
         return true;
     }
 }

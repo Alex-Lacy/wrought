@@ -1,5 +1,6 @@
 package io.github.alexlacy.wrought.smith;
 
+import io.github.alexlacy.wrought.smith.rule.Grade;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -23,6 +24,8 @@ public class PieceBlockEntity extends BlockEntity implements PieceHolder {
     private ItemStack piece = ItemStack.EMPTY;
     /** Client only: counts up each time the piece changes, so the renderer rebuilds its boxes only then. */
     public int revision;
+    /** Client only: the game time at which the piece here last became Fine, for the outline's one flash. */
+    public long fineAt = Long.MIN_VALUE / 2;
 
     public PieceBlockEntity(BlockPos pos, BlockState state) {
         super(SmithContent.PIECE_BE.get(), pos, state);
@@ -103,8 +106,11 @@ public class PieceBlockEntity extends BlockEntity implements PieceHolder {
     @Override
     protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
+        ItemStack was = piece;
         piece = in.read("piece", ItemStack.CODEC).orElse(ItemStack.EMPTY);
         revision++;
+        if (level != null && level.isClientSide() && Pieces.isWorkpiece(was) && Pieces.isWorkpiece(piece)
+                && Pieces.view(piece).grade == Grade.FINE && Pieces.view(was).grade != Grade.FINE) fineAt = level.getGameTime();
     }
 
     @Override

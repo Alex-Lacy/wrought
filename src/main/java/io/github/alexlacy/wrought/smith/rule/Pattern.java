@@ -5,9 +5,10 @@ import java.util.Map;
 /**
  * A shape to forge to: {@code rows} of 'X' for metal, 'E' for a punched eye and '.' for nothing. A workpiece meets it
  * when every eye is punched and enough 'X' cells have height 2 or more; {@code need} is how many for each
- * {@link Grade}, and {@code durability} what the finished tool gets for each.
+ * {@link Grade}. A head forged in {@code brightHeats} heats or fewer has a bright finish, and one forged in
+ * {@code scaledHeats} or more is fire-scaled ({@link Finish}). What the finished tool is worth is in {@link Worth}.
  */
-public record Pattern(String name, String[] rows, int[] need, int[] durability) {
+public record Pattern(String name, String[] rows, int[] need, int brightHeats, int scaledHeats) {
     /** A filled pattern cell is at least this tall. */
     public static final int FULL = 2;
 
@@ -20,7 +21,7 @@ public record Pattern(String name, String[] rows, int[] need, int[] durability) 
             "..XXXXXXXX..",
             "............",
             "............"},
-            new int[] {28, 30, 31, 32}, new int[] {200, 225, 238, 250});
+            new int[] {28, 30, 32}, 3, 9);
 
     private static final Map<String, Pattern> BY_NAME = Map.of(PICK_HEAD.name, PICK_HEAD);
 
@@ -80,7 +81,12 @@ public record Pattern(String name, String[] rows, int[] need, int[] durability) 
         return need[0] * FULL;
     }
 
-    public int durability(Grade grade) {
-        return durability[grade.ordinal()];
+    /** The metal a Fine head of this pattern needs from this grid: every 'X' cell full, and 1 unit for each eye still to punch. */
+    public int fineMetal(Grid g) {
+        int n = cells() * FULL;
+        for (int y = 0; y < Grid.H; y++)
+            for (int x = 0; x < Grid.W; x++)
+                if (rows[y].charAt(x) == 'E' && !g.eye(x, y)) n++;
+        return n;
     }
 }
