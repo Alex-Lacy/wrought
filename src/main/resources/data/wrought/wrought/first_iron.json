@@ -1,0 +1,122 @@
+{
+  "fire": {
+    "gas_ratio_zero": 0.38,
+    "gas_ratio_fall": 0.42,
+    "flame_starved": 1.5,
+    "flame_rich": 3.0,
+    "drips_share": 0.05,
+    "charcoal_kg_per_ore": 0.5,
+    "gas_min_ratio": 0.3,
+    "gas_full_ratio": 1.0
+  },
+  "reduction": {
+    "zone_c": 1100,
+    "zone_hours": 0.9,
+    "tau_full_hours": 2.0,
+    "tau_ref_c": 1000,
+    "tau_ea_kj": 60,
+    "porosity_ref": 0.40,
+    "porosity_base": 0.15,
+    "mineral_factor": {"hematite": 1.0, "magnetite": 0.7, "ilmenite": 0.05, "tenorite": 20.0},
+    "rock": ["quartz", "kaolinite", "calcite", "dolomite", "anorthite", "apatite", "metakaolin", "lime", "periclase"],
+    "porosity": {
+      "initial": {
+        "goethite": 0.25, "kaolinite": 0.25, "water": 0.0, "hematite": 0.08, "magnetite": 0.03, "siderite": 0.05, "ilmenite": 0.03,
+        "pyrite": 0.03, "quartz": 0.02, "calcite": 0.05, "dolomite": 0.05, "pyrolusite": 0.2, "apatite": 0.05
+      },
+      "other_initial": 0.05,
+      "max": 0.7
+    }
+  },
+  "solve": {
+    "hearth_c": 1250,
+    "solve_mol": 20,
+    "carbon_starts": 4,
+    "ladder": [[4, 1.0], [6, 1.0], [6, 1.01], [6, 0.99], [8, 1.03], [8, 0.97]]
+  },
+  "carbon": {
+    "at_2": 0.10,
+    "doubling": 2.2,
+    "feo_neutral": 45,
+    "feo_halving": 15,
+    "min": 0.01,
+    "max": 4.5
+  },
+  "roast": {
+    "temp_c": 750,
+    "hours": 25,
+    "step_ticks": 600,
+    "max_steps": 4
+  },
+  "size": {
+    "ore_g": 100,
+    "unit_g": 0.6,
+    "bloom_full": 98,
+    "bloom_merge": 8
+  },
+  "slag_in_bloom": {
+    "viscosity_bounds": [0.3, 1.5, 8.0],
+    "slag_per_metal": [0.30, 0.46, 0.62, 0.78],
+    "grit_cap": 0.55
+  },
+  "kinds": {
+    "soft_max_c": 0.25,
+    "steely_max_c": 0.8
+  },
+  "traits": {
+    "phosphoric_p": 0.3,
+    "cold_short_p": 0.6,
+    "sulfurous_matte": 0.05
+  },
+  "slag_block": {
+    "sulfide_share": 0.2,
+    "pale_feo": 25,
+    "runny_visc": 0.3,
+    "stiff_visc": 1.5,
+    "beads_share": 0.05,
+    "lumps_share": 0.6
+  },
+  "ore_traits": {
+    "sulfur": 0.1,
+    "flinty": 0.36,
+    "fluxing": 0.5,
+    "tight": 0.10,
+    "dense": 0.70,
+    "manganese": 3.0,
+    "phosphorus": 0.5
+  },
+  "why": {
+    "lean": 0.4,
+    "unreduced": 0.7,
+    "ran": 0.5
+  },
+  "burn": {
+    "heat_seconds": 60,
+    "measure_seconds": 10,
+    "shaft_room": 12,
+    "smelt_limit": 24,
+    "settle_seconds": 2
+  },
+  "opening": {
+    "bloom_c": 1250,
+    "door_cooling_seconds": 600,
+    "slag_glow_seconds": 60
+  },
+  "packing": {
+    "sticks": 4,
+    "wheat": 2
+  },
+  "log": {
+    "kept": 50
+  },
+  "anvil": {
+    "kinds": {
+      "bloomery_iron": {"budget": [0, 2, 4, 6, 8], "cold_states": ["dark"], "sparks_c": 1400, "burn_c": 1450, "fine": {"pick_head": 400}},
+      "steely_iron": {"budget": [0, 1, 3, 5, 7], "cold_states": ["dark"], "sparks_c": 1350, "burn_c": 1400, "fine": {"pick_head": 500}},
+      "hard_steel": {"budget": [0, 0, 2, 4, 4], "cold_states": ["dark", "red"], "sparks_c": 1260, "burn_c": 1300, "fine": {"pick_head": 560}}
+    },
+    "trait_eighths": {"phosphoric": 9, "cold_short": 7, "sulfurous": 6},
+    "hot_short_states": ["red", "orange"],
+    "hot_short_loss": 1
+  }
+}

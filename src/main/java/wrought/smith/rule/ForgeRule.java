@@ -350,6 +350,23 @@ public final class ForgeRule {
     public static List<BlowEvent> blow(Piece p, Kind kind, int cx, int cy, Dir fwd, HeatState state, boolean punchHeld, boolean free, WorkingTable metal,
                                        List<Move> moves) {
         boolean wasBloom = p.isBloom();
+        if (!wasBloom) {
+            // Two rules stand in front of the blow for a piece that is no longer a bloom. A state the metal counts as
+            // cold is struck as dark. And hot-short metal struck below its working heat crumbles: the blow is counted,
+            // a unit is lost from under the hammer and nothing moves. A miss or a gap is still a miss or a gap.
+            if (metal.cold(state)) state = HeatState.DARK;
+            else if (metal.hotShortAt(state)) {
+                Aim aim = aim(p, cx, cy, fwd, punchHeld, free);
+                if (aim == Aim.MISS) return one(BlowEvent.Kind.MISS);
+                if (aim == Aim.GAP) return one(BlowEvent.Kind.GAP);
+                p.blows++;
+                p.cold = 0;
+                List<BlowEvent> ev = new ArrayList<>();
+                ev.add(BlowEvent.of(BlowEvent.Kind.HOT_SHORT));
+                ev.add(BlowEvent.of(BlowEvent.Kind.LOST, loseFromTallest(p.g, brushFace(p.g, cx, cy), metal.hotShortLoss(), 0)));
+                return regrade(p, ev);
+            }
+        }
         List<BlowEvent> ev = strike(p, kind, cx, cy, fwd, state, punchHeld, free, metal, moves == null ? new ArrayList<>() : moves);
         if (uncounted(ev)) return ev;
         if (wasBloom && !p.isBloom()) ev.add(BlowEvent.of(BlowEvent.Kind.BILLET));

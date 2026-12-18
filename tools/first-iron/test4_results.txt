@@ -1,0 +1,8 @@
+iron ores only: 600 charges; errors 0; failed solves 0; needed the ladder 0; time median 1.93s p95 4.50s max 8.77s; elements up to 10
+   mass balance worst 1.14e-03; second start differs by more than 1% of the charge in 0 of 600; different game result in 3
+   differs: 2126 2.75 [('limonite', 2), ('ironsand', 1), ('banded_hematite', 2), ('granite_magnetite', 0)] (199, 199) 0.0001
+   differs: 2172 1.67 [('clean_hematite', 1), ('bog_iron', 1), ('red_bed_hematite', 1), ('bog_iron', 1), ('banded_magnetite', 1), ('ironsand', 1), ('bog_iron', 3), ('bog_iron', 1), ('laterite_iron', 1)] (146, 145) 0.0005
+   differs: 2463 2.0 [('laterite_iron', 0), ('limonite', 0)] (54, 55) 0.0031
+   balance: 2532 1.14e-03 P
+   balance: 2505 3.86e-04 P
+   balance: 2451 3.56e-04 P

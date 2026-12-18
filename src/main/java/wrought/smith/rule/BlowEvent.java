@@ -42,6 +42,8 @@ public record BlowEvent(Kind kind, int amount, Grade grade) {
         BILLET(false),
         /** The grade changed. */
         GRADE(false),
+        /** Sulfurous metal struck below yellow: it crumbles under the hammer and nothing moves. A lost event follows. */
+        HOT_SHORT(false),
         /** Units lost to a second of burning. */
         BURN(true);
 

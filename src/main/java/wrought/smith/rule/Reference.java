@@ -51,7 +51,7 @@ public final class Reference {
         return out;
     }
 
-    static Case parseCase(JsonObject o) {
+    public static Case parseCase(JsonObject o) {
         List<Step> steps = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("steps")) {
             JsonObject s = e.getAsJsonObject();
