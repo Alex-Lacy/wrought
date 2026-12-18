@@ -24,7 +24,7 @@ import java.util.Map;
  * {@link #second} the draw. Any other aim gives the same blow from both buttons: {@link #first} alone.</li>
  * </ul>
  */
-public record AimPreview(ForgeRule.Aim aim, int cx, int cy, int x0, int y0, int x1, int y1, Blow first, Blow second, ForgeRule.Dir forward) {
+public record AimPreview(ForgeRule.Aim aim, int cx, int cy, int x0, int y0, int x1, int y1, Blow first, Blow second, ForgeRule.Dir forward, boolean hotShort) {
     /** The player's words for a blow. */
     public enum What { FLATTEN, DRAW, GATHER, PUNCH, NONE }
 
@@ -34,9 +34,9 @@ public record AimPreview(ForgeRule.Aim aim, int cx, int cy, int x0, int y0, int 
      * already do. {@code punched} is whether a punch would go through. {@code units} is the same moves counted: how
      * many units each distinct move carries, in the order they first happen, worked out once for the marks.
      */
-    public record Blow(What what, List<ForgeRule.Move> moves, Map<ForgeRule.Move, Integer> units, boolean slag, boolean punched) {
+    public record Blow(What what, List<ForgeRule.Move> moves, Map<ForgeRule.Move, Integer> units, boolean slag, boolean punched, boolean hotShort) {
         public Blow(What what, List<ForgeRule.Move> moves, boolean slag, boolean punched) {
-            this(what, List.copyOf(moves), units(moves), slag, punched);
+            this(what, List.copyOf(moves), units(moves), slag, punched, false);
         }
 
         private static Map<ForgeRule.Move, Integer> units(List<ForgeRule.Move> moves) {
@@ -82,10 +82,11 @@ public record AimPreview(ForgeRule.Aim aim, int cx, int cy, int x0, int y0, int 
             case PUNCH -> first = blow(p, What.PUNCH, ForgeRule.Kind.FACE, cx, cy, fwd, state, punchHeld, free, table);
             default -> first = new Blow(What.NONE, List.of(), false, false);
         }
-        return new AimPreview(aim, cx, cy, x0, y0, x1, y1, first, second, fwd);
+        // A hot-short blow moves nothing and crumbles the piece: its dashed footprint is drawn in orange.
+        return new AimPreview(aim, cx, cy, x0, y0, x1, y1, first, second, fwd, first.hotShort() || (second != null && second.hotShort()));
     }
 
-    /** Whether no blow from this aim would move metal or slag: the footprint is then drawn dashed and grey. */
+    /** Whether no blow from this aim would move metal or slag: the footprint is then drawn dashed, in grey, or in orange for a hot-short blow. */
     public boolean nothing() {
         return first.nothing() && (second == null || second.nothing());
     }
@@ -100,6 +101,8 @@ public record AimPreview(ForgeRule.Aim aim, int cx, int cy, int x0, int y0, int 
         for (BlowEvent e : events) if (e.kind() == BlowEvent.Kind.PUNCH) punched = true;
         boolean slag = false;
         for (BlowEvent e : events) if (e.kind() == BlowEvent.Kind.SLAG && e.amount() > 0) slag = true;
-        return new Blow(what, moves, slag, punched);
+        boolean hotShort = false;
+        for (BlowEvent e : events) if (e.kind() == BlowEvent.Kind.HOT_SHORT) hotShort = true;
+        return new Blow(what, List.copyOf(moves), Blow.units(moves), slag, punched, hotShort);
     }
 }

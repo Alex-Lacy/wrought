@@ -10,77 +10,69 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A bellows: set it with its nozzle against a forge or the bloomery's base. It works while it has a redstone signal,
- * stroking on its own at one pace whatever the signal. A forge only asks whether it is working. The bloomery still
- * reads the signal's strength for its air ({@link #speed}): the plain bellows goes to speed 5, the reinforced one to 8.
- * It has no screen.
+ * A bellows: set it with its nozzle against a forge or a bloomery hearth. It works while it has a redstone signal,
+ * stroking on its own at its one pace: powered means on. It serves the one block its nozzle faces, which only asks
+ * whether it is working ({@link #blowing}).
  */
-public class BellowsBlock extends BaseEntityBlock {
+public class BellowsBlock extends Block {
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty PRESSED = BooleanProperty.create("pressed");
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-    /** The redstone signal it gets, 0 to 15. */
-    public static final IntegerProperty POWER = BlockStateProperties.POWER;
     private static final VoxelShape OPEN = Block.column(14, 0, 12), SHUT = Block.column(14, 0, 8);
-    /** Ticks between a press and a release, on any signal. Only the look and the sound. */
+    /** Ticks between a press and a release. Only the look and the sound. */
     static final int HALF_STROKE = 10;
 
-    private final boolean reinforced;
+    /** A block entity a bellows can blow: it is told when a bellows facing it starts, stops, arrives or goes. */
+    public interface Blown {
+        void bellowsChanged();
+    }
 
-    public BellowsBlock(Properties properties, boolean reinforced) {
+    public BellowsBlock(Properties properties) {
         super(properties);
-        this.reinforced = reinforced;
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PRESSED, false).setValue(POWERED, false).setValue(POWER, 0));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PRESSED, false).setValue(POWERED, false));
     }
 
-    public boolean reinforced() {
-        return reinforced;
+    /** Whether a bellows stands on a horizontal side of {@code pos} other than {@code except} (which may be null) with its nozzle toward it. */
+    public static boolean touches(BlockGetter level, BlockPos pos, @Nullable Direction except) {
+        return find(level, pos, except, false);
     }
 
-    /** Its speed from a signal of {@code power}: the full 15 is its top speed, a weaker signal proportionally less (at least 1); 0 with no signal. */
-    public int speed(int power) {
-        if (power <= 0) return 0;
-        int max = maxSpeed();
-        return Math.max(1, Math.min(max, (int) Math.ceil(power * max / 15.0)));
+    /** Whether such a bellows is working. */
+    public static boolean blowing(BlockGetter level, BlockPos pos, @Nullable Direction except) {
+        return find(level, pos, except, true);
     }
 
-    /** Its speed now, from the signal it holds. */
-    public int speed(BlockState state) {
-        return state.getValue(POWERED) ? speed(Math.max(1, state.getValue(POWER))) : 0;
-    }
-
-    /** The fastest it goes, from bloomery.json. */
-    public int maxSpeed() {
-        var c = BloomerySettings.get();
-        return reinforced ? c.reinforcedMaxSpeed() : c.bellowsMaxSpeed();
+    private static boolean find(BlockGetter level, BlockPos pos, @Nullable Direction except, boolean working) {
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            if (d == except) continue;
+            BlockState s = level.getBlockState(pos.relative(d));
+            if (s.getBlock() instanceof BellowsBlock && s.getValue(FACING) == d.getOpposite() && (!working || s.getValue(POWERED))) return true;
+        }
+        return false;
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) {
-        b.add(FACING, PRESSED, POWERED, POWER);
+        b.add(FACING, PRESSED, POWERED);
     }
 
-    /** The nozzle points at a bloomery it was placed against or beside, otherwise the way the player faces. */
+    /** The nozzle points at a forge or hearth it was placed against or beside, otherwise the way the player faces. */
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext ctx) {
-        int power = ctx.getLevel().getBestNeighborSignal(ctx.getClickedPos());
-        BlockState base = defaultBlockState().setValue(POWERED, power > 0).setValue(POWER, power);
+        BlockState base = defaultBlockState().setValue(POWERED, ctx.getLevel().hasNeighborSignal(ctx.getClickedPos()));
         Direction clicked = ctx.getClickedFace().getOpposite();
         if (clicked.getAxis().isHorizontal() && target(ctx.getLevel().getBlockState(ctx.getClickedPos().relative(clicked)))) return base.setValue(FACING, clicked);
         for (Direction d : Direction.Plane.HORIZONTAL)
@@ -89,7 +81,7 @@ public class BellowsBlock extends BaseEntityBlock {
     }
 
     private static boolean target(BlockState s) {
-        return s.getBlock() instanceof BloomeryBlock || s.getBlock() instanceof wrought.smith.ForgeBlock;
+        return s.getBlock() instanceof ForgeBlock || s.getBlock() instanceof wrought.bloomery.HearthBlock;
     }
 
     /** Its sides hold a lever or a button, although the model stands a pixel in from the block's edge. */
@@ -98,9 +90,9 @@ public class BellowsBlock extends BaseEntityBlock {
         return net.minecraft.world.phys.shapes.Shapes.block();
     }
 
-    /** A forge the nozzle points at works its fire out again: a working bellows blows it. */
-    private static void tellForge(Level level, BlockPos pos, BlockState state) {
-        if (level.getBlockEntity(pos.relative(state.getValue(FACING))) instanceof wrought.smith.ForgeBlockEntity forge) forge.refreshFire();
+    /** The forge or hearth the nozzle points at works its fire out again. */
+    private static void tell(Level level, BlockPos pos, BlockState state) {
+        if (level.getBlockEntity(pos.relative(state.getValue(FACING))) instanceof Blown blown) blown.bellowsChanged();
     }
 
     @Override
@@ -109,27 +101,27 @@ public class BellowsBlock extends BaseEntityBlock {
     }
 
     @Override
-    public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new BellowsBlockEntity(pos, state);
-    }
-
-    @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         if (level.isClientSide() || old.is(this)) return;
         if (state.getValue(POWERED)) level.scheduleTick(pos, this, 1);
-        tellForge(level, pos, state);
+        tell(level, pos, state);
     }
 
-    /** A signal starts it stroking and its strength sets the speed; losing it lets the stroke finish and stop. */
+    /** A signal starts it stroking; losing it lets the stroke finish and stop. */
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, @Nullable Orientation orientation, boolean movedByPiston) {
         if (level.isClientSide()) return;
-        int power = level.getBestNeighborSignal(pos);
-        boolean powered = power > 0;
-        if (powered == state.getValue(POWERED) && power == state.getValue(POWER)) return;
-        level.setBlock(pos, state.setValue(POWERED, powered).setValue(POWER, power), Block.UPDATE_CLIENTS);
-        tellForge(level, pos, state);
+        boolean powered = level.hasNeighborSignal(pos);
+        if (powered == state.getValue(POWERED)) return;
+        level.setBlock(pos, state.setValue(POWERED, powered), Block.UPDATE_CLIENTS);
+        tell(level, pos, state);
         if (powered && !level.getBlockTicks().hasScheduledTick(pos, this)) level.scheduleTick(pos, this, 1);
+    }
+
+    /** A bellows taken away stops blowing. */
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        tell(level, pos, state);
     }
 
     @Override

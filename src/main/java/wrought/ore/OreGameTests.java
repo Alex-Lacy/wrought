@@ -61,9 +61,8 @@ public final class OreGameTests {
         add(event, env, "gear_does_not_smelt", OreGameTests::noRecycling);
         add(event, env, "vanilla_metal_is_trade_grade", OreGameTests::tradeGrade);
         add(event, env, "orechest_contents", OreGameTests::oreChest);
-        wrought.sort.SortingGameTests.register(event, env);
         wrought.roast.RoastingGameTests.register(event, env);
-        wrought.smelt.BloomeryGameTests.register(event, env);
+        wrought.bloomery.BloomeryGameTests.register(event, env);
         wrought.smith.SmithGameTests.register(event, env);
     }
 

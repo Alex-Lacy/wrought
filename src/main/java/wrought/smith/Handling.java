@@ -47,11 +47,18 @@ public final class Handling {
         player.sendOverlayMessage(line);
     }
 
+    /** Shows a line that is already put together, such as a furnace's count of its charge. */
+    public static void sayLine(Player player, Component line) {
+        if (player.level().isClientSide()) return;
+        SAID.put(player, line);
+        player.sendOverlayMessage(line);
+    }
+
     /** The last line said to each player. The game tests read it: a scripted player has no screen. */
     private static final Map<Player, Component> SAID = Collections.synchronizedMap(new WeakHashMap<>());
 
     /** The last line {@link #say} put on this player's action bar, as text; empty if none. Reading it forgets it. */
-    static String lastSaid(Player player) {
+    public static String lastSaid(Player player) {
         Component line = SAID.remove(player);
         return line == null ? "" : line.getString();
     }

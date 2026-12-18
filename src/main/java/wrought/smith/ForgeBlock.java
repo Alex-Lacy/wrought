@@ -38,7 +38,7 @@ import org.jspecify.annotations.Nullable;
  * <ul>
  * <li>charcoal adds {@link ForgeBlockEntity#FUEL_PER_CHARCOAL} seconds of gentle burning, up to
  * {@link ForgeBlockEntity#MAX_CHARCOAL} charcoal;</li>
- * <li>flint and steel lights it, if it has fuel;</li>
+ * <li>a torch, flint and steel or a fire charge lights it, if it has fuel (the torch is used up);</li>
  * <li>tongs or a workpiece put a piece in the fire or take it out ({@link Handling#useHolder});</li>
  * <li>an empty hand with no piece to take reads its status.</li>
  * </ul>
@@ -136,7 +136,7 @@ public class ForgeBlock extends BaseEntityBlock {
             level.playSound(null, pos, SoundEvents.COMPOSTER_FILL, SoundSource.BLOCKS, 0.8f, 0.9f);
             return InteractionResult.SUCCESS;
         }
-        if (stack.is(Items.FLINT_AND_STEEL)) {
+        if (stack.is(Items.FLINT_AND_STEEL) || stack.is(Items.TORCH) || stack.is(Items.SOUL_TORCH) || stack.is(Items.FIRE_CHARGE)) {
             if (level.isClientSide()) return InteractionResult.SUCCESS;
             if (be.lit()) {
                 Handling.say(player, "forge.already_lit");
@@ -147,7 +147,9 @@ public class ForgeBlock extends BaseEntityBlock {
                 return InteractionResult.CONSUME;
             }
             level.playSound(null, pos, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1f, 0.9f + level.getRandom().nextFloat() * 0.2f);
-            stack.hurtAndBreak(1, player, hand.asEquipmentSlot());
+            // A torch or a fire charge is used up; flint and steel wears.
+            if (stack.is(Items.FLINT_AND_STEEL)) stack.hurtAndBreak(1, player, hand.asEquipmentSlot());
+            else stack.consume(1, player);
             return InteractionResult.SUCCESS;
         }
         InteractionResult moved = Handling.useHolder(be, stack, level, pos, player, hand);

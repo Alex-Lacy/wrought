@@ -21,6 +21,8 @@ public final class Equilibrium {
 
     static final double MERGE_GAIN = solverConst("MERGE_GAIN"), STAB_TOL = solverConst("STAB_TOL"), STAB_SEED = solverConst("STAB_SEED");
     static final int STAB_ROUNDS = (int) solverConst("STAB_ROUNDS");
+    /** The power of the activity in each gas-reference element's vapour pressure. */
+    static final Map<String, Double> GAS_N = Thermo.numbers(Thermo.D.getAsJsonObject("gas_n"));
 
     static double solverConst(String k) {
         return Thermo.CONSTANTS.getAsJsonObject("solver").get(k).getAsDouble();
@@ -639,7 +641,7 @@ public final class Equilibrium {
             double[] cobj = new double[k];
             for (int j = 0; j < ne; j++) {
                 String e = els.get(j);
-                double wj = Vapour.GAS_N.containsKey(e) && Vapour.GAS_N.get(e) != 0 ? Vapour.GAS_N.get(e)
+                double wj = GAS_N.containsKey(e) && GAS_N.get(e) != 0 ? GAS_N.get(e)
                         : Thermo.VAPOUR.containsKey(e) ? Thermo.VAPOUR.get(e)[0] : 0.0;
                 for (int c = 0; c < k; c++) cobj[c] += wj * v[j][c];
             }

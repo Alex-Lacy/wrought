@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.List;
 import wrought.roast.RoastingContent;
 import wrought.bloomery.BloomeryContent;
+import wrought.smith.SmithContent;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;

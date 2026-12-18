@@ -1,6 +1,5 @@
 package wrought.smith;
 
-import wrought.smith.BellowsBlock;
 import wrought.smith.ForgeBlock.Fire;
 import wrought.smith.rule.BlowEvent;
 import wrought.smith.rule.ForgeRule;
@@ -10,7 +9,6 @@ import wrought.smith.rule.Piece;
 import wrought.smith.rule.WorkingTable;
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -37,7 +35,7 @@ import org.jspecify.annotations.Nullable;
  * and gets it back when it is taken out. While lit, the forge acts once a second: it burns fuel, and a piece above its
  * burn point loses 1 unit of metal for each full second it spends there.
  */
-public class ForgeBlockEntity extends BlockEntity implements PieceHolder {
+public class ForgeBlockEntity extends BlockEntity implements PieceHolder, BellowsBlock.Blown {
     /** Seconds of gentle burning one charcoal gives. */
     public static final int FUEL_PER_CHARCOAL = 80;
     public static final int MAX_CHARCOAL = 16;
@@ -167,14 +165,14 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder {
         return true;
     }
 
-    /** Whether a powered bellows faces this forge. */
+    /** Whether a working bellows faces this forge. */
     private boolean blown() {
-        if (level == null) return false;
-        for (Direction d : Direction.Plane.HORIZONTAL) {
-            BlockState s = level.getBlockState(worldPosition.relative(d));
-            if (s.getBlock() instanceof BellowsBlock && s.getValue(BellowsBlock.FACING) == d.getOpposite() && s.getValue(BellowsBlock.POWERED)) return true;
-        }
-        return false;
+        return level != null && BellowsBlock.blowing(level, worldPosition, null);
+    }
+
+    @Override
+    public void bellowsChanged() {
+        refreshFire();
     }
 
     /**
