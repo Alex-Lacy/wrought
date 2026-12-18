@@ -1,8 +1,9 @@
 package wrought.smith;
 
-import wrought.smelt.BloomeryContent;
-import wrought.smelt.Hot;
-import wrought.smelt.MetalStack;
+import wrought.smith.Hot;
+import wrought.ore.OrePieces;
+import wrought.bloomery.rule.Numbers;
+import wrought.smith.rule.Blooms;
 import wrought.smith.rule.Grade;
 import wrought.smith.rule.Heat;
 import wrought.smith.rule.HeatState;
@@ -20,9 +21,6 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class Pieces {
     private Pieces() {}
-
-    /** Grams of metal in one unit of the grid (Design's figure; never shown). */
-    public static final double GRAMS_PER_UNIT = 30;
 
     public static boolean isWorkpiece(ItemStack stack) {
         return stack.is(SmithContent.WORKPIECE_ITEM.get());
@@ -65,20 +63,20 @@ public final class Pieces {
     public static void write(ItemStack stack, Piece piece) {
         Workpiece old = stack.get(SmithContent.WORKPIECE.get());
         stack.set(SmithContent.WORKPIECE.get(), old != null ? old.with(piece) : Workpiece.of(piece, piece.g.metal(), 0));
-        MetalStack metal = stack.get(BloomeryContent.METAL.get());
-        Map<String, Double> composition = metal != null ? metal.composition() : bloomeryIron();
-        MetalStack.Form form = metal != null ? metal.form() : MetalStack.Form.BLOOM;
-        stack.set(BloomeryContent.METAL.get(), new MetalStack(form, composition, piece.g.metal() * GRAMS_PER_UNIT, 0, 0));
     }
 
-    /** Bloomery iron by weight: Fe 99.8, C 0.05, P 0.1, S 0.02. */
-    static Map<String, Double> bloomeryIron() {
-        Map<String, Double> c = new LinkedHashMap<>();
-        c.put("Fe", 0.998);
-        c.put("P", 0.001);
-        c.put("C", 0.0005);
-        c.put("S", 0.0002);
-        return c;
+    /** The metal the stack's piece is made of; plain bloomery iron if it carries no record. */
+    public static MetalRecord metal(ItemStack stack) {
+        Workpiece w = stack.get(SmithContent.WORKPIECE.get());
+        return w != null ? w.metal() : MetalRecord.PLAIN;
+    }
+
+    /** A bloom of {@code metal} units holding {@code slag} units of slag, of this metal, cold: what a smelt hands over. */
+    public static ItemStack bloom(int metal, int slag, MetalRecord record) {
+        ItemStack s = new ItemStack(SmithContent.WORKPIECE_ITEM.get());
+        Piece p = Blooms.of(metal, slag);
+        s.set(SmithContent.WORKPIECE.get(), Workpiece.of(p, p.g.metal(), 0).withMetal(record));
+        return s;
     }
 
     /** A fresh feel-check bloom, cold. */
@@ -88,14 +86,29 @@ public final class Pieces {
         return s;
     }
 
-    /** What each heat state allows for this piece's metal. Bloomery iron is the only table so far. */
+    private record TableKey(Numbers k, wrought.smith.rule.MetalKind kind, java.util.List<wrought.smith.rule.MetalTrait> traits) {}
+
+    private static final Map<TableKey, WorkingTable> TABLES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** What each heat state allows for this piece's metal: by its kind and traits, from the numbers now loaded. */
     public static WorkingTable table(ItemStack stack) {
-        return WorkingTable.BLOOMERY_IRON;
+        return table(metal(stack));
+    }
+
+    public static WorkingTable table(MetalRecord metal) {
+        Numbers k = OrePieces.numbers();
+        TableKey key = new TableKey(k, metal.kind(), metal.traits());
+        WorkingTable t = TABLES.get(key);
+        if (t == null) {
+            if (TABLES.size() > 64) TABLES.clear();
+            TABLES.put(key, t = WorkingTable.of(metal.kind(), metal.traits(), k));
+        }
+        return t;
     }
 
     /** The piece's temperature at game time {@code now}; air temperature if it carries no heat. */
     public static double temp(ItemStack stack, long now) {
-        Hot h = stack.get(BloomeryContent.HOT.get());
+        Hot h = stack.get(SmithContent.HOT.get());
         return h == null ? Heat.AIR_C : h.tempAt(now);
     }
 
@@ -108,7 +121,7 @@ public final class Pieces {
     }
 
     public static void setTemp(ItemStack stack, double tempC, long now) {
-        stack.set(BloomeryContent.HOT.get(), new Hot(tempC, now));
+        stack.set(SmithContent.HOT.get(), new Hot(tempC, now));
     }
 
     /**

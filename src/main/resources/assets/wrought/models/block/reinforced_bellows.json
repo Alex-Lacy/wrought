@@ -1,8 +1,0 @@
-{
-  "parent": "wrought:block/bellows",
-  "textures": {
-    "particle": "minecraft:block/dark_oak_planks",
-    "wood": "minecraft:block/dark_oak_planks",
-    "iron": "minecraft:block/iron_block"
-  }
-}

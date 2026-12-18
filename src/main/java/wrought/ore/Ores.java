@@ -26,7 +26,11 @@ public final class Ores {
         SERIALIZERS.register(modBus);
         modBus.addListener(OreData::registries);
         modBus.addListener(OreData::dataMaps);
+        modBus.addListener(OrePieces::registerPayloads);
+        gameBus.addListener(OrePieces::onReload);
+        gameBus.addListener(OrePieces::onSync);
         gameBus.addListener(OreDrops::onBlockDrops);
+        gameBus.addListener(KnownOreBlocks::onRightClick);
         gameBus.addListener(Ores::commands);
         OreGameTests.register(modBus);
     }

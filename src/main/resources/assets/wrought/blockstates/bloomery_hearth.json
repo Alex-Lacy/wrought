@@ -1,0 +1,215 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "packed": "true"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth_straw"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "open": "false",
+        "lit": "false",
+        "glow": "0"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth_door"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "open": "false",
+        "lit": "false",
+        "glow": "1|2|3|4"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth_door_glow"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "open": "false",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth_door_lit"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "packed": "true"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth_straw",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "open": "false",
+        "lit": "false",
+        "glow": "0"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth_door",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "open": "false",
+        "lit": "false",
+        "glow": "1|2|3|4"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth_door_glow",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "open": "false",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth_door_lit",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "packed": "true"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth_straw",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "open": "false",
+        "lit": "false",
+        "glow": "0"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth_door",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "open": "false",
+        "lit": "false",
+        "glow": "1|2|3|4"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth_door_glow",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "open": "false",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth_door_lit",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "packed": "true"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth_straw",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "open": "false",
+        "lit": "false",
+        "glow": "0"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth_door",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "open": "false",
+        "lit": "false",
+        "glow": "1|2|3|4"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth_door_glow",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "open": "false",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "wrought:block/bloomery_hearth_door_lit",
+        "y": 270
+      }
+    }
+  ]
+}

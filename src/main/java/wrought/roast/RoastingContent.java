@@ -16,8 +16,8 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * Roasting: hours of steady heat on sorted pieces. A campfire does a short roast; the roasting kiln is for long ones.
- * The chemistry is in {@link wrought.chem.Roasting}.
+ * Roasting: ore on a campfire, one piece to a place, until it is roasted through. The roasting kiln, for roasting in
+ * bulk, is kept and tested but has no recipe in this stage. The chemistry is in {@link wrought.chem.Roasting}.
  */
 public final class RoastingContent {
     private RoastingContent() {}
@@ -52,6 +52,10 @@ public final class RoastingContent {
         modBus.addListener(RoastReactions::registries);
         gameBus.addListener(RoastingSettings::onReload);
         gameBus.addListener(CampfireRoasting::onJoin);
+        gameBus.addListener(CampfireRoasting::onRightClick);
+        gameBus.addListener(CampfireRoasting::onLevelTick);
+        gameBus.addListener(CampfireRoasting::onStopped);
+        gameBus.addListener(CampfireRoasting::onChunkUnload);
     }
 
 }

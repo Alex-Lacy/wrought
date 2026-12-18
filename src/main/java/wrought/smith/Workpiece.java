@@ -15,7 +15,8 @@ import net.minecraft.network.codec.StreamCodec;
 
 /**
  * The item component {@code wrought:workpiece}: a version number, the grid, and the record (starting slag, pattern,
- * crack, cold-blow count, scale owed, heats, blows, grade, and the metal it began with and kept). The grid is three per-cell layers packed into 72 bytes
+ * crack, cold-blow count, scale owed, heats, blows, grade, the metal it began with and kept, and the metal record
+ * of the smelt that made it: see {@link MetalRecord}). The grid is three per-cell layers packed into 72 bytes
  * (height 3 bits, slag 2 bits, eye 1 bit); a later version may add layers. A finished head and the pick carry the
  * same component with no cold-blow count and no scale owed. Immutable: {@link #piece()} hands out a working copy.
  */
@@ -28,14 +29,28 @@ public final class Workpiece {
     /** Memo of {@link #shape()}; not part of the component's value. */
     private ForgedShape shape;
 
-    private Workpiece(Piece piece, int metal0, int kept) {
+    /** What the smelt made it of; null for a piece that carries no record, which reads as {@link MetalRecord#PLAIN}. */
+    private final MetalRecord metal;
+
+    private Workpiece(Piece piece, int metal0, int kept, MetalRecord metal) {
         this.piece = piece;
         this.metal0 = metal0;
         this.kept = kept;
+        this.metal = metal;
     }
 
     public static Workpiece of(Piece piece, int metal0, int kept) {
-        return new Workpiece(piece.copy(), Math.max(0, metal0), Math.max(0, kept));
+        return new Workpiece(piece.copy(), Math.max(0, metal0), Math.max(0, kept), null);
+    }
+
+    /** The metal this piece is: its kind, traits, make-up and where it came from. Never null. */
+    public MetalRecord metal() {
+        return metal != null ? metal : MetalRecord.PLAIN;
+    }
+
+    /** The same piece, made of this metal. */
+    public Workpiece withMetal(MetalRecord record) {
+        return new Workpiece(piece, metal0, kept, record);
     }
 
     /** Units of metal the piece began with as a bloom. */
@@ -53,12 +68,12 @@ public final class Workpiece {
      * not the smith losing iron.
      */
     public Workpiece with(Piece changed) {
-        return new Workpiece(changed.copy(), metal0 > 0 ? metal0 : changed.g.metal(), kept);
+        return new Workpiece(changed.copy(), metal0 > 0 ? metal0 : changed.g.metal(), kept, metal);
     }
 
     /** The same piece and starting metal, with the metal kept fixed at what it holds now. */
     public Workpiece finished() {
-        return new Workpiece(piece, metal0, piece.g.metal());
+        return new Workpiece(piece, metal0, piece.g.metal(), metal);
     }
 
     /** A working copy for the rule to change. */
@@ -80,7 +95,7 @@ public final class Workpiece {
 
     /** The component as it is written. */
     private record Raw(int version, ByteBuffer grid, int slag0, Optional<String> pattern, boolean crack, int cold, boolean scaleDue, int heats,
-                       int blows, Optional<String> grade, int metal0, int kept) {
+                       int blows, Optional<String> grade, int metal0, int kept, Optional<MetalRecord> metal) {
         static final Codec<Raw> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.INT.optionalFieldOf("version", VERSION).forGetter(Raw::version),
                 Codec.BYTE_BUFFER.fieldOf("grid").forGetter(Raw::grid),
@@ -93,13 +108,14 @@ public final class Workpiece {
                 Codec.INT.optionalFieldOf("blows", 0).forGetter(Raw::blows),
                 Codec.STRING.optionalFieldOf("grade").forGetter(Raw::grade),
                 Codec.INT.optionalFieldOf("metal0", 0).forGetter(Raw::metal0),
-                Codec.INT.optionalFieldOf("kept", 0).forGetter(Raw::kept)
+                Codec.INT.optionalFieldOf("kept", 0).forGetter(Raw::kept),
+                MetalRecord.CODEC.optionalFieldOf("metal").forGetter(Raw::metal)
         ).apply(i, Raw::new));
 
         static Raw of(Workpiece w) {
             Piece p = w.piece;
             return new Raw(VERSION, ByteBuffer.wrap(p.g.pack()), p.slag0, Optional.ofNullable(p.pattern).map(Pattern::name), p.crack, p.cold,
-                    p.scaleDue, p.heats, p.blows, Optional.ofNullable(p.grade).map(Grade::id), w.metal0, w.kept);
+                    p.scaleDue, p.heats, p.blows, Optional.ofNullable(p.grade).map(Grade::id), w.metal0, w.kept, Optional.ofNullable(w.metal));
         }
 
         DataResult<Workpiece> decode() {
@@ -115,7 +131,7 @@ public final class Workpiece {
             p.blows = Math.max(0, blows);
             // The first build's middle grade was called Clean: a head from it is Sound.
             p.grade = Grade.byId(grade.map(id -> id.equals("clean") ? Grade.SOUND.id() : id).orElse(null));
-            return DataResult.success(new Workpiece(p, Math.max(0, metal0), Math.max(0, kept)));
+            return DataResult.success(new Workpiece(p, Math.max(0, metal0), Math.max(0, kept), metal.orElse(null)));
         }
     }
 
@@ -125,12 +141,12 @@ public final class Workpiece {
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof Workpiece w && piece.equals(w.piece) && metal0 == w.metal0 && kept == w.kept;
+        return o instanceof Workpiece w && piece.equals(w.piece) && metal0 == w.metal0 && kept == w.kept && java.util.Objects.equals(metal, w.metal);
     }
 
     @Override
     public int hashCode() {
-        return 31 * (31 * piece.hashCode() + metal0) + kept;
+        return 31 * (31 * (31 * piece.hashCode() + metal0) + kept) + java.util.Objects.hashCode(metal);
     }
 
     @Override

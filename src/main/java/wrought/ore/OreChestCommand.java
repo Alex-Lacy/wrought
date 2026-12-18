@@ -7,9 +7,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import wrought.roast.RoastingContent;
-import wrought.smelt.BloomeryContent;
-import wrought.sort.SortingBenchBlockEntity;
-import wrought.sort.SortingContent;
+import wrought.bloomery.BloomeryContent;
+import wrought.smith.SmithContent;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -30,8 +29,7 @@ import net.minecraft.world.level.block.state.properties.ChestType;
  * {@code /wrought orechest [iron|copper|gold]}, a test command: places a chest in front of you filled with raw ore of
  * every ore type. With no metal, a double chest with 16 of each (iron, then copper, then gold, each by id) and 16 of
  * each trade ingot to compare; with a metal, a single chest of only that metal's ore types, 64 of each. Reads the ore
- * type registry, so ore types added later appear without code changes. A sorting bench with a full water gauge is placed
- * beside the chest. Both end with a smelting kit (see {@link #kit()}).
+ * type registry, so ore types added later appear without code changes. Both end with a smelting kit (see {@link #kit()}).
  */
 public final class OreChestCommand {
     private OreChestCommand() {}
@@ -69,17 +67,17 @@ public final class OreChestCommand {
     /** CHARCOAL_STACKS stacks of charcoal come with the smelting kit. */
     static final int CHARCOAL_STACKS = 4;
 
-    /** A smelting kit after the ores: kiln, bloomery, bellows with a redstone torch, fire, charcoal, tongs and a tapping rod. */
+    /** A smelting kit after the ores: hearth, shaft, bellows with a lever, tongs, a campfire, torches, packing and charcoal. */
     static List<ItemStack> kit() {
         List<ItemStack> out = new ArrayList<>(List.of(
-                new ItemStack(RoastingContent.ROASTING_KILN_ITEM.get()),
-                new ItemStack(BloomeryContent.BLOOMERY_ITEM.get()),
-                new ItemStack(BloomeryContent.BELLOWS_ITEM.get()),
-                new ItemStack(Items.REDSTONE_TORCH),
-                new ItemStack(Items.FLINT_AND_STEEL),
-                new ItemStack(Items.LAVA_BUCKET),
-                new ItemStack(BloomeryContent.TONGS.get()),
-                new ItemStack(BloomeryContent.TAPPING_ROD.get())));
+                new ItemStack(BloomeryContent.HEARTH_ITEM.get()),
+                new ItemStack(BloomeryContent.SHAFT_ITEM.get()),
+                new ItemStack(SmithContent.BELLOWS_ITEM.get()),
+                new ItemStack(Items.LEVER),
+                new ItemStack(Items.TORCH, 8),
+                new ItemStack(Items.CAMPFIRE),
+                new ItemStack(Items.STICK, 16),
+                new ItemStack(SmithContent.TONGS.get())));
         for (int i = 0; i < CHARCOAL_STACKS; i++) out.add(new ItemStack(Items.CHARCOAL, 64));
         return out;
     }
@@ -92,9 +90,7 @@ public final class OreChestCommand {
         BlockPos first = player.blockPosition().relative(ahead, 2);
         BlockState chest = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, front);
         Direction along = ChestBlock.getConnectedDirection(chest.setValue(ChestBlock.TYPE, ChestType.LEFT));
-        // A sorting bench with a full water gauge stands beside the chest, on the side away from its other half.
-        BlockPos bench = first.relative(along.getOpposite());
-        List<BlockPos> spots = new ArrayList<>(List.of(first, bench));
+        List<BlockPos> spots = new ArrayList<>(List.of(first));
         if (only == null) {
             chest = chest.setValue(ChestBlock.TYPE, ChestType.LEFT);
             spots.add(first.relative(along));
@@ -106,9 +102,7 @@ public final class OreChestCommand {
             }
         }
         level.setBlock(first, chest, 3);
-        if (only == null) level.setBlock(spots.get(2), chest.setValue(ChestBlock.TYPE, ChestType.RIGHT), 3);
-        level.setBlock(bench, SortingContent.SORTING_BENCH.get().defaultBlockState(), 3);
-        if (level.getBlockEntity(bench) instanceof SortingBenchBlockEntity be) be.fillWater();
+        if (only == null) level.setBlock(spots.get(1), chest.setValue(ChestBlock.TYPE, ChestType.RIGHT), 3);
         Container box = ChestBlock.getContainer((ChestBlock) Blocks.CHEST, chest, level, first, true);
         if (box == null) {
             c.getSource().sendFailure(Component.translatable("commands.wrought.orechest.no_room"));

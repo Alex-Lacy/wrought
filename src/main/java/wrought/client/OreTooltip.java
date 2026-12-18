@@ -4,12 +4,14 @@ import wrought.chem.Mineral;
 import wrought.ore.Assayed;
 import wrought.ore.MetalGrade;
 import wrought.ore.OreData;
-import wrought.ore.OreComponents;
 import wrought.ore.OreSummary;
-import wrought.ore.PieceAssay;
+import wrought.ore.OrePieces;
+import wrought.bloomery.rule.OrePiece;
 import wrought.ore.OreType;
 import wrought.ore.OreTypes;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -20,8 +22,8 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
 /**
- * Raw ore and sorted pieces show their ore type and a brief breakdown under the name; holding Shift lists every mineral
- * and trace, coloured by type. Vanilla ingots, nuggets and blocks show their trade grade, and its composition on Shift.
+ * Raw iron shows its ore, its traits and its roast state, and on Shift its minerals and iron. Other raw ore shows its ore
+ * type and a brief breakdown, and on Shift every mineral and trace. Vanilla ingots, nuggets and blocks show their trade grade, and its composition on Shift.
  */
 public final class OreTooltip {
     private OreTooltip() {}
@@ -61,66 +63,65 @@ public final class OreTooltip {
     }
 
     /**
-     * Bloomery products: the form and mass in ingots, the main elements, and on Shift every element, like an assay.
-     * A bloom adds its trapped slag; slag adds its FeO share.
+     * A piece of iron ore: the ore's name, a line for each trait it has now (three at most), its roast state, and on
+     * Shift its minerals in percent and the iron in it, counted in the anvil's units.
      */
-    static void metalTooltip(ItemTooltipEvent event, wrought.smelt.MetalStack m) {
+    static void pieceTooltip(ItemTooltipEvent event, OrePiece piece) {
         List<Component> add = new ArrayList<>();
-        String form = m.form().getSerializedName();
-        add.add(Component.translatable("tooltip.wrought.metal." + form).append(" · ")
-                .append(Component.translatable("tooltip.wrought.ingots", String.format(java.util.Locale.ROOT, "%.2f", m.grams() / 1000)))
-                .withStyle(ChatFormatting.GRAY));
-        MutableComponent line = Component.empty();
-        int n = 0;
-        for (var e : m.composition().entrySet()) {
-            if (n == 3 || e.getValue() < 0.001) break;
-            if (n++ > 0) line.append(" · ");
-            line.append(element(e.getKey(), e.getValue()));
+        add.add(Component.translatable(OrePieces.nameKey(piece.ore())).withStyle(ChatFormatting.GRAY));
+        piece.traits().stream().limit(3)
+                .forEach(t -> add.add(Component.translatable("tooltip.wrought.ore_trait." + t.key()).withStyle(ChatFormatting.DARK_AQUA)));
+        switch (OrePieces.state(piece)) {
+            case HALF -> add.add(Component.translatable("tooltip.wrought.roast.half").withStyle(ChatFormatting.YELLOW));
+            case ROASTED -> add.add(Component.translatable("tooltip.wrought.roast.roasted").withStyle(ChatFormatting.GOLD));
+            default -> {}
         }
-        if (n > 0) add.add(line.withStyle(ChatFormatting.GRAY));
-        var level = Minecraft.getInstance().level;
-        double hot = level == null ? Double.NaN : wrought.smelt.Hot.of(event.getItemStack(), level);
-        if (!Double.isNaN(hot) && hot > 60)
-            add.add(Component.translatable("tooltip.wrought.hot", Math.round(hot)).withStyle(hot > wrought.smelt.Hot.BURNS_C ? ChatFormatting.GOLD : ChatFormatting.GRAY));
-        if (m.slagPct() > 0)
-            add.add(Component.translatable("tooltip.wrought.slag", OreSummary.percent(m.slagPct() / 100)).withStyle(ChatFormatting.DARK_GRAY));
-        if (m.form() == wrought.smelt.MetalStack.Form.SLAG)
-            add.add(Component.translatable("tooltip.wrought.feo", OreSummary.percent(m.feoPct() / 100)).withStyle(ChatFormatting.DARK_GRAY));
-        if (event.getFlags().hasShiftDown())
-            m.composition().forEach((el, w) -> add.add(Component.literal("  ").append(element(el, w)).withStyle(ChatFormatting.LIGHT_PURPLE)));
+        if (event.getFlags().hasShiftDown()) {
+            Map<String, Double> grams = new LinkedHashMap<>();
+            double total = 0;
+            for (var m : piece.mol().entrySet()) {
+                if (!Mineral.known(m.getKey())) continue;
+                double g = m.getValue() * Mineral.get(m.getKey()).molarMass();
+                grams.put(m.getKey(), g);
+                total += g;
+            }
+            double all = total;
+            // Minerals carrying iron gold, waste rock dark grey, free water aqua. One a roast has all but used up is left out.
+            grams.entrySet().stream()
+                    .filter(m -> all > 0 && m.getValue() / all >= 0.00005)
+                    .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
+                    .forEach(m -> add.add(Component.literal("  ")
+                            .append(Component.translatable("mineral.wrought." + m.getKey()))
+                            .append(" " + OreSummary.percent(m.getValue() / all))
+                            .withStyle(m.getKey().equals(Mineral.WATER) ? ChatFormatting.AQUA
+                                    : Mineral.get(m.getKey()).contains("Fe") ? ChatFormatting.GOLD : ChatFormatting.DARK_GRAY)));
+            add.add(Component.translatable("tooltip.wrought.iron_in_piece", piece.ironUnits()).withStyle(ChatFormatting.GRAY));
+        }
         List<Component> tip = event.getToolTip();
         tip.addAll(Math.min(1, tip.size()), add);
     }
 
     static void onTooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
-        var metal = stack.get(wrought.smelt.BloomeryContent.METAL.get());
-        if (metal != null) {
-            if (!SmithClient.owns(stack)) metalTooltip(event, metal);
-            return;
-        }
         if (stack.typeHolder().getData(OreData.ITEM_GRADE) != null) {
             HolderLookup.Provider r = event.getContext().registries();
             if (r == null && Minecraft.getInstance().level != null) r = Minecraft.getInstance().level.registryAccess();
             if (r != null) gradeTooltip(event, r);
             return;
         }
-        PieceAssay piece = stack.get(OreComponents.ASSAY.get());
-        if (piece == null && OreTypes.metal(stack) == null) return;
+        if (OrePieces.isPiece(stack)) {
+            OrePiece piece = OrePieces.of(stack);
+            if (piece != null) pieceTooltip(event, piece);
+            return;
+        }
+        if (OreTypes.metal(stack) == null) return;
         HolderLookup.Provider registries = event.getContext().registries();
         if (registries == null && Minecraft.getInstance().level != null) registries = Minecraft.getInstance().level.registryAccess();
         if (registries == null) return;
-        Assayed type;
-        net.minecraft.resources.ResourceKey<OreType> name;
-        if (piece != null) {
-            type = piece;
-            name = piece.source();
-        } else {
-            var ore = OreTypes.of(stack, registries).orElse(null);
-            if (ore == null) return;
-            type = ore.value();
-            name = ore.key();
-        }
+        var ore = OreTypes.of(stack, registries).orElse(null);
+        if (ore == null) return;
+        Assayed type = ore.value();
+        var name = ore.key();
         List<Component> add = new ArrayList<>();
         add.add(Component.translatable(OreType.translationKey(name)).withStyle(ChatFormatting.GRAY));
         MutableComponent line = element(type.metal().symbol(), type.metalShare());

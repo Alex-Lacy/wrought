@@ -15,7 +15,7 @@ package wrought.chem;
 public record RoastConfig(double campfireTempC, double soulCampfireTempC, int campfireCookTicks, int campfireHoursPerCook,
                           double kilnTempC, int kilnTicksPerStep, double stepHours, double lumpRadiusCm, double o2Fraction,
                           double co2Fraction, double o2DiffusivityCm2s, double diffusivityRefC, double diffusivityExponent) {
-    public static final RoastConfig DEFAULT = new RoastConfig(550, 750, 2400, 5, 750, 80, 0.25, 1.0, 0.15, 0.02, 0.02, 550, 1.75);
+    public static final RoastConfig DEFAULT = new RoastConfig(750, 750, 600, 25, 750, 80, 0.25, 1.0, 0.15, 0.02, 0.02, 550, 1.75);
 
     /** Heat steps in one campfire cook. */
     public int campfireSteps() {

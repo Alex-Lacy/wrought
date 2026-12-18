@@ -45,22 +45,27 @@ public final class RoastingSettings {
         return current;
     }
 
+    /** Reads the file; the default numbers, with the reason in the log, if it is missing or broken. */
+    public static RoastConfig read(ResourceManager resources) {
+        var res = resources.getResource(FILE);
+        if (res.isEmpty()) {
+            Wrought.LOGGER.warn("[wrought] {} is missing; using the default roasting numbers", FILE);
+            return RoastConfig.DEFAULT;
+        }
+        try (Reader in = res.get().openAsReader()) {
+            return CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(in)).resultOrPartial(
+                    e -> Wrought.LOGGER.error("[wrought] Bad {}: {}; using the default roasting numbers", FILE, e)).orElse(RoastConfig.DEFAULT);
+        } catch (Exception e) {
+            Wrought.LOGGER.error("[wrought] Could not read {}; using the default roasting numbers", FILE, e);
+            return RoastConfig.DEFAULT;
+        }
+    }
+
     static void onReload(AddServerReloadListenersEvent event) {
         event.addListener(Wrought.id("roasting"), new SimplePreparableReloadListener<RoastConfig>() {
             @Override
             protected RoastConfig prepare(ResourceManager resources, ProfilerFiller profiler) {
-                var res = resources.getResource(FILE);
-                if (res.isEmpty()) {
-                    Wrought.LOGGER.warn("[wrought] {} is missing; using the default roasting numbers", FILE);
-                    return RoastConfig.DEFAULT;
-                }
-                try (Reader in = res.get().openAsReader()) {
-                    return CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(in)).resultOrPartial(
-                            e -> Wrought.LOGGER.error("[wrought] Bad {}: {}; using the default roasting numbers", FILE, e)).orElse(RoastConfig.DEFAULT);
-                } catch (Exception e) {
-                    Wrought.LOGGER.error("[wrought] Could not read {}; using the default roasting numbers", FILE, e);
-                    return RoastConfig.DEFAULT;
-                }
+                return read(resources);
             }
 
             @Override

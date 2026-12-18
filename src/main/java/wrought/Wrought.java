@@ -11,8 +11,8 @@ import org.slf4j.Logger;
 
 /**
  * Wrought, a realistic metalworking mod, rebuilt from a clean slate. Each step of the process is added and tested on its
- * own. So far: ore types (the ore package), the sorting bench (sort), roasting (roast), the bloomery (smelt) and the
- * smithy (smith), which is the anvil feel check: forge, stone anvil, hammer and one pick head. The previous version is release v0.1.0-beta.9 (commit
+ * own. So far: ore types (the ore package), roasting (roast), the bloomery of First iron (bloomery) and the smithy
+ * (smith): forge, stone anvil, hammer and one pick head. The previous version is release v0.1.0-beta.9 (commit
  * b03db33); see REBUILD.md for what is worth reusing from it.
  */
 @Mod(Wrought.MODID)
@@ -22,10 +22,9 @@ public class Wrought {
 
     public Wrought(IEventBus modBus, ModContainer container) {
         Ores.register(modBus, NeoForge.EVENT_BUS);
-        wrought.sort.SortingContent.register(modBus, NeoForge.EVENT_BUS);
         wrought.roast.RoastingContent.register(modBus, NeoForge.EVENT_BUS);
-        wrought.smelt.BloomeryContent.register(modBus, NeoForge.EVENT_BUS);
         wrought.smith.SmithContent.register(modBus, NeoForge.EVENT_BUS);
+        wrought.bloomery.BloomeryContent.register(modBus, NeoForge.EVENT_BUS);
         WroughtTab.register(modBus);
         LOGGER.info("Wrought loaded");
     }

@@ -3,7 +3,6 @@ package wrought.client;
 import com.mojang.serialization.MapCodec;
 import com.mojang.blaze3d.platform.InputConstants;
 import wrought.Wrought;
-import wrought.smelt.BloomeryContent;
 import wrought.smith.AimPreview;
 import wrought.smith.BlowFeedback;
 import wrought.smith.ForgeBlock;
@@ -13,7 +12,10 @@ import wrought.smith.HammerItem;
 import wrought.smith.PieceBlockEntity;
 import wrought.smith.PieceHolderBlock;
 import wrought.smith.PieceItem;
+import wrought.smith.MetalRecord;
+import wrought.smith.MetalText;
 import wrought.smith.Pieces;
+import wrought.smith.rule.MetalTrait;
 import wrought.smith.SmithContent;
 import wrought.smith.StoneAnvilBlock;
 import wrought.smith.Striking;
@@ -35,6 +37,7 @@ import net.minecraft.client.renderer.item.properties.numeric.RangeSelectItemMode
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ItemOwner;
 import net.minecraft.world.item.ItemStack;
@@ -321,7 +324,7 @@ public final class SmithClient {
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null) return false;
         ItemStack main = player.getMainHandItem();
-        if (main.is(BloomeryContent.TONGS.get()) || Pieces.isPiece(main)) return true;
+        if (main.is(SmithContent.TONGS.get()) || Pieces.isPiece(main)) return true;
         if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return false;
         Block block = mc.level.getBlockState(hit.getBlockPos()).getBlock();
         return (block instanceof PieceHolderBlock || block instanceof ForgeBlock) && !main.is(Items.CHARCOAL);
@@ -356,6 +359,7 @@ public final class SmithClient {
         if (event.isOverlay() && mc.level != null) {
             serverMessageAt = mc.level.getGameTime();
             readoutShown = false;
+            BloomeryClient.clearMetalLines();
         }
     }
 
@@ -370,7 +374,7 @@ public final class SmithClient {
     /** The standing hint while tongs in the main hand hold a finished head: how to take it out. Null otherwise. */
     private static @Nullable Component takeHint(Minecraft mc) {
         ItemStack main = mc.player.getMainHandItem();
-        if (!main.is(BloomeryContent.TONGS.get())) return null;
+        if (!main.is(SmithContent.TONGS.get())) return null;
         ItemStack held = TongsItem.held(main);
         if (!Pieces.isHead(held)) return null;
         return Component.translatable(held.is(SmithContent.ROUGH_PICK_HEAD.get()) ? "heat.wrought.take.rough_pick_head" : "heat.wrought.take.pick_head");
@@ -384,7 +388,7 @@ public final class SmithClient {
             if (be instanceof ForgeBlockEntity forge && forge.hasPiece()) return forge.piece();
         }
         ItemStack main = mc.player.getMainHandItem();
-        return main.is(BloomeryContent.TONGS.get()) ? TongsItem.held(main) : ItemStack.EMPTY;
+        return main.is(SmithContent.TONGS.get()) ? TongsItem.held(main) : ItemStack.EMPTY;
     }
 
     /**
@@ -407,9 +411,18 @@ public final class SmithClient {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
         long now = mc.level.getGameTime();
+        // A metal set on the anvil for the first time is named before anything else is read.
+        Component metal = BloomeryClient.metalLine(now);
+        if (metal != null) {
+            mc.gui.hud.setOverlayMessage(metal, false);
+            readoutShown = true;
+            return;
+        }
         if (now - serverMessageAt < HOLD_TICKS && now >= serverMessageAt) return;
         // A finished head in the tongs has no heat worth reading: the line says how to take it, for as long as it is there.
         Component hint = takeHint(mc);
+        // A furnace that is looked at reads out its charge; otherwise a piece reads out its heat.
+        if (hint == null) hint = BloomeryClient.furnaceLine(mc, now);
         ItemStack read = hint != null ? ItemStack.EMPTY : readPiece(mc);
         if (hint != null || !read.isEmpty()) {
             mc.gui.hud.setOverlayMessage(hint != null ? hint : readout(read, now), false);
@@ -431,7 +444,7 @@ public final class SmithClient {
         ItemStack stack = event.getItemStack();
         List<Component> add = new ArrayList<>();
         Minecraft mc = Minecraft.getInstance();
-        if (stack.is(BloomeryContent.TONGS.get())) {
+        if (stack.is(SmithContent.TONGS.get())) {
             ItemStack held = TongsItem.held(stack);
             if (held.isEmpty()) return;
             add.add(Component.translatable("tooltip.wrought.tongs.holding", held.getHoverName()).withStyle(ChatFormatting.GRAY));
@@ -439,7 +452,22 @@ public final class SmithClient {
         } else {
             Piece piece = Pieces.isPiece(stack) || stack.is(SmithContent.WROUGHT_IRON_PICK.get()) ? Pieces.view(stack) : null;
             if (piece == null) return;
-            add.add(Component.translatable("tooltip.wrought.bloomery_iron").withStyle(ChatFormatting.GRAY));
+            // The source and the metal first: "Bog iron: steely iron, cold-short".
+            MetalRecord metal = Pieces.metal(stack);
+            add.add(MetalText.line(metal).withStyle(ChatFormatting.GRAY));
+            if (Pieces.isWorkpiece(stack) && piece.isBloom()) {
+                // A bloom says its size in words and its place in the log.
+                MutableComponent size = MetalText.bloomSize(piece.g.metal());
+                if (metal.smelt() > 0) size.append(". ").append(Component.translatable("tooltip.wrought.smelt", metal.smelt()));
+                add.add(size.withStyle(ChatFormatting.GRAY));
+            }
+            if (event.getFlags().hasShiftDown()) {
+                // "Carbon 0.37, phosphorus 1.45. Slag in it: 45. Sulfide through it."
+                MutableComponent make = Component.empty().append(MetalText.makeup(metal.composition())).append(".");
+                if (Pieces.isWorkpiece(stack) && piece.isBloom()) make.append(" ").append(Component.translatable("tooltip.wrought.slag_in_it", piece.g.slagTotal()));
+                if (metal.has(MetalTrait.SULFUROUS)) make.append(" ").append(Component.translatable("tooltip.wrought.sulfide_through"));
+                add.add(make.withStyle(ChatFormatting.DARK_GRAY));
+            }
             Component heats = count("tooltip.wrought.heats", piece.heats), blows = count("tooltip.wrought.blows", piece.blows);
             if (Pieces.isWorkpiece(stack)) {
                 if (piece.blows > 0 || piece.heats > 0) add.add(Component.translatable("tooltip.wrought.so_far", heats, blows).withStyle(ChatFormatting.GRAY));

@@ -2,7 +2,7 @@ package wrought.roast;
 
 import static wrought.roast.RoastingKilnBlockEntity.SIZE;
 
-import wrought.ore.OreComponents;
+import wrought.ore.OrePieces;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -46,7 +46,7 @@ public class RoastingKilnMenu extends AbstractContainerMenu {
 
     /** Only sorted pieces go in. */
     public static boolean roastable(ItemStack stack) {
-        return stack.has(OreComponents.ASSAY.get());
+        return OrePieces.isPiece(stack);
     }
 
     public boolean heated() {

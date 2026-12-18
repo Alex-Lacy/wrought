@@ -77,9 +77,9 @@ public class ForgedItemModel implements ItemModel {
     private final Matrix4fc transformation;
     private final ItemModel fallback;
     /** Rebuilt with the model on every resource reload, so nothing stale outlives one. */
-    private final Map<ForgedShape, Built> shapes = new LinkedHashMap<>(64, 0.75f, true) {
+    private final Map<Look, Built> shapes = new LinkedHashMap<>(64, 0.75f, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<ForgedShape, Built> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<Look, Built> eldest) {
             return size() > KEPT_SHAPES;
         }
     };
@@ -107,9 +107,10 @@ public class ForgedItemModel implements ItemModel {
             return;
         }
         Built built;
+        Look look = new Look(shape, record.metal().kind().ordinal());
         synchronized (shapes) {
-            built = shapes.get(shape);
-            if (built == null) shapes.put(shape, built = build(shape));
+            built = shapes.get(look);
+            if (built == null) shapes.put(look, built = build(shape, look.tint()));
         }
         ItemModel model = inHand(displayContext) ? built.held : built.flat;
         // The built model names itself as the picture's identity, so two shapes never share one cached icon.
@@ -121,15 +122,33 @@ public class ForgedItemModel implements ItemModel {
         return 0xFF000000 | r << 16 | g << 8 | b;
     }
 
-    /** The 16 by 16 picture, row 0 at the top: ARGB, 0 where nothing is drawn. */
+    /** What one picture is drawn from: the shape, and how many steps darker and bluer its metal is (0 bloomery iron, 1 steely iron, 2 hard steel). */
+    private record Look(ForgedShape shape, int tint) {}
+
+    /** One tint step: a little darker, and bluer. A placeholder for Visual. */
+    static int tinted(int rgb, int steps) {
+        int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255;
+        for (int i = 0; i < steps; i++) {
+            r = Math.round(r * 0.86f);
+            g = Math.round(g * 0.91f);
+            b = Math.round(b * 0.99f);
+        }
+        return r << 16 | g << 8 | b;
+    }
+
     static int[] picture(ForgedShape shape, boolean handle, boolean rough) {
+        return picture(shape, handle, rough, 0);
+    }
+
+    /** The 16 by 16 picture, row 0 at the top: ARGB, 0 where nothing is drawn. */
+    static int[] picture(ForgedShape shape, boolean handle, boolean rough, int tint) {
         int[] picture = new int[SIZE * SIZE];
         Pattern pattern = Pattern.byName(shape.pattern());
         if (handle && pattern != null)
             for (int y = 0; y < Grid.H; y++)
                 for (int x = 0; x < Grid.W; x++)
                     if (pattern.mark(x, y) == 'E') for (int row = y; row < SIZE; row++) picture[row * SIZE + x + COLUMN_OFFSET] = 0xFF000000 | HANDLE;
-        int metal = shape.finish() == Finish.BRIGHT ? METAL_BRIGHT : shape.finish() == Finish.SCALED ? METAL_SCALED : METAL_PLAIN;
+        int metal = tinted(shape.finish() == Finish.BRIGHT ? METAL_BRIGHT : shape.finish() == Finish.SCALED ? METAL_SCALED : METAL_PLAIN, tint);
         for (int y = 0; y < Grid.H; y++)
             for (int x = 0; x < Grid.W; x++) {
                 int look = shape.look(x, y);
@@ -192,9 +211,9 @@ public class ForgedItemModel implements ItemModel {
                 .translate(-x / eyes / SIZE, -y / eyes / SIZE, 0);
     }
 
-    private Built build(ForgedShape shape) {
+    private Built build(ForgedShape shape, int tint) {
         BUILT.incrementAndGet();
-        int[] picture = picture(shape, unbaked.handle, unbaked.rough);
+        int[] picture = picture(shape, unbaked.handle, unbaked.rough, tint);
         QuadCollection.Builder quads = new QuadCollection.Builder();
         for (int row = 0; row < SIZE; row++) {
             // The picture's row 0 is the top of the item.

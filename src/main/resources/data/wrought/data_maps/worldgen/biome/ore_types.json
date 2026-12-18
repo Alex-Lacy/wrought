@@ -1,7 +1,7 @@
 {
   "values": {
     "#wrought:ore_region/lowland": {
-      "iron": "wrought:clay_ironstone",
+      "iron": "wrought:limonite",
       "copper": "wrought:red_bed_copper",
       "gold": "wrought:river_gold"
     },
@@ -71,7 +71,7 @@
       "gold": "wrought:arsenical_gold"
     },
     "#wrought:ore_region/clay_caves": {
-      "iron": "wrought:limonite",
+      "iron": "wrought:clay_ironstone",
       "copper": "wrought:laterite_copper",
       "gold": "wrought:flour_gold"
     },

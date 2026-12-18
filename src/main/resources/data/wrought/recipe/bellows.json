@@ -4,11 +4,11 @@
   "key": {
     "P": "#minecraft:planks",
     "L": "minecraft:leather",
-    "N": "minecraft:stick"
+    "S": "minecraft:stick"
   },
   "pattern": [
     "PPP",
-    "LLN",
+    "LS ",
     "PPP"
   ],
   "result": {

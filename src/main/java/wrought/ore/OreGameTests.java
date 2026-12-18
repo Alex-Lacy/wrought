@@ -56,14 +56,13 @@ public final class OreGameTests {
         add(event, env, "biome_gives_ore_type", OreGameTests::biomeOre);
         add(event, env, "mined_ore_takes_biome_type", OreGameTests::mining);
         add(event, env, "same_type_stacks", OreGameTests::stacking);
-        add(event, env, "raw_block_keeps_type", OreGameTests::rawBlocks);
+        add(event, env, "raw_block_keeps_one_type_and_roast_count_and_cannot_be_placed", OreGameTests::rawBlocks);
         add(event, env, "furnace_gives_plain_ingot", OreGameTests::furnace);
         add(event, env, "gear_does_not_smelt", OreGameTests::noRecycling);
         add(event, env, "vanilla_metal_is_trade_grade", OreGameTests::tradeGrade);
         add(event, env, "orechest_contents", OreGameTests::oreChest);
-        wrought.sort.SortingGameTests.register(event, env);
         wrought.roast.RoastingGameTests.register(event, env);
-        wrought.smelt.BloomeryGameTests.register(event, env);
+        wrought.bloomery.BloomeryGameTests.register(event, env);
         wrought.smith.SmithGameTests.register(event, env);
     }
 
@@ -129,7 +128,7 @@ public final class OreGameTests {
         check(helper, ore("bog_iron").equals(OreTypes.forBiome(biomes.getOrThrow(Biomes.SWAMP), Metal.IRON, access)), "swamp iron should be bog iron");
         check(helper, ore("clean_hematite").equals(OreTypes.forBiome(biomes.getOrThrow(Biomes.DESERT), Metal.IRON, access)), "desert iron should be clean hematite");
         check(helper, ore("placer_gold").equals(OreTypes.forBiome(biomes.getOrThrow(Biomes.BEACH), Metal.GOLD, access)), "beach gold should be placer gold");
-        check(helper, ore("clay_ironstone").equals(OreTypes.lowland(Metal.IRON, access)), "lowland iron should be clay ironstone");
+        check(helper, ore("limonite").equals(OreTypes.lowland(Metal.IRON, access)), "lowland iron should be limonite");
         // Untagged raw ore (loot, creative) reads as the lowland type.
         var loot = OreTypes.of(new ItemStack(Items.RAW_COPPER), access).orElseThrow();
         check(helper, loot.key().equals(ore("red_bed_copper")), "untagged raw copper should read as red-bed copper, got " + loot.key());
@@ -176,9 +175,84 @@ public final class OreGameTests {
         ItemStack back = craft(helper, 1, 1, List.of(block));
         check(helper, back.is(Items.RAW_IRON) && back.getCount() == 9, "a raw iron block should give nine raw iron, got " + back);
         check(helper, ore("bog_iron").equals(back.get(OreComponents.ORE_TYPE.get())), "the nine should be bog iron");
+        // The block keeps the roast count too, and gives it back.
+        List<ItemStack> roasted = new ArrayList<>();
+        for (int i = 0; i < 9; i++) roasted.add(OrePieces.stack(ore("pyrite_iron"), 2, 1));
+        ItemStack roastedBlock = craft(helper, 3, 3, roasted);
+        check(helper, ore("pyrite_iron").equals(roastedBlock.get(OreComponents.ORE_TYPE.get())) && Integer.valueOf(2).equals(roastedBlock.get(OreComponents.ROASTS.get())),
+                "a block of twice-roasted pyrite should carry its type and roast count, got " + roastedBlock);
+        ItemStack roastedBack = craft(helper, 1, 1, List.of(roastedBlock));
+        check(helper, roastedBack.getCount() == 9 && ItemStack.isSameItemSameComponents(roastedBack, roasted.getFirst()), "and give nine of the same back, got " + roastedBack);
+        // A mixed grid crafts nothing: a block with no type would read as the default ore, and eight poor pieces
+        // and one other would come back as nine of that.
+        Level level = helper.getLevel();
+        var recipes = level.getServer().getRecipeManager();
         nine.set(4, raw(Metal.IRON, "clean_hematite", 1));
-        ItemStack mixed = craft(helper, 3, 3, nine);
-        check(helper, mixed.is(Items.RAW_IRON_BLOCK) && !mixed.has(OreComponents.ORE_TYPE.get()), "mixed raw iron should make a block with no type (lowland)");
+        check(helper, recipes.getRecipeFor(RecipeType.CRAFTING, CraftingInput.of(3, 3, nine), level).isEmpty(), "nine raw iron of mixed types should craft nothing");
+        roasted.set(4, OrePieces.stack(ore("pyrite_iron"), 1, 1));
+        check(helper, recipes.getRecipeFor(RecipeType.CRAFTING, CraftingInput.of(3, 3, roasted), level).isEmpty(), "nine raw iron of mixed roast counts should craft nothing");
+        nine.set(4, new ItemStack(Items.RAW_IRON));
+        check(helper, recipes.getRecipeFor(RecipeType.CRAFTING, CraftingInput.of(3, 3, nine), level).isEmpty(), "typed and untyped raw iron do not mix either");
+        // Raw iron with no type at all, from loot or another mod, is one type of its own and still crafts.
+        List<ItemStack> plain = new ArrayList<>();
+        for (int i = 0; i < 9; i++) plain.add(new ItemStack(Items.RAW_IRON));
+        ItemStack plainBlock = craft(helper, 3, 3, plain);
+        check(helper, plainBlock.is(Items.RAW_IRON_BLOCK) && !plainBlock.has(OreComponents.ORE_TYPE.get()), "untyped raw iron should still make a block");
+        // A block that knows its ore cannot be placed: the world's block would forget it. Only the placing is refused:
+        // the clicks below go the whole way a player's click goes, so a chest still opens with the block in hand.
+        helper.setBlock(1, 0, 1, Blocks.STONE);
+        helper.setBlock(2, 0, 1, Blocks.STONE);
+        helper.setBlock(2, 1, 1, Blocks.CHEST);
+        int[] opened = {0};
+        var player = new net.neoforged.neoforge.common.util.FakePlayer(helper.getLevel(), new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "wrought-test")) {
+            @Override
+            public java.util.OptionalInt openMenu(net.minecraft.world.@org.jspecify.annotations.Nullable MenuProvider menu, @org.jspecify.annotations.Nullable Consumer<net.minecraft.network.RegistryFriendlyByteBuf> extra) {
+                if (menu != null) opened[0]++;
+                return java.util.OptionalInt.empty();
+            }
+        };
+        var main = net.minecraft.world.InteractionHand.MAIN_HAND;
+        var off = net.minecraft.world.InteractionHand.OFF_HAND;
+        BlockPos ground = helper.absolutePos(new BlockPos(1, 0, 1)), chest = helper.absolutePos(new BlockPos(2, 1, 1));
+        var onGround = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(ground).add(0, 0.5, 0), net.minecraft.core.Direction.UP, ground, false);
+        var onChest = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(chest).add(0, 0.5, 0), net.minecraft.core.Direction.UP, chest, false);
+        String refusal = "A block of known ore cannot be placed: it would forget its kind.";
+        for (ItemStack known : List.of(block, roastedBlock)) {
+            // On plain ground: not placed, and the line says why.
+            player.setShiftKeyDown(false);
+            player.setItemInHand(main, known.copy());
+            wrought.smith.Handling.lastSaid(player);
+            var result = player.gameMode.useItemOn(player, level, player.getMainHandItem(), main, onGround);
+            check(helper, !result.consumesAction() && level.getBlockState(ground.above()).isAir() && player.getMainHandItem().getCount() == 1,
+                    "a block of known ore should not be placed on plain ground");
+            check(helper, wrought.smith.Handling.lastSaid(player).equals(refusal), "and the refusal says why");
+            // On a chest: the chest opens, and nothing is said.
+            int before = opened[0];
+            result = player.gameMode.useItemOn(player, level, player.getMainHandItem(), main, onChest);
+            String told = wrought.smith.Handling.lastSaid(player);
+            check(helper, result.consumesAction() && opened[0] == before + 1 && told.isEmpty(), "a chest should open with a block of known ore in hand, and say nothing: said \"" + told + "\"");
+            // Sneaking on a chest is how a block is placed against it: not placed, the chest stays shut, and the line is said.
+            player.setShiftKeyDown(true);
+            result = player.gameMode.useItemOn(player, level, player.getMainHandItem(), main, onChest);
+            check(helper, !result.consumesAction() && opened[0] == before + 1 && level.getBlockState(chest.above()).isAir() && player.getMainHandItem().getCount() == 1,
+                    "a block of known ore should not be placed by sneak-clicking a chest");
+            check(helper, wrought.smith.Handling.lastSaid(player).equals(refusal), "and that refusal says why too");
+            // The off hand is no way round it.
+            player.setShiftKeyDown(false);
+            player.setItemInHand(main, ItemStack.EMPTY);
+            player.setItemInHand(off, known.copy());
+            result = player.gameMode.useItemOn(player, level, player.getOffhandItem(), off, onGround);
+            check(helper, !result.consumesAction() && level.getBlockState(ground.above()).isAir() && player.getOffhandItem().getCount() == 1
+                    && wrought.smith.Handling.lastSaid(player).equals(refusal), "a block of known ore in the off hand should not be placed either");
+            player.setItemInHand(off, ItemStack.EMPTY);
+        }
+        // A raw iron block with no type places as it always did.
+        player.setItemInHand(main, plainBlock.copy());
+        wrought.smith.Handling.lastSaid(player);
+        var placed = player.gameMode.useItemOn(player, level, player.getMainHandItem(), main, onGround);
+        check(helper, placed.consumesAction() && level.getBlockState(ground.above()).is(Blocks.RAW_IRON_BLOCK) && wrought.smith.Handling.lastSaid(player).isEmpty(),
+                "a raw iron block with no type places as it always did");
+        player.discard();
         List<ItemStack> gold = new ArrayList<>();
         for (int i = 0; i < 9; i++) gold.add(new ItemStack(Items.RAW_GOLD));
         check(helper, craft(helper, 3, 3, gold).is(Items.RAW_GOLD_BLOCK), "untagged raw gold should still craft a block");
@@ -227,7 +301,9 @@ public final class OreGameTests {
         var all = OreChestCommand.contents(helper.getLevel(), null);
         int kit = OreChestCommand.kit().size();
         check(helper, all.size() == 42 + kit && all.size() <= 54, "a full ore chest should hold 39 ore types, 3 ingots and the kit, got " + all.size());
-        check(helper, all.getLast().is(Items.CHARCOAL) && all.stream().anyMatch(s -> s.is(Items.LAVA_BUCKET)), "the smelting kit should follow the ingots");
+        check(helper, all.getLast().is(Items.CHARCOAL) && all.stream().anyMatch(s -> s.is(wrought.bloomery.BloomeryContent.HEARTH_ITEM.get()))
+                && all.stream().anyMatch(s -> s.is(wrought.bloomery.BloomeryContent.SHAFT_ITEM.get())) && all.stream().anyMatch(s -> s.is(wrought.smith.SmithContent.TONGS.get()))
+                && all.stream().anyMatch(s -> s.is(Items.TORCH)), "the smelting kit should follow the ingots");
         for (Metal m : Metal.values())
             check(helper, OreChestCommand.contents(helper.getLevel(), m).size() <= 27, m + " chest should fit in a single chest");
         check(helper, OreTypes.metal(all.getFirst()) == Metal.IRON && OreTypes.metal(all.get(38)) == Metal.GOLD, "iron first, gold last");

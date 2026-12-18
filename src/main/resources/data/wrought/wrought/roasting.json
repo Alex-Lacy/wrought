@@ -1,8 +1,8 @@
 {
-  "campfire_temp_c": 550,
+  "campfire_temp_c": 750,
   "soul_campfire_temp_c": 750,
-  "campfire_cook_ticks": 2400,
-  "campfire_hours_per_cook": 5,
+  "campfire_cook_ticks": 600,
+  "campfire_hours_per_cook": 25,
   "kiln_temp_c": 750,
   "kiln_ticks_per_step": 80,
   "step_hours": 0.25,

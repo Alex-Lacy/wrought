@@ -1,0 +1,58 @@
+{
+  "textures": {
+    "particle": "minecraft:block/terracotta",
+    "door": "minecraft:block/terracotta",
+    "slit": "minecraft:block/coal_block"
+  },
+  "elements": [
+    {
+      "from": [
+        4,
+        3,
+        0.25
+      ],
+      "to": [
+        12,
+        11,
+        1.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#door"
+        },
+        "south": {
+          "texture": "#door"
+        },
+        "up": {
+          "texture": "#door"
+        },
+        "down": {
+          "texture": "#door"
+        },
+        "east": {
+          "texture": "#door"
+        },
+        "west": {
+          "texture": "#door"
+        }
+      }
+    },
+    {
+      "from": [
+        5.5,
+        6,
+        0.2
+      ],
+      "to": [
+        10.5,
+        7,
+        1.55
+      ],
+      "faces": {
+        "north": {
+          "texture": "#slit"
+        }
+      }
+    }
+  ]
+}

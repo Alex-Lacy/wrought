@@ -1,0 +1,55 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "wrought:roast_state",
+    "entries": [
+      {
+        "threshold": 1,
+        "model": {
+          "type": "minecraft:model",
+          "model": "wrought:item/raw_iron_half_roasted",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": -5742514
+            },
+            {
+              "type": "minecraft:constant",
+              "value": -1
+            }
+          ]
+        }
+      },
+      {
+        "threshold": 2,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/raw_iron",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": -5742514
+            }
+          ]
+        }
+      },
+      {
+        "threshold": 3,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/raw_iron",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": -2076102
+            }
+          ]
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "minecraft:item/raw_iron"
+    }
+  }
+}

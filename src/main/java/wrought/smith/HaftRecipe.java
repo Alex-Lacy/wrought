@@ -50,7 +50,7 @@ public class HaftRecipe extends CustomRecipe {
     /** The pick a head makes. */
     public static ItemStack pick(ItemStack head) {
         ItemStack pick = head.transmuteCopy(SmithContent.WROUGHT_IRON_PICK.get());
-        pick.remove(wrought.smelt.BloomeryContent.HOT.get());
+        pick.remove(SmithContent.HOT.get());
         // A head the tables do not know keeps the durability the item was registered with.
         int durability = Pieces.durability(head);
         if (durability > 0) pick.set(DataComponents.MAX_DAMAGE, durability);

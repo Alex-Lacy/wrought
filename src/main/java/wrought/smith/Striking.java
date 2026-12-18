@@ -104,7 +104,8 @@ public final class Striking {
                     if (ctx.player() instanceof ServerPlayer striker) answer(striker, payload.pos(), out);
                 })
                 // The client's handler is registered by the client.
-                .playToClient(StruckPayload.TYPE, StruckPayload.STREAM_CODEC);
+                .playToClient(StruckPayload.TYPE, StruckPayload.STREAM_CODEC)
+                .playToClient(Handling.MetalLinesPayload.TYPE, Handling.MetalLinesPayload.STREAM_CODEC);
     }
 
     /**

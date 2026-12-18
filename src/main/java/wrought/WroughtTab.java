@@ -1,6 +1,6 @@
 package wrought;
 
-import wrought.smelt.BloomeryContent;
+import wrought.bloomery.BloomeryContent;
 import wrought.smith.Pieces;
 import wrought.smith.SmithContent;
 import net.minecraft.core.registries.Registries;
@@ -12,8 +12,8 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * Wrought's own creative tab. This build is the anvil feel check, so the tab holds only the smithy, in the order you use
- * it. The ore, sorting, roasting and bloomery blocks and items are still registered but are left out.
+ * Wrought's own creative tab: the road from ore to a tool, in the order you use it. The roasting kiln is still registered
+ * but is left out until it returns.
  */
 public final class WroughtTab {
     private WroughtTab() {}
@@ -24,10 +24,13 @@ public final class WroughtTab {
             .title(Component.translatable("itemGroup.wrought"))
             .icon(() -> new ItemStack(SmithContent.STONE_ANVIL_ITEM.get()))
             .displayItems((params, out) -> {
+                out.accept(BloomeryContent.SMITHS_NOTES.get());
+                out.accept(BloomeryContent.HEARTH_ITEM.get());
+                out.accept(BloomeryContent.SHAFT_ITEM.get());
+                out.accept(SmithContent.BELLOWS_ITEM.get());
                 out.accept(SmithContent.FORGE_ITEM.get());
-                out.accept(BloomeryContent.BELLOWS_ITEM.get());
                 out.accept(SmithContent.STONE_ANVIL_ITEM.get());
-                out.accept(BloomeryContent.TONGS.get());
+                out.accept(SmithContent.TONGS.get());
                 out.accept(SmithContent.STONE_HAMMER.get());
                 out.accept(SmithContent.PUNCH.get());
                 out.accept(SmithContent.PICK_HEAD_PATTERN.get());

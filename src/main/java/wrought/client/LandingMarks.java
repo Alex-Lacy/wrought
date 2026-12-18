@@ -27,7 +27,7 @@ import net.minecraft.util.LightCoordsUtil;
  * square. The stalk alone is depth tested ({@link #stalks}): where a lump hides part of it, the landing is behind and
  * below.</li>
  * <li>Gather: white chevrons. Punch: a white ring and white chevrons toward the squares that take its metal.</li>
- * <li>A blow that would move no metal and no slag: the footprint dashed and grey, and no marks. A blow that would
+ * <li>A blow that would move no metal and no slag: the footprint dashed and grey, and no marks (orange where the blow would crumble hot-short metal). A blow that would
  * only drive out slag shows the plain footprint: the pits already show the slag.</li>
  * </ul>
  * Aimed at metal either button may follow, so the flatten and the draw marks show together, the draw's thin lines over
@@ -39,7 +39,7 @@ final class LandingMarks {
     private LandingMarks() {}
 
     static final int FLATTEN = 0xFF37D7F0, DRAW = 0xFFFF5FB4, WHITE = 0xFFFFFFFF, EDGE = 0xFF101014;
-    static final int OUTLINE = 0xFF0E6B78, LINE_OF_3 = 0xFF7A2A58, NOTHING = 0xFF8C8C8C;
+    static final int OUTLINE = 0xFF0E6B78, LINE_OF_3 = 0xFF7A2A58, NOTHING = 0xFF8C8C8C, HOT_SHORT = 0xFFF08A1E;
     /** How far the dark copy under a mark reaches past it, in cells. */
     private static final float GROW = 0.07f;
     private static final float EPS = 0.002f;
@@ -59,7 +59,7 @@ final class LandingMarks {
         Ctx c = new Ctx(pen, base, piece.g, piece.pattern);
         float high = c.top(aim.cx(), aim.cy());
         if (aim.nothing()) {
-            dashed(pen, aim.x0(), aim.y0(), aim.x1() + 1, aim.y1() + 1, high);
+            dashed(pen, aim.x0(), aim.y0(), aim.x1() + 1, aim.y1() + 1, high, aim.hotShort() ? HOT_SHORT : NOTHING);
             return;
         }
         rect(pen, aim.x0(), aim.y0(), aim.x1() + 1, aim.y1() + 1, 0.1f, high, OUTLINE);
@@ -122,18 +122,18 @@ final class LandingMarks {
     }
 
     /** The footprint of a blow that would move nothing: the same outline in grey dashes. */
-    private static void dashed(PieceRenderer.Pen pen, float ax, float ay, float bx, float by, float h) {
+    private static void dashed(PieceRenderer.Pen pen, float ax, float ay, float bx, float by, float h, int colour) {
         int light = LightCoordsUtil.FULL_BRIGHT;
         float w = 0.1f, on = 0.3f, step = 0.5f;
         for (float x = ax + 0.1f; x < bx - 0.05f; x += step) {
             float e = Math.min(bx, x + on);
-            pen.top(x, ay, e, ay + w, h, NOTHING, light);
-            pen.top(x, by - w, e, by, h, NOTHING, light);
+            pen.top(x, ay, e, ay + w, h, colour, light);
+            pen.top(x, by - w, e, by, h, colour, light);
         }
         for (float y = ay + 0.1f; y < by - 0.05f; y += step) {
             float e = Math.min(by, y + on);
-            pen.top(ax, y, ax + w, e, h, NOTHING, light);
-            pen.top(bx - w, y, bx, e, h, NOTHING, light);
+            pen.top(ax, y, ax + w, e, h, colour, light);
+            pen.top(bx - w, y, bx, e, h, colour, light);
         }
     }
 

@@ -1,14 +1,12 @@
 package wrought.roast;
 
 import wrought.Wrought;
-import wrought.chem.RoastConfig;
-import wrought.ore.OreComponents;
+import wrought.bloomery.rule.OrePiece;
 import wrought.ore.OreGameTests;
+import wrought.ore.OrePieces;
 import wrought.ore.OreType;
-import wrought.ore.PieceAssay;
-import wrought.sort.Sorter;
-import wrought.sort.SortingSettings;
-import java.util.Random;
+import wrought.smith.Handling;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -19,7 +17,11 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.CampfireBlockEntity;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -30,7 +32,10 @@ public final class RoastingGameTests {
 
     public static void register(RegisterGameTestsEvent event, Holder<TestEnvironmentDefinition<?>> env) {
         OreGameTests.add(event, env, "roast_reactions_load", RoastingGameTests::reactionsLoad);
-        OreGameTests.add(event, env, "campfire_roasts_pieces", RoastingGameTests::campfire);
+        OreGameTests.add(event, env, "campfire_roasts_a_piece_in_one_step_and_drops_it", RoastingGameTests::oneStep);
+        OreGameTests.add(event, env, "campfire_keeps_pyrite_on_for_three_steps", 200, RoastingGameTests::threeSteps);
+        OreGameTests.add(event, env, "campfire_broken_mid_roast_drops_the_finished_steps", RoastingGameTests::brokenMidRoast);
+        OreGameTests.add(event, env, "campfire_refuses_a_piece_that_is_roasted_through", RoastingGameTests::refusal);
         OreGameTests.add(event, env, "kiln_roasts_and_pauses_without_heat", RoastingGameTests::kiln);
         OreGameTests.add(event, env, "kiln_breaks_as_one", RoastingGameTests::kilnBreaks);
     }
@@ -40,17 +45,29 @@ public final class RoastingGameTests {
     }
 
     static ItemStack piece(GameTestHelper helper, String type) {
-        var holder = helper.getLevel().registryAccess().lookupOrThrow(OreType.REGISTRY).getOrThrow(ResourceKey.create(OreType.REGISTRY, Wrought.id(type)));
-        return Sorter.pieces(holder, new Random(7), SortingSettings.get()).getFirst();
+        return OrePieces.stack(ResourceKey.create(OreType.REGISTRY, Wrought.id(type)), 0, 1);
     }
 
-    static PieceAssay assay(ItemStack s) {
-        return s.get(OreComponents.ASSAY.get());
+    static OrePiece read(ItemStack s) {
+        return OrePieces.of(s);
     }
 
-    /** Grams of an element per gram of metal: unchanged metal makes this a fair before/after measure. */
-    static double perMetal(PieceAssay a, String element) {
-        return a.element(element) / a.metalShare();
+    static List<ItemEntity> drops(GameTestHelper helper) {
+        return helper.getLevel().getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(2), e -> e.isAlive() && OrePieces.isPiece(e.getItem()));
+    }
+
+    /** A right-click as the game makes it: the click's event first, then the block's own use unless the event took it. */
+    static void click(GameTestHelper helper, Player player, BlockPos pos) {
+        BlockPos abs = helper.absolutePos(pos);
+        var event = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(player, InteractionHand.MAIN_HAND, abs,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(abs), net.minecraft.core.Direction.UP, abs, false));
+        CampfireRoasting.onRightClick(event);
+        if (!event.isCanceled()) helper.useBlock(pos, player);
+    }
+
+    static CampfireBlockEntity fire(GameTestHelper helper, BlockPos pos, boolean soul) {
+        helper.setBlock(pos, soul ? Blocks.SOUL_CAMPFIRE : Blocks.CAMPFIRE);
+        return helper.getBlockEntity(pos, CampfireBlockEntity.class);
     }
 
     static void reactionsLoad(GameTestHelper helper) {
@@ -60,43 +77,148 @@ public final class RoastingGameTests {
         helper.succeed();
     }
 
-    static void campfire(GameTestHelper helper) {
+    /** A piece without sulfur: one step of 600 ticks, the dull red glow for its last three seconds, then it drops off roasted. */
+    static void oneStep(GameTestHelper helper) {
         var level = helper.getLevel();
-        RoastConfig c = RoastingSettings.get();
         ItemStack bog = piece(helper, "bog_iron");
         var input = new SingleRecipeInput(bog);
         var recipe = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CAMPFIRE_COOKING, input, level);
-        check(helper, recipe.isPresent(), "a sorted piece should cook on a campfire");
-        check(helper, recipe.get().value().cookingTime() == c.campfireCookTicks(), "campfire cook time should be " + c.campfireCookTicks());
-        ItemStack cooked = recipe.get().value().assemble(input);
-        check(helper, cooked.has(RoastComponents.CAMPFIRE_ROAST.get()), "the cooked piece should carry the roast mark until it lands");
+        check(helper, recipe.isPresent(), "raw iron should roast on a campfire");
+        check(helper, recipe.get().value().cookingTime() == OrePieces.numbers().roastStepTicks, "a roast step should be " + OrePieces.numbers().roastStepTicks + " ticks");
+        check(helper, read(bog).roastsToFinish() == 1, "bog iron should take one step, takes " + read(bog).roastsToFinish());
 
-        // Dropped beside a campfire, as the campfire drops it: water and goethite gone, iron share up.
-        BlockPos fire = new BlockPos(1, 1, 1);
-        helper.setBlock(fire, Blocks.CAMPFIRE);
-        BlockPos abs = helper.absolutePos(fire);
-        ItemEntity drop = new ItemEntity(level, abs.getX() + 0.5, abs.getY() + 0.2, abs.getZ() + 0.5, cooked);
-        level.addFreshEntity(drop);
-        ItemStack out = drop.getItem();
-        check(helper, !out.has(RoastComponents.CAMPFIRE_ROAST.get()), "the mark should be gone once the piece lands");
-        PieceAssay before = assay(bog), after = assay(out);
-        check(helper, !after.minerals().containsKey("water") && after.minerals().getOrDefault("goethite", 0.0) < 0.001,
-                "bog iron should lose its water and goethite on a campfire: " + after.minerals());
-        check(helper, after.metalShare() > before.metalShare(), "the iron share should rise");
+        BlockPos pos = new BlockPos(1, 1, 1);
+        CampfireBlockEntity fire = fire(helper, pos, false);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, bog.copy());
+        click(helper, player, pos);
+        check(helper, OrePieces.isPiece(fire.getItems().get(0)), "the piece should lie on the fire");
+        CampfireRoasting.skipTo(fire, 0, 30);
+        helper.runAfterDelay(5, () -> {
+            check(helper, fire.getItems().get(0).has(RoastComponents.ROAST_ENDING.get()), "the piece should glow dull red in its last three seconds");
+            check(helper, drops(helper).isEmpty(), "nothing should drop before the step ends");
+            CampfireRoasting.skipTo(fire, 0, 1);
+            helper.runAfterDelay(4, () -> {
+                check(helper, fire.getItems().get(0).isEmpty(), "a roasted piece should leave the fire");
+                List<ItemEntity> out = drops(helper);
+                check(helper, out.size() == 1, "one piece should drop, got " + out.size());
+                ItemStack roasted = out.getFirst().getItem();
+                check(helper, OrePieces.roasts(roasted) == 1, "it should have one roast, has " + OrePieces.roasts(roasted));
+                check(helper, !roasted.has(RoastComponents.CAMPFIRE_ROAST.get()) && !roasted.has(RoastComponents.ROAST_ENDING.get()),
+                        "the dropped piece should carry no marks of the fire");
+                check(helper, OrePieces.state(read(roasted)) == OrePieces.RoastState.ROASTED, "it should read as roasted");
+                check(helper, !read(roasted).mol().containsKey("water") && read(roasted).mol().getOrDefault("goethite", 0.0) < 1e-4 * read(bog).mol().getOrDefault("goethite", 1.0),
+                        "bog iron should lose its water and goethite: " + read(roasted).mol());
+                check(helper, level.getServer().getRecipeManager().getRecipeFor(RecipeType.CAMPFIRE_COOKING, new SingleRecipeInput(roasted), level).isEmpty(),
+                        "a roasted piece has no further roast");
+                helper.succeed();
+            });
+        });
+    }
 
-        // Limestone needs a soul campfire's heat.
-        ItemStack hematite = piece(helper, "clean_hematite");
-        double calcite = perMetal(assay(hematite), "Ca");
-        ItemStack plain = hematite.copy(), soul = hematite.copy();
-        CampfireRoasting.finish(plain, level, abs);
-        helper.setBlock(fire, Blocks.SOUL_CAMPFIRE);
-        CampfireRoasting.finish(soul, level, abs);
-        check(helper, assay(plain).minerals().containsKey("calcite") && !assay(plain).minerals().containsKey("lime"), "calcite should not burn at 550 °C");
-        check(helper, assay(soul).minerals().containsKey("lime"), "calcite should start to burn on a soul campfire");
-        check(helper, Math.abs(perMetal(assay(soul), "Ca") - calcite) < 1e-6, "calcium stays in the piece");
-        // Back on: a roasted piece still cooks.
-        check(helper, level.getServer().getRecipeManager().getRecipeFor(RecipeType.CAMPFIRE_COOKING, new SingleRecipeInput(soul), level).isPresent(),
-                "a roasted piece should go back on the fire");
+    /** Pyrite iron stays on, on a soul campfire as on a plain one, until its sulfur is gone: three steps, with no glow before the last. */
+    static void threeSteps(GameTestHelper helper) {
+        ItemStack pyrite = piece(helper, "pyrite_iron");
+        check(helper, read(pyrite).roastsToFinish() == 3, "pyrite iron should take three steps, takes " + read(pyrite).roastsToFinish());
+        check(helper, read(pyrite).sulfurous(OrePieces.numbers()), "raw pyrite iron should be sulfurous");
+        BlockPos pos = new BlockPos(1, 1, 1);
+        CampfireBlockEntity fire = fire(helper, pos, true);
+        check(helper, fire.placeFood(helper.getLevel(), null, pyrite.copy()), "the piece should go on");
+        CampfireRoasting.watch(helper.getLevel(), helper.absolutePos(pos));
+        step(helper, fire, 1, () -> step(helper, fire, 2, () -> {
+            CampfireRoasting.skipTo(fire, slot(fire), 30);
+            helper.runAfterDelay(4, () -> {
+                check(helper, fire.getItems().get(slot(fire)).has(RoastComponents.ROAST_ENDING.get()), "the last step should end with the dull red glow");
+                CampfireRoasting.skipTo(fire, slot(fire), 1);
+                helper.runAfterDelay(4, () -> {
+                    check(helper, slot(fire) < 0, "the roasted piece should leave the fire");
+                    List<ItemEntity> out = drops(helper);
+                    check(helper, out.size() == 1, "one piece should drop, got " + out.size());
+                    OrePiece done = read(out.getFirst().getItem());
+                    check(helper, done.roasts() == 3 && !done.sulfurous(OrePieces.numbers()), "it should have three roasts and no sulfur: " + done.roasts() + ", " + done.sulfurPct() + "%");
+                    check(helper, OrePieces.state(done) == OrePieces.RoastState.ROASTED, "it should read as roasted");
+                    helper.succeed();
+                });
+            });
+        }));
+    }
+
+    static int slot(CampfireBlockEntity fire) {
+        for (int i = 0; i < fire.getItems().size(); i++) if (OrePieces.isPiece(fire.getItems().get(i))) return i;
+        return -1;
+    }
+
+    /** Ends the running step and checks the piece is back on the fire with {@code roasts} steps, still sulfurous and not glowing. */
+    static void step(GameTestHelper helper, CampfireBlockEntity fire, int roasts, Runnable then) {
+        CampfireRoasting.skipTo(fire, slot(fire), 30);
+        helper.runAfterDelay(4, () -> {
+            check(helper, !fire.getItems().get(slot(fire)).has(RoastComponents.ROAST_ENDING.get()), "a piece with steps to go should not glow");
+            CampfireRoasting.skipTo(fire, slot(fire), 1);
+            helper.runAfterDelay(4, () -> {
+                check(helper, drops(helper).isEmpty(), "a piece that still holds sulfur should stay on the fire");
+                check(helper, slot(fire) >= 0, "the piece should be back on the fire after step " + roasts);
+                ItemStack on = fire.getItems().get(slot(fire));
+                check(helper, OrePieces.roasts(on) == roasts, "it should have " + roasts + " roasts, has " + OrePieces.roasts(on));
+                check(helper, OrePieces.state(read(on)) == OrePieces.RoastState.HALF, "it should read as half-roasted");
+                check(helper, !on.has(RoastComponents.CAMPFIRE_ROAST.get()), "the piece on the fire should not carry the drop mark");
+                then.run();
+            });
+        });
+    }
+
+    /** A campfire broken mid-roast: a piece in its first step drops raw, and one with a finished step drops half-roasted and can go back on. */
+    static void brokenMidRoast(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos pos = new BlockPos(1, 1, 1);
+        CampfireBlockEntity fire = fire(helper, pos, false);
+        check(helper, fire.placeFood(level, null, piece(helper, "pyrite_iron")), "the piece should go on");
+        CampfireRoasting.watch(level, helper.absolutePos(pos));
+        step(helper, fire, 1, () -> {
+            check(helper, fire.placeFood(level, null, piece(helper, "clean_hematite")), "a second piece should go on");
+            CampfireRoasting.skipTo(fire, slot(fire), 300);
+            helper.runAfterDelay(2, () -> {
+                level.destroyBlock(helper.absolutePos(pos), false);
+                helper.runAfterDelay(2, () -> {
+                    List<ItemEntity> out = drops(helper);
+                    check(helper, out.size() == 2, "both pieces should drop, got " + out.size());
+                    ItemStack half = out.stream().map(ItemEntity::getItem).filter(s -> OrePieces.oreId(s).endsWith("pyrite_iron")).findFirst().orElse(ItemStack.EMPTY);
+                    ItemStack raw = out.stream().map(ItemEntity::getItem).filter(s -> OrePieces.oreId(s).endsWith("clean_hematite")).findFirst().orElse(ItemStack.EMPTY);
+                    check(helper, !half.isEmpty() && OrePieces.roasts(half) == 1, "the pyrite should keep its one finished step");
+                    check(helper, OrePieces.state(read(half)) == OrePieces.RoastState.HALF, "it should read as half-roasted");
+                    check(helper, !raw.isEmpty() && OrePieces.roasts(raw) == 0, "a piece in its first step should drop raw");
+                    check(helper, level.getServer().getRecipeManager().getRecipeFor(RecipeType.CAMPFIRE_COOKING, new SingleRecipeInput(half), level).isPresent(),
+                            "a half-roasted piece should go back on");
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /** A roasted piece is refused with its line and stays in the hand. */
+    static void refusal(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        CampfireBlockEntity fire = fire(helper, pos, false);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ItemStack roasted = OrePieces.stack(ResourceKey.create(OreType.REGISTRY, Wrought.id("clean_hematite")), 1, 3);
+        player.setItemInHand(InteractionHand.MAIN_HAND, roasted);
+        Handling.lastSaid(player);
+        click(helper, player, pos);
+        String said = Handling.lastSaid(player);
+        check(helper, said.equals("Roasted through: more fire changes nothing."), "the campfire should refuse a roasted piece with its line, said \"" + said + "\"");
+        check(helper, player.getMainHandItem().getCount() == 3 && slot(fire) < 0, "the roasted piece should stay in the hand");
+        // Pyrite after its three steps is roasted through as well.
+        ItemStack most = OrePieces.stack(ResourceKey.create(OreType.REGISTRY, Wrought.id("pyrite_iron")), 3, 1);
+        player.setItemInHand(InteractionHand.MAIN_HAND, most);
+        click(helper, player, pos);
+        check(helper, Handling.lastSaid(player).equals("Roasted through: more fire changes nothing."), "roasted pyrite should be refused too");
+        // The glow of the last seconds belongs to the fire: a piece that reaches the world with it loses it there.
+        ItemStack glowing = OrePieces.stack(ResourceKey.create(OreType.REGISTRY, Wrought.id("clean_hematite")), 1, 1);
+        glowing.set(RoastComponents.ROAST_ENDING.get(), net.minecraft.util.Unit.INSTANCE);
+        var spot = helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 2.5, 1.5));
+        ItemEntity dropped = new ItemEntity(helper.getLevel(), spot.x, spot.y, spot.z, glowing);
+        helper.getLevel().addFreshEntity(dropped);
+        check(helper, dropped.isAlive() && !dropped.getItem().has(RoastComponents.ROAST_ENDING.get()), "a piece dropped still glowing should lose the mark");
+        dropped.discard();
         helper.succeed();
     }
 
@@ -106,49 +228,42 @@ public final class RoastingGameTests {
         return (RoastingKilnBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(lower));
     }
 
+    /** The kiln is out of survival's reach in this stage but still roasts: a step for each roast step's worth of heat, and none without it. */
     static void kiln(GameTestHelper helper) {
         BlockPos fire = new BlockPos(1, 0, 1);
         helper.setBlock(fire, Blocks.CAMPFIRE);
         RoastingKilnBlockEntity kiln = kilnAt(helper, fire.above());
         ItemStack pyrite = piece(helper, "pyrite_iron");
-        double sulfur = perMetal(assay(pyrite), "S");
         kiln.setItem(0, pyrite.copy());
         check(helper, kiln.heated(), "a lit campfire under the kiln should heat it");
-        // A sorted piece has more sulfide for the front to burn through than raw ore; the kiln's pace puts the
-        // slowest sorted pieces at about 20 minutes.
-        long kilnTime = 21 * 60 * 20;
-        long almostAStep = RoastingSettings.get().kilnTicksPerStep() - 10;
+        long stepTicks = OrePieces.numbers().roastStepTicks;
         helper.runAfterDelay(1, () -> {
             // Just short of one step since it went in: no change yet.
-            kiln.rewind(almostAStep);
+            kiln.rewind(stepTicks - 10);
             helper.runAfterDelay(1, () -> {
-            check(helper, assay(kiln.getItem(0)).equals(assay(pyrite)), "a piece should not change before its first full step");
-            check(helper, kiln.clock[0] > 0, "the slot's clock should be running");
-            ItemStack other = piece(helper, "bog_iron");
-            kiln.setItem(2, other);
-            check(helper, kiln.clock[2] == 0, "a new piece should start its own clock");
-            // As if the chunk had been away for 21 minutes with the fire burning.
-            kiln.rewind(kilnTime);
-            helper.runAfterDelay(1, () -> {
-                ItemStack roasted = kiln.getItem(0);
-                double left = perMetal(assay(roasted), "S");
-                check(helper, left < 0.01 * sulfur, "21 kiln minutes should leave under 1% of the sulfur, left " + (100 * left / sulfur) + "%");
-                check(helper, roasted.getOrDefault(RoastComponents.ROAST_FRONT.get(), 0f) > 0.5f, "the roast front should have moved");
-                // Fire out: it pauses.
-                helper.setBlock(fire, Blocks.AIR);
-                check(helper, !kiln.heated(), "no heat without the fire");
-                PieceAssay paused = assay(roasted);
-                ItemStack fresh = pyrite.copy();
-                kiln.setItem(1, fresh);
+                check(helper, OrePieces.roasts(kiln.getItem(0)) == 0, "a piece should not change before its first full step");
+                check(helper, kiln.clock[0] > 0, "the slot's clock should be running");
+                kiln.setItem(2, piece(helper, "bog_iron"));
+                check(helper, kiln.clock[2] == 0, "a new piece should start its own clock");
+                // As if the chunk had been away for ten steps with the fire burning.
+                kiln.rewind(10 * stepTicks);
                 helper.runAfterDelay(1, () -> {
-                    kiln.rewind(kilnTime);
+                    ItemStack roasted = kiln.getItem(0);
+                    check(helper, OrePieces.roastedThrough(read(roasted)) && !read(roasted).sulfurous(OrePieces.numbers()),
+                            "ten steps should roast pyrite through: " + OrePieces.roasts(roasted) + " roasts, " + read(roasted).sulfurPct() + "% sulfur");
+                    check(helper, OrePieces.roasts(kiln.getItem(2)) == 1, "bog iron should stop at one roast, has " + OrePieces.roasts(kiln.getItem(2)));
+                    // Fire out: it pauses.
+                    helper.setBlock(fire, Blocks.AIR);
+                    check(helper, !kiln.heated(), "no heat without the fire");
+                    kiln.setItem(1, pyrite.copy());
                     helper.runAfterDelay(1, () -> {
-                        check(helper, assay(kiln.getItem(0)).equals(paused), "a cold kiln should not roast");
-                        check(helper, assay(kiln.getItem(1)).equals(assay(pyrite)), "a cold kiln should not roast new pieces");
-                        helper.succeed();
+                        kiln.rewind(10 * stepTicks);
+                        helper.runAfterDelay(1, () -> {
+                            check(helper, OrePieces.roasts(kiln.getItem(1)) == 0, "a cold kiln should not roast");
+                            helper.succeed();
+                        });
                     });
                 });
-            });
             });
         });
     }
@@ -162,7 +277,7 @@ public final class RoastingGameTests {
         check(helper, level.getBlockState(helper.absolutePos(lower)).isAir(), "breaking the top should take the bottom too");
         var items = level.getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(lower)).inflate(3));
         long kilns = items.stream().filter(e -> e.getItem().is(RoastingContent.ROASTING_KILN_ITEM.get())).mapToInt(e -> e.getItem().getCount()).sum();
-        boolean piece = items.stream().anyMatch(e -> e.getItem().has(OreComponents.ASSAY.get()));
+        boolean piece = items.stream().anyMatch(e -> OrePieces.isPiece(e.getItem()));
         check(helper, kilns == 1, "one kiln should drop, got " + kilns);
         check(helper, piece, "the kiln's contents should drop");
         helper.succeed();

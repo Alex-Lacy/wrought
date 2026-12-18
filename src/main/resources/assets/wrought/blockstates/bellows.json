@@ -1,12 +1,10 @@
 {
   "variants": {
     "facing=north,pressed=false": {
-      "model": "wrought:block/bellows",
-      "y": 0
+      "model": "wrought:block/bellows"
     },
     "facing=north,pressed=true": {
-      "model": "wrought:block/bellows_pressed",
-      "y": 0
+      "model": "wrought:block/bellows_pressed"
     },
     "facing=east,pressed=false": {
       "model": "wrought:block/bellows",

@@ -6,6 +6,8 @@ import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.util.Unit;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.ToolMaterial;
@@ -23,7 +25,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 /**
  * The smithy (the anvil feel check): the forge, the stone anvil, pieces resting on blocks, the workpiece and the tools
  * that work it. The blow rule is in {@link wrought.smith.rule.ForgeRule}; heat in
- * {@link wrought.smith.rule.Heat}. The tongs are registered with the bloomery, which had them first.
+ * {@link wrought.smith.rule.Heat}.
  */
 public final class SmithContent {
     private SmithContent() {}
@@ -59,6 +61,20 @@ public final class SmithContent {
             p -> p.strength(-1.0f, 0.0f).sound(SoundType.METAL).mapColor(MapColor.METAL).noOcclusion().noLootTable().forceSolidOn()
                     .pushReaction(PushReaction.IMMOVEABLE).lightLevel(PieceHolderBlock::light));
 
+    public static final DeferredBlock<BellowsBlock> BELLOWS = BLOCKS.registerBlock("bellows", BellowsBlock::new,
+            p -> p.strength(0.8f).sound(SoundType.WOOD).mapColor(MapColor.WOOD).noOcclusion());
+    public static final DeferredItem<BlockItem> BELLOWS_ITEM = ITEMS.registerSimpleBlockItem(BELLOWS);
+
+    /** A piece's heat: how hot, and since when. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Hot>> HOT = COMPONENTS.register("hot",
+            () -> new DataComponentType.Builder<Hot>().persistent(Hot.CODEC).networkSynchronized(Hot.STREAM_CODEC).build());
+
+    /** On a piece whose kind and traits have been told at an anvil, so they are said once. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Unit>> TOLD = COMPONENTS.register("told",
+            () -> new DataComponentType.Builder<Unit>().persistent(Unit.CODEC).networkSynchronized(StreamCodec.unit(Unit.INSTANCE)).build());
+
+    /** Hold a hot piece with these. */
+    public static final DeferredItem<Item> TONGS = ITEMS.registerItem("tongs", TongsItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<Item> STONE_HAMMER = ITEMS.registerItem("stone_hammer", HammerItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<Item> PUNCH = ITEMS.registerSimpleItem("punch", p -> p.stacksTo(1));
     public static final DeferredItem<Item> PICK_HEAD_PATTERN = ITEMS.registerSimpleItem("pick_head_pattern", p -> p.stacksTo(1));
@@ -67,7 +83,7 @@ public final class SmithContent {
     public static final DeferredItem<PieceItem> ROUGH_PICK_HEAD = ITEMS.registerItem("rough_pick_head", RoughHeadItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<PieceItem> PICK_HEAD = ITEMS.registerItem("pick_head", PieceItem::new, p -> p.stacksTo(1));
     /** Mining level and speed of a vanilla iron pick; its durability comes from the head's grade, set when it is hafted. */
-    public static final DeferredItem<Item> WROUGHT_IRON_PICK = ITEMS.registerSimpleItem("wrought_iron_pick", p -> p.pickaxe(ToolMaterial.IRON, 1.0f, -2.8f));
+    public static final DeferredItem<Item> WROUGHT_IRON_PICK = ITEMS.registerItem("wrought_iron_pick", ForgedPickItem::new, p -> p.pickaxe(ToolMaterial.IRON, 1.0f, -2.8f));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ForgeBlockEntity>> FORGE_BE = BLOCK_ENTITIES.register("forge",
             () -> new BlockEntityType<>(ForgeBlockEntity::new, FORGE.get()));

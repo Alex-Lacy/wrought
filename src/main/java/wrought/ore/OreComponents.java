@@ -23,20 +23,13 @@ public final class OreComponents {
                     .networkSynchronized(ResourceKey.streamCodec(OreType.REGISTRY))
                     .build());
 
-    /** A sorted piece's own assay. */
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<PieceAssay>> ASSAY = COMPONENTS.register("assay",
-            () -> new DataComponentType.Builder<PieceAssay>()
-                    .persistent(PieceAssay.CODEC)
-                    .networkSynchronized(PieceAssay.STREAM_CODEC)
-                    .build());
-
     /**
-     * A sorted piece's porosity, the pore share of its volume, 0 to 1. Set when the piece is sorted, raised by every
-     * roasting step as gases leave. Porous pieces reduce faster in the bloomery. Hidden: no tooltip shows it.
+     * How many roast steps a piece of ore has had; absent for raw ore. With the ore type it is all a piece carries: what
+     * it holds is looked up in {@link OrePieces}.
      */
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> POROSITY = COMPONENTS.register("porosity",
-            () -> new DataComponentType.Builder<Float>()
-                    .persistent(com.mojang.serialization.Codec.floatRange(0, 1))
-                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.FLOAT)
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> ROASTS = COMPONENTS.register("roasts",
+            () -> new DataComponentType.Builder<Integer>()
+                    .persistent(com.mojang.serialization.Codec.intRange(1, 64))
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT)
                     .build());
 }
