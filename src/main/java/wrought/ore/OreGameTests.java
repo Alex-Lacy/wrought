@@ -198,23 +198,61 @@ public final class OreGameTests {
         for (int i = 0; i < 9; i++) plain.add(new ItemStack(Items.RAW_IRON));
         ItemStack plainBlock = craft(helper, 3, 3, plain);
         check(helper, plainBlock.is(Items.RAW_IRON_BLOCK) && !plainBlock.has(OreComponents.ORE_TYPE.get()), "untyped raw iron should still make a block");
-        // A block that knows its ore cannot be placed: the world's block would forget it. One with no type places.
+        // A block that knows its ore cannot be placed: the world's block would forget it. Only the placing is refused:
+        // the clicks below go the whole way a player's click goes, so a chest still opens with the block in hand.
         helper.setBlock(1, 0, 1, Blocks.STONE);
-        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
-        BlockPos ground = helper.absolutePos(new BlockPos(1, 0, 1));
-        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(ground).add(0, 0.5, 0), net.minecraft.core.Direction.UP, ground, false);
+        helper.setBlock(2, 0, 1, Blocks.STONE);
+        helper.setBlock(2, 1, 1, Blocks.CHEST);
+        int[] opened = {0};
+        var player = new net.neoforged.neoforge.common.util.FakePlayer(helper.getLevel(), new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "wrought-test")) {
+            @Override
+            public java.util.OptionalInt openMenu(net.minecraft.world.@org.jspecify.annotations.Nullable MenuProvider menu, @org.jspecify.annotations.Nullable Consumer<net.minecraft.network.RegistryFriendlyByteBuf> extra) {
+                if (menu != null) opened[0]++;
+                return java.util.OptionalInt.empty();
+            }
+        };
+        var main = net.minecraft.world.InteractionHand.MAIN_HAND;
+        var off = net.minecraft.world.InteractionHand.OFF_HAND;
+        BlockPos ground = helper.absolutePos(new BlockPos(1, 0, 1)), chest = helper.absolutePos(new BlockPos(2, 1, 1));
+        var onGround = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(ground).add(0, 0.5, 0), net.minecraft.core.Direction.UP, ground, false);
+        var onChest = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(chest).add(0, 0.5, 0), net.minecraft.core.Direction.UP, chest, false);
+        String refusal = "A block of known ore cannot be placed: it would forget its kind.";
         for (ItemStack known : List.of(block, roastedBlock)) {
-            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, known.copy());
-            var click = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(player, net.minecraft.world.InteractionHand.MAIN_HAND, ground, hit);
-            KnownOreBlocks.onRightClick(click);
-            check(helper, click.isCanceled() && wrought.smith.Handling.lastSaid(player).equals("A block of known ore cannot be placed: it would forget its kind."),
-                    "placing a block of known ore should be refused with its line");
-            check(helper, player.getMainHandItem().getCount() == 1 && helper.getLevel().getBlockState(ground.above()).isAir(), "and the block stays in the hand");
+            // On plain ground: not placed, and the line says why.
+            player.setShiftKeyDown(false);
+            player.setItemInHand(main, known.copy());
+            wrought.smith.Handling.lastSaid(player);
+            var result = player.gameMode.useItemOn(player, level, player.getMainHandItem(), main, onGround);
+            check(helper, !result.consumesAction() && level.getBlockState(ground.above()).isAir() && player.getMainHandItem().getCount() == 1,
+                    "a block of known ore should not be placed on plain ground");
+            check(helper, wrought.smith.Handling.lastSaid(player).equals(refusal), "and the refusal says why");
+            // On a chest: the chest opens, and nothing is said.
+            int before = opened[0];
+            result = player.gameMode.useItemOn(player, level, player.getMainHandItem(), main, onChest);
+            String told = wrought.smith.Handling.lastSaid(player);
+            check(helper, result.consumesAction() && opened[0] == before + 1 && told.isEmpty(), "a chest should open with a block of known ore in hand, and say nothing: said \"" + told + "\"");
+            // Sneaking on a chest is how a block is placed against it: not placed, the chest stays shut, and the line is said.
+            player.setShiftKeyDown(true);
+            result = player.gameMode.useItemOn(player, level, player.getMainHandItem(), main, onChest);
+            check(helper, !result.consumesAction() && opened[0] == before + 1 && level.getBlockState(chest.above()).isAir() && player.getMainHandItem().getCount() == 1,
+                    "a block of known ore should not be placed by sneak-clicking a chest");
+            check(helper, wrought.smith.Handling.lastSaid(player).equals(refusal), "and that refusal says why too");
+            // The off hand is no way round it.
+            player.setShiftKeyDown(false);
+            player.setItemInHand(main, ItemStack.EMPTY);
+            player.setItemInHand(off, known.copy());
+            result = player.gameMode.useItemOn(player, level, player.getOffhandItem(), off, onGround);
+            check(helper, !result.consumesAction() && level.getBlockState(ground.above()).isAir() && player.getOffhandItem().getCount() == 1
+                    && wrought.smith.Handling.lastSaid(player).equals(refusal), "a block of known ore in the off hand should not be placed either");
+            player.setItemInHand(off, ItemStack.EMPTY);
         }
-        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, plainBlock.copy());
-        var plainClick = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(player, net.minecraft.world.InteractionHand.MAIN_HAND, ground, hit);
-        KnownOreBlocks.onRightClick(plainClick);
-        check(helper, !plainClick.isCanceled(), "a raw iron block with no type places as it always did");
+        // A raw iron block with no type places as it always did.
+        player.setItemInHand(main, plainBlock.copy());
+        wrought.smith.Handling.lastSaid(player);
+        var placed = player.gameMode.useItemOn(player, level, player.getMainHandItem(), main, onGround);
+        check(helper, placed.consumesAction() && level.getBlockState(ground.above()).is(Blocks.RAW_IRON_BLOCK) && wrought.smith.Handling.lastSaid(player).isEmpty(),
+                "a raw iron block with no type places as it always did");
+        player.discard();
         List<ItemStack> gold = new ArrayList<>();
         for (int i = 0; i < 9; i++) gold.add(new ItemStack(Items.RAW_GOLD));
         check(helper, craft(helper, 3, 3, gold).is(Items.RAW_GOLD_BLOCK), "untagged raw gold should still craft a block");
