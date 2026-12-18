@@ -13,6 +13,7 @@ import io.github.alexlacy.wrought.smith.rule.HeatState;
 import io.github.alexlacy.wrought.smith.rule.Pattern;
 import io.github.alexlacy.wrought.smith.rule.Piece;
 import io.github.alexlacy.wrought.smith.rule.Reference;
+import io.github.alexlacy.wrought.smith.rule.WorkingTable;
 import io.github.alexlacy.wrought.smith.rule.Worth;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -86,6 +87,7 @@ public final class SmithGameTests {
         OreGameTests.add(event, env, "smith_free_punch_needs_the_punch_and_sneaking", SmithGameTests::freePunch);
         OreGameTests.add(event, env, "smith_forward_follows_the_smith_round_the_anvil", SmithGameTests::forwardRoundTheAnvil);
         OreGameTests.add(event, env, "smith_action_bar_says_where_the_head_stands", SmithGameTests::whereTheHeadStands);
+        OreGameTests.add(event, env, "smith_a_bloom_stands_taller_by_its_slag", SmithGameTests::slagHeight);
         OreGameTests.add(event, env, "smith_kit_and_layout", SmithGameTests::kit);
         OreGameTests.add(event, env, "smith_a_bloom_has_no_grade_and_cannot_be_punched", SmithGameTests::rawBloom);
         OreGameTests.add(event, env, "smith_fire_does_not_chill_a_hotter_piece", SmithGameTests::hotterThanTheFire);
@@ -1126,6 +1128,51 @@ public final class SmithGameTests {
         ItemStack head = Pieces.finish(taken);
         check(helper, head.is(SmithContent.ROUGH_PICK_HEAD.get()) && Pieces.view(head).grade == Grade.FINE, "with the slag out it is a Fine rough head, got " + head);
         check(helper, Pieces.record(head).kept() == 64, "a head's iron kept is fixed when it is made, got " + Pieces.record(head).kept());
+        helper.succeed();
+    }
+
+    /** Every cell's drawn height, summed, and the tallest of them, in units. */
+    private static int[] drawn(Grid g) {
+        int sum = 0, tallest = 0;
+        for (int y = 0; y < Grid.H; y++)
+            for (int x = 0; x < Grid.W; x++) {
+                int h = Geometry.drawnHeight(g, x, y);
+                sum += h;
+                tallest = Math.max(tallest, h);
+            }
+        return new int[] {sum, tallest};
+    }
+
+    /**
+     * Slag as the smith sees it: a cell is drawn as tall as its metal and its slag together, so a blow that drives
+     * slag out makes the lump sink by exactly that slag. All through the walkthrough the piece stays inside the box
+     * the anvil gives it for aiming.
+     */
+    static void slagHeight(GameTestHelper helper) {
+        floor(helper);
+        Player player = smith(helper, 0.5, 1, 1.5);
+        BlockPos pos = new BlockPos(1, 1, 1);
+        PieceBlockEntity anvil = anvil(helper, pos);
+        anvil.put(bloomAt(helper, 1300), now(helper));
+        Piece before = Pieces.read(anvil.piece());
+        check(helper, drawn(before.g)[0] == before.g.metal() + before.g.slagTotal(), "a bloom is drawn as tall as its metal and slag together");
+        Striking.Outcome blow = strike(helper, player, pos, 5, 3, false, ForgeRule.Dir.PX, false);
+        int slag = 0;
+        for (BlowEvent e : blow.events()) if (e.kind() == BlowEvent.Kind.SLAG) slag += e.amount();
+        Piece after = Pieces.read(anvil.piece());
+        check(helper, slag > 0, "a white blow on a fresh bloom should drive out slag, got " + Reference.json(blow.events()));
+        check(helper, drawn(after.g)[0] == drawn(before.g)[0] - slag, "the lump should sink by the slag that left: " + drawn(before.g)[0] + " to " + drawn(after.g)[0] + " for " + slag);
+
+        int box = (int) Math.round(Geometry.MAX_DRAWN_PIXELS * 2);
+        Piece p = Piece.bloom();
+        int tallest = drawn(p.g)[1];
+        for (Reference.Step step : Reference.walkthrough().steps()) {
+            Reference.apply(p, step, WorkingTable.BLOOMERY_IRON);
+            tallest = Math.max(tallest, drawn(p.g)[1]);
+        }
+        check(helper, tallest <= box, "the piece should never stand taller than " + box + " units, got " + tallest);
+        double top = helper.getBlockState(pos).getShape(helper.getLevel(), helper.absolutePos(pos)).max(Direction.Axis.Y);
+        check(helper, Math.abs(top - (10 + Geometry.MAX_DRAWN_PIXELS) / 16.0) < 1e-6, "the anvil's outline should reach the top of the tallest piece, got " + top);
         helper.succeed();
     }
 

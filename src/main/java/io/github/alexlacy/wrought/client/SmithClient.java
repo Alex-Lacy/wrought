@@ -50,6 +50,7 @@ import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.event.RegisterRangeSelectItemModelPropertyEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
@@ -81,12 +82,17 @@ public final class SmithClient {
         modBus.addListener(SmithClient::renderers);
         modBus.addListener(SmithClient::itemProperties);
         modBus.addListener(SmithClient::payloadHandlers);
+        modBus.addListener(SmithClient::particles);
         gameBus.addListener(SmithClient::onMouse);
         gameBus.addListener(SmithClient::onKey);
         gameBus.addListener(SmithClient::onInteraction);
         gameBus.addListener(SmithClient::onTickEnd);
         gameBus.addListener(SmithClient::onSystemMessage);
         gameBus.addListener(SmithClient::onTooltip);
+    }
+
+    private static void particles(RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(SmithContent.SLAG_DROPLET.get(), SlagDropletParticle.Provider::new);
     }
 
     private static void renderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -159,7 +165,8 @@ public final class SmithClient {
         if (piece != null) {
             for (int y = 0; y < Grid.H; y++) {
                 for (int x = 0; x < Grid.W; x++) {
-                    int h = piece.g.h(x, y);
+                    // What the smith sees is what the ray meets: the cell as drawn, slag and all.
+                    int h = Geometry.drawnHeight(piece.g, x, y);
                     if (h <= 0) continue;
                     double t = enter(ox, oy, oh, dx, dy, dh, x, y, h);
                     if (t < best) {

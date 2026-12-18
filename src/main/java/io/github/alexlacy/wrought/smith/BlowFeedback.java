@@ -62,6 +62,34 @@ public final class BlowFeedback {
         if (count > 0) level.sendParticles(particle, at.x, at.y, at.z, count, spread, 0.02, spread, speed);
     }
 
+    /** Droplets of slag a blow throws for each unit it drives out, the most one blow throws, and the billet blow's burst. */
+    static final int DROPLETS_PER_SLAG = 3, MAX_DROPLETS = 27, BILLET_DROPLETS = 8;
+    /** The slag one blow has to drive out for the loudest splat and hiss. */
+    static final int LOUDEST_SLAG = 6;
+
+    /**
+     * Slag squirting out from under the hammer: droplets that arc away from the struck cell toward the nearest edge of
+     * the grid, fanned out to either side of it, and fall. Each is sent alone, so the client gets the speed as given.
+     */
+    private static void droplets(ServerLevel level, Direction.Axis axis, Vec3 at, int cx, int cy, int count) {
+        if (count <= 0) return;
+        // The nearest edge, as a grid direction.
+        double left = cx + 0.5, right = Geometry.GRID_W - left, near = cy + 0.5, far = Geometry.GRID_H - near;
+        double least = Math.min(Math.min(left, right), Math.min(near, far));
+        int gx = least == left ? -1 : least == right ? 1 : 0, gy = gx != 0 ? 0 : least == near ? -1 : 1;
+        // The same direction in the world: the grid's axes are a turn of the world's.
+        double wx = Geometry.localX(axis, gx, gy) - Geometry.localX(axis, 0, 0), wz = Geometry.localZ(axis, gx, gy) - Geometry.localZ(axis, 0, 0);
+        double heading = Math.atan2(wz, wx);
+        var random = level.getRandom();
+        for (int i = 0; i < count; i++) {
+            double turn = heading + (random.nextDouble() - 0.5) * Math.toRadians(110);
+            // Slow enough to fall round the anvil's foot, within about half a block of it.
+            double out = 0.02 + random.nextDouble() * 0.04, up = 0.08 + random.nextDouble() * 0.08;
+            level.sendParticles(SmithContent.SLAG_DROPLET.get(), at.x + (random.nextDouble() - 0.5) * Geometry.PIXEL,
+                    at.y, at.z + (random.nextDouble() - 0.5) * Geometry.PIXEL, 0, Math.cos(turn) * out, up, Math.sin(turn) * out, 1.0);
+        }
+    }
+
     /** The light tap of a hammer on bare stone: a miss, a gap, or an anvil with no workpiece. */
     static void tap(ServerLevel level, BlockPos pos) {
         sound(level, pos, SoundEvents.STONE_HIT, 0.35f, 1.7f);
@@ -78,7 +106,7 @@ public final class BlowFeedback {
     static void play(ServerLevel level, BlockPos pos, Direction.Axis axis, Player player, Before before, Piece after, int cx, int cy, HeatState heat,
             List<BlowEvent> events, boolean firstDeadBlow) {
         int tx = Math.max(0, Math.min(Geometry.GRID_W - 1, cx)), ty = Math.max(0, Math.min(Geometry.GRID_H - 1, cy));
-        Vec3 at = Geometry.cell(pos, axis, Geometry.ANVIL_TOP, tx, ty, (after.g.h(tx, ty) + 1) * Geometry.UNIT);
+        Vec3 at = Geometry.cell(pos, axis, Geometry.ANVIL_TOP, tx, ty, (Geometry.drawnHeight(after.g, tx, ty) + 1) * Geometry.UNIT);
         String message = null;
 
         if (has(events, BlowEvent.Kind.MISS)) {
@@ -133,16 +161,20 @@ public final class BlowFeedback {
             sound(level, pos, SoundEvents.NETHERITE_BLOCK_HIT, 0.6f, 0.6f);
             if (firstDeadBlow) message = "blow.nothing_moved";
         } else {
-            // A bloom thuds; the thud gives way to a ring in three steps as the slag falls below 66%, 33% and 10%.
+            // On a bloom the hammer lands dead, with a splat and no ring; the splat gives way to a ring in three
+            // steps as the slag falls below 66%, 33% and 10%. Both the splat and the hiss of the slag that left are
+            // louder the more slag this blow drove out.
             double share = before.bloom() ? after.slagShare() : 0;
             float ringVolume = share >= 0.66 ? 0f : share >= 0.33 ? 0.15f : share >= 0.10 ? 0.3f : 0.5f;
-            if (share >= 0.10) sound(level, pos, SoundEvents.DEEPSLATE_PLACE, share >= 0.66 ? 0.9f : share >= 0.33 ? 0.7f : 0.5f, 0.55f);
+            float wet = Math.min(1f, slag / (float) LOUDEST_SLAG);
+            if (share >= 0.10) sound(level, pos, SoundEvents.MUD_PLACE, (share >= 0.66 ? 0.6f : share >= 0.33 ? 0.45f : 0.3f) + 0.4f * wet, 0.6f);
+            if (slag > 0) sound(level, pos, SoundEvents.LAVA_EXTINGUISH, 0.12f + 0.5f * wet, 1.7f);
             if (ringVolume > 0) {
                 // Red rings flatter and shorter; an edge blow lower and heavier.
                 if (heat == HeatState.RED) sound(level, pos, SoundEvents.CHAIN_PLACE, ringVolume + 0.2f, 0.8f);
                 else ring(level, pos, edge ? ringVolume + 0.1f : ringVolume, edge ? 0.75f : 1.25f);
             }
-            sparks(level, at, ParticleTypes.LAVA, slag, 0.1, 0.0);
+            droplets(level, axis, at, tx, ty, Math.min(MAX_DROPLETS, DROPLETS_PER_SLAG * slag));
             if (moved > 0) sparks(level, at, ParticleTypes.CRIT, 2, 0.05, 0.15);
         }
 
@@ -153,7 +185,7 @@ public final class BlowFeedback {
         }
         if (has(events, BlowEvent.Kind.BILLET)) {
             clearRing(level, pos);
-            sparks(level, at, ParticleTypes.CRIT, 8, 0.2, 0.3);
+            droplets(level, axis, at, tx, ty, BILLET_DROPLETS);
             if (message == null) message = "blow.billet";
         }
         boolean nowShort = Striking.runningShort(after) && !before.runningShort();

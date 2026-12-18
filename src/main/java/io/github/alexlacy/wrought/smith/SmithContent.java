@@ -2,6 +2,8 @@ package io.github.alexlacy.wrought.smith;
 
 import io.github.alexlacy.wrought.Wrought;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -31,6 +33,10 @@ public final class SmithContent {
     static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Wrought.MODID);
     static final DeferredRegister<DataComponentType<?>> COMPONENTS = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, Wrought.MODID);
     static final DeferredRegister<RecipeSerializer<?>> SERIALIZERS = DeferredRegister.create(Registries.RECIPE_SERIALIZER, Wrought.MODID);
+    static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, Wrought.MODID);
+
+    /** A droplet of slag squeezed out by a blow. The server sends each one with its own velocity. */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> SLAG_DROPLET = PARTICLES.register("slag_droplet", () -> new SimpleParticleType(false));
 
     /** A workpiece's grid and record; kept by the finished head and the pick. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Workpiece>> WORKPIECE = COMPONENTS.register("workpiece",
@@ -78,6 +84,7 @@ public final class SmithContent {
         BLOCK_ENTITIES.register(modBus);
         COMPONENTS.register(modBus);
         SERIALIZERS.register(modBus);
+        PARTICLES.register(modBus);
         modBus.addListener(Striking::registerPayloads);
         gameBus.addListener(Handling::onPickup);
         gameBus.addListener(Handling::onBreak);

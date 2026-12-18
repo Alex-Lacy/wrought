@@ -27,6 +27,19 @@ public final class Geometry {
     /** Block height of one unit of metal. */
     public static final double UNIT = PIXEL / 2;
 
+    /**
+     * How tall a cell is drawn, in units: its metal, and on top of it the slag it still holds. A bloom stands taller
+     * than its iron and sinks as the slag is driven out. The rule knows nothing of this: it is the look, and what the
+     * aim's ray meets.
+     */
+    public static int drawnHeight(Grid g, int x, int y) {
+        int h = g.h(x, y);
+        return h <= 0 ? 0 : h + g.slag(x, y);
+    }
+
+    /** The tallest a piece is drawn, in pixels above the face it lies on: 5 units of metal under 3 of slag. */
+    public static final double MAX_DRAWN_PIXELS = 4;
+
     /** Block-local x of a grid point (in cells, fractions allowed). */
     public static double localX(Direction.Axis axis, double gx, double gy) {
         return axis == Direction.Axis.X ? (X0 + gx) * PIXEL : 1 - (Y0 + gy) * PIXEL;

@@ -47,7 +47,7 @@ final class LandingMarks {
 
     private record Ctx(PieceRenderer.Pen pen, float base, Grid g, Pattern pattern) {
         float top(int x, int y) {
-            return base + (Grid.inside(x, y) ? g.h(x, y) : 0) * (float) Geometry.UNIT + 4 * EPS;
+            return base + (Grid.inside(x, y) ? Geometry.drawnHeight(g, x, y) : 0) * (float) Geometry.UNIT + 4 * EPS;
         }
     }
 

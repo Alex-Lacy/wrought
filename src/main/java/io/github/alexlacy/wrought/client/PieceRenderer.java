@@ -34,8 +34,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * Draws the piece on a stone anvil or resting on a block, straight from its grid: one box per cell, as tall as the
  * cell's height, in the piece's heat colour and full-bright while it glows. Tops are shaded by height, thick metal
- * brightest, and the sides are a step darker than the top, so heights can be read from above and from the side; slag
- * shows as dark pits; a crack is a dark line. Over a workpiece, for everyone: the pattern's marks, and a green line
+ * brightest, and the sides are a step darker than the top, so heights can be read from above and from the side. A
+ * cell that holds slag stands taller by its slag, with a dark crusted top and pits, and sinks as the slag is driven
+ * out; when its last slag leaves, it flashes. A crack is a dark line. Over a workpiece, for everyone: the pattern's marks, and a green line
  * round it once it is met. For the smith holding the hammer only: the landing marks ({@link LandingMarks}). A finished
  * head is drawn bare. Placeholder look, flat colour.
  */
@@ -47,7 +48,11 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
     static final RenderType OVER = RenderTypes.textSeeThrough(WHITE);
 
     // Placeholder colours. Dark metal by item; the markers.
-    static final int WORKPIECE_DARK = 0x5E5A5C, ROUGH_HEAD = 0x4A4648, HEAD = 0x9A9AA0, PIT = 0x1E1A18, CRACK = 0x120E0C;
+    static final int WORKPIECE_DARK = 0x5E5A5C, ROUGH_HEAD = 0x4A4648, HEAD = 0x9A9AA0, PIT = 0x1E1A18, CRACK = 0x120E0C, CRUST = 0x2A211C;
+    /** How far a slag-holding cell's top is darkened toward the crust colour. */
+    static final float CRUST_SHARE = 0.55f;
+    /** How long a cell flashes when its last slag leaves. */
+    static final int CLEAN_FLASH_TICKS = 2;
     static final int DOT = 0xFFFFFF, DOT_BACK = 0x000000, RING = 0xE02020, MET = 0x30D040, MET_FLASH = 0xFFFFFF;
     /** How long the outline flashes, white and broad, when its last square fills. */
     static final int FLASH_TICKS = 8;
@@ -65,6 +70,8 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         boolean workpiece;
         /** Whether the last square of the outline has just been filled: the outline flashes once. */
         boolean flash;
+        /** The cells whose last slag has just left, which flash brighter; null if none. */
+        boolean @Nullable [] cleaned;
     }
 
     @Override
@@ -103,6 +110,8 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         double temp = Pieces.temp(stack, now);
         state.colour = heatColour(temp, now, Heat.ticksToDropState(temp), darkColour(stack));
         state.light = temp >= Heat.GLOW_C ? LightCoordsUtil.FULL_BRIGHT : state.lightCoords;
+        long sinceClean = now - be.cleanedAt;
+        state.cleaned = state.workpiece && sinceClean >= 0 && sinceClean < CLEAN_FLASH_TICKS ? be.cleaned : null;
         long sinceFine = now - be.fineAt;
         state.flash = state.workpiece && sinceFine >= 0 && sinceFine < FLASH_TICKS;
         if (state.workpiece) state.aim = SmithClient.aimMarker(be, state.piece, HeatState.of(temp), partialTicks);
@@ -175,7 +184,14 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
     }
 
     private static float top(State state, Grid g, int x, int y) {
-        return state.base + (Grid.inside(x, y) ? g.h(x, y) : 0) * (float) Geometry.UNIT;
+        return state.base + (Grid.inside(x, y) ? Geometry.drawnHeight(g, x, y) : 0) * (float) Geometry.UNIT;
+    }
+
+    /** A colour part of the way toward another. */
+    static int mix(int rgb, int toward, float f) {
+        int r = (int) ((rgb >> 16 & 255) * (1 - f) + (toward >> 16 & 255) * f), g = (int) ((rgb >> 8 & 255) * (1 - f) + (toward >> 8 & 255) * f),
+                b = (int) ((rgb & 255) * (1 - f) + (toward & 255) * f);
+        return r << 16 | g << 8 | b;
     }
 
     static void draw(Pen pen, State state, Piece piece) {
@@ -184,14 +200,19 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         int light = state.light, bright = LightCoordsUtil.FULL_BRIGHT;
         for (int y = 0; y < Grid.H; y++) {
             for (int x = 0; x < Grid.W; x++) {
-                int h = g.h(x, y);
-                if (h <= 0) continue;
-                float tint = TOP_SHADE[Math.min(h, TOP_SHADE.length - 1)];
+                if (g.h(x, y) <= 0) continue;
+                // Drawn as tall as its metal and its slag together; shaded by the metal alone.
+                int h = Geometry.drawnHeight(g, x, y);
+                float tint = TOP_SHADE[Math.min(g.h(x, y), TOP_SHADE.length - 1)];
                 float top = state.base + h * unit;
-                pen.top(x, y, x + 1, y + 1, top, shade(state.colour, tint), light);
+                int face = shade(state.colour, tint);
+                // Slag crusts the top dark. The moment the last of it leaves, the clean metal flashes.
+                if (g.slag(x, y) > 0) face = mix(face, CRUST, CRUST_SHARE);
+                else if (state.cleaned != null && state.cleaned[y * Grid.W + x]) face = mix(state.colour, 0xFFFFFF, 0.6f);
+                pen.top(x, y, x + 1, y + 1, top, 0xFF000000 | face, light);
                 for (int[] s : SIDES) {
                     int nx = x + s[0], ny = y + s[1];
-                    int nh = Grid.inside(nx, ny) ? g.h(nx, ny) : 0;
+                    int nh = Grid.inside(nx, ny) ? Geometry.drawnHeight(g, nx, ny) : 0;
                     if (nh >= h) continue;
                     // The cell's edge on that side, as a grid line.
                     float ax = s[0] > 0 ? x + 1 : x, ay = s[1] > 0 ? y + 1 : y;

@@ -26,8 +26,10 @@ public class StoneAnvilBlock extends PieceHolderBlock {
     // Foot, waist and top, for an anvil whose long side runs along X; and the room a piece takes up on the top.
     private static final VoxelShape BODY_X = Shapes.or(Block.box(2, 0, 4, 14, 3, 12), Block.box(4, 3, 5, 12, 7, 11), Block.box(1, 7, 3, 15, 10, 13));
     private static final VoxelShape BODY_Z = Shapes.or(Block.box(4, 0, 2, 12, 3, 14), Block.box(5, 3, 4, 11, 7, 12), Block.box(3, 7, 1, 13, 10, 15));
-    private static final VoxelShape WITH_PIECE_X = Shapes.or(BODY_X, Block.box(2, 10, 4, 14, 13.5, 12));
-    private static final VoxelShape WITH_PIECE_Z = Shapes.or(BODY_Z, Block.box(4, 10, 2, 12, 13.5, 14));
+    /** The piece's space is as tall as a piece is ever drawn, so a shallow look through a tall, slag-swollen bloom is still a look at the anvil. */
+    private static final double PIECE_TOP = 10 + Geometry.MAX_DRAWN_PIXELS;
+    private static final VoxelShape WITH_PIECE_X = Shapes.or(BODY_X, Block.box(2, 10, 4, 14, PIECE_TOP, 12));
+    private static final VoxelShape WITH_PIECE_Z = Shapes.or(BODY_Z, Block.box(4, 10, 2, 12, PIECE_TOP, 14));
 
     public StoneAnvilBlock(Properties properties) {
         super(properties);
