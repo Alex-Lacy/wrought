@@ -25,6 +25,8 @@ public final class Workpiece {
     private final Piece piece;
     /** Units of metal the piece began with, and the units it still had when it became a head (0 until then). */
     private final int metal0, kept;
+    /** Memo of {@link #shape()}; not part of the component's value. */
+    private ForgedShape shape;
 
     private Workpiece(Piece piece, int metal0, int kept) {
         this.piece = piece;
@@ -67,6 +69,13 @@ public final class Workpiece {
     /** The piece itself, for reading only. */
     public Piece view() {
         return piece;
+    }
+
+    /** What the piece shows on its item, worked out once: the component never changes. */
+    public ForgedShape shape() {
+        ForgedShape s = shape;
+        if (s == null) shape = s = ForgedShape.of(piece);
+        return s;
     }
 
     /** The component as it is written. */

@@ -1,6 +1,12 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "wrought:item/rough_pick_head"
+    "type": "wrought:forged",
+    "handle": false,
+    "rough": true,
+    "transforms": "minecraft:item/generated",
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "wrought:item/rough_pick_head"
+    }
   }
 }

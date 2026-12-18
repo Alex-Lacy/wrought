@@ -2,6 +2,7 @@ package io.github.alexlacy.wrought.smith;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -303,11 +304,58 @@ public class ForgeRuleTest {
         Piece q = met();
         assertEquals(64, Pattern.PICK_HEAD.fineMetal(q.g));
         assertFalse(Worth.lowIron(q), "the walkthrough ends with 92 units: plenty");
-        Pattern.PICK_HEAD.trim(q.g);
         for (int y = 0; y < Grid.H; y++)
-            for (int x = 0; x < Grid.W; x++)
-                if (Pattern.PICK_HEAD.mark(x, y) == 'X') q.g.set(x, y, Pattern.FULL, 0, false);
+            for (int x = 0; x < Grid.W; x++) {
+                char mark = Pattern.PICK_HEAD.mark(x, y);
+                if (mark == 'X') q.g.set(x, y, Pattern.FULL, 0, false);
+                else if (mark == '.') q.g.set(x, y, 0, 0, false);
+            }
         assertEquals(64, q.g.metal());
         assertTrue(Worth.lowIron(q), "a head with exactly enough has none to spare");
+    }
+
+    /** The item's picture: four looks by height, and a key that tells two shapes or two finishes apart and nothing else. */
+    @Test
+    void aForgedShapeIsFourLooksAndTheFinish() {
+        int[] looks = {ForgedShape.NOTCH, ForgedShape.THIN, ForgedShape.FULL, ForgedShape.FULL, ForgedShape.HEAVY, ForgedShape.HEAVY};
+        for (int h = 0; h < looks.length; h++) assertEquals(looks[h], ForgedShape.look(h), "height " + h);
+        Piece p = met();
+        ForgedShape shape = ForgedShape.of(p);
+        for (int y = 0; y < Grid.H; y++)
+            for (int x = 0; x < Grid.W; x++) assertEquals(ForgedShape.look(p.g.h(x, y)), shape.look(x, y), "cell " + x + "," + y);
+        assertEquals(Finish.BRIGHT, shape.finish());
+        assertEquals(shape, ForgedShape.of(p.copy()), "the same grid and finish are one shape");
+        // 2 and 3 units look the same, so they are one picture; a lump is another, and so is another finish.
+        Piece same = p.copy(), lump = p.copy(), scaled = p.copy();
+        same.g.set(3, 3, p.g.h(3, 3) == 2 ? 3 : 2, 0, false);
+        assertEquals(ForgedShape.FULL, shape.look(3, 3));
+        assertEquals(shape, ForgedShape.of(same));
+        lump.g.set(11, 7, 4, 0, false);
+        assertNotEquals(shape, ForgedShape.of(lump));
+        scaled.heats = Pattern.PICK_HEAD.scaledHeats();
+        assertNotEquals(shape, ForgedShape.of(scaled));
+    }
+
+    /** Spec test 15: grinding removes thin metal outside the outline and keeps the rest of the grid. */
+    @Test
+    void grindingRemovesThinMetalOutsideTheOutlineAndKeepsTheRest() {
+        Piece p = met();
+        // Outside the outline: a thin square, a full one and a heavy one. Inside it: a thin square.
+        p.g.set(0, 0, 1, 0, false);
+        p.g.set(1, 0, 2, 0, false);
+        p.g.set(2, 0, 4, 0, false);
+        p.g.set(4, 2, 1, 0, false);
+        Grid before = p.g.copy();
+        Pattern.PICK_HEAD.trim(p.g);
+        for (int y = 0; y < Grid.H; y++)
+            for (int x = 0; x < Grid.W; x++) {
+                boolean flash = Pattern.PICK_HEAD.mark(x, y) == '.' && before.h(x, y) == 1;
+                assertEquals(flash ? 0 : before.h(x, y), p.g.h(x, y), "cell " + x + "," + y);
+                assertEquals(before.eye(x, y), p.g.eye(x, y), "eye " + x + "," + y);
+            }
+        assertEquals(0, p.g.h(0, 0), "thin flash outside the outline is ground off");
+        assertEquals(2, p.g.h(1, 0), "full metal outside the outline stays");
+        assertEquals(4, p.g.h(2, 0), "a lump outside the outline stays");
+        assertEquals(1, p.g.h(4, 2), "a thin square inside the outline stays");
     }
 }

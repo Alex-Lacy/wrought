@@ -13,6 +13,7 @@ public class WroughtClient {
         NeoForge.EVENT_BUS.addListener(OreTooltip::onTooltip);
         modBus.addListener(WroughtClient::screens);
         SmithClient.register(modBus, NeoForge.EVENT_BUS);
+        modBus.addListener((net.neoforged.neoforge.client.event.RegisterItemModelsEvent event) -> event.register(ForgedItemModel.ID, ForgedItemModel.Unbaked.MAP_CODEC));
     }
 
     private static void screens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {

@@ -406,14 +406,17 @@ public final class SmithGameTests {
             check(helper, player.isUsingItem(), "grinding should go on while the smith looks at the grindstone");
             ItemStack ground = head.finishUsingItem(level, player);
             check(helper, ground.is(SmithContent.PICK_HEAD.get()), "30 ticks on the grindstone should give a pick head, got " + ground);
-            // Grinding takes the metal outside the pattern off the kept grid and leaves the pattern's cells as forged.
+            // Grinding takes the thin flash outside the outline off the kept grid and leaves the rest as forged.
             Piece roughGrid = Pieces.view(head), groundGrid = Pieces.view(ground);
+            int flash = 0;
             for (int y = 0; y < Grid.H; y++)
                 for (int x = 0; x < Grid.W; x++) {
-                    int want = Pattern.PICK_HEAD.mark(x, y) == 'X' ? roughGrid.g.h(x, y) : 0;
+                    boolean thin = Pattern.PICK_HEAD.mark(x, y) == '.' && roughGrid.g.h(x, y) == 1;
+                    if (thin) flash++;
+                    int want = thin ? 0 : roughGrid.g.h(x, y);
                     check(helper, groundGrid.g.h(x, y) == want, "ground head cell " + x + "," + y + " should be " + want + ", got " + groundGrid.g.h(x, y));
                 }
-            check(helper, groundGrid.g.metal() < 92 && groundGrid.g.metal() >= 60, "grinding should take the excess off, left " + groundGrid.g.metal());
+            check(helper, groundGrid.g.metal() == 92 - flash, "grinding should take off the " + flash + " thin squares only, left " + groundGrid.g.metal());
 
             // Hafting: the head and two sticks, any arrangement.
             CraftingInput input = CraftingInput.of(2, 2, List.of(new ItemStack(Items.STICK), ground, ItemStack.EMPTY, new ItemStack(Items.STICK)));

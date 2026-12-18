@@ -66,11 +66,14 @@ public record Pattern(String name, String[] rows, int[] need, int brightHeats, i
         return best;
     }
 
-    /** Grinding: every cell outside the pattern's metal cells is ground away. Cells inside keep their heights. */
+    /**
+     * Grinding takes off thin flash only: every cell outside the outline that is 1 unit high is ground away.
+     * Full-thickness metal outside the outline stays, and so does everything inside it: it is the smith's own shape.
+     */
     public void trim(Grid g) {
         for (int y = 0; y < Grid.H; y++)
             for (int x = 0; x < Grid.W; x++)
-                if (rows[y].charAt(x) != 'X') {
+                if (rows[y].charAt(x) == '.' && g.h(x, y) == 1) {
                     g.h[y * Grid.W + x] = 0;
                     g.slag[y * Grid.W + x] = 0;
                 }

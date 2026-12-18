@@ -1,0 +1,200 @@
+package io.github.alexlacy.wrought.client;
+
+import com.mojang.math.Quadrant;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.github.alexlacy.wrought.Wrought;
+import io.github.alexlacy.wrought.smith.ForgedShape;
+import io.github.alexlacy.wrought.smith.SmithContent;
+import io.github.alexlacy.wrought.smith.Workpiece;
+import io.github.alexlacy.wrought.smith.rule.Finish;
+import io.github.alexlacy.wrought.smith.rule.Grid;
+import io.github.alexlacy.wrought.smith.rule.Pattern;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.block.dispatch.BlockModelRotation;
+import net.minecraft.client.renderer.item.CuboidItemModelWrapper;
+import net.minecraft.client.renderer.item.ItemModel;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.item.ItemModels;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.item.ModelRenderProperties;
+import net.minecraft.client.resources.model.ModelBaker;
+import net.minecraft.client.resources.model.cuboid.CuboidFace;
+import net.minecraft.client.resources.model.cuboid.FaceBakery;
+import net.minecraft.client.resources.model.cuboid.ItemTransforms;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.geometry.QuadCollection;
+import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.ItemOwner;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.client.model.ExtraFaceData;
+import org.joml.Matrix4fc;
+import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The item model {@code wrought:forged}: a head, or a pick with its handle, drawn from the stack's own kept grid, so
+ * every one shows how it was forged. It is an ordinary flat item 1 pixel thick, like {@code item/generated}, so it
+ * works wherever items are drawn: the inventory, both hands, item frames and on the ground. Each shape is built once
+ * and kept; a stack with no grid shows the {@code fallback} model.
+ * <p>
+ * Placeholder layout and colours, for Visual to decide: grid column c is picture column c + 2 and grid row r is
+ * picture row r; the handle is as wide as the eyes and runs from them down to the picture's last row, behind the head.
+ */
+public class ForgedItemModel implements ItemModel {
+    public static final Identifier ID = Identifier.fromNamespaceAndPath(Wrought.MODID, "forged");
+    /** A plain white sprite on the item atlas; every pixel of the picture is this sprite in its own colour. */
+    private static final Material BLANK = new Material(Identifier.fromNamespaceAndPath(Wrought.MODID, "item/forged_blank"));
+    /** How many shapes are kept; the least recently drawn is dropped first. */
+    static final int KEPT_SHAPES = 512;
+    /** Shapes built since the game started, for checking that pictures are built once and kept. */
+    public static final AtomicInteger BUILT = new AtomicInteger();
+
+    static final int SIZE = 16, COLUMN_OFFSET = 2;
+    static final int METAL_BRIGHT = 0xD2D5DC, METAL_PLAIN = 0x9A9AA0, METAL_SCALED = 0x77747A, HANDLE = 0x6E5230;
+    static final float ROUGH_SHADE = 0.6f, THIN_SHADE = 0.72f, HEAVY_SHADE = 1.18f, FLECK_SHADE = 0.45f;
+
+    private final Unbaked unbaked;
+    private final ModelBaker.Interner interner;
+    private final BakedQuad.MaterialInfo material;
+    private final ModelRenderProperties properties;
+    private final Matrix4fc transformation;
+    private final ItemModel fallback;
+    /** Rebuilt with the model on every resource reload, so nothing stale outlives one. */
+    private final Map<ForgedShape, ItemModel> shapes = new LinkedHashMap<>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<ForgedShape, ItemModel> eldest) {
+            return size() > KEPT_SHAPES;
+        }
+    };
+
+    private ForgedItemModel(Unbaked unbaked, BakingContext context, Matrix4fc transformation) {
+        this.unbaked = unbaked;
+        this.transformation = transformation;
+        ModelBaker baker = context.blockModelBaker();
+        this.interner = baker.interner();
+        Material.Baked blank = baker.materials().get(BLANK, () -> ID.toString());
+        this.material = interner.materialInfo(BakedQuad.MaterialInfo.of(blank, com.mojang.blaze3d.platform.Transparency.NONE, -1, null, 0, true));
+        ItemTransforms transforms = baker.getModel(unbaked.transforms).getTopTransforms();
+        this.properties = new ModelRenderProperties(false, blank, transforms);
+        this.fallback = unbaked.fallback.bake(context, transformation);
+    }
+
+    @Override
+    public void update(ItemStackRenderState output, ItemStack stack, ItemModelResolver resolver, ItemDisplayContext displayContext, @Nullable ClientLevel level,
+            @Nullable ItemOwner owner, int seed) {
+        Workpiece record = stack.get(SmithContent.WORKPIECE.get());
+        if (record == null) {
+            fallback.update(output, stack, resolver, displayContext, level, owner, seed);
+            return;
+        }
+        ItemModel model;
+        synchronized (shapes) {
+            model = shapes.computeIfAbsent(record.shape(), shape -> build(shape, record.view().pattern));
+        }
+        // The built model names itself as the picture's identity, so two shapes never share one cached icon.
+        model.update(output, stack, resolver, displayContext, level, owner, seed);
+    }
+
+    private static int shade(int rgb, float f) {
+        int r = Math.min(255, (int) ((rgb >> 16 & 255) * f)), g = Math.min(255, (int) ((rgb >> 8 & 255) * f)), b = Math.min(255, (int) ((rgb & 255) * f));
+        return 0xFF000000 | r << 16 | g << 8 | b;
+    }
+
+    /** The 16 by 16 picture, row 0 at the top: ARGB, 0 where nothing is drawn. */
+    static int[] picture(ForgedShape shape, @Nullable Pattern pattern, boolean handle, boolean rough) {
+        int[] picture = new int[SIZE * SIZE];
+        if (handle && pattern != null)
+            for (int y = 0; y < Grid.H; y++)
+                for (int x = 0; x < Grid.W; x++)
+                    if (pattern.mark(x, y) == 'E') for (int row = y; row < SIZE; row++) picture[row * SIZE + x + COLUMN_OFFSET] = 0xFF000000 | HANDLE;
+        int metal = shape.finish() == Finish.BRIGHT ? METAL_BRIGHT : shape.finish() == Finish.SCALED ? METAL_SCALED : METAL_PLAIN;
+        for (int y = 0; y < Grid.H; y++)
+            for (int x = 0; x < Grid.W; x++) {
+                int look = shape.look(x, y);
+                if (look == ForgedShape.NOTCH) continue;
+                float f = look == ForgedShape.THIN ? THIN_SHADE : look == ForgedShape.HEAVY ? HEAVY_SHADE : 1f;
+                if (rough) f *= ROUGH_SHADE;
+                // Fire scale: dark flecks, always on the same squares.
+                if (shape.finish() == Finish.SCALED && Math.floorMod(x * 7 + y * 13, 5) == 0) f *= FLECK_SHADE;
+                picture[y * SIZE + x + COLUMN_OFFSET] = shade(metal, f);
+            }
+        return picture;
+    }
+
+    private static int at(int[] picture, int x, int row) {
+        return x < 0 || x >= SIZE || row < 0 || row >= SIZE ? 0 : picture[row * SIZE + x];
+    }
+
+    private ItemModel build(ForgedShape shape, @Nullable Pattern pattern) {
+        BUILT.incrementAndGet();
+        int[] picture = picture(shape, pattern, unbaked.handle, unbaked.rough);
+        QuadCollection.Builder quads = new QuadCollection.Builder();
+        for (int row = 0; row < SIZE; row++) {
+            // The picture's row 0 is the top of the item.
+            float y0 = SIZE - 1 - row, y1 = SIZE - row;
+            for (int x = 0; x < SIZE; x++) {
+                int colour = at(picture, x, row);
+                if (colour == 0) continue;
+                // Front and back: one quad for each run of one colour.
+                if (at(picture, x - 1, row) != colour) {
+                    int end = x;
+                    while (at(picture, end + 1, row) == colour) end++;
+                    face(quads, x, y0, end + 1, y1, Direction.SOUTH, colour);
+                    face(quads, x, y0, end + 1, y1, Direction.NORTH, colour);
+                }
+                // An edge wherever the picture ends.
+                if (at(picture, x - 1, row) == 0) face(quads, x, y0, x + 1, y1, Direction.WEST, colour);
+                if (at(picture, x + 1, row) == 0) face(quads, x, y0, x + 1, y1, Direction.EAST, colour);
+                if (at(picture, x, row - 1) == 0) face(quads, x, y0, x + 1, y1, Direction.UP, colour);
+                if (at(picture, x, row + 1) == 0) face(quads, x, y0, x + 1, y1, Direction.DOWN, colour);
+            }
+        }
+        return new CuboidItemModelWrapper(List.of(), quads.build(), properties, transformation);
+    }
+
+    /** One face of a box 1 pixel thick about the middle of the item, as {@code item/generated} has it. */
+    private void face(QuadCollection.Builder quads, float x0, float y0, float x1, float y1, Direction facing, int colour) {
+        quads.addUnculledFace(FaceBakery.bakeQuad(interner, new Vector3f(x0, y0, 7.5f), new Vector3f(x1, y1, 8.5f), new CuboidFace.UVs(0, 0, 16, 16), Quadrant.R0,
+                material, facing, BlockModelRotation.IDENTITY, null, new ExtraFaceData(colour, 0, true)));
+    }
+
+    /**
+     * @param handle     whether the handle is drawn (the pick) or not (a head)
+     * @param rough      whether the head is still rough from the fire, drawn darker
+     * @param transforms the model whose display transforms are used, such as {@code minecraft:item/handheld}
+     * @param fallback   what a stack with no grid shows
+     */
+    public record Unbaked(boolean handle, boolean rough, Identifier transforms, ItemModel.Unbaked fallback) implements ItemModel.Unbaked {
+        public static final MapCodec<Unbaked> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+                Codec.BOOL.optionalFieldOf("handle", false).forGetter(Unbaked::handle),
+                Codec.BOOL.optionalFieldOf("rough", false).forGetter(Unbaked::rough),
+                Identifier.CODEC.optionalFieldOf("transforms", Identifier.withDefaultNamespace("item/generated")).forGetter(Unbaked::transforms),
+                ItemModels.CODEC.fieldOf("fallback").forGetter(Unbaked::fallback)
+        ).apply(i, Unbaked::new));
+
+        @Override
+        public MapCodec<Unbaked> type() {
+            return MAP_CODEC;
+        }
+
+        @Override
+        public ItemModel bake(BakingContext context, Matrix4fc transformation) {
+            return new ForgedItemModel(this, context, transformation);
+        }
+
+        @Override
+        public void resolveDependencies(Resolver resolver) {
+            resolver.markDependency(transforms);
+            fallback.resolveDependencies(resolver);
+        }
+    }
+}
