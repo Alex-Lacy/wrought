@@ -128,7 +128,7 @@ public final class OreGameTests {
         check(helper, ore("bog_iron").equals(OreTypes.forBiome(biomes.getOrThrow(Biomes.SWAMP), Metal.IRON, access)), "swamp iron should be bog iron");
         check(helper, ore("clean_hematite").equals(OreTypes.forBiome(biomes.getOrThrow(Biomes.DESERT), Metal.IRON, access)), "desert iron should be clean hematite");
         check(helper, ore("placer_gold").equals(OreTypes.forBiome(biomes.getOrThrow(Biomes.BEACH), Metal.GOLD, access)), "beach gold should be placer gold");
-        check(helper, ore("clay_ironstone").equals(OreTypes.lowland(Metal.IRON, access)), "lowland iron should be clay ironstone");
+        check(helper, ore("limonite").equals(OreTypes.lowland(Metal.IRON, access)), "lowland iron should be limonite");
         // Untagged raw ore (loot, creative) reads as the lowland type.
         var loot = OreTypes.of(new ItemStack(Items.RAW_COPPER), access).orElseThrow();
         check(helper, loot.key().equals(ore("red_bed_copper")), "untagged raw copper should read as red-bed copper, got " + loot.key());
@@ -226,7 +226,9 @@ public final class OreGameTests {
         var all = OreChestCommand.contents(helper.getLevel(), null);
         int kit = OreChestCommand.kit().size();
         check(helper, all.size() == 42 + kit && all.size() <= 54, "a full ore chest should hold 39 ore types, 3 ingots and the kit, got " + all.size());
-        check(helper, all.getLast().is(Items.CHARCOAL) && all.stream().anyMatch(s -> s.is(Items.LAVA_BUCKET)), "the smelting kit should follow the ingots");
+        check(helper, all.getLast().is(Items.CHARCOAL) && all.stream().anyMatch(s -> s.is(wrought.bloomery.BloomeryContent.HEARTH_ITEM.get()))
+                && all.stream().anyMatch(s -> s.is(wrought.bloomery.BloomeryContent.SHAFT_ITEM.get())) && all.stream().anyMatch(s -> s.is(wrought.smith.SmithContent.TONGS.get()))
+                && all.stream().anyMatch(s -> s.is(Items.TORCH)), "the smelting kit should follow the ingots");
         for (Metal m : Metal.values())
             check(helper, OreChestCommand.contents(helper.getLevel(), m).size() <= 27, m + " chest should fit in a single chest");
         check(helper, OreTypes.metal(all.getFirst()) == Metal.IRON && OreTypes.metal(all.get(38)) == Metal.GOLD, "iron first, gold last");

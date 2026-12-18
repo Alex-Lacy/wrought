@@ -144,15 +144,15 @@ public class RoastingTest {
         for (String ore : ores()) {
             var m = minerals(ore);
             var t = traces(ore);
-            // Twenty quarter-hour steps are one campfire cook.
-            assertEquals(20, C.campfireSteps());
+            // A hundred quarter-hour steps are one campfire cook: a roast step of 25 model hours.
+            assertEquals(100, C.campfireSteps());
             var steps = new Roasting.Result(m, t, 0, 1);
             for (int i = 0; i < C.campfireSteps(); i++) steps = Roasting.step(steps.minerals(), steps.traces(), steps.front(), C.campfireTempC(), rx, C);
             var cook = Roasting.roast(m, t, 0, C.campfireTempC(), C.campfireSteps(), rx, C);
             same(steps, cook, ore + " campfire");
-            // Ten soul campfire cooks, the piece keeping its roast front between them, are 50 kiln hours.
+            // Two soul campfire cooks, the piece keeping its roast front between them, are 50 kiln hours.
             var cooks = new Roasting.Result(m, t, 0, 1);
-            for (int i = 0; i < 10; i++)
+            for (int i = 0; i < 2; i++)
                 cooks = Roasting.roast(cooks.minerals(), cooks.traces(), cooks.front(), C.soulCampfireTempC(), C.campfireSteps(), rx, C);
             same(cooks, Roasting.roast(m, t, 0, C.kilnTempC(), C.steps(50), rx, C), ore + " soul campfire");
         }
@@ -192,7 +192,7 @@ public class RoastingTest {
     void limeNeedsTheKilnAndApatiteNeverReacts() throws IOException {
         List<RoastReaction> rx = reactions();
         Map<String, Double> piece = Map.of("hematite", 0.6, "calcite", 0.3, "apatite", 0.1);
-        var r = Roasting.roast(piece, Map.of(), 0, C.campfireTempC(), C.steps(200), rx, C);
+        var r = Roasting.roast(piece, Map.of(), 0, 550, C.steps(200), rx, C);
         assertEquals(0.3, r.minerals().get("calcite") * r.massFactor(), 1e-12, "calcite at 550 °C");
         var k = Roasting.roast(piece, Map.of(), 0, C.kilnTempC(), C.steps(200), rx, C);
         assertTrue(k.minerals().getOrDefault("calcite", 0.0) < 0.3 * 0.01, "calcite goes in the kiln");

@@ -8,15 +8,15 @@
         {
           "type": "minecraft:item",
           "name": "wrought:bloomery_slag",
-          "functions": [
+          "modifier": [
             {
-              "function": "minecraft:copy_state",
               "block": "wrought:bloomery_slag",
               "properties": [
                 "kind",
                 "beads",
                 "lumps"
-              ]
+              ],
+              "type": "minecraft:copy_state"
             }
           ]
         }

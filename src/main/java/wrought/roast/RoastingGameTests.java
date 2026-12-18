@@ -56,6 +56,15 @@ public final class RoastingGameTests {
         return helper.getLevel().getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(2), e -> e.isAlive() && OrePieces.isPiece(e.getItem()));
     }
 
+    /** A right-click as the game makes it: the click's event first, then the block's own use unless the event took it. */
+    static void click(GameTestHelper helper, Player player, BlockPos pos) {
+        BlockPos abs = helper.absolutePos(pos);
+        var event = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(player, InteractionHand.MAIN_HAND, abs,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(abs), net.minecraft.core.Direction.UP, abs, false));
+        CampfireRoasting.onRightClick(event);
+        if (!event.isCanceled()) helper.useBlock(pos, player);
+    }
+
     static CampfireBlockEntity fire(GameTestHelper helper, BlockPos pos, boolean soul) {
         helper.setBlock(pos, soul ? Blocks.SOUL_CAMPFIRE : Blocks.CAMPFIRE);
         return helper.getBlockEntity(pos, CampfireBlockEntity.class);
@@ -82,7 +91,7 @@ public final class RoastingGameTests {
         CampfireBlockEntity fire = fire(helper, pos, false);
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         player.setItemInHand(InteractionHand.MAIN_HAND, bog.copy());
-        helper.useBlock(pos, player);
+        click(helper, player, pos);
         check(helper, OrePieces.isPiece(fire.getItems().get(0)), "the piece should lie on the fire");
         CampfireRoasting.skipTo(fire, 0, 30);
         helper.runAfterDelay(5, () -> {
@@ -193,14 +202,14 @@ public final class RoastingGameTests {
         ItemStack roasted = OrePieces.stack(ResourceKey.create(OreType.REGISTRY, Wrought.id("clean_hematite")), 1, 3);
         player.setItemInHand(InteractionHand.MAIN_HAND, roasted);
         Handling.lastSaid(player);
-        helper.useBlock(pos, player);
+        click(helper, player, pos);
         String said = Handling.lastSaid(player);
         check(helper, said.equals("Roasted through: more fire changes nothing."), "the campfire should refuse a roasted piece with its line, said \"" + said + "\"");
         check(helper, player.getMainHandItem().getCount() == 3 && slot(fire) < 0, "the roasted piece should stay in the hand");
         // Pyrite after its three steps is roasted through as well.
         ItemStack most = OrePieces.stack(ResourceKey.create(OreType.REGISTRY, Wrought.id("pyrite_iron")), 3, 1);
         player.setItemInHand(InteractionHand.MAIN_HAND, most);
-        helper.useBlock(pos, player);
+        click(helper, player, pos);
         check(helper, Handling.lastSaid(player).equals("Roasted through: more fire changes nothing."), "roasted pyrite should be refused too");
         helper.succeed();
     }

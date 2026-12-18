@@ -243,7 +243,7 @@
   "smith.wrought.bloomery.pit.packed": "The pit is packed.",
   "smith.wrought.bloomery.pit.flooded": "The pit is flooded. Drain it first.",
   "smith.wrought.bloomery.pit.dig": "Dig a pit under the hearth first.",
-  "smith.wrought.bloomery.pit.needs": "Packing the pit takes 4 sticks or 2 wheat.",
+  "smith.wrought.bloomery.pit.needs": "Packing the pit takes %s sticks or %s wheat.",
   "smith.wrought.bloomery.coal": "Coal fouls the iron with sulfur. Use charcoal.",
   "smith.wrought.bloomery.copper_gold": "Copper and gold melt. They want a crucible.",
   "smith.wrought.bloomery.shaft_full": "The shaft is full.",

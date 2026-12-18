@@ -110,7 +110,10 @@ public class BloomeryRuleTest {
         mine.put("TRAIT_TIGHT", K.traitTight);
         mine.put("TRAIT_DENSE", K.traitDense);
         mine.put("SULFIDE_SHARE", K.sulfideShare);
-        mine.put("CARBON_STARTS", (double) K.carbonStarts);
+        // The game solves from 4 starting points and the reference, since its fixtures were made again, from 20 (spec section 18).
+        assertEquals(4, K.carbonStarts);
+        assertEquals(20.0, n.get("CARBON_STARTS").getAsDouble());
+        mine.put("CARBON_STARTS", n.get("CARBON_STARTS").getAsDouble());
         for (var e : n.entrySet()) {
             assertTrue(mine.containsKey(e.getKey()), "the fixtures use a number the game does not read: " + e.getKey());
             assertEquals(e.getValue().getAsDouble(), mine.get(e.getKey()), 1e-12, e.getKey());
@@ -143,18 +146,13 @@ public class BloomeryRuleTest {
     }
 
     /**
-     * Small phases where the two solvers settle apart by more than the allowance, each under half a gram in a charge
-     * of about 200 g. The Java answer is the same from 2 to 20 starting points. The reference's is not: for the first
-     * case it moves from 0.25% phosphorus at 4 and 7 starting points to 0.39% at 12, toward the Java's 0.49%. Design
-     * has the list.
+     * The one case where the two solvers still settle apart by more than the allowance, with the same game result: a
+     * small cast-iron phase of about 2.5 g in a charge of about 200 g. The Java answer is the same from 2 to 20 starting
+     * points; the reference was re-made with 20 (spec section 18). Design has it by name. Two more cases differ by one
+     * bloom unit, which the allowance covers: three_bog_c2 (100 for 99) and scrap_iron_hematite_c3.5 (197 for 196).
      */
     private static final Map<String, List<String>> KNOWN = Map.of(
-            "bog_iron_r0_c1.5", List.of("solids_g", "traits", "metal p", "metal fe"),
-            "bog_iron_r1_c1.5", List.of("solids_g", "metal p", "metal fe"),
-            "shield_magnetite_r0_c3.5", List.of("cast_g", "cast_share"),
-            "shield_magnetite_r1_c3.5", List.of("cast_g", "cast_share"),
-            "pyrite_iron_r1_c2", List.of("bloom_g", "yield"),
-            "pyrite_iron_r3_c1.5", List.of("bloom_g", "yield"));
+            "shield_magnetite_r1_c3.5", List.of("cast_g", "cast_share"));
 
     /** One case's differences from the reference: those within the spec's allowance, and those outside it. */
     record Diff(String name, List<String> allowed, List<String> wrong) {}

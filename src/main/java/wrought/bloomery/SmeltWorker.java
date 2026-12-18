@@ -47,6 +47,7 @@ public final class SmeltWorker {
 
     static void onStart(ServerAboutToStartEvent event) {
         ANSWERS.clear();
+        HELD.clear();
         worker = Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "Wrought smelt worker");
             t.setDaemon(true);
@@ -59,6 +60,7 @@ public final class SmeltWorker {
         worker = null;
         if (w != null) w.shutdownNow();
         ANSWERS.clear();
+        HELD.clear();
     }
 
     /** The answer for this charge, if it has been worked out before; null otherwise. */
@@ -95,12 +97,40 @@ public final class SmeltWorker {
         }
     }
 
+    /** Hearths whose answers are kept back in the queue. For tests: this is how a slow smelt is played. */
+    private static final java.util.Set<BlockPos> HELD = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Keeps answers for the hearth at {@code pos} waiting in the queue, or lets them through again. For tests. */
+    public static void hold(BlockPos pos, boolean held) {
+        if (held) HELD.add(pos.immutable());
+        else HELD.remove(pos);
+    }
+
+    /** How many answers wait in the queue for the hearth at {@code pos}. For tests. */
+    public static int waiting(BlockPos pos) {
+        int n = 0;
+        for (Answer a : ANSWERS) if (a.pos.equals(pos)) n++;
+        return n;
+    }
+
+    /** Throws away the answers waiting for the hearth at {@code pos}, as a stopping server throws the queue away. For tests. */
+    public static void discard(BlockPos pos) {
+        ANSWERS.removeIf(a -> a.pos.equals(pos));
+    }
+
     static void onTick(ServerTickEvent.Post event) {
         Answer a;
+        java.util.List<Answer> kept = null;
         while ((a = ANSWERS.poll()) != null) {
+            if (HELD.contains(a.pos)) {
+                if (kept == null) kept = new java.util.ArrayList<>();
+                kept.add(a);
+                continue;
+            }
             ServerLevel level = event.getServer().getLevel(a.dimension);
             if (level == null || !level.isLoaded(a.pos)) continue;
             if (level.getBlockEntity(a.pos) instanceof HearthBlockEntity hearth) hearth.answer(a);
         }
+        if (kept != null) ANSWERS.addAll(kept);
     }
 }
