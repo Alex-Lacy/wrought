@@ -10,7 +10,7 @@ import net.minecraft.world.level.biome.Biome;
 
 /**
  * Finding the ore type of a stack or a biome. Tooltips and every later process go through {@link #of}, so raw ore that
- * never got a type (loot, creative, commands) counts as the lowland ore of its metal.
+ * never got a type (loot, creative, commands) counts as the datapack's default iron ore, or the lowland ore of its metal.
  */
 public final class OreTypes {
     private OreTypes() {}
@@ -27,6 +27,7 @@ public final class OreTypes {
         Metal metal = metal(stack);
         if (metal == null) return Optional.empty();
         ResourceKey<OreType> key = stack.get(OreComponents.ORE_TYPE.get());
+        if (key == null && metal == Metal.IRON) key = ResourceKey.create(OreType.REGISTRY, net.minecraft.resources.Identifier.parse(OrePieces.numbers().defaultOre));
         if (key == null) key = lowland(metal, registries);
         return key == null ? Optional.empty() : registries.lookupOrThrow(OreType.REGISTRY).get(key);
     }

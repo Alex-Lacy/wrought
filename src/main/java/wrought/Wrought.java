@@ -24,7 +24,7 @@ public class Wrought {
         Ores.register(modBus, NeoForge.EVENT_BUS);
         wrought.sort.SortingContent.register(modBus, NeoForge.EVENT_BUS);
         wrought.roast.RoastingContent.register(modBus, NeoForge.EVENT_BUS);
-        wrought.smelt.BloomeryContent.register(modBus, NeoForge.EVENT_BUS);
+        SmithContent.register(modBus, NeoForge.EVENT_BUS);
         wrought.smith.SmithContent.register(modBus, NeoForge.EVENT_BUS);
         WroughtTab.register(modBus);
         LOGGER.info("Wrought loaded");

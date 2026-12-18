@@ -195,10 +195,11 @@ def _scaled(moles, **kw):
     return r
 
 
-# starts, gas nudge. Four starts is the least that gave the same answer from two different ladders in the random test:
-# with two, sulfide charges sometimes stopped in a worse answer (technical test 4).
-LADDER = [(4, 1.0), (6, 1.0), (6, 1.01), (6, 0.99), (8, 1.03), (8, 0.97)]
-CARBON_STARTS = 4
+# starts, gas nudge. This reference solver needs 20 starts to finish converging on trace phases: with 4, phosphorus in
+# the bloom of a lean bog iron smelt stopped at 0.25% where 20 and 32 starts, and the Java solver from any number of
+# starts, give 0.49% (Code note 1, 18 Dec). The Java solver keeps its own start count; it does not need 20.
+LADDER = [(20, 1.0), (24, 1.0), (24, 1.01), (24, 0.99), (28, 1.03), (28, 0.97)]
+CARBON_STARTS = 20
 
 
 def solve_ladder(moles, T_C, q, ladder=None):

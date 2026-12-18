@@ -1,4 +1,4 @@
-package wrought.smelt;
+package wrought.smith;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;

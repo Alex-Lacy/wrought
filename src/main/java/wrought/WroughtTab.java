@@ -1,6 +1,5 @@
 package wrought;
 
-import wrought.smelt.BloomeryContent;
 import wrought.smith.Pieces;
 import wrought.smith.SmithContent;
 import net.minecraft.core.registries.Registries;
@@ -25,9 +24,9 @@ public final class WroughtTab {
             .icon(() -> new ItemStack(SmithContent.STONE_ANVIL_ITEM.get()))
             .displayItems((params, out) -> {
                 out.accept(SmithContent.FORGE_ITEM.get());
-                out.accept(BloomeryContent.BELLOWS_ITEM.get());
+                out.accept(SmithContent.BELLOWS_ITEM.get());
                 out.accept(SmithContent.STONE_ANVIL_ITEM.get());
-                out.accept(BloomeryContent.TONGS.get());
+                out.accept(SmithContent.TONGS.get());
                 out.accept(SmithContent.STONE_HAMMER.get());
                 out.accept(SmithContent.PUNCH.get());
                 out.accept(SmithContent.PICK_HEAD_PATTERN.get());

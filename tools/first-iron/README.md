@@ -20,7 +20,7 @@ Needs Python 3 with numpy and scipy, and the existing chemistry reference (`hear
 
     OMP_NUM_THREADS=1 python3 bloomery_rule.py [path to the wrought reference folder]
 
-writes `bloomery_rule_fixtures.json` beside itself and prints one line per case (about a minute on 4 cores).
+writes `bloomery_rule_fixtures.json` beside itself and prints one line per case (about two minutes on 4 cores).
 
     python3 forge_metals.py          # self-test, writes forge_metals_fixtures.json
     python3 test4.py 600 iron 2000   # 600 random iron-ore charges, seeds 2000 to 2599 (about 15 minutes)
@@ -31,8 +31,10 @@ The reference folder path inside `test4.py` is set on its line 4.
 
 - Every solve is scaled to 20 moles first (`SOLVE_MOL`): the solver's tolerances are absolute, and small charges
   failed to converge without this.
-- The open solve uses 4 starting points (`LADDER[0]`), the closed carbon solve 4 (`CARBON_STARTS`). With 2, sulfide
-  charges sometimes stopped in a worse answer.
+- This Python reference uses 20 starting points for the open solve (`LADDER[0]`) and for the closed carbon solve
+  (`CARBON_STARTS`). With 4 it had not finished converging on small phases: phosphorus in a lean bog iron bloom
+  stopped at 0.25% where 20 and 32 starts, and the Java from any number of starts, give 0.49% (spec section 18).
+  The Java solver is called with 4.
 - Elements the solver cannot place (`unmodelled`) go to the slag.
 - Viscosity is infinite when there is no liquid slag; the slag-share lookup then takes the last row.
 - `feo_pct` in the fixtures is the iron oxide of the solve's own melt plus its grit, without the unreacted ore.

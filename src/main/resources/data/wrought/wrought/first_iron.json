@@ -1,4 +1,5 @@
 {
+  "ore": {"default_iron": "wrought:clean_hematite"},
   "fire": {
     "gas_ratio_zero": 0.38,
     "gas_ratio_fall": 0.42,

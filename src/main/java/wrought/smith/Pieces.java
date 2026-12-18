@@ -1,7 +1,6 @@
 package wrought.smith;
 
-import wrought.smelt.BloomeryContent;
-import wrought.smelt.Hot;
+import wrought.smith.Hot;
 import wrought.smelt.MetalStack;
 import wrought.smith.rule.Grade;
 import wrought.smith.rule.Heat;
@@ -95,7 +94,7 @@ public final class Pieces {
 
     /** The piece's temperature at game time {@code now}; air temperature if it carries no heat. */
     public static double temp(ItemStack stack, long now) {
-        Hot h = stack.get(BloomeryContent.HOT.get());
+        Hot h = stack.get(SmithContent.HOT.get());
         return h == null ? Heat.AIR_C : h.tempAt(now);
     }
 
@@ -108,7 +107,7 @@ public final class Pieces {
     }
 
     public static void setTemp(ItemStack stack, double tempC, long now) {
-        stack.set(BloomeryContent.HOT.get(), new Hot(tempC, now));
+        stack.set(SmithContent.HOT.get(), new Hot(tempC, now));
     }
 
     /**

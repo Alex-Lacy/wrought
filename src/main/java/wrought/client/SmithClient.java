@@ -3,7 +3,6 @@ package wrought.client;
 import com.mojang.serialization.MapCodec;
 import com.mojang.blaze3d.platform.InputConstants;
 import wrought.Wrought;
-import wrought.smelt.BloomeryContent;
 import wrought.smith.AimPreview;
 import wrought.smith.BlowFeedback;
 import wrought.smith.ForgeBlock;
@@ -321,7 +320,7 @@ public final class SmithClient {
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null) return false;
         ItemStack main = player.getMainHandItem();
-        if (main.is(BloomeryContent.TONGS.get()) || Pieces.isPiece(main)) return true;
+        if (main.is(SmithContent.TONGS.get()) || Pieces.isPiece(main)) return true;
         if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return false;
         Block block = mc.level.getBlockState(hit.getBlockPos()).getBlock();
         return (block instanceof PieceHolderBlock || block instanceof ForgeBlock) && !main.is(Items.CHARCOAL);
@@ -370,7 +369,7 @@ public final class SmithClient {
     /** The standing hint while tongs in the main hand hold a finished head: how to take it out. Null otherwise. */
     private static @Nullable Component takeHint(Minecraft mc) {
         ItemStack main = mc.player.getMainHandItem();
-        if (!main.is(BloomeryContent.TONGS.get())) return null;
+        if (!main.is(SmithContent.TONGS.get())) return null;
         ItemStack held = TongsItem.held(main);
         if (!Pieces.isHead(held)) return null;
         return Component.translatable(held.is(SmithContent.ROUGH_PICK_HEAD.get()) ? "heat.wrought.take.rough_pick_head" : "heat.wrought.take.pick_head");
@@ -384,7 +383,7 @@ public final class SmithClient {
             if (be instanceof ForgeBlockEntity forge && forge.hasPiece()) return forge.piece();
         }
         ItemStack main = mc.player.getMainHandItem();
-        return main.is(BloomeryContent.TONGS.get()) ? TongsItem.held(main) : ItemStack.EMPTY;
+        return main.is(SmithContent.TONGS.get()) ? TongsItem.held(main) : ItemStack.EMPTY;
     }
 
     /**
@@ -431,7 +430,7 @@ public final class SmithClient {
         ItemStack stack = event.getItemStack();
         List<Component> add = new ArrayList<>();
         Minecraft mc = Minecraft.getInstance();
-        if (stack.is(BloomeryContent.TONGS.get())) {
+        if (stack.is(SmithContent.TONGS.get())) {
             ItemStack held = TongsItem.held(stack);
             if (held.isEmpty()) return;
             add.add(Component.translatable("tooltip.wrought.tongs.holding", held.getHoverName()).withStyle(ChatFormatting.GRAY));

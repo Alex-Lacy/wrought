@@ -1,7 +1,5 @@
 package wrought.chem;
 
-import static wrought.chem.SortingTest.fractions;
-import static wrought.chem.SortingTest.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -25,6 +23,16 @@ import org.junit.jupiter.api.Test;
 public class RoastingTest {
     private static final Path DATA = Path.of("src/main/resources/data/wrought/wrought");
     private static final RoastConfig C = RoastConfig.DEFAULT;
+
+    static JsonObject json(Path p) throws IOException {
+        return JsonParser.parseString(Files.readString(p)).getAsJsonObject();
+    }
+
+    static Map<String, Double> fractions(JsonObject o, String key) {
+        Map<String, Double> out = new LinkedHashMap<>();
+        if (o.has(key)) for (var e : o.getAsJsonObject(key).entrySet()) out.put(e.getKey(), e.getValue().getAsDouble());
+        return out;
+    }
 
     static RoastReaction parse(String id, JsonObject o) {
         Map<String, Integer> a = new LinkedHashMap<>(), b = new LinkedHashMap<>();

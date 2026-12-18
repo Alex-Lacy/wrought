@@ -1,7 +1,6 @@
 package wrought.smith;
 
-import wrought.smelt.BellowsBlock;
-import wrought.smelt.BloomeryContent;
+import wrought.smith.BellowsBlock;
 import wrought.smith.ForgeBlock.Fire;
 import wrought.smith.rule.BlowEvent;
 import wrought.smith.rule.ForgeRule;
@@ -117,7 +116,7 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder {
         temp0 = Pieces.temp(stack, now);
         time0 = now;
         fire0 = fire().tempC;
-        stack.remove(BloomeryContent.HOT.get());
+        stack.remove(SmithContent.HOT.get());
         piece = stack;
         wasBurning = false;
         changed();

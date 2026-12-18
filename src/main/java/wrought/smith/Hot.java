@@ -1,4 +1,4 @@
-package wrought.smelt;
+package wrought.smith;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -31,7 +31,7 @@ public record Hot(double tempC, long since) {
 
     /** The stack's temperature now, or NaN if it carries no heat. */
     public static double of(ItemStack stack, Level level) {
-        Hot h = stack.get(BloomeryContent.HOT.get());
+        Hot h = stack.get(SmithContent.HOT.get());
         return h == null ? Double.NaN : h.tempAt(level.getGameTime());
     }
 

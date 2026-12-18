@@ -1,8 +1,7 @@
 package wrought.smith;
 
 import wrought.ore.OreGameTests;
-import wrought.smelt.BellowsBlock;
-import wrought.smelt.BloomeryContent;
+import wrought.smith.BellowsBlock;
 import wrought.smith.rule.BlowEvent;
 import wrought.smith.rule.Finish;
 import wrought.smith.rule.ForgeRule;
@@ -207,7 +206,7 @@ public final class SmithGameTests {
     static int piecesIn(ItemStack stack) {
         if (stack.isEmpty()) return 0;
         if (Pieces.isPiece(stack)) return stack.getCount();
-        return stack.is(BloomeryContent.TONGS.get()) && !TongsItem.held(stack).isEmpty() ? 1 : 0;
+        return stack.is(SmithContent.TONGS.get()) && !TongsItem.held(stack).isEmpty() ? 1 : 0;
     }
 
     static List<ItemEntity> items(GameTestHelper helper) {
@@ -303,14 +302,14 @@ public final class SmithGameTests {
         BlockPos forgePos = new BlockPos(0, 1, 1), bellowsPos = new BlockPos(0, 1, 0), anvilPos = new BlockPos(2, 1, 1);
         BlockPos cauldronPos = new BlockPos(2, 1, 0), grindPos = new BlockPos(2, 1, 2), orePos = new BlockPos(0, 1, 2);
         ForgeBlockEntity forge = forge(helper, forgePos);
-        helper.setBlock(bellowsPos, BloomeryContent.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, Direction.SOUTH));
+        helper.setBlock(bellowsPos, SmithContent.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, Direction.SOUTH));
         helper.setBlock(bellowsPos.above(), Blocks.LEVER.defaultBlockState().setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.FLOOR));
         PieceBlockEntity anvil = anvil(helper, anvilPos);
         helper.setBlock(cauldronPos, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
         helper.setBlock(grindPos, Blocks.GRINDSTONE.defaultBlockState().setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.FLOOR));
         helper.setBlock(orePos, Blocks.IRON_ORE);
         Player player = smith(helper, 1.5, 1, 1.5);
-        ItemStack tongs = new ItemStack(BloomeryContent.TONGS.get());
+        ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
         ItemStack pattern = new ItemStack(SmithContent.PICK_HEAD_PATTERN.get());
         Reference.Case reference = Reference.walkthrough();
         Script script = new Script(helper);
@@ -507,7 +506,7 @@ public final class SmithGameTests {
         floor(helper);
         BlockPos forgePos = new BlockPos(0, 1, 1), anvilPos = new BlockPos(2, 1, 1);
         ForgeBlockEntity forge = forge(helper, forgePos);
-        helper.setBlock(forgePos.north(), BloomeryContent.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, Direction.SOUTH));
+        helper.setBlock(forgePos.north(), SmithContent.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, Direction.SOUTH));
         helper.setBlock(forgePos.north().above(), Blocks.REDSTONE_BLOCK);
         PieceBlockEntity anvil = anvil(helper, anvilPos);
         forge.setCharcoal(16);
@@ -643,16 +642,16 @@ public final class SmithGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         dropped.playerTouch(player);
         check(helper, dropped.isAlive() && player.getInventory().isEmpty(), "bare hands must not pick up a hot piece");
-        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(BloomeryContent.TONGS.get()));
+        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(SmithContent.TONGS.get()));
         dropped.playerTouch(player);
         check(helper, dropped.isAlive() && TongsItem.held(player.getOffhandItem()).isEmpty(), "tongs in the off hand must not pick it up");
         player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
-        ItemStack loaded = new ItemStack(BloomeryContent.TONGS.get());
+        ItemStack loaded = new ItemStack(SmithContent.TONGS.get());
         TongsItem.setHeld(loaded, bloomAt(helper, 20));
         player.setItemInHand(InteractionHand.MAIN_HAND, loaded);
         dropped.playerTouch(player);
         check(helper, dropped.isAlive(), "loaded tongs must not pick up a second piece");
-        ItemStack tongs = new ItemStack(BloomeryContent.TONGS.get());
+        ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
         player.setItemInHand(InteractionHand.MAIN_HAND, tongs);
         dropped.playerTouch(player);
         check(helper, !dropped.isAlive() && Pieces.isWorkpiece(TongsItem.held(tongs)), "empty tongs in the main hand should pick the hot piece up");
@@ -780,7 +779,7 @@ public final class SmithGameTests {
         check(helper, pieces(helper) == 3, "three pieces after the reload, found " + pieces(helper));
         check(helper, Pieces.read(((PieceBlockEntity) level.getBlockEntity(helper.absolutePos(anvilPos))).piece()).equals(p), "the worked piece keeps its grid and record");
 
-        ItemStack tongs = new ItemStack(BloomeryContent.TONGS.get());
+        ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
         TongsItem.setHeld(tongs, worked.copy());
         ItemStack back = roundTrip(helper, tongs);
         check(helper, ItemStack.matches(tongs, back) && ItemStack.matches(TongsItem.held(back), worked), "loaded tongs should come back holding the same piece");
@@ -800,14 +799,14 @@ public final class SmithGameTests {
     static void death(GameTestHelper helper) {
         floor(helper);
         Player player = smith(helper, 1.5, 1, 1.5);
-        ItemStack tongs = new ItemStack(BloomeryContent.TONGS.get());
+        ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
         ItemStack piece = bloomAt(helper, 900);
         TongsItem.setHeld(tongs, piece);
         player.setItemInHand(InteractionHand.MAIN_HAND, tongs);
         player.die(helper.getLevel().damageSources().genericKill());
         helper.runAfterDelay(2, () -> {
             check(helper, player.getInventory().isEmpty(), "a dead smith keeps nothing");
-            List<ItemEntity> dropped = items(helper).stream().filter(e -> e.getItem().is(BloomeryContent.TONGS.get())).toList();
+            List<ItemEntity> dropped = items(helper).stream().filter(e -> e.getItem().is(SmithContent.TONGS.get())).toList();
             check(helper, dropped.size() == 1 && ItemStack.matches(TongsItem.held(dropped.getFirst().getItem()), piece), "the tongs should drop once, still holding the piece");
             check(helper, pieces(helper) == 1, "one piece after the death, found " + pieces(helper));
             helper.succeed();
@@ -902,7 +901,7 @@ public final class SmithGameTests {
         helper.setBlock(new BlockPos(1, 1, 2), Blocks.OAK_FENCE);
         check(helper, !Handling.rest(level, helper.absolutePos(new BlockPos(1, 1, 2)), Direction.UP, player, Pieces.newBloom()), "a piece cannot rest on a fence");
         // Tongs lift it; the block goes with the piece.
-        ItemStack tongs = new ItemStack(BloomeryContent.TONGS.get());
+        ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
         use(helper, player, restPos, tongs);
         check(helper, Pieces.isWorkpiece(TongsItem.held(tongs)) && level.getBlockState(abs).isAir(), "tongs should lift a resting piece and leave nothing behind");
         check(helper, itemsOf(helper, SmithContent.WORKPIECE_ITEM.get()) == 0, "lifting it must not also drop it");
@@ -918,7 +917,7 @@ public final class SmithGameTests {
         Player player = smith(helper, 1.5, 1, 1.5);
         BlockPos cauldron = new BlockPos(1, 1, 0);
         helper.setBlock(cauldron, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
-        ItemStack tongs = new ItemStack(BloomeryContent.TONGS.get());
+        ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
         double[] temps = {100, 300, 600, 900};
         int[] levels = {3, 3, 3, 2};
         for (int i = 0; i < temps.length; i++) {
@@ -957,7 +956,7 @@ public final class SmithGameTests {
         check(helper, forge.fire() == ForgeBlock.Fire.OUT, "a forge with no fuel does not light");
         check(helper, noFire(helper) && flint.getDamageValue() == 0, "a refused flint and steel must not set a real fire beside the forge");
         // An unlit forge is only a place to lie: a piece taken out of it has had no heat, however hot it is.
-        ItemStack counter = new ItemStack(BloomeryContent.TONGS.get());
+        ItemStack counter = new ItemStack(SmithContent.TONGS.get());
         forge.put(billetAt(helper, 600), now(helper));
         use(helper, player, forgePos, counter);
         check(helper, Pieces.view(TongsItem.held(counter)).heats == 0 && !Pieces.view(TongsItem.held(counter)).scaleDue, "a red piece taken out of an unlit forge has had no heat and owes no scale");
@@ -990,7 +989,7 @@ public final class SmithGameTests {
         check(helper, Pieces.view(TongsItem.held(counter)).heats == 0 && !Pieces.view(TongsItem.held(counter)).scaleDue, "a piece taken out dark has had no heat");
         // Loaded tongs on a full forge are refused, and the piece stays in the tongs.
         forge.put(billetAt(helper, 20), now(helper));
-        ItemStack loaded = new ItemStack(BloomeryContent.TONGS.get());
+        ItemStack loaded = new ItemStack(SmithContent.TONGS.get());
         TongsItem.setHeld(loaded, billetAt(helper, 20));
         useTop(helper, player, forgePos, loaded);
         check(helper, !TongsItem.held(loaded).isEmpty() && pieces(helper) == 1, "loaded tongs on a full forge keep their piece and set nothing down");
@@ -1001,7 +1000,7 @@ public final class SmithGameTests {
         script.after(100, () -> {
             int used = fuel0 - forge.fuel();
             check(helper, used == 5, "a gentle fire should use 1 fuel a second: 5 in 100 ticks, used " + used);
-            helper.setBlock(bellowsPos, BloomeryContent.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, Direction.SOUTH));
+            helper.setBlock(bellowsPos, SmithContent.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, Direction.SOUTH));
             helper.setBlock(bellowsPos.above(), Blocks.REDSTONE_BLOCK);
         });
         int[] fuel1 = new int[1];
@@ -1016,7 +1015,7 @@ public final class SmithGameTests {
             check(helper, used >= 14 && used <= 16, "a blown fire should use 3 fuel a second: 15 in 100 ticks, used " + used);
             int metal = Pieces.view(forge.piece()).g.metal();
             check(helper, metal >= 93 && metal <= 95, "5 seconds of burning should take 4 or 5 units off 98, left " + metal);
-            ItemStack tongs = new ItemStack(BloomeryContent.TONGS.get());
+            ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
             use(helper, player, forgePos, tongs);
             Piece out = Pieces.view(TongsItem.held(tongs));
             check(helper, out.heats == 1 && out.scaleDue, "a piece taken out white has had one heat and owes scale");
@@ -1049,7 +1048,7 @@ public final class SmithGameTests {
         BlockPos pos = new BlockPos(1, 1, 0);
         PieceBlockEntity anvil = anvil(helper, pos);
         anvil.put(fineBilletAt(helper, 900), now(helper));
-        ItemStack tongs = new ItemStack(BloomeryContent.TONGS.get());
+        ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
         use(helper, player, pos, tongs);
         check(helper, Pieces.isWorkpiece(TongsItem.held(tongs)), "lifted hot in the tongs it stays a workpiece");
         check(helper, TongsItem.held(tongs).getHoverName().getString().equals("Unfinished pick head"), "a billet with a pattern is an unfinished pick head, got " + TongsItem.held(tongs).getHoverName().getString());
@@ -1119,7 +1118,7 @@ public final class SmithGameTests {
         check(helper, q.grade == null, "a bloom has no grade, got " + q.grade);
         Pieces.write(slaggy, q);
         check(helper, Pieces.isWorkpiece(Pieces.finish(slaggy)), "a bloom does not become a head");
-        ItemStack tongs = new ItemStack(BloomeryContent.TONGS.get());
+        ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
         TongsItem.setHeld(tongs, slaggy);
         use(helper, player, cauldron, tongs);
         check(helper, Pieces.isWorkpiece(TongsItem.held(tongs)) && Math.abs(Pieces.temp(TongsItem.held(tongs), now(helper)) - Handling.QUENCHED_C) < 1,
@@ -1151,7 +1150,7 @@ public final class SmithGameTests {
         player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(SmithContent.PUNCH.get()));
         player.setShiftKeyDown(true);
         // No hammer: the strike message is ignored, whatever it claims.
-        for (ItemStack main : new ItemStack[] {ItemStack.EMPTY, new ItemStack(SmithContent.PUNCH.get()), new ItemStack(BloomeryContent.TONGS.get())}) {
+        for (ItemStack main : new ItemStack[] {ItemStack.EMPTY, new ItemStack(SmithContent.PUNCH.get()), new ItemStack(SmithContent.TONGS.get())}) {
             player.setItemInHand(InteractionHand.MAIN_HAND, main);
             Striking.Outcome out = Striking.strike(player, helper.absolutePos(pos), 3, 3, false, ForgeRule.Dir.PX.index(), true);
             check(helper, out.result() == Striking.Result.IGNORED && before.equals(Pieces.read(anvil.piece())), "a strike without the hammer should do nothing, with " + main);
@@ -1163,7 +1162,7 @@ public final class SmithGameTests {
         // Sneak-right-click with tongs and the punch in the other hand takes the piece, holes as they were.
         Piece lying = Pieces.read(anvil.piece());
         player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(SmithContent.PUNCH.get()));
-        ItemStack tongs = use(helper, player, pos, new ItemStack(BloomeryContent.TONGS.get()));
+        ItemStack tongs = use(helper, player, pos, new ItemStack(SmithContent.TONGS.get()));
         check(helper, !anvil.hasPiece() && lying.g.equals(Pieces.read(TongsItem.held(tongs)).g), "sneaking to take the piece should take it unchanged");
         player.setShiftKeyDown(false);
         helper.succeed();
@@ -1401,7 +1400,7 @@ public final class SmithGameTests {
                 Piece p = Pieces.read(billet);
                 p.heats = c[0];
                 Pieces.write(billet, p);
-                ItemStack tongs = new ItemStack(BloomeryContent.TONGS.get());
+                ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
                 TongsItem.setHeld(tongs, billet);
                 use(helper, player, cauldron, tongs);
                 check(helper, TongsItem.held(tongs).is(SmithContent.ROUGH_PICK_HEAD.get()), "quenched, it should be a head");
@@ -1472,7 +1471,7 @@ public final class SmithGameTests {
         player.setPos(at.x, at.y, at.z);
         player.getAbilities().instabuild = true;
         for (int i = 0; i < 36; i++) player.getInventory().setItem(i, new ItemStack(Items.STONE, 64));
-        ItemStack tongs = new ItemStack(BloomeryContent.TONGS.get());
+        ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
         TongsItem.setHeld(tongs, fineBilletAt(helper, 40));
         player.setItemInHand(InteractionHand.MAIN_HAND, tongs);
         player.setShiftKeyDown(true);
@@ -1490,12 +1489,12 @@ public final class SmithGameTests {
         List<ItemStack> kit = SmithyCommand.kit();
         long blooms = kit.stream().filter(s -> Pieces.isWorkpiece(s) && Pieces.read(s).equals(Piece.bloom())).count();
         check(helper, blooms == 3, "the kit should hold 3 feel-check blooms, got " + blooms);
-        for (var item : List.of(BloomeryContent.TONGS.get(), SmithContent.STONE_HAMMER.get(), SmithContent.PUNCH.get(), SmithContent.PICK_HEAD_PATTERN.get(), Items.FLINT_AND_STEEL, Items.WRITTEN_BOOK))
+        for (var item : List.of(SmithContent.TONGS.get(), SmithContent.STONE_HAMMER.get(), SmithContent.PUNCH.get(), SmithContent.PICK_HEAD_PATTERN.get(), Items.FLINT_AND_STEEL, Items.WRITTEN_BOOK))
             check(helper, kit.stream().filter(s -> s.is(item)).count() == 1, "the kit should hold one " + item);
         check(helper, kit.stream().anyMatch(s -> s.is(Items.CHARCOAL) && s.getCount() == 16) && kit.stream().anyMatch(s -> s.is(Items.STICK) && s.getCount() == 8), "16 charcoal and 8 sticks");
         var book = kit.stream().filter(s -> s.is(Items.WRITTEN_BOOK)).findFirst().orElseThrow().get(DataComponents.WRITTEN_BOOK_CONTENT);
         check(helper, book != null && book.pages().size() == SmithyCommand.NOTE_PAGES, "the Smith's Notes have one page per step");
-        check(helper, kit.stream().noneMatch(s -> s.isDamageableItem() && s.is(BloomeryContent.TONGS.get())), "tongs have no durability in this build");
+        check(helper, kit.stream().noneMatch(s -> s.isDamageableItem() && s.is(SmithContent.TONGS.get())), "tongs have no durability in this build");
         // The kit's forge is full of fuel and not lit: the tester lights it, and nothing burns while they read.
         floor(helper);
         ForgeBlockEntity kitForge = forge(helper, new BlockPos(1, 1, 1));

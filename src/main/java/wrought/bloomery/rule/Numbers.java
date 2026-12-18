@@ -61,6 +61,8 @@ public final class Numbers {
     public final Map<String, Integer> traitEighths;
     public final Set<String> hotShortStates;
     public final int hotShortLoss;
+    /** The ore type of raw iron that carries none. */
+    public final String defaultOre;
 
     private Numbers(String text) {
         json = text;
@@ -165,6 +167,8 @@ public final class Numbers {
         traitEighths = Collections.unmodifiableMap(eighths);
         hotShortStates = strings(anvil.getAsJsonArray("hot_short_states"));
         hotShortLoss = i(anvil, "hot_short_loss");
+        JsonObject oreGroup = o.has("ore") ? o.getAsJsonObject("ore") : null;
+        defaultOre = oreGroup != null && oreGroup.has("default_iron") ? oreGroup.get("default_iron").getAsString() : "wrought:clean_hematite";
     }
 
     /** Reads the file's text. Throws with the missing or bad key when it cannot. */

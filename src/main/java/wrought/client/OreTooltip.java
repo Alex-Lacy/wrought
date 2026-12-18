@@ -79,9 +79,9 @@ public final class OreTooltip {
         }
         if (n > 0) add.add(line.withStyle(ChatFormatting.GRAY));
         var level = Minecraft.getInstance().level;
-        double hot = level == null ? Double.NaN : wrought.smelt.Hot.of(event.getItemStack(), level);
+        double hot = level == null ? Double.NaN : wrought.smith.Hot.of(event.getItemStack(), level);
         if (!Double.isNaN(hot) && hot > 60)
-            add.add(Component.translatable("tooltip.wrought.hot", Math.round(hot)).withStyle(hot > wrought.smelt.Hot.BURNS_C ? ChatFormatting.GOLD : ChatFormatting.GRAY));
+            add.add(Component.translatable("tooltip.wrought.hot", Math.round(hot)).withStyle(hot > wrought.smith.Hot.BURNS_C ? ChatFormatting.GOLD : ChatFormatting.GRAY));
         if (m.slagPct() > 0)
             add.add(Component.translatable("tooltip.wrought.slag", OreSummary.percent(m.slagPct() / 100)).withStyle(ChatFormatting.DARK_GRAY));
         if (m.form() == wrought.smelt.MetalStack.Form.SLAG)
@@ -94,7 +94,7 @@ public final class OreTooltip {
 
     static void onTooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
-        var metal = stack.get(wrought.smelt.BloomeryContent.METAL.get());
+        var metal = stack.get(SmithContent.METAL.get());
         if (metal != null) {
             if (!SmithClient.owns(stack)) metalTooltip(event, metal);
             return;

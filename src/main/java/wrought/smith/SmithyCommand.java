@@ -3,8 +3,7 @@ package wrought.smith;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import wrought.smelt.BellowsBlock;
-import wrought.smelt.BloomeryContent;
+import wrought.smith.BellowsBlock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -60,7 +59,7 @@ public final class SmithyCommand {
     /** What the chest holds, in slot order. */
     public static List<ItemStack> kit() {
         List<ItemStack> out = new ArrayList<>(List.of(
-                new ItemStack(BloomeryContent.TONGS.get()),
+                new ItemStack(SmithContent.TONGS.get()),
                 new ItemStack(SmithContent.STONE_HAMMER.get()),
                 new ItemStack(SmithContent.PUNCH.get()),
                 new ItemStack(SmithContent.PICK_HEAD_PATTERN.get())));
@@ -78,7 +77,7 @@ public final class SmithyCommand {
         Map<BlockPos, BlockState> out = new LinkedHashMap<>();
         BlockPos row = origin.relative(ahead, 3);
         out.put(row.relative(right, -2), SmithContent.FORGE.get().defaultBlockState());
-        out.put(row.relative(right, -3), BloomeryContent.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, right));
+        out.put(row.relative(right, -3), SmithContent.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, right));
         out.put(row.relative(right, -3).relative(toPlayer), Blocks.LEVER.defaultBlockState()
                 .setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.WALL)
                 .setValue(FaceAttachedHorizontalDirectionalBlock.FACING, toPlayer));

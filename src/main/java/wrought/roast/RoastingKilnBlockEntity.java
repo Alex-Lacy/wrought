@@ -1,7 +1,7 @@
 package wrought.roast;
 
 import wrought.chem.RoastConfig;
-import wrought.ore.OreComponents;
+import wrought.ore.OrePieces;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
@@ -27,8 +27,8 @@ import net.minecraft.world.level.storage.ValueOutput;
 
 /**
  * The roasting kiln's 54 slots and its clock. While a block in {@code #wrought:kiln_heat_sources} is under it (lit, for
- * campfires), each slot keeps its own clock from when its piece went in, and every {@code kiln_ticks_per_step} heated
- * ticks the piece gets one heat step. It remembers the game time it last ran, so after its chunk was unloaded it applies the missing hours, if the heat is still there. Pieces with
+ * campfires), each slot keeps its own clock from when its ore went in, and every roast step's worth of heated
+ * ticks the ore gets one roast step, as on a campfire. It remembers the game time it last ran, so after its chunk was unloaded it applies the missing hours, if the heat is still there. Pieces with
  * nothing left to react are skipped. The slots are not a {@link net.minecraft.world.Container} on the block, so hoppers
  * can't reach them.
  */
@@ -90,21 +90,20 @@ public class RoastingKilnBlockEntity extends BlockEntity implements MenuProvider
         if (state.hasProperty(RoastingKilnBlock.LIT) && state.getValue(RoastingKilnBlock.LIT) != heated)
             level.setBlock(worldPosition, state.setValue(RoastingKilnBlock.LIT, heated), Block.UPDATE_ALL);
         if (!heated) return;
-        RoastConfig config = RoastingSettings.get();
-        var reactions = RoastReactions.sorted(level.registryAccess());
+        int stepTicks = Math.max(1, OrePieces.numbers().roastStepTicks);
         boolean changed = false;
         for (int i = 0; i < SIZE; i++) {
             ItemStack s = items.getItem(i);
             // Each piece keeps its own clock: nothing happens until a full step has passed since it went in.
-            if (s.isEmpty() || !Roaster.active(s, reactions)) {
+            if (s.isEmpty() || !Roaster.active(s)) {
                 clock[i] = 0;
                 continue;
             }
             clock[i] += elapsed;
-            long steps = Math.min(MAX_STEPS_PER_TICK, clock[i] / config.kilnTicksPerStep());
+            long steps = Math.min(MAX_STEPS_PER_TICK, clock[i] / stepTicks);
             if (steps <= 0) continue;
-            clock[i] -= steps * config.kilnTicksPerStep();
-            changed |= Roaster.roast(s, config.kilnTempC(), (int) steps, level.registryAccess());
+            clock[i] -= steps * stepTicks;
+            changed |= Roaster.roast(s, (int) steps);
         }
         if (changed) items.setChanged();
         setChanged();
@@ -113,8 +112,8 @@ public class RoastingKilnBlockEntity extends BlockEntity implements MenuProvider
     /** How far slot {@code slot}'s piece is to its next heat step, 0 to {@link RoastingKilnMenu#PROGRESS_FULL}, or -1 if it isn't cooking. */
     int slotProgress(int slot) {
         if (level == null || !heated()) return -1;
-        if (!Roaster.active(items.getItem(slot), RoastReactions.sorted(level.registryAccess()))) return -1;
-        return (int) Math.min(RoastingKilnMenu.PROGRESS_FULL, clock[slot] * RoastingKilnMenu.PROGRESS_FULL / RoastingSettings.get().kilnTicksPerStep());
+        if (!Roaster.active(items.getItem(slot))) return -1;
+        return (int) Math.min(RoastingKilnMenu.PROGRESS_FULL, clock[slot] * RoastingKilnMenu.PROGRESS_FULL / Math.max(1, OrePieces.numbers().roastStepTicks));
     }
 
     /** Moves the kiln's clock back, as if its chunk had been unloaded for this many ticks. For tests. */
@@ -157,7 +156,7 @@ public class RoastingKilnBlockEntity extends BlockEntity implements MenuProvider
         public int get(int i) {
             return switch (i) {
                 case RoastingKilnMenu.HEATED -> heated() ? 1 : 0;
-                case RoastingKilnMenu.TEMP -> (int) Math.round(RoastingSettings.get().kilnTempC());
+                case RoastingKilnMenu.TEMP -> (int) Math.round(OrePieces.numbers().roastC);
                 default -> i >= RoastingKilnMenu.SLOT_PROGRESS && i < RoastingKilnMenu.DATA ? slotProgress(i - RoastingKilnMenu.SLOT_PROGRESS) : 0;
             };
         }

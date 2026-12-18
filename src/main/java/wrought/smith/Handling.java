@@ -1,6 +1,5 @@
 package wrought.smith;
 
-import wrought.smelt.BloomeryContent;
 import wrought.smith.rule.Finish;
 import wrought.smith.rule.Heat;
 import wrought.smith.rule.HeatState;
@@ -89,7 +88,7 @@ public final class Handling {
      */
     public static InteractionResult useHolder(PieceHolder holder, ItemStack stack, Level level, BlockPos pos, Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
-        boolean tongs = stack.is(BloomeryContent.TONGS.get());
+        boolean tongs = stack.is(SmithContent.TONGS.get());
         if (!tongs && !stack.isEmpty() && !Pieces.isPiece(stack)) return InteractionResult.PASS;
         if (stack.isEmpty() && !holder.hasPiece()) return InteractionResult.PASS;
         if (level.isClientSide()) return InteractionResult.SUCCESS;
@@ -208,7 +207,7 @@ public final class Handling {
         if (level.isClientSide() || !Pieces.tooHot(stack, level.getGameTime())) return;
         event.setCanPickup(TriState.FALSE);
         ItemStack main = player.getMainHandItem();
-        if (entity.hasPickUpDelay() || !main.is(BloomeryContent.TONGS.get()) || !TongsItem.held(main).isEmpty()) return;
+        if (entity.hasPickUpDelay() || !main.is(SmithContent.TONGS.get()) || !TongsItem.held(main).isEmpty()) return;
         TongsItem.setHeld(main, stack.split(1));
         player.take(entity, 1);
         if (stack.isEmpty()) entity.discard();
