@@ -1,0 +1,9 @@
+{
+  "metal": "gold",
+  "composition": {
+    "Au": 0.9167,
+    "Ag": 0.0333,
+    "Cu": 0.05
+  },
+  "slag": 0.0
+}

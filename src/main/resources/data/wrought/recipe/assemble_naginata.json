@@ -1,6 +1,0 @@
-{
-  "type": "wrought:assembly",
-  "base": "wrought:naginata_blade",
-  "result": "wrought:forged_naginata",
-  "tanged": false
-}

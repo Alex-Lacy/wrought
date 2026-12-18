@@ -1,0 +1,14 @@
+{
+  "kind": "thermal",
+  "reactants": {
+    "chrysocolla": 1
+  },
+  "products": {
+    "tenorite": 2,
+    "quartz": 2,
+    "H2O": 3
+  },
+  "half_life_hours": 0.5,
+  "reference_temp_c": 550,
+  "activation_energy_kj": 100
+}

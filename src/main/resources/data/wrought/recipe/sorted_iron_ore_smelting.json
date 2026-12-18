@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "cookingtime": 200,
+  "experience": 0.1,
+  "ingredient": "wrought:sorted_iron_ore",
+  "result": {
+    "count": 3,
+    "id": "minecraft:iron_nugget"
+  }
+}

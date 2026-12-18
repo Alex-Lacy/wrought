@@ -1,0 +1,13 @@
+{
+  "kind": "thermal",
+  "reactants": {
+    "pyrolusite": 4
+  },
+  "products": {
+    "bixbyite": 2,
+    "O2": 1
+  },
+  "half_life_hours": 0.5,
+  "reference_temp_c": 550,
+  "activation_energy_kj": 150
+}

@@ -1,0 +1,13 @@
+{
+  "kind": "surface",
+  "reactants": {
+    "native_copper": 2,
+    "O2": 1
+  },
+  "products": {
+    "tenorite": 2
+  },
+  "half_life_hours": 150,
+  "reference_temp_c": 550,
+  "activation_energy_kj": 120
+}

@@ -4,10 +4,7 @@
   "key": {
     "P": "#minecraft:planks",
     "L": "minecraft:leather",
-    "N": [
-      "minecraft:copper_ingot",
-      "minecraft:iron_nugget"
-    ]
+    "N": "minecraft:stick"
   },
   "pattern": [
     "PPP",

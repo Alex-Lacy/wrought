@@ -1,0 +1,13 @@
+{
+  "metal": "copper",
+  "minerals": {
+    "chalcocite": 0.25,
+    "malachite": 0.1,
+    "quartz": 0.548,
+    "kaolinite": 0.08,
+    "water": 0.02
+  },
+  "traces": {
+    "Ag": 0.002
+  }
+}

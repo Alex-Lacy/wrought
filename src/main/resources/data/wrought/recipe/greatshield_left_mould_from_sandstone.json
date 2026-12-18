@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:stonecutting",
-  "ingredient": "minecraft:sandstone",
-  "result": {
-    "id": "wrought:greatshield_left_mould"
-  }
-}

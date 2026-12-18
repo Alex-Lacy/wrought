@@ -1,6 +1,0 @@
-{
-  "type": "wrought:assembly",
-  "base": "wrought:dagger_blade",
-  "result": "wrought:forged_dagger",
-  "tanged": true
-}

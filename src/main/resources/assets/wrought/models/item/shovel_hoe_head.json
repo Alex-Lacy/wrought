@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "wrought:item/part/shovel_hoe",
-    "layer1": "wrought:item/part/shovel_hoe_speck",
-    "layer2": "wrought:item/part/shovel_hoe_grain"
-  }
-}

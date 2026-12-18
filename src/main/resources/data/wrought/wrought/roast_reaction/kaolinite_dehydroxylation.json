@@ -1,0 +1,13 @@
+{
+  "kind": "thermal",
+  "reactants": {
+    "kaolinite": 1
+  },
+  "products": {
+    "metakaolin": 1,
+    "H2O": 2
+  },
+  "half_life_hours": 1.0,
+  "reference_temp_c": 550,
+  "activation_energy_kj": 170
+}

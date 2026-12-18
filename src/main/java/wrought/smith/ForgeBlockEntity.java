@@ -1,0 +1,336 @@
+package wrought.smith;
+
+import wrought.smelt.BellowsBlock;
+import wrought.smelt.BloomeryContent;
+import wrought.smith.ForgeBlock.Fire;
+import wrought.smith.rule.BlowEvent;
+import wrought.smith.rule.ForgeRule;
+import wrought.smith.rule.Heat;
+import wrought.smith.rule.HeatState;
+import wrought.smith.rule.Piece;
+import wrought.smith.rule.WorkingTable;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The forge's block entity: fuel, whether it is lit, and one piece in the fire. The piece's heat is stored as
+ * (temperature, time, fire temperature) and worked out on read; it is written afresh at every change of the fire, so
+ * the fire can change temperature at once. The piece carries no {@code wrought:hot} component while it is in the fire
+ * and gets it back when it is taken out. While lit, the forge acts once a second: it burns fuel, and a piece above its
+ * burn point loses 1 unit of metal for each full second it spends there.
+ */
+public class ForgeBlockEntity extends BlockEntity implements PieceHolder {
+    /** Seconds of gentle burning one charcoal gives. */
+    public static final int FUEL_PER_CHARCOAL = 80;
+    public static final int MAX_CHARCOAL = 16;
+    /** Players this near are told when the fire burns out (blocks). */
+    public static final double TELL_RANGE = 8;
+
+    /** Fuel left, in seconds of gentle burning. */
+    private int fuel;
+    private boolean lit;
+    private ItemStack piece = ItemStack.EMPTY;
+    /** The piece was at {@link #temp0} °C at game time {@link #time0}, in a fire at {@link #fire0} °C (0 for no fire). */
+    private double temp0 = Heat.AIR_C, fire0;
+    private long time0;
+    /** Ticks since the forge last acted; it acts every 20. */
+    private int sinceSecond;
+    /** Whether the piece was above its burn point when the forge last acted. */
+    private boolean wasBurning;
+
+    public ForgeBlockEntity(BlockPos pos, BlockState state) {
+        super(SmithContent.FORGE_BE.get(), pos, state);
+    }
+
+    public boolean lit() {
+        return lit;
+    }
+
+    public int fuel() {
+        return fuel;
+    }
+
+    /** The piece in the fire, for reading; empty if none. */
+    public ItemStack piece() {
+        return piece;
+    }
+
+    public Fire fire() {
+        return getBlockState().getValue(ForgeBlock.FIRE);
+    }
+
+    @Override
+    public boolean hasPiece() {
+        return !piece.isEmpty();
+    }
+
+    @Override
+    public double pieceTemp(long now) {
+        if (piece.isEmpty()) return Heat.AIR_C;
+        long dt = Math.max(0, now - time0);
+        return fire0 > 0 ? Heat.inFire(temp0, fire0, dt) : Heat.cool(temp0, dt);
+    }
+
+    /**
+     * Ticks until the piece in the forge drops a heat state, for the fading cue: at the open-air pace when the fire is
+     * out, toward the fire's own heat when the fire is cooler than the piece, and never while the fire is heating it.
+     */
+    public double pieceTicksToDropState(long now) {
+        if (piece.isEmpty()) return Double.POSITIVE_INFINITY;
+        double temp = pieceTemp(now);
+        return fire0 > 0 ? Heat.ticksToDropStateInFire(temp, fire0) : Heat.ticksToDropState(temp);
+    }
+
+    /** Only workpieces go in the fire. A finished head is refused. */
+    @Override
+    public String refuses(ItemStack stack) {
+        if (Pieces.isWorkpiece(stack)) return null;
+        return Pieces.isHead(stack) ? "forge.finished" : "not_a_piece";
+    }
+
+    @Override
+    public String fullKey() {
+        return "forge.holds_piece";
+    }
+
+    @Override
+    public void put(ItemStack stack, long now) {
+        temp0 = Pieces.temp(stack, now);
+        time0 = now;
+        fire0 = fire().tempC;
+        stack.remove(BloomeryContent.HOT.get());
+        piece = stack;
+        wasBurning = false;
+        changed();
+    }
+
+    /**
+     * Taking a piece out of a lit fire at Red or hotter starts a new heat: its heat count rises by 1 and it owes scale.
+     * A forge that is unlit or burnt out is only a place to lie: nothing is counted, however hot the piece still is.
+     */
+    @Override
+    public ItemStack take(long now) {
+        ItemStack out = piece;
+        double temp = pieceTemp(now);
+        piece = ItemStack.EMPTY;
+        Piece p = Pieces.read(out);
+        if (p != null && lit) {
+            ForgeRule.leaveFire(p, HeatState.of(temp));
+            Pieces.write(out, p);
+        }
+        Pieces.setTemp(out, temp, now);
+        changed();
+        return out;
+    }
+
+    /** Adds one charcoal's worth of fuel; false if the forge already holds {@link #MAX_CHARCOAL}. */
+    public boolean addCharcoal() {
+        if (fuel + FUEL_PER_CHARCOAL > MAX_CHARCOAL * FUEL_PER_CHARCOAL) return false;
+        fuel += FUEL_PER_CHARCOAL;
+        changed();
+        return true;
+    }
+
+    /** Fills the fuel to {@code charcoal} pieces' worth, for the kit and tests. */
+    public void setCharcoal(int charcoal) {
+        fuel = Math.max(0, Math.min(MAX_CHARCOAL, charcoal)) * FUEL_PER_CHARCOAL;
+        if (fuel == 0) lit = false;
+        refreshFire();
+        changed();
+    }
+
+    /** Lights the fire; false if there is no fuel. */
+    public boolean light() {
+        if (fuel <= 0) return false;
+        lit = true;
+        sinceSecond = 0;
+        refreshFire();
+        changed();
+        return true;
+    }
+
+    /** Whether a powered bellows faces this forge. */
+    private boolean blown() {
+        if (level == null) return false;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockState s = level.getBlockState(worldPosition.relative(d));
+            if (s.getBlock() instanceof BellowsBlock && s.getValue(BellowsBlock.FACING) == d.getOpposite() && s.getValue(BellowsBlock.POWERED)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Works the fire's state out again (out, gentle or blown) and, if it changed, writes the piece's heat afresh under
+     * the new fire and sets the block's look and light.
+     */
+    public void refreshFire() {
+        if (level == null || level.isClientSide()) return;
+        Fire now = !lit || fuel <= 0 ? Fire.OUT : blown() ? Fire.BLOWN : Fire.GENTLE;
+        BlockState state = getBlockState();
+        if (state.getValue(ForgeBlock.FIRE) == now) return;
+        long time = level.getGameTime();
+        if (!piece.isEmpty()) {
+            temp0 = pieceTemp(time);
+            time0 = time;
+            fire0 = now.tempC;
+        }
+        level.setBlock(worldPosition, state.setValue(ForgeBlock.FIRE, now), Block.UPDATE_ALL);
+        changed();
+    }
+
+    void serverTick(ServerLevel level) {
+        if (!lit) return;
+        if (++sinceSecond < 20) return;
+        sinceSecond = 0;
+        Fire fire = fire();
+        fuel = Math.max(0, fuel - fire.fuelUse);
+        boolean burning = false;
+        if (!piece.isEmpty()) {
+            WorkingTable table = Pieces.table(piece);
+            burning = pieceTemp(level.getGameTime()) >= table.burnC();
+            if (burning && wasBurning) burn(level);
+        }
+        wasBurning = burning;
+        if (fuel <= 0) {
+            lit = false;
+            refreshFire();
+            level.playSound(null, worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.4f, 1.2f);
+            // A fire that dies is not left for the smith to notice by the colour of the bed.
+            Component burntOut = Component.translatable("smith.wrought.forge.burnt_out");
+            for (var player : level.players())
+                if (player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5) <= TELL_RANGE * TELL_RANGE)
+                    player.sendOverlayMessage(burntOut);
+        }
+        setChanged();
+    }
+
+    /** A full second above the burn point: 1 unit off the tallest cell. A piece burnt down to nothing is gone, with one last burst of sparks. */
+    private void burn(ServerLevel level) {
+        Piece p = Pieces.read(piece);
+        if (p == null) return;
+        List<BlowEvent> ev = ForgeRule.burn(p);
+        if (p.g.metal() <= 0) {
+            piece = ItemStack.EMPTY;
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, worldPosition.getX() + 0.5, worldPosition.getY() + 0.8, worldPosition.getZ() + 0.5, 16, 0.15, 0.1, 0.15, 0.3);
+            level.playSound(null, worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.6f, 1.6f);
+        } else {
+            Pieces.write(piece, p);
+        }
+        if (!ev.isEmpty()) changed();
+    }
+
+    /** Sparks drawn from the piece's heat: one white spark each half second from the warning point, a shower once it burns. */
+    void clientTick() {
+        if (level == null || piece.isEmpty() || fire0 <= 0) return;
+        long now = level.getGameTime();
+        double temp = pieceTemp(now);
+        WorkingTable table = Pieces.table(piece);
+        if (temp < table.sparksC()) return;
+        var random = level.getRandom();
+        double x = worldPosition.getX() + 0.5, y = worldPosition.getY() + 0.8, z = worldPosition.getZ() + 0.5;
+        if (temp >= table.burnC()) {
+            for (int i = 0; i < 3; i++)
+                level.addParticle(ParticleTypes.ELECTRIC_SPARK, x + (random.nextDouble() - 0.5) * 0.3, y, z + (random.nextDouble() - 0.5) * 0.3,
+                        (random.nextDouble() - 0.5) * 0.6, 0.3 + random.nextDouble() * 0.5, (random.nextDouble() - 0.5) * 0.6);
+            if (now % 4 == 0) level.playLocalSound(x, y, z, SoundEvents.CAMPFIRE_CRACKLE, SoundSource.BLOCKS, 1.0f, 1.6f, false);
+        } else if (now % 10 == 0) {
+            level.addParticle(ParticleTypes.ELECTRIC_SPARK, x + (random.nextDouble() - 0.5) * 0.2, y, z + (random.nextDouble() - 0.5) * 0.2,
+                    (random.nextDouble() - 0.5) * 0.3, 0.4, (random.nextDouble() - 0.5) * 0.3);
+            // The warning has to carry over a blown fire.
+            level.playLocalSound(x, y, z, SoundEvents.CAMPFIRE_CRACKLE, SoundSource.BLOCKS, 1.0f, 1.8f, false);
+        }
+    }
+
+    /** The action bar status: the fire's state and how long the fuel lasts at this rate. */
+    public Component status() {
+        Fire fire = fire();
+        if (fire == Fire.OUT) return Component.translatable(fuel > 0 ? "smith.wrought.forge.status.unlit" : "smith.wrought.forge.status.empty", fuel / FUEL_PER_CHARCOAL);
+        int seconds = fuel / fire.fuelUse;
+        Component left = seconds >= 60 ? Component.translatable("smith.wrought.forge.minutes", seconds / 60) : Component.translatable("smith.wrought.forge.seconds", seconds);
+        return Component.translatable("smith.wrought.forge.status." + fire.getSerializedName(), left);
+    }
+
+    private void changed() {
+        setChanged();
+        if (level instanceof ServerLevel server) {
+            BlockState state = getBlockState();
+            server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /** Breaking the forge drops its piece, with its heat, and its unburnt charcoal. */
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level == null) return;
+        if (!piece.isEmpty()) {
+            ItemStack out = piece;
+            Pieces.setTemp(out, pieceTemp(level.getGameTime()), level.getGameTime());
+            piece = ItemStack.EMPTY;
+            Block.popResource(level, pos, out);
+        }
+        int charcoal = fuel / FUEL_PER_CHARCOAL;
+        fuel = 0;
+        if (charcoal > 0) Block.popResource(level, pos, new ItemStack(Items.CHARCOAL, charcoal));
+    }
+
+    @Override
+    protected void loadAdditional(ValueInput in) {
+        super.loadAdditional(in);
+        fuel = in.getIntOr("fuel", 0);
+        lit = in.getBooleanOr("lit", false);
+        piece = in.read("piece", ItemStack.CODEC).orElse(ItemStack.EMPTY);
+        temp0 = in.getDoubleOr("temp", Heat.AIR_C);
+        time0 = in.getLongOr("time", 0);
+        fire0 = in.getDoubleOr("fire", 0);
+        wasBurning = in.getBooleanOr("burning", false);
+    }
+
+    @Override
+    protected void saveAdditional(ValueOutput out) {
+        super.saveAdditional(out);
+        out.putInt("fuel", fuel);
+        out.putBoolean("lit", lit);
+        if (!piece.isEmpty()) {
+            out.store("piece", ItemStack.CODEC, piece);
+            out.putDouble("temp", temp0);
+            out.putLong("time", time0);
+            out.putDouble("fire", fire0);
+            out.putBoolean("burning", wasBurning);
+        }
+    }
+
+    /** Pick-block never copies the piece or the fuel. */
+    @Override
+    public void removeComponentsFromTag(ValueOutput out) {
+        for (String key : new String[] {"piece", "temp", "time", "fire", "burning", "fuel", "lit"}) out.discard(key);
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return saveCustomOnly(registries);
+    }
+
+    @Override
+    public @Nullable Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+}

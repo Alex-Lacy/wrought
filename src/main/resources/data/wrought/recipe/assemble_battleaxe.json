@@ -1,6 +1,0 @@
-{
-  "type": "wrought:assembly",
-  "base": "wrought:battleaxe_head",
-  "result": "wrought:forged_battleaxe",
-  "tanged": false
-}

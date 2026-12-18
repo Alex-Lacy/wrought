@@ -1,0 +1,12 @@
+{
+  "metal": "copper",
+  "minerals": {
+    "malachite": 0.45,
+    "azurite": 0.1,
+    "chrysocolla": 0.1,
+    "quartz": 0.25,
+    "calcite": 0.08,
+    "water": 0.02
+  },
+  "traces": {}
+}

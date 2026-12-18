@@ -1,0 +1,14 @@
+{
+  "kind": "front",
+  "reactants": {
+    "pyrite": 4,
+    "O2": 11
+  },
+  "products": {
+    "hematite": 2,
+    "SO2": 8
+  },
+  "half_life_hours": 0.1,
+  "reference_temp_c": 550,
+  "activation_energy_kj": 70
+}

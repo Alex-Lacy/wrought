@@ -1,0 +1,14 @@
+{
+  "metal": "copper",
+  "minerals": {
+    "tetrahedrite": 0.2,
+    "tennantite": 0.15,
+    "chalcopyrite": 0.15,
+    "quartz": 0.445,
+    "calcite": 0.03,
+    "water": 0.02
+  },
+  "traces": {
+    "Ag": 0.005
+  }
+}

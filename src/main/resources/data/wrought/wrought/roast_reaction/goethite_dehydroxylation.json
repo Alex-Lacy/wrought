@@ -1,0 +1,13 @@
+{
+  "kind": "thermal",
+  "reactants": {
+    "goethite": 2
+  },
+  "products": {
+    "hematite": 1,
+    "H2O": 1
+  },
+  "half_life_hours": 0.25,
+  "reference_temp_c": 350,
+  "activation_energy_kj": 160
+}

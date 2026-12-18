@@ -1,0 +1,15 @@
+{
+  "kind": "front",
+  "reactants": {
+    "tennantite": 1,
+    "O2": 22
+  },
+  "products": {
+    "tenorite": 12,
+    "As2O3": 2,
+    "SO2": 13
+  },
+  "half_life_hours": 0.5,
+  "reference_temp_c": 550,
+  "activation_energy_kj": 100
+}

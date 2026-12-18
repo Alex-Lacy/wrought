@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "wrought:item/part/oodachi",
-    "layer1": "wrought:item/part/oodachi_speck",
-    "layer2": "wrought:item/part/oodachi_grain"
-  }
-}
