@@ -56,7 +56,7 @@ public final class OreGameTests {
         add(event, env, "biome_gives_ore_type", OreGameTests::biomeOre);
         add(event, env, "mined_ore_takes_biome_type", OreGameTests::mining);
         add(event, env, "same_type_stacks", OreGameTests::stacking);
-        add(event, env, "raw_block_keeps_type", OreGameTests::rawBlocks);
+        add(event, env, "raw_block_keeps_one_type_and_roast_count_and_cannot_be_placed", OreGameTests::rawBlocks);
         add(event, env, "furnace_gives_plain_ingot", OreGameTests::furnace);
         add(event, env, "gear_does_not_smelt", OreGameTests::noRecycling);
         add(event, env, "vanilla_metal_is_trade_grade", OreGameTests::tradeGrade);
@@ -175,9 +175,46 @@ public final class OreGameTests {
         ItemStack back = craft(helper, 1, 1, List.of(block));
         check(helper, back.is(Items.RAW_IRON) && back.getCount() == 9, "a raw iron block should give nine raw iron, got " + back);
         check(helper, ore("bog_iron").equals(back.get(OreComponents.ORE_TYPE.get())), "the nine should be bog iron");
+        // The block keeps the roast count too, and gives it back.
+        List<ItemStack> roasted = new ArrayList<>();
+        for (int i = 0; i < 9; i++) roasted.add(OrePieces.stack(ore("pyrite_iron"), 2, 1));
+        ItemStack roastedBlock = craft(helper, 3, 3, roasted);
+        check(helper, ore("pyrite_iron").equals(roastedBlock.get(OreComponents.ORE_TYPE.get())) && Integer.valueOf(2).equals(roastedBlock.get(OreComponents.ROASTS.get())),
+                "a block of twice-roasted pyrite should carry its type and roast count, got " + roastedBlock);
+        ItemStack roastedBack = craft(helper, 1, 1, List.of(roastedBlock));
+        check(helper, roastedBack.getCount() == 9 && ItemStack.isSameItemSameComponents(roastedBack, roasted.getFirst()), "and give nine of the same back, got " + roastedBack);
+        // A mixed grid crafts nothing: a block with no type would read as the default ore, and eight poor pieces
+        // and one other would come back as nine of that.
+        Level level = helper.getLevel();
+        var recipes = level.getServer().getRecipeManager();
         nine.set(4, raw(Metal.IRON, "clean_hematite", 1));
-        ItemStack mixed = craft(helper, 3, 3, nine);
-        check(helper, mixed.is(Items.RAW_IRON_BLOCK) && !mixed.has(OreComponents.ORE_TYPE.get()), "mixed raw iron should make a block with no type (lowland)");
+        check(helper, recipes.getRecipeFor(RecipeType.CRAFTING, CraftingInput.of(3, 3, nine), level).isEmpty(), "nine raw iron of mixed types should craft nothing");
+        roasted.set(4, OrePieces.stack(ore("pyrite_iron"), 1, 1));
+        check(helper, recipes.getRecipeFor(RecipeType.CRAFTING, CraftingInput.of(3, 3, roasted), level).isEmpty(), "nine raw iron of mixed roast counts should craft nothing");
+        nine.set(4, new ItemStack(Items.RAW_IRON));
+        check(helper, recipes.getRecipeFor(RecipeType.CRAFTING, CraftingInput.of(3, 3, nine), level).isEmpty(), "typed and untyped raw iron do not mix either");
+        // Raw iron with no type at all, from loot or another mod, is one type of its own and still crafts.
+        List<ItemStack> plain = new ArrayList<>();
+        for (int i = 0; i < 9; i++) plain.add(new ItemStack(Items.RAW_IRON));
+        ItemStack plainBlock = craft(helper, 3, 3, plain);
+        check(helper, plainBlock.is(Items.RAW_IRON_BLOCK) && !plainBlock.has(OreComponents.ORE_TYPE.get()), "untyped raw iron should still make a block");
+        // A block that knows its ore cannot be placed: the world's block would forget it. One with no type places.
+        helper.setBlock(1, 0, 1, Blocks.STONE);
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        BlockPos ground = helper.absolutePos(new BlockPos(1, 0, 1));
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(ground).add(0, 0.5, 0), net.minecraft.core.Direction.UP, ground, false);
+        for (ItemStack known : List.of(block, roastedBlock)) {
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, known.copy());
+            var click = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(player, net.minecraft.world.InteractionHand.MAIN_HAND, ground, hit);
+            KnownOreBlocks.onRightClick(click);
+            check(helper, click.isCanceled() && wrought.smith.Handling.lastSaid(player).equals("A block of known ore cannot be placed: it would forget its kind."),
+                    "placing a block of known ore should be refused with its line");
+            check(helper, player.getMainHandItem().getCount() == 1 && helper.getLevel().getBlockState(ground.above()).isAir(), "and the block stays in the hand");
+        }
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, plainBlock.copy());
+        var plainClick = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(player, net.minecraft.world.InteractionHand.MAIN_HAND, ground, hit);
+        KnownOreBlocks.onRightClick(plainClick);
+        check(helper, !plainClick.isCanceled(), "a raw iron block with no type places as it always did");
         List<ItemStack> gold = new ArrayList<>();
         for (int i = 0; i < 9; i++) gold.add(new ItemStack(Items.RAW_GOLD));
         check(helper, craft(helper, 3, 3, gold).is(Items.RAW_GOLD_BLOCK), "untagged raw gold should still craft a block");

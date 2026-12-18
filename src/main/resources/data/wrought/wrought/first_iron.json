@@ -8,7 +8,8 @@
     "drips_share": 0.05,
     "charcoal_kg_per_ore": 0.5,
     "gas_min_ratio": 0.3,
-    "gas_full_ratio": 1.0
+    "gas_full_ratio": 1.0,
+    "scrap_piece_g": 60
   },
   "reduction": {
     "zone_c": 1100,

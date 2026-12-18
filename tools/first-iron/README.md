@@ -5,7 +5,7 @@ Spec: "Wrought: First iron spec (Milestone 1, stage 1)" https://claude.ai/artifa
 | File | Holds |
 |---|---|
 | `bloomery_rule.py` | The smelt (spec section 9), ore traits, the roast step, the game mapping, the why line. |
-| `bloomery_rule_fixtures.json` | 234 smelts: inputs, chemistry, game result, and the constants used (`numbers`). |
+| `bloomery_rule_fixtures.json` | 236 smelts: inputs, chemistry, game result, and the constants used (`numbers`). |
 | `forge_metals.py` | Spec section 11: working table per metal kind, the hot-short blow, durability, `bloom_of`. Needs `forge_rule.py` (in `../anvil/`) beside it. |
 | `forge_metals_fixtures.json` | 24 cases, 496 steps. |
 | `code-brief.md` | The hand-over to the Code thread. |
@@ -41,6 +41,19 @@ The reference folder path inside `test4.py` is set on its line 4.
   It drives the carbon step and the pale slag. `slag_pct` is the whole slag block, for the log.
 - `why` is a list of one or two keys. The game adds `no_pit` after `sulfur` when the slag had nowhere to run.
 - `roasts_to_finish` is how many 30-second steps the campfire gives the piece; 0 means it is refused.
+
+## Changes after the panel's review of build 1 (18 Dec, evening)
+
+Three rule changes, all in `bloomery_rule.py` and the new fixtures (236 cases). Details and the full change list for
+the build are in `design/03-build-1-review.md`.
+
+- Scrap counts in the charcoal ratio: `SCRAP_PIECE_G` (60 g) of scrap metal is one piece.
+- A slag is pale when the whole block's iron oxide (`feo_bulk` in the fixtures' `chem`) is under 25%, not the melt's.
+  `feo_pct` (the melt) still drives the carbon step.
+- Why lines: `ran` whenever no bloom is left and iron ran; new key `lean_flux` replaces `lean` (and suppresses
+  `stiff_slag`) when the slag is also stiff or the metal is already steel.
+- The four old scrap cases are replaced by six (`scrap_*_6`, `scrap_half_iron_hematite_9`, `scrap_iron_bog_4_lean`,
+  `scrap_fifteen_hematite_7`).
 
 ## The Java random-charge run (technical test 4, Java side)
 

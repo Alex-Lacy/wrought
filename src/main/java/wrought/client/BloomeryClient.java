@@ -86,8 +86,10 @@ public final class BloomeryClient {
     }
 
     private static void payloadHandlers(RegisterClientPayloadHandlersEvent event) {
+        // In single-player the client and the integrated server run in one JVM and share the one piece table, so
+        // this sets the table the server already holds. The table must stay immutable once it is built.
         event.register(OrePieces.SyncPayload.TYPE, (payload, ctx) -> OrePieces.set(OrePieces.decode(payload.json())));
-        event.register(SmithsNotesItem.OpenPayload.TYPE, (payload, ctx) -> openNotes(payload.smelts()));
+        event.register(SmithsNotesItem.OpenPayload.TYPE, (payload, ctx) -> openNotes(payload.smelts(), payload.atNewest()));
         event.register(Handling.MetalLinesPayload.TYPE, (payload, ctx) -> {
             Minecraft mc = Minecraft.getInstance();
             if (mc.level == null) return;
@@ -182,9 +184,13 @@ public final class BloomeryClient {
         return pages;
     }
 
-    private static void openNotes(List<String> smelts) {
+    /** Opens the book: at the newest smelt, which is the first page after the fixed ones, when one is new to the reader. */
+    private static void openNotes(List<String> smelts, boolean atNewest) {
         Minecraft mc = Minecraft.getInstance();
-        mc.gui.setScreen(new BookViewScreen(new BookViewScreen.BookAccess(notesPages(mc.font, smelts))));
+        List<Component> pages = notesPages(mc.font, smelts);
+        BookViewScreen screen = new BookViewScreen(new BookViewScreen.BookAccess(pages));
+        mc.gui.setScreen(screen);
+        if (atNewest && pages.size() > SmithsNotesItem.FIXED_PAGES) screen.setPage(SmithsNotesItem.FIXED_PAGES);
     }
 
     // ---- tooltips ----
@@ -201,6 +207,8 @@ public final class BloomeryClient {
             if ("true".equals(props.get(SlagBlock.LUMPS.getName()))) add.add(Component.translatable("tooltip.wrought.slag.lumps").withStyle(ChatFormatting.GRAY));
         } else if (stack.is(BloomeryContent.HEARTH_ITEM.get())) {
             add.add(Component.translatable("tooltip.wrought.hearth").withStyle(ChatFormatting.GRAY));
+        } else if (stack.is(BloomeryContent.SHAFT_ITEM.get())) {
+            add.add(Component.translatable("tooltip.wrought.shaft").withStyle(ChatFormatting.GRAY));
         } else {
             return;
         }

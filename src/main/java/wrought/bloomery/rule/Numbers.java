@@ -36,6 +36,8 @@ public final class Numbers {
     public final String json;
 
     public final double fireA, fireB, flameStarved, flameRich, dripsShare, charKgPerOre, gasMinRatio, gasFullRatio;
+    /** Grams of scrap metal that count as one ore piece in the charcoal ratio. */
+    public final double scrapPieceG;
     public final double zoneC, zoneHours, tauFullHours, tauRefC, tauEaKj, porosityRef, porosityBase, porosityOther, porosityMax;
     public final Map<String, Double> mineralFactor, porosityInitial;
     public final Set<String> rock;
@@ -80,6 +82,7 @@ public final class Numbers {
         charKgPerOre = d(fire, "charcoal_kg_per_ore");
         gasMinRatio = d(fire, "gas_min_ratio");
         gasFullRatio = d(fire, "gas_full_ratio");
+        scrapPieceG = d(fire, "scrap_piece_g");
         zoneC = d(red, "zone_c");
         zoneHours = d(red, "zone_hours");
         tauFullHours = d(red, "tau_full_hours");

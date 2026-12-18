@@ -27,11 +27,16 @@ public class SmithsNotesItem extends Item {
         super(properties);
     }
 
-    /** The reader's smelts as JSON texts, newest first. */
-    public record OpenPayload(List<String> smelts) implements CustomPacketPayload {
+    /**
+     * The reader's smelts as JSON texts, newest first.
+     *
+     * @param atNewest a smelt was written since the reader last opened the book: it opens at that smelt, not at page 1
+     */
+    public record OpenPayload(List<String> smelts, boolean atNewest) implements CustomPacketPayload {
         public static final Type<OpenPayload> TYPE = new Type<>(Wrought.id("smiths_notes"));
         public static final StreamCodec<ByteBuf, OpenPayload> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.stringUtf8(1 << 16).apply(ByteBufCodecs.list(256)), OpenPayload::smelts, OpenPayload::new);
+                ByteBufCodecs.stringUtf8(1 << 16).apply(ByteBufCodecs.list(SmeltLog.MOST_KEPT)), OpenPayload::smelts,
+                ByteBufCodecs.BOOL, OpenPayload::atNewest, OpenPayload::new);
 
         @Override
         public Type<OpenPayload> type() {
@@ -44,9 +49,10 @@ public class SmithsNotesItem extends Item {
         event.registrar("2").playToClient(OpenPayload.TYPE, OpenPayload.STREAM_CODEC);
     }
 
-    /** The payload that opens this player's book. */
+    /** The payload that opens this player's book. Making it counts as opening the book. */
     public static OpenPayload payload(ServerPlayer player) {
-        return new OpenPayload(SmeltLog.get(player.level().getServer()).entries(player.getUUID()).stream().map(LogEntry::toJson).toList());
+        SmeltLog log = SmeltLog.get(player.level().getServer());
+        return new OpenPayload(log.entries(player.getUUID()).stream().map(LogEntry::toJson).toList(), log.takeUnread(player.getUUID()));
     }
 
     @Override

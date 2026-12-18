@@ -23,12 +23,14 @@ import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.entity.CampfireBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
@@ -114,6 +116,13 @@ public final class CampfireRoasting {
     static void onJoin(EntityJoinLevelEvent event) {
         if (event.getLevel().isClientSide() || !(event.getEntity() instanceof ItemEntity item)) return;
         ItemStack stack = item.getItem();
+        // The glow of a piece's last seconds belongs to the fire. A piece that left its fire glowing, because the
+        // fire was broken or doused, must not keep the mark: it would never stack with its like again.
+        if (stack.has(RoastComponents.ROAST_ENDING.get())) {
+            stack = stack.copy();
+            stack.remove(RoastComponents.ROAST_ENDING.get());
+            item.setItem(stack);
+        }
         if (!stack.has(RoastComponents.CAMPFIRE_ROAST.get())) return;
         ItemStack out = stack.copy();
         out.remove(RoastComponents.CAMPFIRE_ROAST.get());
@@ -170,7 +179,7 @@ public final class CampfireRoasting {
                 if ((now + slot) % 4 == 0) level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, x, y, z, 1, 0.05, 0.02, 0.05, 0.005);
                 if (fuming && (now + slot) % (lastStep ? 6 : 2) == 0) level.sendParticles(ParticleTypes.WHITE_SMOKE, x, y + 0.15, z, 1, 0.05, 0.05, 0.05, 0.01);
                 if (fuming && (now + slot * 7L) % 30 == 0) level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.12f, 1.7f);
-            } else if (losesGas(piece) && (now + slot) % 12 == 0) {
+            } else if ((now + slot) % 12 == 0 && losesGas(piece)) {
                 level.sendParticles(ParticleTypes.SMOKE, x, y + 0.15, z, 1, 0.03, 0.05, 0.03, 0.005);
             }
         }
@@ -186,6 +195,15 @@ public final class CampfireRoasting {
         double moved = 0;
         for (String m : minerals) moved += Math.abs(piece.mol().getOrDefault(m, 0.0) - next.mol().getOrDefault(m, 0.0));
         return moved > 0.01;
+    }
+
+    /** A fire whose chunk unloads is forgotten: it is watched again when ore is next set on it. */
+    static void onChunkUnload(ChunkEvent.Unload event) {
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        Set<BlockPos> fires = FIRES.get(level.dimension());
+        if (fires == null || fires.isEmpty()) return;
+        ChunkPos chunk = event.getChunk().getPos();
+        fires.removeIf(pos -> (pos.getX() >> 4) == chunk.x() && (pos.getZ() >> 4) == chunk.z());
     }
 
     static void onStopped(ServerStoppedEvent event) {

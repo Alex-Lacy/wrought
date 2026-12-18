@@ -86,6 +86,8 @@ public final class SmithyCommand {
         out.add(new ItemStack(Items.TORCH, 8));
         out.add(new ItemStack(Items.CAMPFIRE));
         out.add(new ItemStack(SmithContent.TONGS.get()));
+        // To dig the slag out of the pit and read it.
+        out.add(new ItemStack(Items.STONE_PICKAXE));
         KIT_ORE.forEach((ore, n) -> out.add(OrePieces.stack(ResourceKey.create(OreType.REGISTRY, Wrought.id(ore)), 0, n)));
         return out;
     }

@@ -73,6 +73,9 @@ public class ShaftBlock extends Block {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        // A torch on the shaft lights the furnace as one on the hearth does; it is never stuck on as a torch.
+        if (HearthBlock.lights(stack) && level.getBlockEntity(pos.below()) instanceof HearthBlockEntity)
+            return level.getBlockState(pos.below()).useItemOn(stack, level, player, hand, hit.withPosition(pos.below()));
         if (!stack.isEmpty() && !chargeable(stack)) return InteractionResult.PASS;
         if (!(level.getBlockEntity(pos.below()) instanceof HearthBlockEntity hearth)) return InteractionResult.PASS;
         if (level.isClientSide()) return InteractionResult.SUCCESS;

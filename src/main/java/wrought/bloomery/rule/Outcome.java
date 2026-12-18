@@ -58,7 +58,7 @@ public record Outcome(List<Bloom> blooms, MetalKind kind, List<MetalTrait> trait
 
     /** The log's why lines, in the order they are tried. */
     public enum Why {
-        SINTERED, SULFUR, NO_PIT, ALL_TO_SLAG, RAN, PART_RAN, SOME_SULFUR, LEAN, UNREDUCED, STIFF_SLAG, COLD_SHORT, STEELY, SOUND;
+        SINTERED, SULFUR, NO_PIT, ALL_TO_SLAG, RAN, PART_RAN, SOME_SULFUR, LEAN, LEAN_FLUX, UNREDUCED, STIFF_SLAG, COLD_SHORT, STEELY, SOUND;
 
         public String key() {
             return name().toLowerCase(Locale.ROOT);
@@ -106,7 +106,7 @@ public record Outcome(List<Bloom> blooms, MetalKind kind, List<MetalTrait> trait
         SlagKind slag;
         if (o.failed()) slag = SlagKind.SINTER;
         else if (matteG >= k.sulfideShare * (matteG + o.slagG()) && matteG > 0) slag = SlagKind.SULFIDE;
-        else if (o.feoPct() < k.paleFeo) slag = SlagKind.PALE;
+        else if (o.feoBulk() < k.paleFeo) slag = SlagKind.PALE;
         else if (o.visc() < k.runnyVisc) slag = SlagKind.BLACK;
         else if (o.visc() < k.stiffVisc) slag = SlagKind.STONY;
         else slag = SlagKind.BLISTERED;
@@ -141,12 +141,16 @@ public record Outcome(List<Bloom> blooms, MetalKind kind, List<MetalTrait> trait
             if (slag == SlagKind.SULFIDE) why.add(Why.SULFUR);
             if (pitBlocked) why.add(Why.NO_PIT);
             if (!any && !beads) why.add(Why.ALL_TO_SLAG);
-            if (o.castShare() >= k.whyRan) why.add(Why.RAN);
+            if (o.castShare() >= k.whyRan || (beads && !any)) why.add(Why.RAN);          // no bloom left: it all ran
             else if (beads) why.add(Why.PART_RAN);
             if (traits.contains(MetalTrait.SULFUROUS) && slag != SlagKind.SULFIDE) why.add(Why.SOME_SULFUR);
-            if (any && o.yield() < k.whyLean && !beads) why.add(Why.LEAN);
+            boolean stiff = any && o.visc() >= k.stiffVisc, lean = any && o.yield() < k.whyLean && !beads;
+            // "Lean" advises a richer fire and "stiff slag" a leaner one. Where both apply, or the metal is already
+            // steel (a richer fire would run it), one line advises the fluxing ore alone.
+            boolean leanFlux = lean && (stiff || kind != MetalKind.BLOOMERY_IRON);
+            if (lean) why.add(leanFlux ? Why.LEAN_FLUX : Why.LEAN);
             if (lumps || least < k.whyUnreduced) why.add(Why.UNREDUCED);
-            if (any && o.visc() >= k.stiffVisc) why.add(Why.STIFF_SLAG);
+            if (stiff && !leanFlux) why.add(Why.STIFF_SLAG);
             if (traits.contains(MetalTrait.COLD_SHORT)) why.add(Why.COLD_SHORT);
             if (any && kind != MetalKind.BLOOMERY_IRON) why.add(Why.STEELY);
             if (why.size() > 2) why = new ArrayList<>(why.subList(0, 2));

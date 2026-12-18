@@ -1499,6 +1499,7 @@ public final class SmithGameTests {
                 wrought.bloomery.BloomeryContent.SMITHS_NOTES.get(), wrought.bloomery.BloomeryContent.HEARTH_ITEM.get(), wrought.bloomery.BloomeryContent.SHAFT_ITEM.get(), Items.CAMPFIRE))
             check(helper, kit.stream().filter(s -> s.is(item)).count() == 1, "the kit should hold one " + item);
         check(helper, kit.stream().filter(s -> s.is(SmithContent.TONGS.get())).count() == 2, "the kit should hold two tongs");
+        check(helper, kit.stream().filter(s -> s.is(Items.STONE_PICKAXE)).count() == 1, "the kit should hold a stone pickaxe, to take a furnace down");
         check(helper, kit.stream().anyMatch(s -> s.is(Items.CHARCOAL) && s.getCount() == 16) && kit.stream().anyMatch(s -> s.is(Items.STICK) && s.getCount() == 8), "16 charcoal and 8 sticks");
         check(helper, kit.stream().anyMatch(s -> s.is(Items.CHARCOAL) && s.getCount() == 64) && kit.stream().anyMatch(s -> s.is(Items.STICK) && s.getCount() == 16)
                 && kit.stream().anyMatch(s -> s.is(Items.WHEAT) && s.getCount() == 8) && kit.stream().anyMatch(s -> s.is(Items.TORCH) && s.getCount() == 8),
@@ -1596,6 +1597,8 @@ public final class SmithGameTests {
             Piece after = Pieces.read(anvil.piece());
             check(helper, has(ev, BlowEvent.Kind.HOT_SHORT) && !has(ev, BlowEvent.Kind.FACE), "sulfurous metal at " + temp + " should be hot-short, events " + Reference.json(ev));
             check(helper, after.g.metal() == before.g.metal() - 1 && after.blows == before.blows + 1, "a hot-short blow counts and loses one unit: " + after.g.metal() + " for " + before.g.metal());
+            String told = Handling.lastSaid(smiths[n - 1]);
+            check(helper, told.equals("It crumbles: sulfurous iron is red-short. Heat it to yellow."), "a hot-short blow says why, said \"" + told + "\"");
         }
         anvil.put(billetOf(helper, 1200, MetalKind.BLOOMERY_IRON, MetalTrait.SULFUROUS), now(helper));
         int metal = Pieces.read(anvil.piece()).g.metal();
@@ -1621,7 +1624,7 @@ public final class SmithGameTests {
         helper.succeed();
     }
 
-    /** Set on an anvil for the first time, a piece's kind and traits are told, one line each; after that it says nothing, and plain bloomery iron never does. */
+    /** Set on an anvil for the first time, a piece is told in one line: its most pressing trait, or its kind if it has none. After that it says nothing, and plain bloomery iron never does. */
     static void metalNamedOnce(GameTestHelper helper) {
         floor(helper);
         BlockPos pos = new BlockPos(1, 1, 1);
@@ -1633,7 +1636,7 @@ public final class SmithGameTests {
         use(helper, player, pos, tongs);
         check(helper, anvil.hasPiece(), "the tongs should set the piece on the anvil");
         String told = Handling.lastSaid(player);
-        check(helper, told.equals("Steely iron: stiffer under the hammer, and it burns sooner. Cold-short: brittle with phosphorus. Never strike it cold."), "the anvil should name the metal, said \"" + told + "\"");
+        check(helper, told.equals("Cold-short: brittle with phosphorus. Never strike it cold."), "the anvil should name the metal, said \"" + told + "\"");
         use(helper, player, pos, tongs);
         check(helper, !anvil.hasPiece() && !TongsItem.held(tongs).isEmpty(), "the tongs should lift it again");
         Handling.lastSaid(player);
@@ -1646,6 +1649,8 @@ public final class SmithGameTests {
         told = Handling.lastSaid(player);
         check(helper, told.equals("Hard steel: it will not move at red, and it must never see white."), "hard steel is named, said \"" + told + "\"");
         use(helper, player, pos, tongs);
+        // One line only: cold-short before sulfurous before phosphoric, and the kind only when there is no trait.
+        check(helper, Handling.metalLines(Pieces.metal(billetOf(helper, 900, MetalKind.STEELY_IRON, MetalTrait.PHOSPHORIC, MetalTrait.SULFUROUS))).equals(List.of("smith.wrought.metal.sulfurous")), "sulfurous comes before phosphoric");
         TongsItem.setHeld(tongs, billetOf(helper, 900, MetalKind.BLOOMERY_IRON));
         use(helper, player, pos, tongs);
         told = Handling.lastSaid(player);

@@ -130,6 +130,11 @@ public class HearthBlock extends BaseEntityBlock {
         return new ItemStack(asItem());
     }
 
+    /** Whether this item lights a furnace: a torch, a soul torch, flint and steel or a fire charge. */
+    static boolean lights(ItemStack stack) {
+        return stack.is(Items.TORCH) || stack.is(Items.SOUL_TORCH) || stack.is(Items.FLINT_AND_STEEL) || stack.is(Items.FIRE_CHARGE);
+    }
+
     private static InteractionResult refuse(Player player, HearthBlockEntity be, @Nullable String key) {
         if (key == null) return InteractionResult.SUCCESS;
         if (key.isEmpty()) Handling.sayLine(player, be.reading(player.level().getGameTime()));
@@ -165,7 +170,7 @@ public class HearthBlock extends BaseEntityBlock {
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (hand != InteractionHand.MAIN_HAND || !(level.getBlockEntity(pos) instanceof HearthBlockEntity be)) return InteractionResult.PASS;
         boolean sticks = stack.is(Items.STICK) || stack.is(Items.WHEAT);
-        boolean fire = stack.is(Items.TORCH) || stack.is(Items.SOUL_TORCH) || stack.is(Items.FLINT_AND_STEEL) || stack.is(Items.FIRE_CHARGE);
+        boolean fire = lights(stack);
         boolean tongs = stack.is(SmithContent.TONGS.get());
         if (!sticks && !fire && !tongs && !stack.isEmpty()) return InteractionResult.PASS;
         if (level.isClientSide()) return InteractionResult.SUCCESS;

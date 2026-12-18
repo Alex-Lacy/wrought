@@ -52,6 +52,7 @@ FLAME_STARVED, FLAME_RICH = 1.5, 3.0   # charcoal per ore: under the first the f
 SULFUROUS_MATTE = 0.05   # matte beside the bloom, as a share of the bloom's mass
 BEADS_SHARE = 0.05       # share of the charged iron that ran as cast iron before the slag shows beads
 PALE_FEO, RUNNY_VISC, STIFF_VISC = 25.0, 0.3, 1.5
+SCRAP_PIECE_G = 60.0                                      # grams of scrap metal that count as one ore piece in the ratio
 WHY_LEAN, WHY_UNREDUCED = 0.40, 0.70   # for the log's one line
 TRAIT_SULFUR = 0.1       # wt% S in the piece as it is now: sulfurous, fuming on the fire, and not yet roasted through
 ROAST_MAX = 4            # most roasts one stay on the campfire gives
@@ -217,7 +218,9 @@ def solve_ladder(moles, T_C, q, ladder=None):
 def smelt(pieces, charcoal, scrap=None, T_C=HEARTH_C, ladder=None):
     """pieces: ore pieces (raw_piece, roast). charcoal: count. scrap: element moles of metal charged with them.
     Returns the chemistry; game() turns it into what the player gets."""
-    n_ore = max(len(pieces), 1)
+    # Scrap counts in the charcoal ratio by its weight: SCRAP_PIECE_G of scrap metal is one piece. Without this a
+    # rich fire over two ore pieces turned any amount of scrap into steel for no more charcoal (panel, build 1).
+    n_ore = max(len(pieces) + (grams(scrap) / SCRAP_PIECE_G if scrap else 0.0), 1)
     c = charcoal / n_ore
     q = fire_ratio(c)
     reacted, unreacted, charged, shares, weights = {}, {}, {}, [], []
@@ -269,6 +272,9 @@ def smelt(pieces, charcoal, scrap=None, T_C=HEARTH_C, ladder=None):
         if e in OXIDE:
             k = SLAG_NAME[OXIDE[e]]; bulk[k] = bulk.get(k, 0) + n * OXIDE_G[OXIDE[e]]
     tot = sum(bulk.values())
+    # iron oxide of the whole slag block, unrounded: what makes a slag pale. (The melt's own figure, feo_pct, drives
+    # the carbon step only: a block that is half unreduced ore is not pale, whatever its melt was.)
+    out["feo_bulk"] = 100 * bulk.get("iron_oxide", 0.0) / tot if tot > 1e-9 else 0.0
     out["slag_pct"] = {k: int(round(100 * v / tot)) for k, v in sorted(bulk.items(), key=lambda kv: -kv[1])[:4]
                        if tot > 1e-9 and 100 * v / tot >= 1 and k != "other"}
     if slag_g > 1e-9:
@@ -331,7 +337,7 @@ def game(o):
     if units and matte_g >= SULFUROUS_MATTE * bloom_g: traits.append("sulfurous")
     if o["failed"]: slag = "sinter"
     elif matte_g >= SULFIDE_SHARE * (matte_g + o["slag_g"]) and matte_g > 0: slag = "sulfide"
-    elif o["feo_pct"] < PALE_FEO: slag = "pale"
+    elif o.get("feo_bulk", 100.0) < PALE_FEO: slag = "pale"
     elif o["visc"] < RUNNY_VISC: slag = "black"
     elif o["visc"] < STIFF_VISC: slag = "stony"
     else: slag = "blistered"
@@ -357,12 +363,17 @@ def why(o, g):
     out = []
     if g["slag"] == "sulfide": out.append("sulfur")
     if not g["blooms"] and not g["beads"]: out.append("all_to_slag")
-    if o["cast_share"] >= 0.5: out.append("ran")
+    if o["cast_share"] >= 0.5 or (g["beads"] and not g["blooms"]): out.append("ran")   # no bloom left: it all ran
     elif g["beads"]: out.append("part_ran")
     if "sulfurous" in g["traits"] and g["slag"] != "sulfide": out.append("some_sulfur")
-    if g["blooms"] and o["yield"] < WHY_LEAN and not g["beads"]: out.append("lean")
+    stiff = bool(g["blooms"]) and o["visc"] >= STIFF_VISC
+    lean = bool(g["blooms"]) and o["yield"] < WHY_LEAN and not g["beads"]
+    # "lean" advises a richer fire and "stiff_slag" a leaner one. Where both apply, or the metal is already steel
+    # (a richer fire would run it), one line advises the fluxing ore alone.
+    lean_flux = lean and (stiff or g["kind"] != "bloomery_iron")
+    if lean: out.append("lean_flux" if lean_flux else "lean")
     if g["lumps"] or min(o["shares"] or [1.0]) < WHY_UNREDUCED: out.append("unreduced")
-    if g["blooms"] and o["visc"] >= STIFF_VISC: out.append("stiff_slag")
+    if stiff and not lean_flux: out.append("stiff_slag")
     if "cold_short" in g["traits"]: out.append("cold_short")
     if g["blooms"] and g["kind"] != "bloomery_iron": out.append("steely")
     return out[:2] or ["sound"]
@@ -379,7 +390,7 @@ def _case(job):
     return {"name": name, "ores": [{"ore": o_, "roasts": r} for o_, r in ores], "charcoal": charcoal, "scrap_mol": scrap,
             "pieces": [{"mol": p["mol"], "phi": p["phi"], "traits": ore_traits(p), "roasts_to_finish": roasts_to_finish(p)} for p in pieces],
             "chem": {"co2_co": o["co2_co"], "shares": o["shares"], "tries": o["tries"], "failed": o["failed"],
-                     "slag_g": o["slag_g"], "feo_pct": o["feo_pct"], "visc": o["visc"] if o["visc"] < 1e30 else None,
+                     "slag_g": o["slag_g"], "feo_pct": o["feo_pct"], "feo_bulk": o.get("feo_bulk"), "visc": o["visc"] if o["visc"] < 1e30 else None,
                      "carbon_in": o["carbon_in"], "yield": o["yield"], "cast_share": o["cast_share"],
                      "cast_g": grams(o["cast"]), "solids_g": grams(o["solids"]),
                      "bloom_g": grams(o["bloom"]), "matte_g": grams(o["matte"])},
@@ -414,10 +425,13 @@ def _jobs():
              ("three_hematite_c3.67", [hem] * 3, 11), ("three_bog_c3.33", [bog] * 3, 10), ("three_bog_c3.67", [bog] * 3, 11),
              ("one_bog_c1", [bog], 1), ("one_bog_c2", [bog], 2), ("one_bog_c5", [bog], 5), ("one_hematite_c2", [hem], 2),
              # scrap: element moles. A 98-unit bloom of soft iron is 58.8 g; a steel one carries 1% carbon.
-             ("scrap_iron_bog_c2", [bog] * 2, 4, {"FE": 1.0529}),
-             ("scrap_steel_hematite_c2", [hem] * 2, 4, {"FE": 1.0424, "C": 0.0490}),
-             ("scrap_two_iron_one_bog_c2", [bog], 2, {"FE": 2.1058, "P": 0.0190}),
-             ("scrap_iron_hematite_c3.5", [hem] * 2, 7, {"FE": 0.5265})]
+             # Scrap counts in the ratio (60 g is one piece), so these carry the charcoal for ore and scrap together.
+             ("scrap_iron_bog_6", [bog] * 2, 6, {"FE": 1.0529}),
+             ("scrap_steel_hematite_6", [hem] * 2, 6, {"FE": 1.0424, "C": 0.0490}),
+             ("scrap_two_iron_one_bog_6", [bog], 6, {"FE": 2.1058, "P": 0.0190}),
+             ("scrap_half_iron_hematite_9", [hem] * 2, 9, {"FE": 0.5265}),
+             ("scrap_iron_bog_4_lean", [bog] * 2, 4, {"FE": 1.0529}),
+             ("scrap_fifteen_hematite_7", [hem] * 2, 7, {"FE": 15.79})]
     return jobs
 
 

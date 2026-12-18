@@ -59,7 +59,9 @@ public final class LogText {
         Component flame = Component.translatable("log.wrought.flame." + e.flame());
         int ore = e.ores().stream().mapToInt(LogEntry.Ore::count).sum();
         if (ore == 0) return Component.translatable("log.wrought.fire.no_ore", flame);
-        return Component.translatable(e.fume() ? "log.wrought.fire.fume" : "log.wrought.fire", String.format(Locale.ROOT, "%.1f", e.perOre()), flame);
+        // Scrap counts in the ratio by its weight, so the line says the ratio is over ore and scrap.
+        String key = e.scrap() > 0 ? "log.wrought.fire.scrap" : "log.wrought.fire";
+        return Component.translatable(e.fume() ? key + ".fume" : key, String.format(Locale.ROOT, "%.1f", e.perOre()), flame);
     }
 
     /** "Slag: stony, beads. Iron oxide 64, silica 28, alumina 5, manganese oxide 2." */

@@ -95,8 +95,12 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
     /** Game time the door opened on no bloom. */
     private long emptyAt = Long.MIN_VALUE / 2;
 
-    /** Not saved: the revision a smelt is queued for, and the newest answer. */
+    /** An answer that has not come this long after it was asked for is asked for again (ticks). */
+    public static final int ASK_AGAIN_TICKS = 100;
+
+    /** Not saved: the revision a smelt is queued for, when it was queued, and the newest answer. */
     private int askedRevision = -1;
+    private long askedAt;
     private SmeltWorker.@Nullable Answer answer;
     /** Client only: the game time the clock was received at, or unset. */
     private long clockAt = Long.MIN_VALUE;
@@ -153,9 +157,23 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
         return n;
     }
 
-    /** Charcoal per ore piece over everything charged. Scrap is not counted. */
+    /** Charcoal per piece over everything charged, scrap counted by its weight: the ratio the smelt itself uses. */
     public double charcoalPerOre() {
-        return (double) count(Measure.CHARCOAL) / Math.max(count(Measure.ORE), 1);
+        Numbers k = OrePieces.numbers();
+        Map<String, Double> scrap = scrapMoles();
+        return count(Measure.CHARCOAL) / Math.max(count(Measure.ORE) + (scrap.isEmpty() ? 0.0 : OrePiece.grams(scrap) / k.scrapPieceG), 1.0);
+    }
+
+    /** The metal of every piece of scrap in the charge, as element moles. */
+    private Map<String, Double> scrapMoles() {
+        Numbers k = OrePieces.numbers();
+        Map<String, Double> scrap = new LinkedHashMap<>();
+        for (ItemStack s : charge) {
+            if (measure(s) != Measure.SCRAP) continue;
+            Piece p = Pieces.view(s);
+            if (p != null) Pieces.metal(s).moles(p.g.metal(), k.unitG).forEach((el, mol) -> scrap.merge(el, mol, Double::sum));
+        }
+        return scrap;
     }
 
     public Outcome.Flame flame() {
@@ -326,15 +344,7 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
 
     /** The charge as the worker gets it: an immutable snapshot, in a fixed order. */
     public Smelt.Charge snapshot() {
-        Numbers k = OrePieces.numbers();
-        List<OrePiece> pieces = orePieces();
-        Map<String, Double> scrap = new LinkedHashMap<>();
-        for (ItemStack s : charge) {
-            if (measure(s) != Measure.SCRAP) continue;
-            Piece p = Pieces.view(s);
-            if (p != null) Pieces.metal(s).moles(p.g.metal(), k.unitG).forEach((el, mol) -> scrap.merge(el, mol, Double::sum));
-        }
-        return new Smelt.Charge(pieces, count(Measure.CHARCOAL), scrap);
+        return new Smelt.Charge(orePieces(), count(Measure.CHARCOAL), scrapMoles());
     }
 
     private List<OrePiece> orePieces() {
@@ -348,7 +358,10 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
 
     private void ask() {
         if (level == null || smelt == null) return;
-        if (SmeltWorker.ask(level.dimension(), worldPosition, smelt, revision, snapshot(), OrePieces.numbers())) askedRevision = revision;
+        if (SmeltWorker.ask(level.dimension(), worldPosition, smelt, revision, snapshot(), OrePieces.numbers())) {
+            askedRevision = revision;
+            askedAt = level.getGameTime();
+        }
     }
 
     /** An answer from the worker. One for another smelt or an older charge is dropped. */
@@ -377,17 +390,39 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
             Numbers k = OrePieces.numbers();
             long now = level.getGameTime();
             if (askedRevision != revision && (revision == 0 || now - toppedUpAt >= k.settleSeconds * 20L || now < toppedUpAt)) ask();
+            else if (askedRevision == revision && !answered() && overdue(now)) ask();
             if (!blowing) return;
             burnTicks++;
-            setChanged();
+            // The clock is saved with the chunk; nothing else needs to hear of it every tick.
+            level.getChunkAt(worldPosition).markUnsaved();
             if (burnTicks == heatTicks(k)) refreshDrips();
             if (burnTicks >= burnLength()) burnOut(level);
-        } else if (settling() && askedRevision != revision) {
+        } else if (settling() && (askedRevision != revision || overdue(level.getGameTime()))) {
             ask();
         }
     }
 
+    /** Whether the answer for the charge as it stands is here. */
+    private boolean answered() {
+        return answer != null && answer.revision() == revision;
+    }
+
+    /**
+     * Whether the answer asked for has been too long in coming. An answer is dropped when it arrives while the hearth's
+     * chunk is not loaded, and a hearth that kept waiting for it would settle for good.
+     */
+    private boolean overdue(long now) {
+        return now - askedAt >= ASK_AGAIN_TICKS || now < askedAt;
+    }
+
     private void burnOut(ServerLevel level) {
+        if (!hasShaft()) {
+            // The shaft went without the hearth hearing of it (a /fill tells no neighbour): the smelt is lost.
+            ruin(level);
+            changed();
+            refreshLook();
+            return;
+        }
         state = State.BURNT_OUT;
         applied = false;
         drips = false;
@@ -423,11 +458,11 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
         blooms.clear();
         if (answer.chem() == null) {
             if (free) server.setBlock(pit, SlagBlock.state(Outcome.SlagKind.SINTER, false, false, true), Block.UPDATE_ALL);
-            entry = LogEntry.broken(smelt.toString(), pieces, scrap, scrapIron(), charcoal, fume(), flame().key());
+            entry = LogEntry.lost(smelt.toString(), pieces, scrap, scrapIron(), charcoal, charcoalPerOre(), fume(), flame().key(), Outcome.Why.SINTERED.key());
         } else {
             Outcome o = Outcome.of(answer.chem(), k, !free);
             if (free) server.setBlock(pit, SlagBlock.state(o.slag(), o.beads(), o.lumps(), true), Block.UPDATE_ALL);
-            entry = LogEntry.of(smelt.toString(), pieces, scrap, charcoal, o);
+            entry = LogEntry.of(smelt.toString(), pieces, scrap, charcoal, answer.chem().c(), o);
             if (o.kind() != null && !o.blooms().isEmpty()) {
                 String source = pieces.isEmpty() ? MetalRecord.MIXED : pieces.get(0).ore();
                 for (OrePiece p : pieces) if (!p.ore().equals(source)) source = MetalRecord.MIXED;
@@ -469,7 +504,7 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
         BlockPos pit = worldPosition.below();
         if (pitFree(server, pit)) server.setBlock(pit, SlagBlock.state(Outcome.SlagKind.SINTER, false, false, true), Block.UPDATE_ALL);
         if (smelt != null) {
-            LogEntry entry = LogEntry.broken(smelt.toString(), orePieces(), count(Measure.SCRAP), scrapIron(), count(Measure.CHARCOAL), fume(), flame().key());
+            LogEntry entry = LogEntry.lost(smelt.toString(), orePieces(), count(Measure.SCRAP), scrapIron(), count(Measure.CHARCOAL), charcoalPerOre(), fume(), flame().key(), LogEntry.BROKEN);
             if (lighter != null) SmeltLog.get(server.getServer()).write(lighter, entry);
             lastEntry = entry;
         }
@@ -480,6 +515,20 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
         drips = false;
         answer = null;
         smelt = null;
+        // Heard and told: a broken furnace does not lose its smelt in silence.
+        server.playSound(null, worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.0f, 0.7f);
+        server.playSound(null, worldPosition, SoundEvents.ANVIL_BREAK, SoundSource.BLOCKS, 0.6f, 0.6f);
+        tellBroken(server.players(), worldPosition);
+    }
+
+    /** Players this near a furnace broken while it burned are told the smelt is lost (blocks). */
+    public static final int BROKEN_LINE_BLOCKS = 16;
+
+    /** Tells those of the players who are near enough to the hearth at {@code at} that its smelt is lost. */
+    static void tellBroken(Iterable<? extends Player> players, BlockPos at) {
+        double reach = BROKEN_LINE_BLOCKS * BROKEN_LINE_BLOCKS;
+        for (Player player : players)
+            if (player.distanceToSqr(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5) <= reach) Handling.say(player, "bloomery.broken");
     }
 
     // ---- opening ----
@@ -586,9 +635,9 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
             case RICH -> {
                 for (int i = 0; i < 2; i++) if (random.nextDouble() < size)
                     level.addParticle(ParticleTypes.SOUL_FIRE_FLAME, x + (random.nextDouble() - 0.5) * 0.25, top, z + (random.nextDouble() - 0.5) * 0.25, 0, 0.035 * size, 0);
-                if (random.nextDouble() < 0.6 * size) level.addParticle(ParticleTypes.FLAME, x + jx * 0.6, top + 0.55 * size, z + jz * 0.6, 0, 0.02, 0);
-                if (random.nextDouble() < 0.15 * size)
-                    level.addParticle(ParticleTypes.LAVA, x, top + 0.2, z, 0, 0, 0);
+                // White tips: orange is the starved fire's colour and must not show on a rich one.
+                if (random.nextDouble() < 0.6 * size) level.addParticle(ParticleTypes.ELECTRIC_SPARK, x + jx * 0.6, top + 0.55 * size, z + jz * 0.6, 0, 0.02, 0);
+                if (random.nextDouble() < 0.15 * size) level.addParticle(ParticleTypes.END_ROD, x + jx * 0.4, top + 0.7 * size, z + jz * 0.4, 0, 0.03, 0);
             }
         }
         if (fume() && random.nextDouble() < 0.8) level.addParticle(ParticleTypes.CLOUD, x + jx, top + 0.1, z + jz, (random.nextDouble() - 0.5) * 0.03, 0.03, (random.nextDouble() - 0.5) * 0.03);
@@ -739,7 +788,13 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveCustomOnly(registries);
+        // Clients get what they draw and read out. What is behind a shut door, who lit it and whether the result is
+        // in yet are the server's.
+        CompoundTag tag = saveCustomOnly(registries);
+        tag.remove("applied");
+        tag.remove("lighter");
+        if (state != State.OPEN) tag.remove("blooms");
+        return tag;
     }
 
     @Override

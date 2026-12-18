@@ -22,14 +22,18 @@ import wrought.ore.OrePieces;
 public class SmeltLog extends SavedData {
     private static final class Book {
         int counter;
+        /** A smelt was written since this player last opened the book. */
+        boolean unread;
         final List<LogEntry> entries = new ArrayList<>();
 
         static final Codec<Book> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.INT.optionalFieldOf("counter", 0).forGetter(b -> b.counter),
-                LogEntry.CODEC.listOf().optionalFieldOf("entries", List.of()).forGetter(b -> b.entries)
-        ).apply(i, (counter, entries) -> {
+                Codec.BOOL.optionalFieldOf("unread", false).forGetter(b -> b.unread),
+                LogEntry.LIST_CODEC.optionalFieldOf("entries", List.of()).forGetter(b -> b.entries)
+        ).apply(i, (counter, unread, entries) -> {
             Book b = new Book();
             b.counter = counter;
+            b.unread = unread;
             b.entries.addAll(entries);
             return b;
         }));
@@ -63,10 +67,23 @@ public class SmeltLog extends SavedData {
         for (LogEntry e : b.entries) if (e.id().equals(entry.id())) return e.number();
         int number = ++b.counter;
         b.entries.add(0, entry.numbered(number));
-        int kept = Math.max(1, OrePieces.numbers().logKept);
+        b.unread = true;
+        int kept = Math.max(1, Math.min(MOST_KEPT, OrePieces.numbers().logKept));
         while (b.entries.size() > kept) b.entries.remove(b.entries.size() - 1);
         setDirty();
         return number;
+    }
+
+    /** The most smelts a player's log keeps, whatever the numbers file asks for: the book is sent whole when it is opened. */
+    public static final int MOST_KEPT = 256;
+
+    /** Whether a smelt was written since this player last opened the book. Asking marks the book as opened. */
+    public boolean takeUnread(UUID player) {
+        Book b = books.get(player);
+        if (b == null || !b.unread) return false;
+        b.unread = false;
+        setDirty();
+        return true;
     }
 
     /** The player's smelts, newest first. */

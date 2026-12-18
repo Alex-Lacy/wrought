@@ -2,6 +2,7 @@ package wrought.bloomery;
 
 import com.google.gson.Gson;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,7 +34,25 @@ public record LogEntry(String id, int number, List<Ore> ores, int scrap, int cha
 
     private static final Gson GSON = new Gson();
 
-    public static final Codec<LogEntry> CODEC = Codec.STRING.xmap(LogEntry::fromJson, LogEntry::toJson);
+    /** One entry as its JSON text. A text that cannot be read is an error of that entry, not an exception. */
+    public static final Codec<LogEntry> CODEC = Codec.STRING.comapFlatMap(LogEntry::read, LogEntry::toJson);
+    /** A player's entries. One that cannot be read is skipped and the rest are kept. */
+    public static final Codec<List<LogEntry>> LIST_CODEC = Codec.STRING.listOf().xmap(texts -> {
+        List<LogEntry> out = new ArrayList<>();
+        for (String text : texts) read(text).result().ifPresent(out::add);
+        return out;
+    }, entries -> entries.stream().map(LogEntry::toJson).toList());
+
+    static DataResult<LogEntry> read(String json) {
+        try {
+            LogEntry e = fromJson(json);
+            // An entry is known by its smelt's id: without one it is not an entry.
+            if (e.id() == null || e.id().isEmpty()) return DataResult.error(() -> "a smelt log entry with no smelt id");
+            return DataResult.success(e);
+        } catch (RuntimeException ex) {
+            return DataResult.error(() -> "a smelt log entry that cannot be read: " + ex.getMessage());
+        }
+    }
 
     public String toJson() {
         return GSON.toJson(this);
@@ -72,19 +91,25 @@ public record LogEntry(String id, int number, List<Ore> ores, int scrap, int cha
     }
 
     /** The entry of a smelt that was worked out. */
-    public static LogEntry of(String id, List<OrePiece> pieces, int scrap, int charcoal, Outcome o) {
+    public static LogEntry of(String id, List<OrePiece> pieces, int scrap, int charcoal, double perOre, Outcome o) {
         Map<String, Double> metal = new LinkedHashMap<>();
         if (o.kind() != null) o.metalPct().entrySet().stream().sorted((a, b) -> Double.compare(b.getValue(), a.getValue())).forEach(e -> metal.put(e.getKey(), e.getValue()));
-        return new LogEntry(id, 0, group(pieces), scrap, charcoal, (double) charcoal / Math.max(pieces.size(), 1), o.flame().key(), o.whiteFume(),
+        return new LogEntry(id, 0, group(pieces), scrap, charcoal, perOre, o.flame().key(), o.whiteFume(),
                 o.ironIn(), o.ironOut(), o.ironRan(), o.ironSlag(), o.kind() == null ? "" : o.kind().key(), o.traits().stream().map(t -> t.key()).toList(),
                 metal, o.slag().key(), o.beads(), o.lumps(), new LinkedHashMap<>(o.slagPct()), o.why().stream().map(Outcome.Why::key).toList());
     }
 
-    /** The entry of a furnace that was broken while it burned: everything is clinker. */
-    public static LogEntry broken(String id, List<OrePiece> pieces, int scrap, int scrapIron, int charcoal, boolean fume, String flame) {
+    /** The why key of a smelt lost because the furnace was broken while it burned. It is not one of the rule's. */
+    public static final String BROKEN = "broken";
+
+    /**
+     * The entry of a smelt with no result: everything is clinker. {@code why} is {@link #BROKEN} for a furnace broken
+     * while it burned, or the rule's sintered key for a charge that could not be worked out.
+     */
+    public static LogEntry lost(String id, List<OrePiece> pieces, int scrap, int scrapIron, int charcoal, double perOre, boolean fume, String flame, String why) {
         int iron = scrapIron;
         for (OrePiece p : pieces) iron += p.ironUnits();
-        return new LogEntry(id, 0, group(pieces), scrap, charcoal, (double) charcoal / Math.max(pieces.size(), 1), flame, fume, iron, 0, 0, iron, "",
-                List.of(), Map.of(), Outcome.SlagKind.SINTER.key(), false, false, Map.of(), List.of(Outcome.Why.SINTERED.key()));
+        return new LogEntry(id, 0, group(pieces), scrap, charcoal, perOre, flame, fume, iron, 0, 0, iron, "",
+                List.of(), Map.of(), Outcome.SlagKind.SINTER.key(), false, false, Map.of(), List.of(why));
     }
 }

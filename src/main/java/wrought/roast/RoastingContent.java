@@ -55,6 +55,7 @@ public final class RoastingContent {
         gameBus.addListener(CampfireRoasting::onRightClick);
         gameBus.addListener(CampfireRoasting::onLevelTick);
         gameBus.addListener(CampfireRoasting::onStopped);
+        gameBus.addListener(CampfireRoasting::onChunkUnload);
     }
 
 }

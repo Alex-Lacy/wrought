@@ -211,6 +211,14 @@ public final class RoastingGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, most);
         click(helper, player, pos);
         check(helper, Handling.lastSaid(player).equals("Roasted through: more fire changes nothing."), "roasted pyrite should be refused too");
+        // The glow of the last seconds belongs to the fire: a piece that reaches the world with it loses it there.
+        ItemStack glowing = OrePieces.stack(ResourceKey.create(OreType.REGISTRY, Wrought.id("clean_hematite")), 1, 1);
+        glowing.set(RoastComponents.ROAST_ENDING.get(), net.minecraft.util.Unit.INSTANCE);
+        var spot = helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 2.5, 1.5));
+        ItemEntity dropped = new ItemEntity(helper.getLevel(), spot.x, spot.y, spot.z, glowing);
+        helper.getLevel().addFreshEntity(dropped);
+        check(helper, dropped.isAlive() && !dropped.getItem().has(RoastComponents.ROAST_ENDING.get()), "a piece dropped still glowing should lose the mark");
+        dropped.discard();
         helper.succeed();
     }
 

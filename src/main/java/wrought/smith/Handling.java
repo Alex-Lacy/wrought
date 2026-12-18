@@ -67,17 +67,21 @@ public final class Handling {
         player.sendOverlayMessage(line);
     }
 
-    /** The lines that tell a smith how this metal forges, in the order they are shown: the kind, unless it is plain bloomery iron, then each trait. */
+    /**
+     * The one line that tells a smith how this metal forges: its most pressing trait (cold-short before sulfurous
+     * before phosphoric), or its kind if it has no trait. Plain bloomery iron needs no line. One line only, so the
+     * heat readout is back after a few seconds.
+     */
     public static List<String> metalLines(MetalRecord metal) {
-        List<String> keys = new ArrayList<>();
-        if (metal.kind() != MetalKind.BLOOMERY_IRON) keys.add("smith.wrought.metal." + metal.kind().key());
-        for (MetalTrait t : metal.traits()) keys.add("smith.wrought.metal." + t.key());
-        return keys;
+        for (MetalTrait t : new MetalTrait[] {MetalTrait.COLD_SHORT, MetalTrait.SULFUROUS, MetalTrait.PHOSPHORIC})
+            if (metal.traits().contains(t)) return List.of("smith.wrought.metal." + t.key());
+        if (metal.kind() != MetalKind.BLOOMERY_IRON) return List.of("smith.wrought.metal." + metal.kind().key());
+        return List.of();
     }
 
     /**
-     * The first time a piece is set down on an anvil, the smith is told its kind and traits, one line after another. The
-     * piece is marked so it is said once.
+     * The first time a piece is set down on an anvil, the smith is told how it forges, in one line. The piece is
+     * marked so it is said once.
      */
     static void tellMetal(Player player, ItemStack piece) {
         if (player.level().isClientSide() || piece.has(SmithContent.TOLD.get())) return;

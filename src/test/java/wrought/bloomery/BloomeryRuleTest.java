@@ -28,7 +28,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /**
- * The smelt against its reference, {@code tools/first-iron/bloomery_rule.py}: 234 smelts in
+ * The smelt against its reference, {@code tools/first-iron/bloomery_rule.py}: 236 smelts in
  * {@code bloomery_rule_fixtures.json}. The allowances are the spec's (section 16): the Java solver is another method
  * than the reference's, so masses and percentages may differ by 2%, bloom units by 1, and a result that hangs on a
  * value within 2% of its threshold may fall on the other side.
@@ -110,6 +110,7 @@ public class BloomeryRuleTest {
         mine.put("TRAIT_TIGHT", K.traitTight);
         mine.put("TRAIT_DENSE", K.traitDense);
         mine.put("SULFIDE_SHARE", K.sulfideShare);
+        mine.put("SCRAP_PIECE_G", K.scrapPieceG);
         // The game solves from 4 starting points and the reference, since its fixtures were made again, from 20 (spec section 18).
         assertEquals(4, K.carbonStarts);
         assertEquals(20.0, n.get("CARBON_STARTS").getAsDouble());
@@ -148,8 +149,8 @@ public class BloomeryRuleTest {
     /**
      * The one case where the two solvers still settle apart by more than the allowance, with the same game result: a
      * small cast-iron phase of about 2.5 g in a charge of about 200 g. The Java answer is the same from 2 to 20 starting
-     * points; the reference was re-made with 20 (spec section 18). Design has it by name. Two more cases differ by one
-     * bloom unit, which the allowance covers: three_bog_c2 (100 for 99) and scrap_iron_hematite_c3.5 (197 for 196).
+     * points; the reference was re-made with 20 (spec section 18). Design has it by name. One more case differs by one
+     * bloom unit, which the allowance covers: three_bog_c2 (100 for 99).
      */
     private static final Map<String, List<String>> KNOWN = Map.of(
             "shield_magnetite_r1_c3.5", List.of("cast_g", "cast_share"));
@@ -195,6 +196,7 @@ public class BloomeryRuleTest {
         Map<String, Double> masses = new LinkedHashMap<>();
         masses.put("slag_g", o.slagG());
         masses.put("feo_pct", o.feoPct());
+        masses.put("feo_bulk", o.feoBulk());
         masses.put("carbon_in", o.carbonIn());
         masses.put("cast_g", OrePiece.grams(o.cast()));
         masses.put("solids_g", OrePiece.grams(o.solids()));
@@ -243,10 +245,10 @@ public class BloomeryRuleTest {
         }
         String wantSlag = game.get("slag").getAsString();
         if (!wantSlag.equals(g.slag().key())) {
-            double feo = chem.get("feo_pct").getAsDouble(), matte = chem.get("matte_g").getAsDouble();
+            double feo = chem.get("feo_bulk").getAsDouble(), matte = chem.get("matte_g").getAsDouble();
             boolean near = near(feo, K.paleFeo) || near(wantVisc, K.runnyVisc) || near(wantVisc, K.stiffVisc)
                     || near(matte, K.sulfideShare * (matte + chem.get("slag_g").getAsDouble()));
-            (near ? allowed : wrong).add("slag " + g.slag().key() + " for " + wantSlag + " (feo " + o.feoPct() + " for " + feo + ", visc " + o.visc() + " for " + wantVisc + ")");
+            (near ? allowed : wrong).add("slag " + g.slag().key() + " for " + wantSlag + " (bulk feo " + o.feoBulk() + " for " + feo + ", visc " + o.visc() + " for " + wantVisc + ")");
         }
         if (game.get("beads").getAsBoolean() != g.beads())
             (near(chem.get("cast_share").getAsDouble(), K.beadsShare) ? allowed : wrong).add("beads " + g.beads() + " (ran " + o.castShare() + " for " + chem.get("cast_share") + ")");
@@ -318,7 +320,7 @@ public class BloomeryRuleTest {
     @Test
     void everyReferenceSmeltIsMatchedWithinTheSpecsAllowance() throws IOException {
         JsonArray cases = fixtures().getAsJsonArray("cases");
-        assertEquals(234, cases.size());
+        assertEquals(236, cases.size());
         List<Diff> diffs = IntStream.range(0, cases.size()).parallel().mapToObj(i -> compare(cases.get(i).getAsJsonObject())).collect(Collectors.toList());
         StringBuilder report = new StringBuilder();
         int wrong = 0;
@@ -332,5 +334,14 @@ public class BloomeryRuleTest {
         Files.createDirectories(Path.of("build/reports"));
         Files.writeString(Path.of("build/reports/bloomery_rule_differences.txt"), report.toString());
         assertEquals(0, wrong, "smelts outside the allowance:\n" + report);
+    }
+
+    /** The campfire recipe states its step time itself; it must be the numbers file's step. */
+    @Test
+    void campfireRecipeUsesTheNumbersFilesStep() throws IOException {
+        Path recipe = Path.of("src/main/resources/data/wrought/recipe/raw_iron_campfire_roasting.json");
+        JsonObject json = JsonParser.parseString(Files.readString(recipe)).getAsJsonObject();
+        assertEquals(K.roastStepTicks, json.get("cookingtime").getAsInt(),
+                "raw_iron_campfire_roasting.json cookingtime and first_iron.json roast.step_ticks");
     }
 }

@@ -22,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -81,6 +82,8 @@ public final class BloomeryGameTests {
         OreGameTests.add(event, env, "bloomery_unloaded_while_settling_is_applied_once", 600, BloomeryGameTests::unloadedSettling);
         OreGameTests.add(event, env, "bloomery_server_stopped_between_burn_out_and_result_loses_nothing", 600, BloomeryGameTests::stoppedBeforeResult);
         OreGameTests.add(event, env, "bloomery_answer_for_a_broken_and_replaced_hearth_is_dropped", 600, BloomeryGameTests::replacedHearth);
+        OreGameTests.add(event, env, "bloomery_dropped_answer_is_asked_for_again", 400, BloomeryGameTests::droppedAnswer);
+        OreGameTests.add(event, env, "bloomery_shaft_gone_unheard_loses_the_smelt_at_burn_out", 300, BloomeryGameTests::shaftGoneUnheard);
         OreGameTests.add(event, env, "bloomery_blocked_pit_keeps_the_slag_in_the_bloom", 600, BloomeryGameTests::blockedPit);
         OreGameTests.add(event, env, "bloomery_flooded_pit_takes_the_slag", 600, BloomeryGameTests::floodedPit);
         OreGameTests.add(event, env, "bloomery_two_blooms_are_lifted_largest_first", 600, BloomeryGameTests::twoBlooms);
@@ -298,7 +301,7 @@ public final class BloomeryGameTests {
         check(helper, ShaftBlock.light(at(helper, SHAFT)) == 13 && at(helper, SHAFT).getLightEmission(level, helper.absolutePos(SHAFT)) == 13, "a burning shaft should give light level 13");
         check(helper, hearth.burnLength() == 20 * (k.heatSeconds + 9 * k.measureSeconds), "nine measures should burn for 60 s and 10 s each, got " + hearth.burnLength() + " ticks");
         use(helper, player, HEARTH, ItemStack.EMPTY);
-        check(helper, said(player).equals("The fire is sinking. Start the bellows."), "a lit furnace with no blast should say so");
+        check(helper, said(player).equals("The fire is sinking. Flip the lever on the bellows."), "a lit furnace with no blast should say so");
         blow(helper, true);
         burnOut(helper, hearth, () -> {
             check(helper, !at(helper, HEARTH).getValue(HearthBlock.LIT) && !at(helper, SHAFT).getValue(ShaftBlock.LIT), "a burnt-out furnace is not lit");
@@ -316,7 +319,7 @@ public final class BloomeryGameTests {
             use(helper, player, HEARTH, ItemStack.EMPTY);
             check(helper, said(player).equals("Too hot to touch. Use tongs."), "a bare hand should not lift a hot bloom");
             use(helper, player, SHAFT, ItemStack.EMPTY);
-            check(helper, said(player).equals(count == 1 ? "1 bloom in the hearth." : count + " blooms in the hearth."), "the open furnace should count its blooms, said \"" + said(player) + "\"");
+            check(helper, said(player).equals(count == 1 ? "1 bloom in the hearth. Lift it with tongs." : count + " blooms in the hearth. Lift them with tongs."), "the open furnace should count its blooms, said \"" + said(player) + "\"");
             use(helper, player, HEARTH, tongs);
             ItemStack bloom = TongsItem.held(tongs);
             check(helper, Pieces.isWorkpiece(bloom) && Pieces.view(bloom).isBloom(), "the tongs should lift the bloom out, got " + bloom);
@@ -344,7 +347,7 @@ public final class BloomeryGameTests {
             List<String> lines = LogText.lines(log.getFirst()).stream().map(Component::getString).toList();
             check(helper, lines.get(0).equals("Smelt 1") && lines.get(1).equals("3 limonite, 6 charcoal") && lines.get(2).equals("Fire: 2.0 charcoal per ore, lazy and blue"),
                     "the entry should give the charge and the fire: " + lines);
-            check(helper, lines.get(3).startsWith("Iron: " + want.ironIn() + " in the charge. " + want.ironOut() + " in the bloom"), "the entry should say where the iron went: " + lines.get(3));
+            check(helper, lines.get(3).startsWith("Iron: " + want.ironIn() + " in. " + want.ironOut() + " in the bloom"), "the entry should say where the iron went: " + lines.get(3));
             check(helper, lines.get(4).startsWith("Metal: ") && lines.get(5).startsWith("Slag: " + want.slag().key()), "the entry should name the metal and the slag: " + lines);
             // On the anvil it is the workpiece the smithy knows.
             use(helper, player, new BlockPos(2, 1, 1), tongs);
@@ -454,15 +457,15 @@ public final class BloomeryGameTests {
         check(helper, said(player).equals("Pack the pit first: click the hearth with sticks or wheat."), "no packing");
         use(helper, player, HEARTH, new ItemStack(Items.STICK, 4));
         use(helper, player, HEARTH, torch);
-        check(helper, said(player).equals("It needs a bellows at its side."), "no bellows");
+        check(helper, said(player).equals("It needs a bellows at its side, nozzle to the hearth."), "no bellows");
         // A bellows on the arch side does not count, nor one that faces away.
         helper.setBlock(HEARTH.north(), SmithContent.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, Direction.SOUTH));
         use(helper, player, HEARTH, torch);
-        check(helper, said(player).equals("It needs a bellows at its side."), "a bellows at the arch does not blow the hearth");
+        check(helper, said(player).equals("It needs a bellows at its side, nozzle to the hearth."), "a bellows at the arch does not blow the hearth");
         helper.setBlock(HEARTH.north(), Blocks.AIR);
         helper.setBlock(BELLOWS, SmithContent.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, Direction.WEST));
         use(helper, player, HEARTH, torch);
-        check(helper, said(player).equals("It needs a bellows at its side."), "a bellows facing away does not blow the hearth");
+        check(helper, said(player).equals("It needs a bellows at its side, nozzle to the hearth."), "a bellows facing away does not blow the hearth");
         helper.setBlock(BELLOWS, SmithContent.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, Direction.EAST));
         use(helper, player, HEARTH, torch);
         check(helper, said(player).equals("Nothing to smelt: it needs charcoal and ore."), "nothing in it");
@@ -495,6 +498,14 @@ public final class BloomeryGameTests {
             charge(helper, player, ore("clean_hematite", 0, 1), 1);
             charge(helper, player, new ItemStack(Items.CHARCOAL, 2), 2);
         }
+        // A torch on the shaft lights the furnace under it, and is used up the same.
+        ItemStack onShaft = use(helper, player, SHAFT, new ItemStack(Items.TORCH, 2));
+        check(helper, hearth(helper).state() == HearthBlockEntity.State.BURNING && onShaft.getCount() == 1, "a torch on the shaft should light the furnace, said \"" + said(player) + "\"");
+        helper.getLevel().destroyBlock(helper.absolutePos(HEARTH), false);
+        helper.setBlock(PIT, BloomeryContent.PACKING.get());
+        helper.setBlock(HEARTH, BloomeryContent.HEARTH.get().defaultBlockState().setValue(HearthBlock.FACING, Direction.NORTH).setValue(HearthBlock.PACKED, true));
+        charge(helper, player, ore("clean_hematite", 0, 1), 1);
+        charge(helper, player, new ItemStack(Items.CHARCOAL, 2), 2);
         // Creative: the torch is not used up.
         Player creative = creative(helper);
         ItemStack kept = use(helper, creative, HEARTH, new ItemStack(Items.TORCH, 1));
@@ -574,8 +585,15 @@ public final class BloomeryGameTests {
         check(helper, oreItems(helper) == 0 && itemsOf(helper, Items.CHARCOAL) == 0 && metal(helper) == 0, "the charge is gone");
         check(helper, itemsOf(helper, BloomeryContent.SHAFT_ITEM.get()) == 1 && at(helper, HEARTH).getValue(HearthBlock.OPEN) && !at(helper, HEARTH).getValue(HearthBlock.LIT), "the shaft drops and the hearth stands cold");
         List<LogEntry> log = SmeltLog.get(helper.getLevel().getServer()).entries(player.getUUID());
-        check(helper, log.size() == 1 && log.getFirst().why().equals(List.of("sintered")) && log.getFirst().kind().isEmpty(), "the lost smelt is written as clinker");
-        check(helper, LogText.lines(log.getFirst()).getLast().getString().equals("The charge clinkered together and never smelted."), "and says so alone");
+        check(helper, log.size() == 1 && log.getFirst().why().equals(List.of(LogEntry.BROKEN)) && log.getFirst().kind().isEmpty(), "the lost smelt is written as broken");
+        check(helper, LogText.lines(log.getFirst()).getLast().getString().equals("The furnace was broken. The smelt is lost."), "and says so alone");
+        // Players within 16 blocks are told; one 20 blocks away is not.
+        Player near = smith(helper), far = smith(helper);
+        Vec3 by = helper.absoluteVec(new Vec3(1.5, 1.5, 1.5));
+        near.setPos(by.x + 15.5, by.y, by.z);
+        far.setPos(by.x + 20, by.y, by.z);
+        HearthBlockEntity.tellBroken(List.of(near, far), helper.absolutePos(HEARTH));
+        check(helper, Handling.lastSaid(near).equals("The furnace was broken. The smelt is lost.") && Handling.lastSaid(far).isEmpty(), "a player within 16 blocks is told the smelt is lost, and one 20 blocks away is not");
         // The hearth goes, with a stone put in the pit: no sinter then, and still nothing comes back.
         items(helper).forEach(ItemEntity::discard);
         helper.setBlock(PIT, BloomeryContent.PACKING.get());
@@ -673,7 +691,7 @@ public final class BloomeryGameTests {
             check(helper, at(helper, HEARTH).isAir(), "the explosion should take the hearth");
             check(helper, oreItems(helper) == 0 && itemsOf(helper, Items.CHARCOAL) == 0 && metal(helper) == 0, "the charge of a burning furnace is gone: " + oreItems(helper) + " ore");
             List<LogEntry> log = SmeltLog.get(helper.getLevel().getServer()).entries(player.getUUID());
-            check(helper, log.size() == 1 && log.getFirst().why().equals(List.of("sintered")), "the lost smelt is written once, as clinker");
+            check(helper, log.size() == 1 && log.getFirst().why().equals(List.of(LogEntry.BROKEN)), "the lost smelt is written once, as broken");
             helper.succeed();
         });
     }
@@ -761,7 +779,7 @@ public final class BloomeryGameTests {
                 helper.runAfterDelay(20, () -> {
                     check(helper, hearth.clock(now(helper)) == stopped && hearth.state() == HearthBlockEntity.State.BURNING, "with the bellows off the clock stops and nothing is lost");
                     use(helper, player, HEARTH, ItemStack.EMPTY);
-                    check(helper, said(player).equals("The fire is sinking. Start the bellows."), "the furnace should say the fire is sinking");
+                    check(helper, said(player).equals("The fire is sinking. Flip the lever on the bellows."), "the furnace should say the fire is sinking");
                     blow(helper, true);
                     await(helper, hearth::blowing, () -> helper.runAfterDelay(5, () -> {
                         check(helper, hearth.clock(now(helper)) > stopped, "the clock runs on when the bellows start again");
@@ -851,6 +869,49 @@ public final class BloomeryGameTests {
         });
     }
 
+    /** An answer that never arrives (it came while the hearth's chunk was unloaded) is asked for again after 100 ticks. */
+    static void droppedAnswer(GameTestHelper helper) {
+        HearthBlockEntity hearth = furnace(helper);
+        Player player = smith(helper);
+        BlockPos abs = helper.absolutePos(HEARTH);
+        SmeltWorker.hold(abs, true);
+        lightWith(helper, hearth, player, ore("clean_hematite", 0, 1), 3, 6);
+        long lit = now(helper);
+        await(helper, () -> hearth.blowing() && SmeltWorker.waiting(abs) > 0, () -> {
+            SmeltWorker.discard(abs);
+            SmeltWorker.hold(abs, false);
+            hearth.skip(hearth.burnLength());
+            await(helper, () -> hearth.state() == HearthBlockEntity.State.BURNT_OUT, () -> {
+                check(helper, hearth.settling() && SmeltWorker.waiting(abs) == 0, "with its answer lost the furnace is left settling");
+                await(helper, () -> !hearth.settling(), () -> {
+                    long took = now(helper) - lit;
+                    check(helper, took >= HearthBlockEntity.ASK_AGAIN_TICKS && took <= HearthBlockEntity.ASK_AGAIN_TICKS + 40, "the furnace asks again 100 ticks after its first ask, took " + took);
+                    check(helper, !hearth.blooms().isEmpty() && hearth.lastEntry != null, "and gets its result");
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /** A shaft taken away without a block update (a /fill) is found missing at burn-out, and the smelt is lost as if it had been broken. */
+    static void shaftGoneUnheard(GameTestHelper helper) {
+        HearthBlockEntity hearth = furnace(helper);
+        Player player = smith(helper);
+        lightWith(helper, hearth, player, ore("clean_hematite", 0, 1), 3, 6);
+        await(helper, hearth::blowing, () -> {
+            helper.getLevel().setBlock(helper.absolutePos(SHAFT), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            check(helper, hearth.state() == HearthBlockEntity.State.BURNING, "the hearth has not heard of it");
+            hearth.skip(hearth.burnLength());
+            await(helper, () -> hearth.state() != HearthBlockEntity.State.BURNING, () -> {
+                List<LogEntry> log = SmeltLog.get(helper.getLevel().getServer()).entries(player.getUUID());
+                check(helper, hearth.state() == HearthBlockEntity.State.COLD && hearth.blooms().isEmpty() && hearth.charge().isEmpty(), "with no shaft at burn-out the smelt is lost");
+                check(helper, log.size() == 1 && log.getFirst().why().equals(List.of(LogEntry.BROKEN)), "and written as broken");
+                check(helper, at(helper, PIT).is(BloomeryContent.SLAG.get()) && at(helper, PIT).getValue(SlagBlock.KIND) == SlagBlock.Kind.SINTER, "a sinter is left in the pit");
+                helper.succeed();
+            });
+        });
+    }
+
     static void replacedHearth(GameTestHelper helper) {
         HearthBlockEntity first = furnace(helper);
         Player player = smith(helper);
@@ -931,11 +992,18 @@ public final class BloomeryGameTests {
         Outcome want = expected(hearth, false);
         burnOut(helper, hearth, () -> {
             check(helper, want.blooms().size() == 2 && hearth.blooms().size() == 2, "two blooms, got " + hearth.blooms().size());
+            // Behind the shut door the blooms are the server's: clients are sent them only once it is open.
+            var registries = helper.getLevel().registryAccess();
+            CompoundTag shut = hearth.getUpdateTag(registries);
+            check(helper, hearth.saveCustomOnly(registries).contains("blooms") && !shut.contains("blooms") && !shut.contains("applied") && !shut.contains("lighter"),
+                    "a shut furnace sends clients no blooms, nor who lit it: " + shut.keySet());
             ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
             use(helper, player, HEARTH, tongs);
+            CompoundTag open = hearth.getUpdateTag(registries);
+            check(helper, open.contains("blooms") && !open.contains("applied") && !open.contains("lighter"), "an open furnace sends its blooms: " + open.keySet());
             use(helper, player, HEARTH, ItemStack.EMPTY);
             use(helper, player, SHAFT, ItemStack.EMPTY);
-            check(helper, said(player).equals("2 blooms in the hearth."), "the open furnace counts two blooms: \"" + said(player) + "\"");
+            check(helper, said(player).equals("2 blooms in the hearth. Lift them with tongs."), "the open furnace counts two blooms: \"" + said(player) + "\"");
             check(helper, at(helper, HEARTH).getValue(HearthBlock.GLOW) > 0, "the open hearth shows its bloom's glow");
             use(helper, player, HEARTH, tongs);
             ItemStack first = TongsItem.held(tongs);
@@ -943,7 +1011,7 @@ public final class BloomeryGameTests {
             // A full bloom under a stony slag is the smithy's own bloom, cell for cell.
             if (want.blooms().getFirst().slag() == 45) check(helper, Pieces.read(first).g.equals(Piece.bloom().g), "98 metal and 45 slag should be the feel-check bloom exactly");
             use(helper, player, SHAFT, ItemStack.EMPTY);
-            check(helper, said(player).equals("1 bloom in the hearth."), "then one");
+            check(helper, said(player).equals("1 bloom in the hearth. Lift it with tongs."), "then one");
             ItemStack more = new ItemStack(SmithContent.TONGS.get());
             use(helper, player, HEARTH, more);
             ItemStack second = TongsItem.held(more);
@@ -994,14 +1062,28 @@ public final class BloomeryGameTests {
         for (int i = 1; i <= k.logKept + 5; i++) {
             String id = UUID.randomUUID().toString();
             check(helper, log.numberFor(away, id) == i, "the next smelt's number should be " + i);
-            int n = log.write(away, LogEntry.broken(id, pieces, 0, 0, 2, false, "reducing"));
-            check(helper, n == i && log.write(away, LogEntry.broken(id, pieces, 0, 0, 2, false, "reducing")) == i && log.numberFor(away, id) == i, "a smelt written twice is written once, as number " + i);
+            int n = log.write(away, LogEntry.lost(id, pieces, 0, 0, 2, 2.0, false, "reducing", LogEntry.BROKEN));
+            check(helper, n == i && log.write(away, LogEntry.lost(id, pieces, 0, 0, 2, 2.0, false, "reducing", LogEntry.BROKEN)) == i && log.numberFor(away, id) == i, "a smelt written twice is written once, as number " + i);
         }
         List<LogEntry> entries = log.entries(away);
         check(helper, k.logKept == 50 && entries.size() == 50, "the last 50 smelts are kept, got " + entries.size());
         check(helper, entries.getFirst().number() == 55 && entries.getLast().number() == 6, "newest first, and the numbers only count up: " + entries.getFirst().number() + " to " + entries.getLast().number());
         LogEntry round = LogEntry.fromJson(entries.getFirst().toJson());
         check(helper, round.equals(entries.getFirst()), "an entry survives being written and read");
+        // An entry that cannot be read is skipped, and the rest of the book is kept.
+        com.google.gson.JsonArray saved = new com.google.gson.JsonArray();
+        saved.add("not an entry");
+        saved.add(entries.getFirst().toJson());
+        saved.add("{}");
+        List<LogEntry> read = LogEntry.LIST_CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, saved).result().orElse(List.of());
+        check(helper, LogEntry.read("not an entry").isError() && read.equals(List.of(entries.getFirst())), "a bad entry is skipped: " + read.size() + " read");
+        // The book opens at the newest smelt once for each smelt written since it was last opened.
+        UUID reader = UUID.randomUUID();
+        check(helper, !log.takeUnread(reader), "an empty book has nothing new");
+        log.write(reader, LogEntry.lost(UUID.randomUUID().toString(), pieces, 0, 0, 2, 2.0, false, "reducing", LogEntry.BROKEN));
+        check(helper, log.takeUnread(reader) && !log.takeUnread(reader), "a new smelt is new once");
+        log.write(reader, LogEntry.lost(UUID.randomUUID().toString(), pieces, 0, 0, 2, 2.0, false, "reducing", LogEntry.BROKEN));
+        check(helper, log.takeUnread(reader), "and the next one is new again");
 
         // A furnace lit by a player who then leaves still writes their entry; one lit by no one writes none.
         HearthBlockEntity hearth = furnace(helper);
@@ -1052,14 +1134,17 @@ public final class BloomeryGameTests {
         charge(helper, player, Pieces.newBloom(), 1);
         check(helper, hearth.count(HearthBlockEntity.Measure.SCRAP) == 1, "a cold bloom counts as scrap");
         use(helper, player, HEARTH, new ItemStack(Items.TORCH));
-        check(helper, said(player).equals("It needs a bellows at its side.") || said(player).equals("Nothing to smelt: it needs charcoal and ore.") || said(player).startsWith("Scrap alone"), "scrap alone does not light");
+        check(helper, said(player).equals("It needs a bellows at its side, nozzle to the hearth.") || said(player).equals("Nothing to smelt: it needs charcoal and ore.") || said(player).startsWith("Scrap alone"), "scrap alone does not light");
         charge(helper, player, new ItemStack(Items.CHARCOAL, 4), 4);
         use(helper, player, HEARTH, new ItemStack(Items.TORCH));
         check(helper, said(player).equals("Scrap alone will not smelt. It needs ore beside it.") && hearth.state() == HearthBlockEntity.State.COLD, "scrap and charcoal alone are refused: \"" + said(player) + "\"");
         charge(helper, player, ore("bog_iron", 0, 2), 2);
         check(helper, said(player).equals("Charge: 2 ore, 1 scrap, 4 charcoal."), "the line counts the scrap: \"" + said(player) + "\"");
-        check(helper, hearth.charcoalPerOre() == 2.0, "scrap is not counted in charcoal per ore");
         Smelt.Charge snapshot = hearth.snapshot();
+        // The scrap counts in the ratio by its weight: a 98-unit bloom is all but one piece of 60 g.
+        double ratio = 4 / (2 + OrePiece.grams(snapshot.scrap()) / OrePieces.numbers().scrapPieceG);
+        check(helper, Math.abs(hearth.charcoalPerOre() - ratio) < 1e-9 && ratio > 1.3 && ratio < 1.4 && snapshot.charcoalPerOre(OrePieces.numbers()) == hearth.charcoalPerOre(),
+                "scrap is counted in charcoal per ore: " + hearth.charcoalPerOre());
         check(helper, Math.abs(snapshot.scrap().getOrDefault("FE", 0.0) - 98 * OrePieces.numbers().unitG * 0.9983 / 55.845) < 0.02, "the bloom's metal goes back in, without its slag: " + snapshot.scrap());
         Outcome want = expected(hearth, false);
         int ore = 2 * OrePieces.of("wrought:bog_iron", 0).ironUnits();
@@ -1069,6 +1154,7 @@ public final class BloomeryGameTests {
             LogEntry e = hearth.lastEntry;
             check(helper, e.scrap() == 1 && Math.abs(e.ironIn() - (ore + 98)) <= 2, "the scrap's iron is counted in: " + e.ironIn() + " for " + (ore + 98));
             check(helper, LogText.lines(e).get(1).getString().equals("2 bog iron, 1 scrap, 4 charcoal"), "the charge line names the scrap");
+            check(helper, LogText.lines(e).get(2).getString().startsWith("Fire: 1.3 charcoal per ore and scrap, "), "the fire line says the ratio is over ore and scrap: " + LogText.lines(e).get(2).getString());
             int out = hearth.blooms().stream().mapToInt(BloomeryGameTests::metalIn).sum();
             check(helper, out == want.ironOut() && out > 98, "the smelt gives more than the scrap alone: " + out);
             helper.succeed();

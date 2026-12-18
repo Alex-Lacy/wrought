@@ -131,6 +131,14 @@ public final class BlowFeedback {
             Handling.say(player, Striking.runningShort(after) && !before.runningShort() ? "blow.short" : "blow.crumble");
             return;
         }
+        if (has(events, BlowEvent.Kind.HOT_SHORT)) {
+            // Sulfurous metal struck below yellow: it crumbles under the hammer as a bloom does, and says why.
+            sound(level, pos, SoundEvents.GRAVEL_BREAK, 0.8f, 0.8f);
+            sparks(level, at, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.BLACKSTONE.defaultBlockState()),
+                    4 + 4 * amount(events, BlowEvent.Kind.HOT_SHORT), 0.08, 0.05);
+            Handling.say(player, Striking.runningShort(after) && !before.runningShort() ? "blow.short" : "blow.hot_short");
+            return;
+        }
         if (has(events, BlowEvent.Kind.COLD)) {
             if (has(events, BlowEvent.Kind.CRACK)) {
                 sound(level, pos, SoundEvents.ITEM_BREAK.value(), 0.9f, 0.7f);
