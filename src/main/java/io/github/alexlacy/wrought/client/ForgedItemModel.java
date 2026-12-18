@@ -36,6 +36,7 @@ import net.minecraft.world.entity.ItemOwner;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.model.ExtraFaceData;
+import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
@@ -48,6 +49,7 @@ import org.jspecify.annotations.Nullable;
  * <p>
  * Placeholder layout and colours, for Visual to decide: grid column c is picture column c + 2 and grid row r is
  * picture row r; the handle is as wide as the eyes and runs from them down to the picture's last row, behind the head.
+ * In a hand the same picture is turned to lie where a vanilla tool lies, so the vanilla hand poses fit it.
  */
 public class ForgedItemModel implements ItemModel {
     public static final Identifier ID = Identifier.fromNamespaceAndPath(Wrought.MODID, "forged");
@@ -59,6 +61,8 @@ public class ForgedItemModel implements ItemModel {
     public static final AtomicInteger BUILT = new AtomicInteger();
 
     static final int SIZE = 16, COLUMN_OFFSET = 2;
+    /** Where a vanilla pickaxe's head crosses its handle, in pixels from the picture's left and from its bottom. */
+    static final float VANILLA_HEAD_X = 11.5f, VANILLA_HEAD_Y = 11f;
     static final int METAL_BRIGHT = 0xB4B8C2, METAL_PLAIN = 0x8E8E96, METAL_SCALED = 0x706D73, HANDLE = 0x6E5230;
     /** The dark line round the head, so its outline, notches and holes show at the size of a slot. */
     static final int EDGE = 0xFF26222A;
@@ -73,9 +77,9 @@ public class ForgedItemModel implements ItemModel {
     private final Matrix4fc transformation;
     private final ItemModel fallback;
     /** Rebuilt with the model on every resource reload, so nothing stale outlives one. */
-    private final Map<ForgedShape, ItemModel> shapes = new LinkedHashMap<>(64, 0.75f, true) {
+    private final Map<ForgedShape, Built> shapes = new LinkedHashMap<>(64, 0.75f, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<ForgedShape, ItemModel> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<ForgedShape, Built> eldest) {
             return size() > KEPT_SHAPES;
         }
     };
@@ -102,11 +106,12 @@ public class ForgedItemModel implements ItemModel {
             fallback.update(output, stack, resolver, displayContext, level, owner, seed);
             return;
         }
-        ItemModel model;
+        Built built;
         synchronized (shapes) {
-            model = shapes.get(shape);
-            if (model == null) shapes.put(shape, model = build(shape));
+            built = shapes.get(shape);
+            if (built == null) shapes.put(shape, built = build(shape));
         }
+        ItemModel model = inHand(displayContext) ? built.held : built.flat;
         // The built model names itself as the picture's identity, so two shapes never share one cached icon.
         model.update(output, stack, resolver, displayContext, level, owner, seed);
     }
@@ -154,7 +159,40 @@ public class ForgedItemModel implements ItemModel {
         return x < 0 || x >= SIZE || row < 0 || row >= SIZE ? 0 : picture[row * SIZE + x];
     }
 
-    private ItemModel build(ForgedShape shape) {
+    /**
+     * One shape's picture, twice: as it lies flat (the inventory, an item frame, the ground) and as it is held. The two
+     * share their quads and differ only in how they are placed.
+     */
+    private record Built(ItemModel flat, ItemModel held) {}
+
+    private static boolean inHand(ItemDisplayContext context) {
+        return context == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND || context == ItemDisplayContext.FIRST_PERSON_LEFT_HAND
+                || context == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND || context == ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+    }
+
+    /**
+     * Where the held picture is put so that a hand holds the tool as it holds a vanilla one. The vanilla hand poses
+     * are made for a tool drawn on the slant, handle to the bottom left and head to the top right, with the head crossing
+     * the handle at pixel (11.5, 11). The forged picture stands upright, so in the hand it is turned an eighth of a
+     * turn about its eyes, and its eyes are put on that pixel. Null if the pattern has no eyes to hold it by.
+     */
+    private @Nullable Matrix4fc heldPlace(@Nullable Pattern pattern) {
+        if (pattern == null) return null;
+        float x = 0, y = 0;
+        int eyes = 0;
+        for (int gy = 0; gy < Grid.H; gy++)
+            for (int gx = 0; gx < Grid.W; gx++)
+                if (pattern.mark(gx, gy) == 'E') {
+                    x += gx + COLUMN_OFFSET + 0.5f;
+                    y += SIZE - (gy + 0.5f);
+                    eyes++;
+                }
+        if (eyes == 0) return null;
+        return new Matrix4f(transformation).translate(VANILLA_HEAD_X / SIZE, VANILLA_HEAD_Y / SIZE, 0).rotateZ((float) Math.toRadians(-45))
+                .translate(-x / eyes / SIZE, -y / eyes / SIZE, 0);
+    }
+
+    private Built build(ForgedShape shape) {
         BUILT.incrementAndGet();
         int[] picture = picture(shape, unbaked.handle, unbaked.rough);
         QuadCollection.Builder quads = new QuadCollection.Builder();
@@ -178,7 +216,10 @@ public class ForgedItemModel implements ItemModel {
                 if (at(picture, x, row + 1) == 0) face(quads, x, y0, x + 1, y1, Direction.DOWN, colour);
             }
         }
-        return new CuboidItemModelWrapper(List.of(), quads.build(), properties, transformation);
+        QuadCollection built = quads.build();
+        ItemModel flat = new CuboidItemModelWrapper(List.of(), built, properties, transformation);
+        Matrix4fc place = unbaked.handle ? heldPlace(Pattern.byName(shape.pattern())) : null;
+        return new Built(flat, place == null ? flat : new CuboidItemModelWrapper(List.of(), built, properties, place));
     }
 
     /** One face of a box 1 pixel thick about the middle of the item, as {@code item/generated} has it. */
