@@ -1,9 +1,9 @@
 package wrought.bloomery;
 
 import net.minecraft.core.registries.Registries;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.material.MapColor;
@@ -16,10 +16,9 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import wrought.Wrought;
 
 /**
- * First iron, stage 1: the three-block bloomery (hearth, shaft and the pit under them), the slag block, and the Smith's
- * Notes with the smelting log. The smelt itself is worked out in {@link wrought.bloomery.rule.Smelt}; ore pieces and
- * roasting are in the ore and roast packages, and the metal a bloom carries is the smithy's
- * {@link wrought.smith.MetalRecord}.
+ * The bloomery: the hearth and the shaft that make the furnace, its sounds, and the Smith's Notes. The live burn is
+ * worked out in {@link wrought.bloomery.rule.Burn}; ore pieces are in the ore package, and the metal a bloom carries is
+ * the smithy's {@link wrought.smith.MetalRecord}.
  */
 public final class BloomeryContent {
     private BloomeryContent() {}
@@ -27,6 +26,7 @@ public final class BloomeryContent {
     static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Wrought.MODID);
     static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Wrought.MODID);
     static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Wrought.MODID);
+    static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, Wrought.MODID);
 
     public static final DeferredBlock<HearthBlock> HEARTH = BLOCKS.registerBlock("bloomery_hearth", HearthBlock::new,
             p -> p.strength(1.5f, 4.0f).sound(SoundType.GRAVEL).mapColor(MapColor.CLAY).pushReaction(PushReaction.IMMOVEABLE).lightLevel(HearthBlock::light).noOcclusion());
@@ -36,28 +36,34 @@ public final class BloomeryContent {
             p -> p.strength(1.5f, 4.0f).sound(SoundType.GRAVEL).mapColor(MapColor.CLAY).pushReaction(PushReaction.IMMOVEABLE).lightLevel(ShaftBlock::light));
     public static final DeferredItem<BlockItem> SHAFT_ITEM = ITEMS.registerSimpleBlockItem(SHAFT);
 
-    /** Sticks or straw packed into the pit: it holds the charge up, burns away in the smelt and leaves room for the slag. It drops nothing and has no item. */
-    public static final DeferredBlock<Block> PACKING = BLOCKS.registerSimpleBlock("pit_packing",
-            p -> p.strength(0.3f).sound(SoundType.GRASS).mapColor(MapColor.COLOR_YELLOW).pushReaction(PushReaction.IMMOVEABLE).noLootTable().ignitedByLava());
-
-    public static final DeferredBlock<SlagBlock> SLAG = BLOCKS.registerBlock("bloomery_slag", SlagBlock::new,
-            p -> p.strength(1.5f, 6.0f).requiresCorrectToolForDrops().mapColor(MapColor.COLOR_BLACK).lightLevel(SlagBlock::light));
-    public static final DeferredItem<BlockItem> SLAG_ITEM = ITEMS.registerSimpleBlockItem(SLAG);
-
-    /** The Smith's Notes: the fixed pages, then the holder's own smelts. */
+    /** The Smith's Notes: the three pages on the furnace, then the nine on the anvil. */
     public static final DeferredItem<Item> SMITHS_NOTES = ITEMS.registerItem("smiths_notes", SmithsNotesItem::new, p -> p.stacksTo(1));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HearthBlockEntity>> HEARTH_BE = BLOCK_ENTITIES.register("bloomery_hearth",
             () -> new BlockEntityType<>(HearthBlockEntity::new, HEARTH.get()));
 
+    // The furnace's own sounds, each with its subtitle (assets/wrought/sounds.json).
+    public static final DeferredHolder<SoundEvent, SoundEvent> BELLOWS_BREATHE = sound("bloomery.bellows_breathe");
+    public static final DeferredHolder<SoundEvent, SoundEvent> PIECE_LANDS = sound("bloomery.piece_lands");
+    public static final DeferredHolder<SoundEvent, SoundEvent> FURNACE_KNOCKS = sound("bloomery.furnace_knocks");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SLAG_RUNS = sound("bloomery.slag_runs");
+    public static final DeferredHolder<SoundEvent, SoundEvent> IRON_DRIPS = sound("bloomery.iron_drips");
+    public static final DeferredHolder<SoundEvent, SoundEvent> FIRE_SINKS = sound("bloomery.fire_sinks");
+
+    private static DeferredHolder<SoundEvent, SoundEvent> sound(String name) {
+        return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(Wrought.id(name)));
+    }
+
     public static void register(IEventBus modBus, IEventBus gameBus) {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
+        SOUNDS.register(modBus);
         modBus.addListener(SmithsNotesItem::registerPayloads);
-        gameBus.addListener(SmeltWorker::onStart);
-        gameBus.addListener(SmeltWorker::onStop);
-        gameBus.addListener(SmeltWorker::onTick);
+        gameBus.addListener(BurnTables::onStart);
+        gameBus.addListener(BurnTables::onStarted);
+        gameBus.addListener(BurnTables::onStop);
+        gameBus.addListener(HearthBlock::onRightClick);
         gameBus.addListener(ShaftBlock::onRightClick);
     }
 }

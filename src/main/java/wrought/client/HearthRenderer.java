@@ -3,8 +3,6 @@ package wrought.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import java.util.ArrayList;
-import java.util.List;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
@@ -14,7 +12,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -22,25 +19,40 @@ import org.jspecify.annotations.Nullable;
 import wrought.bloomery.HearthBlock;
 import wrought.bloomery.HearthBlockEntity;
 import wrought.bloomery.ShaftBlock;
-import wrought.bloomery.rule.OrePiece;
+import wrought.bloomery.rule.Burn;
+import wrought.bloomery.rule.BurnNumbers;
 import wrought.ore.OrePieces;
-import wrought.smith.rule.Heat;
+import wrought.smith.rule.HeatState;
 
 /**
- * Draws what the furnace shows of its inside: the charge behind the sight slit down the shaft's front, as up to 12 steps
- * with a notch at 9, and the first bloom glowing in the open arch. Placeholder looks, for Visual to replace.
+ * Draws the furnace's three signs (burn feel-check spec, section 3): the flame on the shaft top, the bloom in the open
+ * arch with its notch, and the slag line at the arch's foot with its two marks. All of it is drawn from what the client
+ * was last told ({@link HearthBlockEntity.Look}); no block state changes while a fire burns.
+ * <p>
+ * <b>Placeholder looks, for Visual to replace.</b> Plain coloured boxes: an orange, blue, white-tipped or white flame
+ * whose height follows the fire; a glowing lump that grows to fill the arch; a glowing pool that rises to the brim.
  */
 public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, HearthRenderer.State> {
-    /** The slit shows this many steps; the notch marks the charge that makes a pick: three ore and six charcoal. */
-    static final int STEPS = 12, NOTCH = 9;
-    static final int SLIT_DARK = 0xFF16110E, NOTCH_COLOUR = 0xFFE8E0D0, CHARCOAL = 0xFF2B2622, SCRAP = 0xFF8E8E96, RAW_ORE = 0xFFC9A184, HALF_ORE = 0xFFB8894F, ROASTED_ORE = 0xFFA8604E;
+    /** The arch's opening, in pixels: 8 wide, 8 high and 10 deep, standing on a floor 3 up. */
+    static final float ARCH_X0 = 4, ARCH_X1 = 12, ARCH_FLOOR = 3, ARCH_HIGH = 8, ARCH_DEEP = 10;
+    /** A full slag pool stands this high in the arch (pixels). */
+    static final float SLAG_HIGH = 4;
+    /** The flame's height on the shaft top at the fire's weakest, at the three edges between its looks and at its richest (pixels). */
+    static final float[] FLAME_HIGH = {2, 6, 10, 14, 20};
+    static final int FLAME_ORANGE = 0xFFFF8A1E, FLAME_EMBER = 0xFFC8421A, FLAME_BLUE = 0xFF3D7BFF, FLAME_DEEP_BLUE = 0xFF2450C8, FLAME_WHITE = 0xFFF6FAFF;
+    static final int SLAG = 0xFFFF6A00, SLAG_DROWNED = 0xFFD82A08, MARK_NOTCH = 0xFFE8E0D0, MARK_HALF = 0xFFC86A1E, MARK_BRIM = 0xFFD02810, CHARCOAL = 0xFF2B2622;
+    static final int SHIMMER = 0xFFFFFFFF;
 
     public static class State extends BlockEntityRenderState {
         Direction facing = Direction.NORTH;
-        boolean shaft, bloom;
-        final List<Integer> steps = new ArrayList<>();
-        int slitLight, bloomColour, bloomLight;
-        float bloomSize;
+        boolean shaft;
+        HearthBlockEntity.Look look = HearthBlockEntity.Look.NONE;
+        /** The flame's height and half-width in pixels; 0 with no flame. */
+        float flameHigh, flameHalf;
+        Burn.Flame flame = Burn.Flame.OUT;
+        float shimmer, stream, time;
+        int markLight, bloomColour;
+        double pickMark, bloomFull, poolFull, half, brim, show;
     }
 
     @Override
@@ -51,55 +63,63 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
     @Override
     public AABB getRenderBoundingBox(HearthBlockEntity be) {
         BlockPos pos = be.getBlockPos();
-        return new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + 2, pos.getZ() + 1);
+        return new AABB(pos.getX() - 0.5, pos.getY(), pos.getZ() - 0.5, pos.getX() + 1.5, pos.getY() + 3.5, pos.getZ() + 1.5);
     }
 
-    static int colour(ItemStack measure) {
-        HearthBlockEntity.Measure kind = HearthBlockEntity.measure(measure);
-        if (kind == HearthBlockEntity.Measure.CHARCOAL) return CHARCOAL;
-        if (kind == HearthBlockEntity.Measure.SCRAP) return SCRAP;
-        OrePiece piece = OrePieces.of(measure);
-        if (piece == null) return RAW_ORE;
-        return switch (OrePieces.state(piece)) {
-            case RAW -> RAW_ORE;
-            case HALF -> HALF_ORE;
-            case ROASTED -> ROASTED_ORE;
-        };
+    /** The flame's height for a fire of richness {@code c}: a line through the edges between its looks, so it never jumps. */
+    static float flameHigh(double c, BurnNumbers k) {
+        double[] at = {k.cMin, k.flameStarved, k.flameSteel, k.flameRich, k.cMax};
+        if (c <= at[0]) return FLAME_HIGH[0];
+        for (int i = 1; i < at.length; i++)
+            if (c <= at[i]) return (float) (FLAME_HIGH[i - 1] + (FLAME_HIGH[i] - FLAME_HIGH[i - 1]) * (c - at[i - 1]) / (at[i] - at[i - 1]));
+        return FLAME_HIGH[at.length - 1];
     }
 
     @Override
     public void extractRenderState(HearthBlockEntity be, State state, float partialTicks, Vec3 cameraPosition, ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
         BlockEntityRenderState.extractBase(be, state, breakProgress);
         Level level = be.getLevel();
-        state.steps.clear();
-        state.bloom = false;
-        state.shaft = false;
+        state.look = HearthBlockEntity.Look.NONE;
+        state.flame = Burn.Flame.OUT;
+        state.flameHigh = 0;
         if (level == null) return;
         long now = level.getGameTime();
-        state.facing = be.getBlockState().getValue(HearthBlock.FACING);
+        BurnNumbers k = OrePieces.burn();
+        HearthBlockEntity.Look look = be.seen();
         BlockPos pos = be.getBlockPos();
+        state.look = look;
+        state.facing = be.getBlockState().getValue(HearthBlock.FACING);
         state.shaft = level.getBlockState(pos.above()).getBlock() instanceof ShaftBlock;
-        if (state.shaft) {
-            // What still stands in the shaft: the burn takes the oldest measures first, from the bottom.
-            List<ItemStack> charge = be.charge();
-            int standing = Math.min(Math.min(STEPS, charge.size()), be.inShaft(be.clock(now)));
-            for (int i = charge.size() - standing; i < charge.size(); i++) state.steps.add(colour(charge.get(i)));
-            state.slitLight = LightCoordsUtil.getLightCoords(level, pos.above().relative(state.facing));
-        }
-        if (be.state() == HearthBlockEntity.State.OPEN && !be.blooms().isEmpty()) {
-            state.bloom = true;
-            double temp = be.insideTemp(now);
-            state.bloomColour = PieceRenderer.heatColour(temp, now, 1e9, PieceRenderer.WORKPIECE_DARK);
-            state.bloomLight = temp >= Heat.GLOW_C ? LightCoordsUtil.FULL_BRIGHT : LightCoordsUtil.getLightCoords(level, pos.relative(state.facing));
-            int metal = wrought.smith.Pieces.view(be.blooms().getFirst()) == null ? 98 : wrought.smith.Pieces.view(be.blooms().getFirst()).g.metal();
-            state.bloomSize = metal >= 90 ? 1f : metal >= 40 ? 0.8f : 0.6f;
+        state.time = now + partialTicks;
+        state.shimmer = be.shimmer();
+        state.stream = be.stream(now);
+        state.markLight = LightCoordsUtil.getLightCoords(level, pos.relative(state.facing));
+        state.bloomColour = HeatState.YELLOW.rgb;
+        state.pickMark = k.pickMark;
+        state.bloomFull = k.bloomFull;
+        state.poolFull = k.poolFullG;
+        state.show = k.poolLooksG[0];
+        state.half = k.poolLooksG[1];
+        state.brim = k.poolLooksG[2];
+        if (look.flame() > 0 && state.shaft) {
+            state.flame = Burn.Flame.values()[Math.min(Burn.Flame.values().length - 1, look.flame())];
+            boolean roar = state.flame == Burn.Flame.TOO_RICH;
+            // It flickers about its height, harder when it roars; it dips when ore goes in and sinks to a flicker while the bellows are off.
+            float high = flameHigh(be.shownC(), k) + (float) Math.sin(state.time * (roar ? 1.7 : 0.8)) * (roar ? 1.2f : 0.4f);
+            high *= 1f - 0.45f * be.dip(now);
+            if (look.bellowsOff()) high = 1.5f;
+            if (look.drowned()) high *= 0.5f;
+            state.flameHigh = Math.max(1f, high);
+            state.flameHalf = roar ? 3.5f : state.flame == Burn.Flame.STARVED ? 2f : 2.5f;
         }
     }
 
-    /** Quads in the furnace's own space: the arch faces north, x and z across the block, y up from the hearth's base, in blocks. */
+    /** Quads in the furnace's own space: the arch faces north, x and z across the block, y up from the hearth's base, in pixels. */
     private record Pen(PoseStack.Pose pose, VertexConsumer buffer) {
+        static final float PX = 1 / 16f;
+
         void vertex(float x, float y, float z, int argb, int light, float nx, float ny, float nz) {
-            buffer.addVertex(pose, x, y, z).setColor(argb).setUv(0.5f, 0.5f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
+            buffer.addVertex(pose, x * PX, y * PX, z * PX).setColor(argb).setUv(0.5f, 0.5f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
         }
 
         /** A rectangle on a plane of constant z, seen from the north. */
@@ -108,6 +128,14 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
             vertex(x0, y0, z, argb, light, 0, 0, -1);
             vertex(x0, y1, z, argb, light, 0, 0, -1);
             vertex(x1, y1, z, argb, light, 0, 0, -1);
+        }
+
+        /** The same, seen from the south. */
+        void south(float x0, float y0, float x1, float y1, float z, int argb, int light) {
+            vertex(x0, y0, z, argb, light, 0, 0, 1);
+            vertex(x1, y0, z, argb, light, 0, 0, 1);
+            vertex(x1, y1, z, argb, light, 0, 0, 1);
+            vertex(x0, y1, z, argb, light, 0, 0, 1);
         }
 
         /** A rectangle on a plane of constant y, seen from above. */
@@ -133,38 +161,127 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
                 vertex(x, y1, z1, argb, light, n, 0, 0);
             }
         }
+
+        /** A box seen from outside, without its underside. */
+        void box(float x0, float y0, float z0, float x1, float y1, float z1, int argb, int light) {
+            int wall = PieceRenderer.shade(argb, 0.85f);
+            up(x0, z0, x1, z1, y1, argb, light);
+            north(x0, y0, x1, y1, z0, wall, light);
+            south(x0, y0, x1, y1, z1, wall, light);
+            side(x0, y0, z0, y1, z1, true, wall, light);
+            side(x1, y0, z0, y1, z1, false, wall, light);
+        }
+
+        /** A level line round the inside of the arch: on both side walls and the back. */
+        void line(float y, int argb, int light) {
+            float t = 0.3f;
+            side(ARCH_X0 + 0.06f, y - t, 0.1f, y + t, ARCH_DEEP - 0.1f, false, argb, light);
+            side(ARCH_X1 - 0.06f, y - t, 0.1f, y + t, ARCH_DEEP - 0.1f, true, argb, light);
+            north(ARCH_X0, y - t, ARCH_X1, y + t, ARCH_DEEP - 0.12f, argb, light);
+        }
+
+        /** A tick on the front of both jambs of the arch. */
+        void ticks(float y, int argb, int light) {
+            float t = 0.35f, z = -0.06f;
+            north(ARCH_X0 - 1.6f, y - t, ARCH_X0 - 0.1f, y + t, z, argb, light);
+            north(ARCH_X1 + 0.1f, y - t, ARCH_X1 + 1.6f, y + t, z, argb, light);
+        }
+    }
+
+    private static int mix(int a, int b, float t) {
+        t = Math.max(0f, Math.min(1f, t));
+        int r = (int) ((a >> 16 & 255) + ((b >> 16 & 255) - (a >> 16 & 255)) * t), g = (int) ((a >> 8 & 255) + ((b >> 8 & 255) - (a >> 8 & 255)) * t),
+                bl = (int) ((a & 255) + ((b & 255) - (a & 255)) * t);
+        return 0xFF000000 | r << 16 | g << 8 | bl;
     }
 
     @Override
     public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
-        if (!state.shaft && !state.bloom) return;
         poseStack.pushPose();
         poseStack.translate(0.5f, 0f, 0.5f);
         poseStack.rotate(Axis.YP.rotationDegrees(180f - state.facing.toYRot()));
         poseStack.translate(-0.5f, 0f, -0.5f);
-        collector.submitCustomGeometry(poseStack, PieceRenderer.TYPE, (pose, buffer) -> {
-            Pen pen = new Pen(pose, buffer);
-            float px = 1 / 16f;
-            if (state.shaft) {
-                // The slit: a dark strip two pixels wide, twelve steps tall, just proud of the shaft's front.
-                float z = -0.004f, x0 = 7 * px, x1 = 9 * px, base = 1 + 2 * px;
-                pen.north(x0, base, x1, base + STEPS * px, z, SLIT_DARK, state.slitLight);
-                for (int i = 0; i < state.steps.size(); i++)
-                    pen.north(x0, base + i * px, x1, base + (i + 1) * px, z - 0.002f, state.steps.get(i), state.slitLight);
-                float notch = base + NOTCH * px;
-                pen.north(9.5f * px, notch - 0.25f * px, 11 * px, notch + 0.25f * px, z, NOTCH_COLOUR, state.slitLight);
-                pen.north(5 * px, notch - 0.25f * px, 6.5f * px, notch + 0.25f * px, z, NOTCH_COLOUR, state.slitLight);
-            }
-            if (state.bloom) {
-                // The first bloom, a lump on the arch's floor.
-                float half = 2.6f * px * state.bloomSize, cx = 8 * px, cz = 5 * px, low = 3.6f * px, high = low + 4.2f * px * state.bloomSize;
-                int top = PieceRenderer.shade(state.bloomColour, 1f), wall = PieceRenderer.shade(state.bloomColour, PieceRenderer.SIDE);
-                pen.up(cx - half, cz - half, cx + half, cz + half, high, top, state.bloomLight);
-                pen.north(cx - half, low, cx + half, high, cz - half, wall, state.bloomLight);
-                pen.side(cx - half, low, cz - half, high, cz + half, true, wall, state.bloomLight);
-                pen.side(cx + half, low, cz - half, high, cz + half, false, wall, state.bloomLight);
-            }
-        });
+        collector.submitCustomGeometry(poseStack, PieceRenderer.TYPE, (pose, buffer) -> draw(new Pen(pose, buffer), state));
         poseStack.popPose();
+    }
+
+    private static void draw(Pen pen, State state) {
+        HearthBlockEntity.Look look = state.look;
+        int bright = LightCoordsUtil.FULL_BRIGHT, dim = state.markLight;
+        // The marks, always there to read against: the notch for a pick head, and the slag line's half and brim.
+        float notch = ARCH_FLOOR + ARCH_HIGH * (float) (state.pickMark / state.bloomFull);
+        float half = ARCH_FLOOR + SLAG_HIGH * (float) (state.half / state.poolFull), brim = ARCH_FLOOR + SLAG_HIGH * (float) (state.brim / state.poolFull);
+        pen.line(notch, MARK_NOTCH, dim);
+        pen.ticks(notch, MARK_NOTCH, dim);
+        pen.ticks(half, MARK_HALF, dim);
+        pen.ticks(brim, MARK_BRIM, dim);
+
+        // Charcoal laid before lighting.
+        for (int i = 0; i < look.cold(); i++) pen.box(5.5f + i * 3f, ARCH_FLOOR, 4f, 7.5f + i * 3f, ARCH_FLOOR + 2f, 6f, CHARCOAL, dim);
+
+        // The bloom: a glowing lump that grows smoothly, up to the arch's crown when it is full.
+        if (look.units() >= 1) {
+            float grown = Math.min(1f, look.units() / (float) state.bloomFull);
+            float h = Math.max(0.6f, ARCH_HIGH * grown) - 0.05f, w = (3f + 3f * grown) / 2f, cx = 8f, cz = 5.5f;
+            int colour = mix(state.bloomColour, SHIMMER, state.shimmer * (0.35f + 0.35f * (float) Math.sin(state.time * 0.25)));
+            pen.box(cx - w, ARCH_FLOOR, cz - w, cx + w, ARCH_FLOOR + h, cz + w, colour, bright);
+            if (state.shimmer > 0.02f) {
+                // The shimmer: a bright band that climbs the lump, slowly.
+                float at = ARCH_FLOOR + h * ((state.time % 30f) / 30f), t = Math.min(0.7f, h / 4f), e = 0.12f;
+                int band = mix(state.bloomColour, SHIMMER, state.shimmer);
+                float y0 = Math.max(ARCH_FLOOR, at - t), y1 = Math.min(ARCH_FLOOR + h, at + t);
+                pen.north(cx - w - e, y0, cx + w + e, y1, cz - w - e, band, bright);
+                pen.side(cx - w - e, y0, cz - w - e, y1, cz + w + e, true, band, bright);
+                pen.side(cx + w + e, y0, cz - w - e, y1, cz + w + e, false, band, bright);
+            }
+        }
+
+        // The slag line: a glowing pool across the arch's floor that rises to the brim, and wells out when it drowns the fire.
+        if (look.poolG() >= state.show) {
+            float h = SLAG_HIGH * Math.min(1f, look.poolG() / (float) state.poolFull);
+            int colour = look.drowned() ? mix(SLAG_DROWNED, SLAG, 0.5f + 0.5f * (float) Math.sin(state.time * 0.4)) : SLAG;
+            float front = look.drowned() ? -1.2f : 0.1f;
+            pen.up(ARCH_X0, front, ARCH_X1, ARCH_DEEP, ARCH_FLOOR + h, colour, bright);
+            pen.north(ARCH_X0, look.drowned() ? 0f : ARCH_FLOOR, ARCH_X1, ARCH_FLOOR + h, front, PieceRenderer.shade(colour, 0.85f), bright);
+            if (look.drowned()) {
+                pen.side(ARCH_X0, 0f, front, ARCH_FLOOR + h, 0.1f, true, PieceRenderer.shade(colour, 0.7f), bright);
+                pen.side(ARCH_X1, 0f, front, ARCH_FLOOR + h, 0.1f, false, PieceRenderer.shade(colour, 0.7f), bright);
+            }
+        }
+
+        // The tap: for two seconds the slag runs out over the lip and down.
+        if (state.stream > 0f) {
+            float w = 0.6f + 1.4f * state.stream, cx = 8f;
+            pen.up(cx - w, -3f, cx + w, 1f, ARCH_FLOOR + 0.3f, SLAG, bright);
+            pen.north(cx - w, 0f, cx + w, ARCH_FLOOR + 0.3f, -3f, PieceRenderer.shade(SLAG, 0.85f), bright);
+            pen.side(cx - w, 0f, -3f, ARCH_FLOOR + 0.3f, 1f, true, PieceRenderer.shade(SLAG, 0.7f), bright);
+            pen.side(cx + w, 0f, -3f, ARCH_FLOOR + 0.3f, 1f, false, PieceRenderer.shade(SLAG, 0.7f), bright);
+        }
+
+        // The flame on the shaft top. Four looks: low and orange, blue, blue with white tips, white and roaring.
+        if (state.flameHigh > 0f) {
+            float base = 32f, top = base + state.flameHigh, r = state.flameHalf, cx = 8f, cz = 8f;
+            switch (state.flame) {
+                case STARVED -> {
+                    pen.box(cx - r, base, cz - r, cx + r, base + state.flameHigh * 0.5f, cz + r, FLAME_EMBER, bright);
+                    pen.box(cx - r * 0.7f, base + state.flameHigh * 0.5f, cz - r * 0.7f, cx + r * 0.7f, top, cz + r * 0.7f, FLAME_ORANGE, bright);
+                }
+                case IRON -> {
+                    pen.box(cx - r, base, cz - r, cx + r, base + state.flameHigh * 0.6f, cz + r, FLAME_DEEP_BLUE, bright);
+                    pen.box(cx - r * 0.7f, base + state.flameHigh * 0.6f, cz - r * 0.7f, cx + r * 0.7f, top, cz + r * 0.7f, FLAME_BLUE, bright);
+                }
+                case STEEL -> {
+                    // The white tips are a fixed 4 pixels, so they read the same on a low flame and a high one.
+                    float tips = Math.min(4f, state.flameHigh * 0.4f);
+                    pen.box(cx - r, base, cz - r, cx + r, top - tips, cz + r, FLAME_BLUE, bright);
+                    pen.box(cx - r * 0.7f, top - tips, cz - r * 0.7f, cx + r * 0.7f, top, cz + r * 0.7f, FLAME_WHITE, bright);
+                }
+                case TOO_RICH -> {
+                    pen.box(cx - r, base, cz - r, cx + r, base + state.flameHigh * 0.7f, cz + r, FLAME_WHITE, bright);
+                    pen.box(cx - r * 0.6f, base + state.flameHigh * 0.7f, cz - r * 0.6f, cx + r * 0.6f, top, cz + r * 0.6f, FLAME_WHITE, bright);
+                }
+                default -> { }
+            }
+        }
     }
 }

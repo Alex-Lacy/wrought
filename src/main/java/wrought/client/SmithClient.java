@@ -424,8 +424,6 @@ public final class SmithClient {
         if (now - serverMessageAt < HOLD_TICKS && now >= serverMessageAt) return;
         // A finished head in the tongs has no heat worth reading: the line says how to take it, for as long as it is there.
         Component hint = takeHint(mc);
-        // A furnace that is looked at reads out its charge; otherwise a piece reads out its heat.
-        if (hint == null) hint = BloomeryClient.furnaceLine(mc, now);
         ItemStack read = hint != null ? ItemStack.EMPTY : readPiece(mc);
         if (hint != null || !read.isEmpty()) {
             mc.gui.hud.setOverlayMessage(hint != null ? hint : readout(read, now), false);

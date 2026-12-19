@@ -37,7 +37,7 @@ import net.minecraft.world.level.block.state.properties.AttachFace;
  * lever on its near side (off), a forge with 16 charcoal and not lit, a gap, the stone anvil with open ground on all four
  * sides, a gap, and a full water cauldron. Two blocks behind that row: a chest with the tools, a grindstone and a
  * crafting table. Behind those, a row of 6 stone and 3 iron ore to mine. Two blocks right of the cauldron stands a built
- * bloomery: pit dug and packed, hearth, shaft, its own bellows and lever, and a step dug down in front of the arch.
+ * bloomery: hearth, shaft, and its own bellows and lever.
  */
 public final class SmithyCommand {
     private SmithyCommand() {}
@@ -52,18 +52,9 @@ public final class SmithyCommand {
         return new ItemStack(BloomeryContent.SMITHS_NOTES.get());
     }
 
-    /** The ore the chest holds, each as raw iron of that type: a phosphoric ore, a clean rich one, a fluxing one, a sulfurous one and a flinty one. */
-    static final Map<String, Integer> KIT_ORE = kitOre();
-
-    private static Map<String, Integer> kitOre() {
-        Map<String, Integer> m = new LinkedHashMap<>();
-        m.put("bog_iron", 9);
-        m.put("clean_hematite", 9);
-        m.put("noric_siderite", 8);
-        m.put("pyrite_iron", 8);
-        m.put("banded_magnetite", 8);
-        return m;
-    }
+    /** The one ore the chest holds, and how many pieces of it: this build smelts clean hematite only. */
+    static final String KIT_ORE = "clean_hematite";
+    static final int KIT_ORE_COUNT = 12;
 
     /** What the chest holds, in slot order. */
     public static List<ItemStack> kit() {
@@ -72,23 +63,21 @@ public final class SmithyCommand {
                 new ItemStack(SmithContent.STONE_HAMMER.get()),
                 new ItemStack(SmithContent.PUNCH.get()),
                 new ItemStack(SmithContent.PICK_HEAD_PATTERN.get())));
+        // Three practice blooms of soft iron (0.05% carbon).
         for (int i = 0; i < 3; i++) out.add(Pieces.newBloom());
         out.add(new ItemStack(Items.CHARCOAL, 16));
         out.add(new ItemStack(Items.FLINT_AND_STEEL));
         out.add(new ItemStack(Items.STICK, 8));
         out.add(notes());
-        // For the furnace: a second one to build, its fuel, packing and light, a fire to roast on, and the ore.
+        // For the furnace: a second one to build, its fuel and light, tongs for the bloom, and the ore.
         out.add(new ItemStack(BloomeryContent.HEARTH_ITEM.get()));
         out.add(new ItemStack(BloomeryContent.SHAFT_ITEM.get()));
         out.add(new ItemStack(Items.CHARCOAL, 64));
-        out.add(new ItemStack(Items.STICK, 16));
-        out.add(new ItemStack(Items.WHEAT, 8));
-        out.add(new ItemStack(Items.TORCH, 8));
-        out.add(new ItemStack(Items.CAMPFIRE));
+        out.add(new ItemStack(Items.TORCH, 4));
         out.add(new ItemStack(SmithContent.TONGS.get()));
-        // To dig the slag out of the pit and read it.
+        // To take a furnace down.
         out.add(new ItemStack(Items.STONE_PICKAXE));
-        KIT_ORE.forEach((ore, n) -> out.add(OrePieces.stack(ResourceKey.create(OreType.REGISTRY, Wrought.id(ore)), 0, n)));
+        out.add(OrePieces.stack(ResourceKey.create(OreType.REGISTRY, Wrought.id(KIT_ORE)), 0, KIT_ORE_COUNT));
         return out;
     }
 
@@ -112,12 +101,10 @@ public final class SmithyCommand {
         out.put(back.relative(right, 2), Blocks.CRAFTING_TABLE.defaultBlockState());
         BlockPos ore = origin.relative(ahead, 7);
         for (int i = 0; i < 9; i++) out.put(ore.relative(right, i - 4), (i < 6 ? Blocks.STONE : Blocks.IRON_ORE).defaultBlockState());
-        // The furnace, to the right of the cauldron: the pit dug and packed, a step dug down in front of the arch, the
-        // hearth with its arch toward the player, the shaft on it, and its own bellows and lever on its far side.
+        // The furnace, to the right of the cauldron: the hearth with its arch toward the player, the shaft on it, and
+        // its own bellows and lever on its far side.
         BlockPos hearth = row.relative(right, 4);
-        out.put(hearth.below(), BloomeryContent.PACKING.get().defaultBlockState());
-        out.put(hearth.relative(toPlayer).below(), Blocks.AIR.defaultBlockState());
-        out.put(hearth, BloomeryContent.HEARTH.get().defaultBlockState().setValue(HearthBlock.FACING, toPlayer).setValue(HearthBlock.PACKED, true));
+        out.put(hearth, BloomeryContent.HEARTH.get().defaultBlockState().setValue(HearthBlock.FACING, toPlayer));
         out.put(hearth.above(), BloomeryContent.SHAFT.get().defaultBlockState());
         out.put(hearth.relative(right), SmithContent.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, right.getOpposite()));
         out.put(hearth.relative(right).relative(toPlayer), Blocks.LEVER.defaultBlockState()
@@ -137,11 +124,6 @@ public final class SmithyCommand {
         for (var e : layout.entrySet()) {
             BlockPos p = e.getKey();
             if (e.getValue().is(Blocks.LEVER) || e.getValue().is(BloomeryContent.SHAFT.get())) {
-                if (!level.getBlockState(p).canBeReplaced()) return false;
-            } else if (e.getValue().isAir() || e.getValue().is(BloomeryContent.PACKING.get())) {
-                // The pit and the step are dug out of the ground: anything a player could dig, and nothing that holds things.
-                if (level.getBlockState(p).getDestroySpeed(level, p) < 0 || level.getBlockEntity(p) != null) return false;
-            } else if (e.getValue().is(BloomeryContent.HEARTH.get())) {
                 if (!level.getBlockState(p).canBeReplaced()) return false;
             } else if (!level.getBlockState(p).canBeReplaced() || !level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP)) {
                 return false;

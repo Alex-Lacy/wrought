@@ -56,13 +56,42 @@ public final class Handling {
         if (player.level().isClientSide()) return;
         Component line = Component.translatable("smith.wrought." + key, args);
         SAID.put(player, line);
+        SAID_AT.put(player, player.level().getGameTime());
         player.sendOverlayMessage(line);
+    }
+
+    /** The game time of the last line {@link #say} or {@link #sayLine} showed this player; far in the past if none. */
+    public static long saidAt(Player player) {
+        Long at = SAID_AT.get(player);
+        return at == null ? Long.MIN_VALUE / 2 : at;
+    }
+
+    /**
+     * Shows a hint on the player's action bar. A hint is not a line: it never counts as the last thing said, so a
+     * refusal or a result is not hidden behind it, and it waits for a line to clear.
+     */
+    public static void hint(Player player, Component line) {
+        if (player.level().isClientSide()) return;
+        HINTED.put(player, line);
+        player.sendOverlayMessage(line);
+    }
+
+    /** Forgets when this player was last told a line, so a hint need not wait for it. For tests, which cannot wait. */
+    public static void forgetSaidAt(Player player) {
+        SAID_AT.remove(player);
+    }
+
+    /** The hint on this player's action bar, as text; empty if none, or if it has been cleared. For tests. */
+    public static String lastHint(Player player) {
+        Component line = HINTED.get(player);
+        return line == null ? "" : line.getString();
     }
 
     /** Shows a line that is already put together, such as a furnace's count of its charge. */
     public static void sayLine(Player player, Component line) {
         if (player.level().isClientSide()) return;
         SAID.put(player, line);
+        SAID_AT.put(player, player.level().getGameTime());
         player.sendOverlayMessage(line);
     }
 
@@ -110,6 +139,8 @@ public final class Handling {
 
     /** The last line said to each player. The game tests read it: a scripted player has no screen. */
     private static final Map<Player, Component> SAID = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Player, Long> SAID_AT = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Player, Component> HINTED = Collections.synchronizedMap(new WeakHashMap<>());
 
     /** The last line {@link #say} put on this player's action bar, as text; empty if none. Reading it forgets it. */
     public static String lastSaid(Player player) {

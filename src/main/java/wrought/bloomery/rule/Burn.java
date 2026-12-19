@@ -167,10 +167,15 @@ public final class Burn {
         return true;
     }
 
+    /** Whether the bloom, with what the pieces in the fire still owe, has room for one more ore's iron in the fire as it is. */
+    public boolean fitsOre() {
+        return !(unitsComing() + table.ironG(c) / k.unitG > k.bloomCap);
+    }
+
     /** Whether a piece of ore would be taken now. */
     public boolean takesOre() {
         if (dead || !lit || choked || room < 1) return false;
-        return !(unitsComing() + table.ironG(c) / k.unitG > k.bloomCap && !dripping());   // ore always goes in to save a melting bloom
+        return fitsOre() || dripping();   // ore always goes in to save a melting bloom
     }
 
     public boolean feedOre() {

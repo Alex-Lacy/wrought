@@ -2,7 +2,6 @@
   "values": [
     "wrought:roasting_kiln",
     "wrought:forge",
-    "wrought:stone_anvil",
-    "wrought:bloomery_slag"
+    "wrought:stone_anvil"
   ]
 }
