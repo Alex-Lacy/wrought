@@ -76,6 +76,8 @@ public final class SmithyCommand {
         // To take a furnace down.
         out.add(new ItemStack(Items.STONE_PICKAXE));
         out.add(OrePieces.stack(ResourceKey.create(OreType.REGISTRY, Wrought.id(KIT_ORE)), 0, KIT_ORE_COUNT));
+        // To fill the cauldron again: quenching a piece at orange or hotter costs it a level.
+        out.add(new ItemStack(Items.WATER_BUCKET));
         return out;
     }
 

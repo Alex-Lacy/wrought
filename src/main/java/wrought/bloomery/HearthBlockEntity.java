@@ -136,6 +136,12 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
     /** The warning that stands (0 none, 1 drowned, 2 dying, 3 slag keeps the carbon out) and when it was last said. */
     private int warning;
     private long warnedAt = Long.MIN_VALUE / 2;
+    /**
+     * When the last warning's cause ended. A hint waits until the warning would have been due again
+     * ({@link #WARN_TICKS}): a cause that goes and is back within seconds, such as a fire fed one charcoal at the
+     * edge of dying, must not let a hint and the warning take turns on the bar.
+     */
+    private long calmFrom = Long.MIN_VALUE / 2;
 
     /** Blooms of a stage 1 furnace, dropped when it first ticks. */
     private List<ItemStack> legacy = List.of();
@@ -369,18 +375,24 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
             Pieces.setTemp(bloom, OrePieces.numbers().bloomC, now);
             TongsItem.setHeld(tongs, bloom);
             if (!Hint.TONGS.finishedBy(by)) carrying.put(by, Long.MIN_VALUE / 2);
+            double carbon = r.carbonHundredths() / 100.0;
+            boolean small = r.units() < burn.k.pickLeast;
             Object[] made = {MetalText.capital(MetalText.label(r.carbonHundredths())), MetalText.carbon(r.carbonHundredths()),
-                    MetalText.level(MetalWorth.miningLevel(r.carbonHundredths() / 100.0, burn.k)), MetalWorth.usesFine(r.carbonHundredths() / 100.0, burn.k)};
-            Handling.say(by, "bloomery.pulled", made);
+                    MetalText.level(MetalWorth.miningLevel(carbon, burn.k)), MetalWorth.usesFine(carbon, burn.k)};
+            // A bloom too small for a pick head is promised no uses: its line stops after the mining level.
+            String line = small ? "bloomery.pulled.small" : "bloomery.pulled";
+            Handling.say(by, line, made);
             // The one line that says what was made holds for 5 seconds. The bar keeps a line for 3, so it is shown
             // again after 2, unless the player has been told something newer.
-            later.add(new Later(by, "bloomery.pulled", made, now + HINT_TICKS, now));
+            later.add(new Later(by, line, made, now + HINT_TICKS, now));
+            // One more sentence, the first that fits.
             String second = null;
             Object[] args = {};
-            if (r.ranUnits() >= burn.k.ranToldUnits) {
+            if (small) second = "bloomery.pulled.too_little";
+            else if (r.ranUnits() >= burn.k.ranToldUnits) {
                 second = r.nuggets() == 0 ? "bloomery.pulled.ran" : r.nuggets() == 1 ? "bloomery.pulled.ran.nugget" : "bloomery.pulled.ran.nuggets";
                 args = new Object[] {r.nuggets()};
-            } else if (r.units() < burn.k.pickLeast) second = "bloomery.pulled.too_little";
+            } else if (MetalWorth.label(carbon, burn.k) == MetalWorth.Label.BRITTLE_STEEL) second = "bloomery.pulled.brittle";
             else if (r.lean()) second = "bloomery.pulled.lean";
             else if (r.slaggy()) second = "bloomery.pulled.slaggy";
             // Two ticks short of the line's time: the client puts its own heat readout back on the bar when that
@@ -460,8 +472,10 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
             step(server);
         }
         if (burn == null) return;
-        if (hintUp(Hint.TIPS) && now - tipsAt >= Hint.TIPS_TICKS) endHint(Hint.TIPS, true);
         warn(server, now);
+        // The white-tips hint has its 5 seconds on the bar, not behind a warning: its clock waits while no hint can show.
+        if (hintUp(Hint.TIPS) && (warning != 0 || now - calmFrom < WARN_TICKS)) tipsAt = now;
+        if (hintUp(Hint.TIPS) && now - tipsAt >= Hint.TIPS_TICKS) endHint(Hint.TIPS, true);
         showHints(server, now);
     }
 
@@ -549,13 +563,17 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
         }
     }
 
-    /** The warning that applies now: a drowned fire before a dying one before slag that keeps the carbon out. */
+    /**
+     * The warning that applies now: a drowned fire before a dying one before slag that holds the carbon back. Nothing
+     * here is remembered from one burn to the next or from one showing to the next: a warning shows in every burn it
+     * applies to, for as long as it applies.
+     */
     private int warningNow() {
         Burn b = burn;
         if (b == null || !b.burning()) return 0;
         if (b.choked) return 1;
         if (b.dying()) return 2;
-        if (b.flame().ordinal() >= Burn.Flame.STEEL.ordinal() && b.units() >= b.k.sparkMinUnits && b.poolG >= b.k.slagHalfG) return 3;
+        if (b.flame().ordinal() >= Burn.Flame.STEEL.ordinal() && b.units() >= b.k.sparkMinUnits && b.poolG >= b.k.slagWarnG) return 3;
         return 0;
     }
 
@@ -565,6 +583,7 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
     private void warn(ServerLevel server, long now) {
         int w = warningNow();
         if (w != warning) {
+            if (w == 0) calmFrom = now;
             warning = w;
             warnedAt = Long.MIN_VALUE / 2;
         }
@@ -680,7 +699,7 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
                 continue;
             }
             Hint best = null;
-            if (!off && warning == 0 && burning())
+            if (!off && warning == 0 && now - calmFrom >= WARN_TICKS && burning())
                 for (Hint h : Hint.values())
                     if (hintUp(h) && !h.finishedBy(p) && (best == null || hintOrder[h.ordinal()] > hintOrder[best.ordinal()])) best = h;
             Shown s = shown.get(id);

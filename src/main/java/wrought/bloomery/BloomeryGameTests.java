@@ -71,13 +71,16 @@ public final class BloomeryGameTests {
         OreGameTests.add(event, env, "bloomery_drips_start_and_stop_and_nuggets_drop_with_the_bloom", 200, BloomeryGameTests::drips);
         OreGameTests.add(event, env, "bloomery_bloom_that_melted_away_leaves_its_nuggets", BloomeryGameTests::meltedAway);
         OreGameTests.add(event, env, "bloomery_pull_mid_burn_full_tongs_and_no_bloom_yet", BloomeryGameTests::pullMidBurn);
-        OreGameTests.add(event, env, "bloomery_the_pull_says_what_was_made_then_one_more_sentence", 700, BloomeryGameTests::pullSentences);
+        OreGameTests.add(event, env, "bloomery_the_pull_says_what_was_made_then_one_more_sentence", 1100, BloomeryGameTests::pullSentences);
         OreGameTests.add(event, env, "bloomery_broken_mid_burn_drops_the_bloom_hot", BloomeryGameTests::broken);
         OreGameTests.add(event, env, "bloomery_bellows_pause_stops_the_burn_where_it_stands", 200, BloomeryGameTests::bellowsPause);
         OreGameTests.add(event, env, "bloomery_unloaded_mid_burn_goes_on_step_for_step", 200, BloomeryGameTests::unloaded);
         OreGameTests.add(event, env, "bloomery_scrap_goes_back_in_and_comes_back_its_own_size", BloomeryGameTests::scrap);
         OreGameTests.add(event, env, "bloomery_two_players_feed_one_furnace", BloomeryGameTests::twoPlayers);
         OreGameTests.add(event, env, "bloomery_warnings_say_at_once_and_every_five_seconds", 300, BloomeryGameTests::warnings);
+        OreGameTests.add(event, env, "bloomery_warnings_show_in_every_burn_they_apply_to", BloomeryGameTests::warningsEveryBurn);
+        OreGameTests.add(event, env, "bloomery_a_warning_and_a_hint_never_take_turns", 400, BloomeryGameTests::warningThenHint);
+        OreGameTests.add(event, env, "bloomery_white_tips_hint_is_not_spent_behind_a_warning", 400, BloomeryGameTests::tipsBehindWarning);
         OreGameTests.add(event, env, "bloomery_hints_each_shows_ends_and_is_remembered", 300, BloomeryGameTests::hints);
         OreGameTests.add(event, env, "bloomery_hint_short_of_the_notch_shows_twice_in_one_burn", BloomeryGameTests::shortTwice);
         OreGameTests.add(event, env, "bloomery_stall_hint_outlasts_a_shimmer_that_returns_by_itself", BloomeryGameTests::stallHint);
@@ -555,7 +558,7 @@ public final class BloomeryGameTests {
         String said = click(helper, player, HEARTH, tongs);
         ItemStack bloom = TongsItem.held(tongs);
         check(helper, metalIn(bloom) == 60 && Pieces.slaggy(bloom) && be.burn() == null, "tongs lift the bloom from the dead furnace, slaggy: it sat in its slag");
-        check(helper, said.startsWith("Soft iron, 0.05% carbon. Mines like stone. A fine pick: about "), "and the line says what was made: \"" + said + "\"");
+        check(helper, said.equals("Soft iron, 0.05% carbon. Mines like stone."), "and the line says what was made, with no uses promised for 60 units: \"" + said + "\"");
         check(helper, feed(helper, player, charcoal(2)) == null, "the furnace is ready again");
         check(helper, metal(helper) + metalIn(tongs) == 60, "the bloom is all the metal there is");
         helper.succeed();
@@ -628,7 +631,9 @@ public final class BloomeryGameTests {
         check(helper, metalIn(tongs) == r.units() && said.contains("% carbon. Mines like "), "and the bloom is lifted: \"" + said + "\"");
         helper.runAfterDelay(HearthBlockEntity.PULL_LINE_TICKS + 2, () -> {
             String second = Handling.lastSaid(player);
-            check(helper, second.equals("Some of it melted and ran. " + r.nuggets() + " nuggets set under the arch."), "the second sentence, once the first has had its time: \"" + second + "\"");
+            String want = r.units() < b.k.pickLeast ? "Too little iron for a pick head. Cool it, then feed it to a lit furnace by hand."
+                    : "Some of it melted and ran. " + r.nuggets() + " nuggets set under the arch.";
+            check(helper, second.equals(want), "the second sentence, once the first has had its time: \"" + second + "\"");
             items(helper).forEach(ItemEntity::discard);
             helper.succeed();
         });
@@ -700,10 +705,14 @@ public final class BloomeryGameTests {
         Object[][] cases = {
                 {96, 0.36, 0.0, 0, 0, null},
                 {96, 0.36, 0.0, 0, 6, "Some of it melted and ran."},
-                {50, 0.05, 0.0, 0, 0, "Too little iron for a pick head. Smelt it again with fresh ore."},
+                {50, 0.05, 0.0, 0, 0, "Too little iron for a pick head. Cool it, then feed it to a lit furnace by hand."},
                 {70, 0.05, 0.0, 20, 0, "The fire ran orange and starved: iron went out with the slag."},
                 {90, 0.05, 60.0, 0, 0, "Slaggy: it sat in its slag."},
-                {50, 0.05, 60.0, 20, 9, "Some of it melted and ran. 1 nugget set under the arch."},
+                // The first that fits: too little iron, melted, brittle, starved, slaggy.
+                {50, 0.05, 60.0, 20, 9, "Too little iron for a pick head. Cool it, then feed it to a lit furnace by hand."},
+                {96, 1.10, 0.0, 0, 0, "Past its best: this much carbon makes it brittle."},
+                {96, 1.10, 60.0, 20, 9, "Some of it melted and ran. 1 nugget set under the arch."},
+                {96, 1.10, 60.0, 20, 0, "Past its best: this much carbon makes it brittle."},
         };
         pullCase(helper, cases, 0);
     }
@@ -722,8 +731,9 @@ public final class BloomeryGameTests {
         b.bestG = b.wonG + (int) c[3] * b.k.unitG;
         b.ranG = (int) c[4] * b.k.unitG;
         int carbon = (int) Math.round((double) c[1] * 100);
-        String first = (carbon >= 35 ? "Steel, 0.36% carbon. Mines like iron." : "Soft iron, 0.05% carbon. Mines like stone.") + " A fine pick: about "
-                + MetalWorth.usesFine(carbon / 100.0, b.k) + " uses.";
+        // A bloom under 64 units cannot make a pick: its line stops after the mining level and promises no uses.
+        String first = (carbon >= 92 ? "Brittle steel, 1.10% carbon. Mines like iron." : carbon >= 35 ? "Steel, 0.36% carbon. Mines like iron." : "Soft iron, 0.05% carbon. Mines like stone.")
+                + ((int) c[0] < b.k.pickLeast ? "" : " A fine pick: about " + MetalWorth.usesFine(carbon / 100.0, b.k) + " uses.");
         ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
         String said = click(helper, player, HEARTH, tongs);
         check(helper, said.equals(first), "case " + i + ": the pull should say \"" + first + "\", said \"" + said + "\"");
@@ -902,12 +912,15 @@ public final class BloomeryGameTests {
         FakePlayer player = smith(helper, be);
         blow(helper, false);
         Burn b = grown(helper, be, player, 60, 0.2, 4.5);
-        b.poolG = b.k.slagHalfG + 1;
+        String slag = "Slag is holding the carbon back. Tap it.";
+        // It shows from the slag that halves the bloom's uptake, not only from the half mark.
+        b.poolG = b.k.slagWarnG;
         Handling.lastSaid(player);
         be.run(1);
-        String slag = "Slag is keeping the carbon out. Tap it.";
-        check(helper, be.warning() == 3 && Handling.lastSaid(player).equals(slag), "white tips over a bloom with slag at the half mark");
+        check(helper, be.warning() == 3 && Handling.lastSaid(player).equals(slag), "white tips over a bloom with 17.5 grams of slag");
         // No hint shows while a warning stands.
+        b.poolG = b.k.slagHalfG + 1;
+        be.run(1);
         check(helper, be.hintUp(Hint.SLAG) && Handling.lastHint(player).isEmpty(), "a warning outranks the hint");
         helper.runAfterDelay(HearthBlockEntity.WARN_TICKS - 10, () -> {
             check(helper, Handling.lastSaid(player).isEmpty(), "not again before its 5 seconds");
@@ -916,6 +929,127 @@ public final class BloomeryGameTests {
                 click(helper, player, HEARTH, ItemStack.EMPTY, true);
                 helper.runAfterDelay(HearthBlockEntity.WARN_TICKS + 5, () -> {
                     check(helper, be.warning() == 0 && Handling.lastSaid(player).isEmpty(), "tapped, it is over");
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /**
+     * Warnings are never used up. The same player at the same furnace is told of slag holding the carbon back, of a
+     * dying fire and of a drowning one in a first burn, and of each again in the next.
+     */
+    static void warningsEveryBurn(GameTestHelper helper) {
+        HearthBlockEntity be = furnace(helper);
+        FakePlayer player = smith(helper, be);
+        blow(helper, false);
+        for (int burn = 1; burn <= 3; burn++) {
+            Burn b = grown(helper, be, player, 60, 0.2, 4.5);
+            b.poolG = b.k.slagWarnG - 0.5;
+            Handling.lastSaid(player);
+            be.run(1);
+            check(helper, be.warning() == 0 && Handling.lastSaid(player).isEmpty() && b.k.slagWarnG == 17.5 && b.k.slagWarnG < b.k.slagHalfG, "burn " + burn + ": no warning under 17.5 grams of slag");
+            b.poolG = b.k.slagWarnG + 1;
+            be.run(1);
+            String said = Handling.lastSaid(player);
+            check(helper, be.warning() == 3 && said.equals("Slag is holding the carbon back. Tap it."), "burn " + burn + ": the slag warning, said \"" + said + "\"");
+            b.poolG = 0;
+            b.bed = 0.5;
+            b.lowSteps = b.k.gutterWarnSteps;
+            be.run(1);
+            said = Handling.lastSaid(player);
+            check(helper, be.warning() == 2 && said.equals("The fire is dying. Feed it charcoal."), "burn " + burn + ": the dying warning, said \"" + said + "\"");
+            b.bed = 2.5;
+            b.lowSteps = 0;
+            b.poolG = b.k.poolFullG;
+            be.run(1);
+            said = Handling.lastSaid(player);
+            check(helper, be.warning() == 1 && said.equals("Slag is drowning the fire. Sneak and right-click the arch."), "burn " + burn + ": the drowning warning, said \"" + said + "\"");
+            click(helper, player, HEARTH, new ItemStack(SmithContent.TONGS.get()));
+            check(helper, !be.burning() && be.warning() == 0, "burn " + burn + " is pulled");
+        }
+        items(helper).forEach(ItemEntity::discard);
+        helper.succeed();
+    }
+
+    /**
+     * While a warning's cause lasts no hint shows, and a cause that goes and is back within seconds does not let a
+     * hint in between: a fire fed one charcoal at the edge of dying warned, showed the blue hint and warned again.
+     * The hint returns once the warning has stayed away for as long as it takes to be said again.
+     */
+    static void warningThenHint(GameTestHelper helper) {
+        HearthBlockEntity be = furnace(helper);
+        FakePlayer player = smith(helper, be);
+        be.held = true;
+        light(helper, be, player);
+        Burn b = be.burn();
+        b.coming.clear();
+        b.litSteps = 40;
+        b.bed = 2.5;
+        b.c = b.k.bedRichness(2.5);
+        be.run(1);
+        expectHint(helper, be, player, Hint.BLUE, "blue");
+        String dying = "The fire is dying. Feed it charcoal.";
+        Runnable low = () -> {
+            b.bed = 0.5;
+            b.lowSteps = b.k.gutterWarnSteps;
+        };
+        Runnable fed = () -> {
+            b.bed = 2.5;
+            b.lowSteps = 0;
+        };
+        low.run();
+        Handling.lastSaid(player);
+        be.run(0);
+        check(helper, be.warning() == 2 && Handling.lastSaid(player).equals(dying) && Handling.lastHint(player).isEmpty(), "the fire is dying: the warning has the bar");
+        helper.runAfterDelay(20, () -> {
+            fed.run();
+            be.run(0);
+            check(helper, be.warning() == 0, "one charcoal: the cause is gone for now");
+            helper.runAfterDelay(HearthBlockEntity.LINE_TICKS + 10, () -> {
+                check(helper, Handling.lastHint(player).isEmpty(), "the hint does not come back at once: \"" + Handling.lastHint(player) + "\"");
+                low.run();
+                Handling.lastSaid(player);
+                be.run(0);
+                check(helper, be.warning() == 2 && Handling.lastSaid(player).equals(dying), "the fire is dying again: the warning is said at once");
+                helper.runAfterDelay(20, () -> {
+                    fed.run();
+                    be.run(0);
+                    helper.runAfterDelay(HearthBlockEntity.WARN_TICKS - 10, () -> {
+                        check(helper, Handling.lastHint(player).isEmpty(), "still no hint before the warning would have been due again");
+                        helper.runAfterDelay(15, () -> {
+                            String hint = Handling.lastHint(player);
+                            check(helper, hint.equals(Hint.BLUE.line().getString()), "with the warning away for 5 seconds the hint returns: \"" + hint + "\"");
+                            helper.succeed();
+                        });
+                    });
+                });
+            });
+        });
+    }
+
+    /**
+     * White tips come over a bloom whose slag already holds the carbon back: the warning has the bar, and the
+     * white-tips hint, which stays 5 seconds, is not used up behind it. It shows once the slag is tapped.
+     */
+    static void tipsBehindWarning(GameTestHelper helper) {
+        HearthBlockEntity be = furnace(helper);
+        FakePlayer player = smith(helper, be);
+        be.held = true;
+        Burn b = grown(helper, be, player, 60, 0.2, 4.5);
+        b.poolG = b.k.slagWarnG + 1;
+        be.run(1);
+        check(helper, be.warning() == 3 && be.hintUp(Hint.TIPS) && Handling.lastHint(player).isEmpty(), "white tips with slag over 17.5 grams: the warning shows, the hint waits");
+        helper.runAfterDelay(Hint.TIPS_TICKS + 40, () -> {
+            check(helper, be.warning() == 3 && be.hintUp(Hint.TIPS) && Handling.lastHint(player).isEmpty(), "7 seconds on the hint is still waiting, not spent");
+            b.poolG = 0;
+            be.run(0);
+            check(helper, be.warning() == 0, "tapped");
+            helper.runAfterDelay(HearthBlockEntity.WARN_TICKS + 5, () -> {
+                String hint = Handling.lastHint(player);
+                check(helper, hint.equals(Hint.TIPS.line().getString()), "and then it shows: \"" + hint + "\"");
+                helper.runAfterDelay(Hint.TIPS_TICKS + 5, () -> {
+                    check(helper, !be.hintUp(Hint.TIPS), "for its 5 seconds");
                     helper.succeed();
                 });
             });
@@ -1121,13 +1255,15 @@ public final class BloomeryGameTests {
         for (String key : List.of("light.no_shaft", "light.no_bellows", "light.charcoal", "cold", "no_room", "bellows_off", "ore_full", "scrap_full", "tap.nothing", "fire_out",
                 "no_bloom", "hematite_only", "not_ready", "warn.drowned", "warn.dying", "warn.slag", "dead.burnt_out", "dead.burnt_out.bloom", "dead.drowned", "dead.drowned.bloom",
                 "dead.burnt_out.nuggets", "dead.drowned.nuggets", "fire_out.nuggets",
-                "pulled.ran", "pulled.too_little", "pulled.lean", "pulled.slaggy", "tongs_full"))
+                "pulled.ran", "pulled.too_little", "pulled.brittle", "pulled.lean", "pulled.slaggy", "tongs_full"))
             lines.add(Component.translatable("smith.wrought.bloomery." + key).getString());
         lines.add(Component.translatable("smith.wrought.too_hot").getString());
+        lines.add(Component.translatable("smith.wrought.cauldron_dry").getString());
+        lines.add(Component.translatable("smith.wrought.bloomery.pulled.small", "Brittle steel", "1.50", "diamond").getString());
         lines.add(Component.translatable("smith.wrought.bloomery.pulled", "Brittle steel", "1.50", "diamond", 1234).getString());
         for (String key : List.of("pulled.ran.nugget", "pulled.ran.nuggets", "melted_away.nugget", "melted_away.nuggets"))
             lines.add(Component.translatable("smith.wrought.bloomery." + key, 16).getString());
-        check(helper, lines.size() == 11 + 28 + 1 + 1 + 4, "every line is counted");
+        check(helper, lines.size() == 11 + 29 + 2 + 2 + 4, "every line is counted");
         for (String line : lines) {
             check(helper, !line.isEmpty() && !line.startsWith("smith.wrought.") && !line.startsWith("hint.wrought."), "a line has no words: " + line);
             check(helper, line.length() <= 80, line.length() + " characters is over 80: " + line);

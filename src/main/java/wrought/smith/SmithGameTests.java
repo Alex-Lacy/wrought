@@ -940,6 +940,21 @@ public final class SmithGameTests {
         TongsItem.setHeld(tongs, billetAt(helper, 900));
         use(helper, player, new BlockPos(1, 1, 2), tongs);
         check(helper, Math.abs(Pieces.temp(TongsItem.held(tongs), now(helper)) - Handling.QUENCHED_C) < 1, "a water source should quench");
+        // A dry cauldron says so to tongs with a hot piece. Three quenches at orange or hotter empty a full one.
+        helper.setBlock(cauldron, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 1));
+        TongsItem.setHeld(tongs, billetAt(helper, 900));
+        use(helper, player, cauldron, tongs);
+        check(helper, level.getBlockState(helper.absolutePos(cauldron)).is(Blocks.CAULDRON), "the last level is spent by a quench at 900 °C");
+        TongsItem.setHeld(tongs, billetAt(helper, 900));
+        Handling.lastSaid(player);
+        use(helper, player, cauldron, tongs);
+        String dry = Handling.lastSaid(player);
+        check(helper, dry.equals("The cauldron is dry. Fill it with water."), "a hot piece on a dry cauldron: said \"" + dry + "\"");
+        check(helper, Math.abs(Pieces.temp(TongsItem.held(tongs), now(helper)) - 900) < 5, "and the piece is still hot in the tongs");
+        TongsItem.setHeld(tongs, billetAt(helper, 30));
+        use(helper, player, cauldron, tongs);
+        String cool = Handling.lastSaid(player);
+        check(helper, cool.equals("It cannot lie there. Set it on a flat top."), "a cool piece has no use for water: said \"" + cool + "\"");
         helper.succeed();
     }
 
@@ -1502,6 +1517,7 @@ public final class SmithGameTests {
         check(helper, kit.stream().anyMatch(s -> s.is(Items.CHARCOAL) && s.getCount() == 16) && kit.stream().anyMatch(s -> s.is(Items.STICK) && s.getCount() == 8), "16 charcoal and 8 sticks");
         check(helper, kit.stream().anyMatch(s -> s.is(Items.CHARCOAL) && s.getCount() == 64) && kit.stream().anyMatch(s -> s.is(Items.TORCH) && s.getCount() == 4),
                 "64 charcoal and 4 torches for the furnace");
+        check(helper, kit.stream().filter(s -> s.is(Items.WATER_BUCKET)).count() == 1, "a bucket of water, to fill the cauldron again");
         check(helper, kit.stream().noneMatch(s -> s.is(Items.CAMPFIRE) || s.is(Items.WHEAT)), "roasting and pit packing are not part of this build: no campfire, no wheat");
         List<ItemStack> ores = kit.stream().filter(wrought.ore.OrePieces::isPiece).toList();
         check(helper, ores.size() == 1 && ores.get(0).getCount() == 12 && wrought.ore.OrePieces.oreId(ores.get(0)).equals(wrought.bloomery.BurnTables.ORE)

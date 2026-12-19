@@ -176,7 +176,7 @@ public class BurnRuleTest {
                 assertTrue(stalled && shimmerAfterStall, name + ": the bloom stalls, and shimmers again after it");
         }
         assertEquals(40, cases);
-        assertEquals(2910, samples);
+        assertEquals(2956, samples);
         assertEquals(2, stalls, "two cases run a bloom into a stall and out of it");
     }
 

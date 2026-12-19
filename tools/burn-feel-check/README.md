@@ -13,7 +13,7 @@ Kept by Wrought: Design. Read `/mnt/project-files/wrought/principles.md` first. 
 | `sweep4.py`, `sweep4_out.txt` | The lever sweep: 200 burns per row with uneven charcoal, by a player who reads the signs, by one who counts, and (part B4) by one who does only what the hints say. Part B5 is the shimmer on a held flame. |
 | `beat.py`, `beat_out.txt` | When each sign first shows, over 200 burns: the timings behind the spec's beat sheet. |
 | `cases_out.txt` | One line per fixture case, then the scrap check and the cases that reach a stall. The time shown is the last sample, not the pull. |
-| `draft1/` to `draft5/` | Earlier drafts' rule and spec, kept for the record. Do not build from them. |
+| `draft1/` to `draft6/` | Earlier drafts' rule and spec, kept for the record. Do not build from them. |
 
 ## How a case is replayed
 
@@ -41,7 +41,7 @@ at all from 35 g, the slag line's half mark), down with an 8 s constant. Over 1.
 Slag pools and is tapped; a full pool drowns the fire, which then takes nothing until it is tapped. One bloom per
 burn, 126 units at most: ore is taken while the bloom, with the iron still coming, is short of the notch (85 units).
 
-This is draft 6 (19 Dec), after the cold play of Code's build (`cold-play-report.md`). AL has answered the six open choices (spec section 1): the burn is played in the world with
+This is draft 7 (19 Dec), after two cold plays of Code's build (`cold-play-report.md`, `cold-play-report-2.md`). AL has answered the six open choices (spec section 1): the burn is played in the world with
 no screen. A tool's worth comes from hardness and toughness, worked out from the metal's makeup (spec section 5, and
 the `worth` block of `burn_rule.py`): mining level by hardness steps, uses and speed on smooth curves. This is the old
 mod's rule (`metal/Steel.java` and `forge/ToolStats.java` at commit b03db33, before the clean slate), less its copper
@@ -63,3 +63,7 @@ Draft 6 changed three things in the reference, all in `burn_rule.py`: `feed()` t
 `BLOOM_CAP` is 126; `label()` has a fifth name, brittle steel, from `LABEL_BRITTLE`. One new case,
 `short_takes_fourth_ore`. Every draft 5 case replays to the same samples except `melting_cooled_with_ore` (more room)
 and the `label` of `rich_hold_48`.
+
+Draft 7 changed two numbers: `GUTTER_STEPS` is 40 (a guttering fire lives 10 s), and `SLAG_WARN_G` (17.5) is new and
+is read only by the game's slag warning, not by `step()`. Against draft 6, the cases that burn out run 4 s longer
+(`sound_left_to_die`, `charcoal_only`, `bellows_never_fed`) and `ore_first` now lives to be pulled.

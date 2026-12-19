@@ -21,7 +21,7 @@ public final class BurnNumbers {
     public final String json;
 
     public final int breathSteps, shaftRoom, lightCharcoal, rampSteps, drawSteps, smeltSteps, sparkMinUnits, bloomCap, bloomFull, bloomSlag, pickMark, pickLeast, chokeDeathSteps, gutterSteps, leanUnits, gutterWarnSteps, riseHoldSteps, stallSteps, nuggetUnits, ranToldUnits, stepTicks;
-    public final double charcoalSpread, bedS, oreDraw, fireS, flameStarved, flameSteel, flameRich, carbonUpS, slagHalfG, carbonDownS, solidusC, liquidusC, drainS, dripUnitsS, unitG, slagUnitG, poolFullG, tapMinG, slagTapped, deadBed, slaggy, riseGain, riseSlack, ferriteHv, pearliteHv, cementiteHv, ferriteC, eutectoidC, cementiteC, toughFromHv, toughPerHv, toughNetwork, levelStoneHv, levelIronHv, levelDiamondHv, usesBase, usesK, usesHv, usesPow, speedBase, speedK, speedHv, speedPow, densityRef, densityIron, densityPow, labelMildC, labelSteelC, labelHardC, labelBrittle, solidusPureC, solidusEutecticC, solidusCmax, burnUnderSolidus, sparksUnderBurn;
+    public final double charcoalSpread, bedS, oreDraw, fireS, flameStarved, flameSteel, flameRich, carbonUpS, slagHalfG, slagWarnG, carbonDownS, solidusC, liquidusC, drainS, dripUnitsS, unitG, slagUnitG, poolFullG, tapMinG, slagTapped, deadBed, slaggy, riseGain, riseSlack, ferriteHv, pearliteHv, cementiteHv, ferriteC, eutectoidC, cementiteC, toughFromHv, toughPerHv, toughNetwork, levelStoneHv, levelIronHv, levelDiamondHv, usesBase, usesK, usesHv, usesPow, speedBase, speedK, speedHv, speedPow, densityRef, densityIron, densityPow, labelMildC, labelSteelC, labelHardC, labelBrittle, solidusPureC, solidusEutecticC, solidusCmax, burnUnderSolidus, sparksUnderBurn;
     /** Seconds one step stands for: the game steps the burn every {@link #stepTicks} ticks. */
     public final double dt;
     /** The fire's richness at an empty bed and at the richest. */
@@ -70,6 +70,7 @@ public final class BurnNumbers {
         flameRich = d(n, "flame_rich");
         carbonUpS = d(n, "carbon_up_s");
         slagHalfG = d(n, "slag_half_g");
+        slagWarnG = d(n, "slag_warn_g");
         carbonDownS = d(n, "carbon_down_s");
         solidusC = d(n, "solidus_c");
         liquidusC = d(n, "liquidus_c");
