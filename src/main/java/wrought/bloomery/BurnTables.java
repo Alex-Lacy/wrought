@@ -41,6 +41,9 @@ public final class BurnTables {
     private static final Map<Key, OreTable> READY = new ConcurrentHashMap<>();
     private static final Set<Key> ASKED = ConcurrentHashMap.newKeySet();
     private static volatile @Nullable ExecutorService worker;
+    /** Guards {@link #generation}. A table the worker began before {@link #forget} is not kept after it. */
+    private static final Object LOCK = new Object();
+    private static int generation;
 
     static void onStart(ServerAboutToStartEvent event) {
         ASKED.clear();
@@ -78,10 +81,18 @@ public final class BurnTables {
         if (t != null) return t;
         ExecutorService w = worker;
         if (w == null || !ASKED.add(key)) return null;
+        int asked;
+        synchronized (LOCK) {
+            asked = generation;
+        }
         try {
             w.execute(() -> {
                 try {
-                    READY.put(key, OreTable.of(piece, k));
+                    OreTable made = OreTable.of(piece, k);
+                    // A table once known is never replaced: a burn holds on to the one it was given.
+                    synchronized (LOCK) {
+                        if (asked == generation) READY.putIfAbsent(key, made);
+                    }
                 } catch (Throwable e) {
                     Wrought.LOGGER.error("[wrought] The furnace's table could not be made", e);
                     ASKED.remove(key);
@@ -95,8 +106,11 @@ public final class BurnTables {
 
     /** Forgets every table, as a server that has only just started has none. For tests. */
     public static void forget() {
-        READY.clear();
-        ASKED.clear();
+        synchronized (LOCK) {
+            generation++;
+            READY.clear();
+            ASKED.clear();
+        }
     }
 
     /** Makes the table now, on the calling thread. For tests. */
