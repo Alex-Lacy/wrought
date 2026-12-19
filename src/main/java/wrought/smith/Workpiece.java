@@ -31,26 +31,38 @@ public final class Workpiece {
 
     /** What the smelt made it of; null for a piece that carries no record, which reads as {@link MetalRecord#PLAIN}. */
     private final MetalRecord metal;
+    /** The bloom sat in its slag when it was pulled: a quarter or more of the slag made was still pooled. */
+    private final boolean slaggy;
 
-    private Workpiece(Piece piece, int metal0, int kept, MetalRecord metal) {
+    private Workpiece(Piece piece, int metal0, int kept, MetalRecord metal, boolean slaggy) {
         this.piece = piece;
         this.metal0 = metal0;
         this.kept = kept;
         this.metal = metal;
+        this.slaggy = slaggy;
     }
 
     public static Workpiece of(Piece piece, int metal0, int kept) {
-        return new Workpiece(piece.copy(), Math.max(0, metal0), Math.max(0, kept), null);
+        return new Workpiece(piece.copy(), Math.max(0, metal0), Math.max(0, kept), null, false);
     }
 
-    /** The metal this piece is: its kind, traits, make-up and where it came from. Never null. */
+    public boolean slaggy() {
+        return slaggy;
+    }
+
+    /** The same piece, marked as pulled from its slag or not. */
+    public Workpiece withSlaggy(boolean sat) {
+        return new Workpiece(piece, metal0, kept, metal, sat);
+    }
+
+    /** The metal this piece is: its carbon, traits, make-up and where it came from. Never null. */
     public MetalRecord metal() {
         return metal != null ? metal : MetalRecord.PLAIN;
     }
 
     /** The same piece, made of this metal. */
     public Workpiece withMetal(MetalRecord record) {
-        return new Workpiece(piece, metal0, kept, record);
+        return new Workpiece(piece, metal0, kept, record, slaggy);
     }
 
     /** Units of metal the piece began with as a bloom. */
@@ -68,12 +80,12 @@ public final class Workpiece {
      * not the smith losing iron.
      */
     public Workpiece with(Piece changed) {
-        return new Workpiece(changed.copy(), metal0 > 0 ? metal0 : changed.g.metal(), kept, metal);
+        return new Workpiece(changed.copy(), metal0 > 0 ? metal0 : changed.g.metal(), kept, metal, slaggy);
     }
 
     /** The same piece and starting metal, with the metal kept fixed at what it holds now. */
     public Workpiece finished() {
-        return new Workpiece(piece, metal0, piece.g.metal(), metal);
+        return new Workpiece(piece, metal0, piece.g.metal(), metal, slaggy);
     }
 
     /** A working copy for the rule to change. */
@@ -95,7 +107,7 @@ public final class Workpiece {
 
     /** The component as it is written. */
     private record Raw(int version, ByteBuffer grid, int slag0, Optional<String> pattern, boolean crack, int cold, boolean scaleDue, int heats,
-                       int blows, Optional<String> grade, int metal0, int kept, Optional<MetalRecord> metal) {
+                       int blows, Optional<String> grade, int metal0, int kept, Optional<MetalRecord> metal, boolean slaggy) {
         static final Codec<Raw> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.INT.optionalFieldOf("version", VERSION).forGetter(Raw::version),
                 Codec.BYTE_BUFFER.fieldOf("grid").forGetter(Raw::grid),
@@ -109,13 +121,14 @@ public final class Workpiece {
                 Codec.STRING.optionalFieldOf("grade").forGetter(Raw::grade),
                 Codec.INT.optionalFieldOf("metal0", 0).forGetter(Raw::metal0),
                 Codec.INT.optionalFieldOf("kept", 0).forGetter(Raw::kept),
-                MetalRecord.CODEC.optionalFieldOf("metal").forGetter(Raw::metal)
+                MetalRecord.CODEC.optionalFieldOf("metal").forGetter(Raw::metal),
+                Codec.BOOL.optionalFieldOf("slaggy", false).forGetter(Raw::slaggy)
         ).apply(i, Raw::new));
 
         static Raw of(Workpiece w) {
             Piece p = w.piece;
             return new Raw(VERSION, ByteBuffer.wrap(p.g.pack()), p.slag0, Optional.ofNullable(p.pattern).map(Pattern::name), p.crack, p.cold,
-                    p.scaleDue, p.heats, p.blows, Optional.ofNullable(p.grade).map(Grade::id), w.metal0, w.kept, Optional.ofNullable(w.metal));
+                    p.scaleDue, p.heats, p.blows, Optional.ofNullable(p.grade).map(Grade::id), w.metal0, w.kept, Optional.ofNullable(w.metal), w.slaggy);
         }
 
         DataResult<Workpiece> decode() {
@@ -131,7 +144,7 @@ public final class Workpiece {
             p.blows = Math.max(0, blows);
             // The first build's middle grade was called Clean: a head from it is Sound.
             p.grade = Grade.byId(grade.map(id -> id.equals("clean") ? Grade.SOUND.id() : id).orElse(null));
-            return DataResult.success(new Workpiece(p, Math.max(0, metal0), Math.max(0, kept), metal.orElse(null)));
+            return DataResult.success(new Workpiece(p, Math.max(0, metal0), Math.max(0, kept), metal.orElse(null), slaggy));
         }
     }
 
@@ -141,12 +154,12 @@ public final class Workpiece {
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof Workpiece w && piece.equals(w.piece) && metal0 == w.metal0 && kept == w.kept && java.util.Objects.equals(metal, w.metal);
+        return o instanceof Workpiece w && piece.equals(w.piece) && metal0 == w.metal0 && kept == w.kept && slaggy == w.slaggy && java.util.Objects.equals(metal, w.metal);
     }
 
     @Override
     public int hashCode() {
-        return 31 * (31 * (31 * piece.hashCode() + metal0) + kept) + java.util.Objects.hashCode(metal);
+        return 31 * (31 * (31 * (31 * piece.hashCode() + metal0) + kept) + java.util.Objects.hashCode(metal)) + (slaggy ? 1 : 0);
     }
 
     @Override

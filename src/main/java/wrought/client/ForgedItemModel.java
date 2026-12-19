@@ -107,7 +107,7 @@ public class ForgedItemModel implements ItemModel {
             return;
         }
         Built built;
-        Look look = new Look(shape, record.metal().kind().ordinal());
+        Look look = new Look(shape, wrought.bloomery.rule.BurnNumbers.halfUp(wrought.smith.rule.MetalWorth.hardness(record.metal().carbon(), wrought.ore.OrePieces.burn())));
         synchronized (shapes) {
             built = shapes.get(look);
             if (built == null) shapes.put(look, built = build(shape, look.tint()));
@@ -122,22 +122,25 @@ public class ForgedItemModel implements ItemModel {
         return 0xFF000000 | r << 16 | g << 8 | b;
     }
 
-    /** What one picture is drawn from: the shape, and how many steps darker and bluer its metal is (0 bloomery iron, 1 steely iron, 2 hard steel). */
+    /** What one picture is drawn from: the shape, and its metal's hardness in whole HV, which sets its tint. */
     private record Look(ForgedShape shape, int tint) {}
 
-    /** One tint step: a little darker, and bluer. A placeholder for Visual. */
-    static int tinted(int rgb, int steps) {
-        int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255;
-        for (int i = 0; i < steps; i++) {
-            r = Math.round(r * 0.86f);
-            g = Math.round(g * 0.91f);
-            b = Math.round(b * 0.99f);
-        }
+    /** The hardness at which the tint ramp starts, and the HV that make one step of it. */
+    static final int TINT_FROM_HV = 100, TINT_STEP_HV = 100;
+
+    /**
+     * The metal's colour by its hardness, on a smooth ramp: a little darker and bluer the harder it is. The ramp's
+     * colours are placeholders for Visual.
+     */
+    static int tinted(int rgb, int hv) {
+        double steps = Math.max(0.0, (hv - TINT_FROM_HV) / (double) TINT_STEP_HV);
+        int r = (int) Math.round((rgb >> 16 & 255) * Math.pow(0.86, steps)), g = (int) Math.round((rgb >> 8 & 255) * Math.pow(0.91, steps));
+        int b = (int) Math.round((rgb & 255) * Math.pow(0.99, steps));
         return r << 16 | g << 8 | b;
     }
 
     static int[] picture(ForgedShape shape, boolean handle, boolean rough) {
-        return picture(shape, handle, rough, 0);
+        return picture(shape, handle, rough, TINT_FROM_HV);
     }
 
     /** The 16 by 16 picture, row 0 at the top: ARGB, 0 where nothing is drawn. */

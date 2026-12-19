@@ -60,7 +60,7 @@ GUTTER_WARN_STEPS = 8   # the dying-fire line shows once the fire has guttered t
 # pieces are still smelting the mark stays within RISE_GAIN of the carbon: a growing bloom is a new bloom.
 RISE_GAIN = 0.02        # % carbon over the mark that counts as new ground
 RISE_HOLD_STEPS = 12    # the shimmer stays this many steps (3 s) after the last new ground
-RISE_SLACK = 0.15       # % carbon a bloom must fall under its mark before the mark follows it down
+RISE_SLACK = 0.08       # % carbon a bloom must fall under its mark before the mark follows it down
 STALL_STEPS = 32        # a grown bloom that has seen white tips and then gone this many steps (8 s) without shimmering has stalled
 NUGGET_UNITS = 7        # melted iron sets under the arch: one vanilla iron nugget for each this many units that ran
 # worth: from makeup to hardness and toughness by the phase shares (ferrite, pearlite, cementite), then to the tool.
@@ -490,8 +490,8 @@ def cases():
     # a held flame gives all it can and no more: charcoal every other breath after the bloom is grown. The shimmer
     # runs while the carbon climbs, then stops, and the stall flag comes up 8 s later
     add("held_flame_stalls", seq(SOUND) + [(24.0, "tap"), (t0, "tap")] + [(t0 + 2.0 + 8.0 * i, "C") for i in range(10)] + [(t0 + 84.0, "pull")])
-    # the same, fed every breath from the stall on: the shimmer comes back and the bloom reaches steady sparks
-    add("stall_then_fed_harder", seq(SOUND) + [(24.0, "tap"), (t0, "tap")] + [(t0 + 2.0 + 8.0 * i, "C") for i in range(6)] + [(t0 + 46.0 + 4.0 * i, "C") for i in range(6)] + [(t0 + 72.0, "pull")])
+    # the same, then fed every breath once it has stalled: the shimmer comes back and the bloom reaches steady sparks
+    add("stall_then_fed_harder", seq(SOUND) + [(24.0, "tap"), (t0, "tap")] + [(t0 + 2.0 + 8.0 * i, "C") for i in range(11)] + [(t0 + 92.0 + 4.0 * i, "C") for i in range(5)] + [(t0 + 112.0, "pull")])
     add("fourth_ore_refused", seq(SOUND + " O C C") + [(24.0, "tap"), (end(SOUND) + 22.0, "tap"), (end(SOUND) + 24.0, "pull")])
     add("scrap_and_two_ore", seq("CC C") + [(4.0, ("S", 55, 0.05, 30)), (8.0, "C"), (12.0, "O"), (16.0, "C"), (20.0, "C"), (24.0, "O"), (28.0, "C"), (32.0, "C"), (22.0, "tap"), (44.0, "tap"), (46.0, "pull")])
     add("scrap_too_big_refused", seq(SOUND) + [(24.0, "tap"), (44.0, ("S", 60, 0.05, 20)), (56.0, "tap"), (58.0, "pull")])

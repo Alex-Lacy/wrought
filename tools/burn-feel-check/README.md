@@ -48,7 +48,7 @@ mod's rule (`metal/Steel.java` and `forge/ToolStats.java` at commit b03db33, bef
 level: in Minecraft 26.3 a copper pick mines what a stone pick mines, so `mining_level` is `stone`, `iron` or `diamond`.
 
 Since draft 4 the burn itself has not changed: every draft 4 case replays to the same bloom. What changed is two flags
-in `read()` and the hints that hang on them (spec section 8).
+in `read()` and the hints that hang on them (spec section 8), and the speed power (0.26, from Balance).
 
 - `rising` is the bloom's shimmer. It no longer tests the climb of the moment. It shows new ground: step 9 of `step()`
   keeps a mark under the carbon (`RISE_GAIN`, `RISE_HOLD_STEPS`, `RISE_SLACK`).

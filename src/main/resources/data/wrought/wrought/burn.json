@@ -39,7 +39,7 @@
   "gutter_warn_steps": 8,
   "rise_gain": 0.02,
   "rise_hold_steps": 12,
-  "rise_slack": 0.15,
+  "rise_slack": 0.08,
   "stall_steps": 32,
   "nugget_units": 7,
   "ferrite_hv": 100.0,

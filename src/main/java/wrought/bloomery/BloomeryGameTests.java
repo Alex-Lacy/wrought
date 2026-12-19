@@ -49,7 +49,6 @@ import wrought.smith.SmithContent;
 import wrought.smith.TongsItem;
 import wrought.smith.rule.Heat;
 import wrought.smith.rule.HeatState;
-import wrought.smith.rule.MetalKind;
 import wrought.smith.rule.Pattern;
 import wrought.smith.rule.Piece;
 
@@ -338,7 +337,7 @@ public final class BloomeryGameTests {
             check(helper, piece.g.metal() == b.metal() && piece.g.slagTotal() == b.slag(), "the bloom should hold " + b.metal() + " metal and " + b.slag() + " slag, holds " + piece.g.metal() + " and " + piece.g.slagTotal());
             check(helper, piece.g.metal() >= Pattern.PICK_HEAD.minMetal(), "three ore should give the metal for a pick, gave " + piece.g.metal());
             MetalRecord metal = Pieces.metal(bloom);
-            check(helper, metal.kind() == want.kind() && metal.traits().equals(want.traits()) && metal.source().equals("wrought:limonite") && metal.smelt() == 1,
+            check(helper, metal.traits().equals(want.traits()) && metal.source().equals("wrought:limonite") && metal.smelt() == 1,
                     "the bloom should carry its metal record: " + metal);
             // The log: one entry, under the lighter's name.
             List<LogEntry> log = SmeltLog.get(level.getServer()).entries(player.getUUID());
@@ -1098,7 +1097,7 @@ public final class BloomeryGameTests {
             List<String> lines = LogText.lines(e).stream().map(Component::getString).toList();
             check(helper, lines.get(1).equals("3 bog iron, 6 charcoal"), "the charge line: " + lines.get(1));
             check(helper, e.ironIn() == want.ironIn() && e.ironOut() + e.ironRan() + e.ironSlag() == e.ironIn(), "the iron adds up: " + lines.get(3));
-            check(helper, lines.get(4).equals("Metal: " + wrought.smith.MetalText.kindAndTraits(e.kind(), e.traits()).getString() + ". " + wrought.smith.MetalText.makeup(e.metal()).getString() + ".")
+            check(helper, lines.get(4).equals("Metal: " + net.minecraft.network.chat.Component.translatable("metal.wrought.kind." + e.kind()).getString() + ". " + wrought.smith.MetalText.makeup(e.metal()).getString() + ".")
                     && lines.get(4).contains("Carbon 0.") && lines.get(4).contains("phosphorus"), "the metal line: " + lines.get(4));
             check(helper, e.why().size() >= 1 && e.why().size() <= 2 && lines.size() == 6 + e.why().size(), "one or two why lines: " + e.why());
             check(helper, e.why().equals(want.why().stream().map(Outcome.Why::key).toList()), "and they are the smelt's");
@@ -1129,7 +1128,7 @@ public final class BloomeryGameTests {
         HearthBlockEntity hearth = furnace(helper);
         Player player = smith(helper);
         // A hot piece cannot be in the hand, so what is charged is cold. A finished pick is a tool, not scrap.
-        ItemStack pick = use(helper, player, SHAFT, new ItemStack(SmithContent.WROUGHT_IRON_PICK.get()));
+        ItemStack pick = use(helper, player, SHAFT, new ItemStack(SmithContent.FORGED_PICK.get()));
         check(helper, !pick.isEmpty() && hearth.charge().isEmpty(), "a finished pick is not a charge");
         charge(helper, player, Pieces.newBloom(), 1);
         check(helper, hearth.count(HearthBlockEntity.Measure.SCRAP) == 1, "a cold bloom counts as scrap");

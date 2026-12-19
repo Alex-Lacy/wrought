@@ -25,7 +25,7 @@ public final class LogText {
         out.add(e.ironRan() > 0 ? Component.translatable("log.wrought.iron.ran", e.ironIn(), e.ironOut(), e.ironRan(), e.ironSlag())
                 : Component.translatable("log.wrought.iron", e.ironIn(), e.ironOut(), e.ironSlag()));
         out.add(e.kind().isEmpty() ? Component.translatable("log.wrought.no_bloom")
-                : Component.translatable("log.wrought.metal", MetalText.kindAndTraits(e.kind(), e.traits()), MetalText.makeup(e.metal())));
+                : Component.translatable("log.wrought.metal", Component.translatable("metal.wrought.kind." + e.kind()), MetalText.makeup(e.metal())));
         out.add(slag(e));
         for (String why : e.why()) out.add(Component.translatable("log.wrought.why." + why));
         return out;

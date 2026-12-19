@@ -469,7 +469,7 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
                 int number = lighter == null ? 0 : SmeltLog.get(server.getServer()).numberFor(lighter, smelt.toString());
                 Map<String, Double> metal = new LinkedHashMap<>();
                 o.metalPct().entrySet().stream().sorted((a, b) -> Double.compare(b.getValue(), a.getValue())).forEach(e -> metal.put(e.getKey(), e.getValue()));
-                MetalRecord record = new MetalRecord(o.kind(), o.traits(), metal, source, number);
+                MetalRecord record = new MetalRecord((int) Math.round(metal.getOrDefault("c", 0.0) * 100), o.traits(), metal, source, number);
                 for (Outcome.Bloom b : o.blooms()) blooms.add(Pieces.bloom(b.metal(), b.slag(), record));
             }
         }

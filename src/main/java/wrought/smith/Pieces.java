@@ -65,7 +65,7 @@ public final class Pieces {
         stack.set(SmithContent.WORKPIECE.get(), old != null ? old.with(piece) : Workpiece.of(piece, piece.g.metal(), 0));
     }
 
-    /** The metal the stack's piece is made of; plain bloomery iron if it carries no record. */
+    /** The metal the stack's piece is made of; soft iron at 0.05% carbon if it carries no record. */
     public static MetalRecord metal(ItemStack stack) {
         Workpiece w = stack.get(SmithContent.WORKPIECE.get());
         return w != null ? w.metal() : MetalRecord.PLAIN;
@@ -73,10 +73,21 @@ public final class Pieces {
 
     /** A bloom of {@code metal} units holding {@code slag} units of slag, of this metal, cold: what a smelt hands over. */
     public static ItemStack bloom(int metal, int slag, MetalRecord record) {
+        return bloom(metal, slag, record, false);
+    }
+
+    /** The same, marked slaggy if it sat in its slag when it was pulled. */
+    public static ItemStack bloom(int metal, int slag, MetalRecord record, boolean slaggy) {
         ItemStack s = new ItemStack(SmithContent.WORKPIECE_ITEM.get());
         Piece p = Blooms.of(metal, slag);
-        s.set(SmithContent.WORKPIECE.get(), Workpiece.of(p, p.g.metal(), 0).withMetal(record));
+        s.set(SmithContent.WORKPIECE.get(), Workpiece.of(p, p.g.metal(), 0).withMetal(record).withSlaggy(slaggy));
         return s;
+    }
+
+    /** Whether this stack is a bloom that was pulled sitting in its slag. */
+    public static boolean slaggy(ItemStack stack) {
+        Workpiece w = stack.get(SmithContent.WORKPIECE.get());
+        return w != null && w.slaggy();
     }
 
     /** A fresh feel-check bloom, cold. */
@@ -86,22 +97,23 @@ public final class Pieces {
         return s;
     }
 
-    private record TableKey(Numbers k, wrought.smith.rule.MetalKind kind, java.util.List<wrought.smith.rule.MetalTrait> traits) {}
+    private record TableKey(Numbers k, wrought.bloomery.rule.BurnNumbers burn, int c, java.util.List<wrought.smith.rule.MetalTrait> traits) {}
 
     private static final Map<TableKey, WorkingTable> TABLES = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** What each heat state allows for this piece's metal: by its kind and traits, from the numbers now loaded. */
+    /** What each heat state allows for this piece's metal: worked out from its carbon and traits, from the numbers now loaded. */
     public static WorkingTable table(ItemStack stack) {
         return table(metal(stack));
     }
 
     public static WorkingTable table(MetalRecord metal) {
         Numbers k = OrePieces.numbers();
-        TableKey key = new TableKey(k, metal.kind(), metal.traits());
+        wrought.bloomery.rule.BurnNumbers burn = OrePieces.burn();
+        TableKey key = new TableKey(k, burn, metal.c(), metal.traits());
         WorkingTable t = TABLES.get(key);
         if (t == null) {
-            if (TABLES.size() > 64) TABLES.clear();
-            TABLES.put(key, t = WorkingTable.of(metal.kind(), metal.traits(), k));
+            if (TABLES.size() > 256) TABLES.clear();
+            TABLES.put(key, t = WorkingTable.of(metal.carbon(), metal.traits(), k, burn));
         }
         return t;
     }

@@ -22,7 +22,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Unit;
 import net.neoforged.neoforge.network.PacketDistributor;
 import wrought.Wrought;
-import wrought.smith.rule.MetalKind;
 import wrought.smith.rule.MetalTrait;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -69,13 +68,13 @@ public final class Handling {
 
     /**
      * The one line that tells a smith how this metal forges: its most pressing trait (cold-short before sulfurous
-     * before phosphoric), or its kind if it has no trait. Plain bloomery iron needs no line. One line only, so the
-     * heat readout is back after a few seconds.
+     * before phosphoric), or that it is too stiff to move at red heat if its table says so. A metal that works from
+     * red and has no trait needs no line. One line only, so the heat readout is back after a few seconds.
      */
     public static List<String> metalLines(MetalRecord metal) {
         for (MetalTrait t : new MetalTrait[] {MetalTrait.COLD_SHORT, MetalTrait.SULFUROUS, MetalTrait.PHOSPHORIC})
             if (metal.traits().contains(t)) return List.of("smith.wrought.metal." + t.key());
-        if (metal.kind() != MetalKind.BLOOMERY_IRON) return List.of("smith.wrought.metal." + metal.kind().key());
+        if (Pieces.table(metal).cold(HeatState.RED)) return List.of("smith.wrought.metal.stiff_at_red");
         return List.of();
     }
 

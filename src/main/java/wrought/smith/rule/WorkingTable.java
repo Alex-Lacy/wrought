@@ -1,5 +1,6 @@
 package wrought.smith.rule;
 
+import wrought.bloomery.rule.BurnNumbers;
 import wrought.bloomery.rule.Numbers;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -7,10 +8,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What each heat state allows for one metal. Every rule that depends on the metal reads this table, so later metals and
- * steels only bring their own; nothing asks what the metal is. Arrays are indexed by {@link HeatState#ordinal()}.
+ * What each heat state allows for one metal. Every rule that depends on the metal reads this table, and the table is
+ * worked out from the metal's makeup ({@link MetalWorth}); nothing asks what the metal is called. Arrays are indexed by
+ * {@link HeatState#ordinal()}.
  *
- * @param name              the metal's name key, for tooltips
  * @param budget            units of metal one blow may move
  * @param bloomBudget       the budget's cap while the piece is still a bloom
  * @param slagRuns          states at which slag leaves under the hammer
@@ -24,37 +25,37 @@ import java.util.Map;
  * @param cold              states at which a piece that is no longer a bloom is struck as if dark
  * @param hotShortAt        states at which a piece that is no longer a bloom crumbles under the hammer and nothing moves
  * @param hotShortLoss      units one such blow loses
- * @param fine              what a Fine tool with a plain finish lasts, by the pattern's name
+ * @param fine              what a Fine tool with a plain finish lasts, by the pattern's name. The rule gives the pick's.
  * @param worthEighths      what the metal's traits do to that: each multiplies it by so many eighths, in this order
  */
-public record WorkingTable(String name, int[] budget, int bloomBudget, boolean[] slagRuns, int[] crumble, HeatState punchFrom, int scale,
+public record WorkingTable(int[] budget, int bloomBudget, boolean[] slagRuns, int[] crumble, HeatState punchFrom, int scale,
                            boolean[] healAt, int coldBlowsToCrack, double sparksC, double burnC, boolean[] cold, boolean[] hotShortAt,
                            int hotShortLoss, Map<String, Integer> fine, int[] worthEighths) {
-    /** Bloomery iron with no traits: Fe 99.8, C 0.05, P 0.1, S 0.02 by weight. What a piece with no metal record is. */
-    public static final WorkingTable BLOOMERY_IRON = of(MetalKind.BLOOMERY_IRON, List.of(), Numbers.SHIPPED);
+    /** Soft iron with no traits at 0.05% carbon. What a piece with no metal record is. */
+    public static final WorkingTable SOFT_IRON = of(0.05, List.of(), Numbers.SHIPPED, BurnNumbers.SHIPPED);
 
     /**
-     * The table of a metal kind with its traits: bloomery iron's, changed by the kind's row of the numbers and by the
-     * traits. Phosphoric and cold-short metal cracks at the first cold blow. Sulfurous metal is hot short.
+     * The table of a metal with this much carbon (%) and these traits. How far a blow moves it, where it burns and what
+     * a tool of it lasts come from its hardness and its melting line. A heat at which nothing moves counts as cold.
+     * Phosphoric and cold-short metal cracks at the first cold blow. Sulfurous metal is hot short.
      */
-    public static WorkingTable of(MetalKind kind, Collection<MetalTrait> traits, Numbers k) {
-        Numbers.Kind row = k.kinds.get(kind.key());
-        if (row == null) row = Numbers.SHIPPED.kinds.get(kind.key());
+    public static WorkingTable of(double carbon, Collection<MetalTrait> traits, Numbers k, BurnNumbers b) {
+        int[] budget = MetalWorth.budget(carbon, b);
         boolean[] cold = new boolean[HeatState.values().length], hotShortAt = new boolean[cold.length];
         for (HeatState s : HeatState.values()) {
-            cold[s.ordinal()] = s == HeatState.DARK || row.coldStates().contains(s.id());
+            cold[s.ordinal()] = s == HeatState.DARK || budget[s.ordinal()] == 0;
             hotShortAt[s.ordinal()] = traits.contains(MetalTrait.SULFUROUS) && k.hotShortStates.contains(s.id());
         }
         boolean brittle = traits.contains(MetalTrait.PHOSPHORIC) || traits.contains(MetalTrait.COLD_SHORT);
         List<Integer> eighths = new ArrayList<>();
         for (MetalTrait t : MetalTrait.values()) if (traits.contains(t) && k.traitEighths.containsKey(t.key())) eighths.add(k.traitEighths.get(t.key()));
-        return new WorkingTable(kind.key(), row.budget().clone(), 2,
+        return new WorkingTable(budget, 2,
                 new boolean[] {false, false, false, true, true},
                 new int[] {2, 2, 1, 0, 0},
                 HeatState.ORANGE, 2,
                 new boolean[] {false, false, false, false, true},
-                brittle ? 1 : 2, row.sparksC(), row.burnC(), cold, hotShortAt, k.hotShortLoss, row.fine(),
-                eighths.stream().mapToInt(Integer::intValue).toArray());
+                brittle ? 1 : 2, MetalWorth.sparksC(carbon, b), MetalWorth.burnC(carbon, b), cold, hotShortAt, k.hotShortLoss,
+                Map.of(Pattern.PICK_HEAD.name(), MetalWorth.usesFine(carbon, b)), eighths.stream().mapToInt(Integer::intValue).toArray());
     }
 
     public boolean cold(HeatState s) {

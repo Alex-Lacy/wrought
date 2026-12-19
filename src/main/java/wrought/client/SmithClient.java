@@ -3,6 +3,9 @@ package wrought.client;
 import com.mojang.serialization.MapCodec;
 import com.mojang.blaze3d.platform.InputConstants;
 import wrought.Wrought;
+import wrought.bloomery.rule.BurnNumbers;
+import wrought.ore.OrePieces;
+import wrought.smith.rule.MetalWorth;
 import wrought.smith.AimPreview;
 import wrought.smith.BlowFeedback;
 import wrought.smith.ForgeBlock;
@@ -436,9 +439,10 @@ public final class SmithClient {
     // ---- tooltips ----
 
     /**
-     * A piece's tooltip: its metal, its heat if it is warm, and for a head or a pick the record of its forging, such as
-     * "Fine forging, bright finish: 2 heats, 25 blows, 92 of 98 iron kept", with "Cracked" if it was. A piece still being worked
-     * shows its heats and blows so far. Tongs name what they hold.
+     * A piece's tooltip: what its metal is worth, its heat if it is warm, and for a head or a pick the record of its
+     * forging, such as "Fine forging, bright finish: 2 heats, 25 blows, 92 of 98 metal kept", with "Cracked" if it was. A
+     * piece still being worked shows its heats and blows so far. Carbon and hardness are behind Shift. Tongs name what
+     * they hold.
      */
     private static void onTooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
@@ -450,23 +454,41 @@ public final class SmithClient {
             add.add(Component.translatable("tooltip.wrought.tongs.holding", held.getHoverName()).withStyle(ChatFormatting.GRAY));
             if (mc.level != null) add.add(heatText(Pieces.temp(held, mc.level.getGameTime())).copy().withStyle(ChatFormatting.GOLD));
         } else {
-            Piece piece = Pieces.isPiece(stack) || stack.is(SmithContent.WROUGHT_IRON_PICK.get()) ? Pieces.view(stack) : null;
+            Piece piece = Pieces.isPiece(stack) || stack.is(SmithContent.FORGED_PICK.get()) ? Pieces.view(stack) : null;
             if (piece == null) return;
-            // The source and the metal first: "Bog iron: steely iron, cold-short".
             MetalRecord metal = Pieces.metal(stack);
-            add.add(MetalText.line(metal).withStyle(ChatFormatting.GRAY));
-            if (Pieces.isWorkpiece(stack) && piece.isBloom()) {
-                // A bloom says its size in words and its place in the log.
-                MutableComponent size = MetalText.bloomSize(piece.g.metal());
-                if (metal.smelt() > 0) size.append(". ").append(Component.translatable("tooltip.wrought.smelt", metal.smelt()));
-                add.add(size.withStyle(ChatFormatting.GRAY));
+            BurnNumbers k = OrePieces.burn();
+            double carbon = metal.carbon();
+            MetalWorth.Level level = MetalWorth.miningLevel(carbon, k);
+            boolean bloom = Pieces.isWorkpiece(stack) && piece.isBloom();
+            // What it will make, before any effort is spent on it: "Mines like iron. A fine pick: about 433 uses, speed 6.2."
+            if (Pieces.isWorkpiece(stack))
+                add.add(Component.translatable("tooltip.wrought.worth", MetalText.worth(metal.c()), MetalText.speed(MetalWorth.miningSpeedTenths(carbon, k)))
+                        .withStyle(ChatFormatting.GRAY));
+            if (bloom) {
+                int units = piece.g.metal();
+                add.add(Component.translatable(units >= k.pickMark ? "tooltip.wrought.bloom.enough" : units >= k.pickLeast ? "tooltip.wrought.bloom.barely"
+                        : "tooltip.wrought.bloom.too_little").withStyle(ChatFormatting.GRAY));
+                if (Pieces.slaggy(stack)) add.add(Component.translatable("tooltip.wrought.bloom.slaggy").withStyle(ChatFormatting.GRAY));
             }
+            if (!metal.traits().isEmpty()) add.add(MetalText.capital(MetalText.traits(metal)).withStyle(ChatFormatting.GRAY));
+            List<Component> behindShift = new ArrayList<>();
             if (event.getFlags().hasShiftDown()) {
-                // "Carbon 0.37, phosphorus 1.45. Slag in it: 45. Sulfide through it."
-                MutableComponent make = Component.empty().append(MetalText.makeup(metal.composition())).append(".");
-                if (Pieces.isWorkpiece(stack) && piece.isBloom()) make.append(" ").append(Component.translatable("tooltip.wrought.slag_in_it", piece.g.slagTotal()));
+                // "Carbon 0.36%. Hardness 173 HV: mines like diamond from 700. Iron 96. Slag 22."
+                int hv = BurnNumbers.halfUp(MetalWorth.hardness(carbon, k));
+                MutableComponent make;
+                if (level == MetalWorth.Level.DIAMOND) make = Component.translatable("tooltip.wrought.carbon_hardness", MetalText.carbon(metal.c()), hv);
+                else {
+                    MetalWorth.Level next = MetalWorth.Level.values()[level.ordinal() + 1];
+                    make = Component.translatable("tooltip.wrought.carbon_hardness.next", MetalText.carbon(metal.c()), hv, MetalText.level(next),
+                            BurnNumbers.halfUp(MetalWorth.hardnessFor(next, k)));
+                }
+                if (bloom) make.append(" ").append(Component.translatable("tooltip.wrought.iron_slag", piece.g.metal(), piece.g.slagTotal()));
                 if (metal.has(MetalTrait.SULFUROUS)) make.append(" ").append(Component.translatable("tooltip.wrought.sulfide_through"));
-                add.add(make.withStyle(ChatFormatting.DARK_GRAY));
+                behindShift.add(make.withStyle(ChatFormatting.DARK_GRAY));
+                if (Pieces.isWorkpiece(stack))
+                    behindShift.add(Component.translatable(Pieces.table(metal).cold(HeatState.RED) ? "tooltip.wrought.stiff_at_red" : "tooltip.wrought.works_from_red")
+                            .withStyle(ChatFormatting.DARK_GRAY));
             }
             Component heats = count("tooltip.wrought.heats", piece.heats), blows = count("tooltip.wrought.blows", piece.blows);
             if (Pieces.isWorkpiece(stack)) {
@@ -484,7 +506,9 @@ public final class SmithClient {
                 // What it is worth: the pick's own durability, or what the tables say this head will make.
                 int uses = Pieces.isHead(stack) ? Pieces.durability(stack) : stack.getMaxDamage();
                 if (uses > 0) add.add(Component.translatable("tooltip.wrought.uses", uses).withStyle(ChatFormatting.GRAY));
+                add.add(Component.translatable("tooltip.wrought.mines_like", MetalText.level(level)).withStyle(ChatFormatting.GRAY));
             }
+            add.addAll(behindShift);
             if (piece.crack) add.add(Component.translatable("tooltip.wrought.cracked").withStyle(ChatFormatting.RED));
             double temp = mc.level == null ? Heat.AIR_C : Pieces.temp(stack, mc.level.getGameTime());
             if (temp >= Heat.TOO_HOT_C) add.add(heatText(temp).copy().withStyle(ChatFormatting.GOLD));
@@ -496,10 +520,5 @@ public final class SmithClient {
     /** "1 heat", "3 heats". */
     private static Component count(String key, int n) {
         return n == 1 ? Component.translatable(key + ".one") : Component.translatable(key + ".many", n);
-    }
-
-    /** Whether the smithy's own tooltip covers this stack, so the bloomery's metal tooltip leaves it alone. */
-    static boolean owns(ItemStack stack) {
-        return Pieces.isPiece(stack) || stack.is(SmithContent.WROUGHT_IRON_PICK.get());
     }
 }

@@ -170,11 +170,12 @@ public class BurnRuleTest {
             cases++;
             samples += sample;
             if (stalled) stalls++;
-            if (name.equals("held_flame_stalls")) assertTrue(stalled && shimmerAfterStall, "a held flame stalls, and the bloom shimmers again after it");
+            if (name.equals("held_flame_stalls") || name.equals("stall_then_fed_harder"))
+                assertTrue(stalled && shimmerAfterStall, name + ": the bloom stalls, and shimmers again after it");
         }
         assertEquals(39, cases);
-        assertEquals(2806, samples);
-        assertTrue(stalls >= 1, "a case runs a bloom into a stall");
+        assertEquals(2846, samples);
+        assertEquals(2, stalls, "two cases run a bloom into a stall and out of it");
     }
 
     @Test
