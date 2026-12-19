@@ -67,6 +67,8 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
     public static final int WARN_TICKS = 100;
     /** A line has the action bar to itself this long, before a second sentence or a hint (ticks). */
     public static final int LINE_TICKS = 60;
+    /** The line that says what a pull made holds this long, ahead of the tongs' heat readout. */
+    public static final int PULL_LINE_TICKS = 100;
     /** A hint that is still in play is put up again this often, so it never fades (ticks). */
     public static final int HINT_TICKS = 40;
 
@@ -102,10 +104,16 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
     }
 
     /** A second sentence, waiting for the first to have had its time. */
-    private record Later(Player player, String key, Object[] args, long at) {}
+    /**
+     * A line to say later. With {@code ifSaidAt} set it is said only if that player has been told nothing since that
+     * time: a line shown again to keep it up must not come back over a newer one.
+     */
+    private record Later(Player player, String key, Object[] args, long at, long ifSaidAt) {
+        static final long ALWAYS = Long.MIN_VALUE;
+    }
 
     /** The hint a player has on their action bar from this furnace, and when it was last put up. */
-    private record Shown(Hint hint, long at) {}
+    private record Shown(@Nullable Hint hint, long at) {}
 
     /** The burn, or null in a furnace that is cold and empty. */
     private @Nullable Burn burn;
@@ -140,6 +148,8 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
     public @Nullable Double fixedWorth;
     /** For tests: scripted players, who are not on the server's list, hear the furnace's lines as players near it do. */
     public final List<Player> watchers = new ArrayList<>();
+    /** For tests: the bellows blow but the burn takes no step by itself, so a test can step it by hand. */
+    public boolean held;
 
     // Client only.
     private Look look = Look.NONE;
@@ -171,6 +181,11 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
     /** Whether the fire is out with a bloom, or the nuggets of one, still under the arch. */
     public boolean out() {
         return burn != null && burn.dead;
+    }
+
+    /** What a dead furnace answers to anything but tongs: what is under its arch to take out. */
+    public String outLine() {
+        return burn != null && burn.result().units() < 1 ? "bloomery.fire_out.nuggets" : "bloomery.fire_out";
     }
 
     /** The warning that stands: 0 none, 1 drowned, 2 dying, 3 slag is keeping the carbon out. */
@@ -241,7 +256,7 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
     public @Nullable String feed(ItemStack stack, Player player) {
         if (!(level instanceof ServerLevel server)) return "";
         if (waiting != null) return "bloomery.not_ready";
-        if (out()) return "bloomery.fire_out";
+        if (out()) return outLine();
         if (!hasShaft()) return "bloomery.light.no_shaft";
         Fed kind = fed(stack);
         if (kind == null) return "";
@@ -298,7 +313,7 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
     public @Nullable String light(Player by) {
         if (!(level instanceof ServerLevel server)) return "";
         if (waiting != null) return "bloomery.not_ready";
-        if (out()) return "bloomery.fire_out";
+        if (out()) return outLine();
         if (burn != null && burn.lit) return "";
         if (!hasShaft()) return "bloomery.light.no_shaft";
         if (!BellowsBlock.touches(server, worldPosition, facing())) return "bloomery.light.no_bellows";
@@ -315,7 +330,7 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
     public @Nullable String tap(Player by) {
         if (!(level instanceof ServerLevel server)) return "";
         if (waiting != null) return "bloomery.not_ready";
-        if (out()) return "bloomery.fire_out";
+        if (out()) return outLine();
         if (burn == null || !burn.tap()) return "bloomery.tap.nothing";
         endHint(Hint.SLAG, true);
         server.blockEvent(worldPosition, getBlockState().getBlock(), EVENT_TAP, 0);
@@ -345,19 +360,23 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
             ItemStack bloom = bloom(r);
             Pieces.setTemp(bloom, OrePieces.numbers().bloomC, now);
             TongsItem.setHeld(tongs, bloom);
-            Handling.say(by, "bloomery.pulled", MetalText.capital(MetalText.label(r.carbonHundredths())), MetalText.carbon(r.carbonHundredths()),
-                    MetalText.level(MetalWorth.miningLevel(r.carbonHundredths() / 100.0, burn.k)), MetalWorth.usesFine(r.carbonHundredths() / 100.0, burn.k));
+            Object[] made = {MetalText.capital(MetalText.label(r.carbonHundredths())), MetalText.carbon(r.carbonHundredths()),
+                    MetalText.level(MetalWorth.miningLevel(r.carbonHundredths() / 100.0, burn.k)), MetalWorth.usesFine(r.carbonHundredths() / 100.0, burn.k)};
+            Handling.say(by, "bloomery.pulled", made);
+            // The one line that says what was made holds for 5 seconds. The bar keeps a line for 3, so it is shown
+            // again after 2, unless the player has been told something newer.
+            later.add(new Later(by, "bloomery.pulled", made, now + HINT_TICKS, now));
             String second = null;
             Object[] args = {};
-            if (r.ranUnits() >= RAN_TOLD_UNITS) {
+            if (r.ranUnits() >= burn.k.ranToldUnits) {
                 second = r.nuggets() == 0 ? "bloomery.pulled.ran" : r.nuggets() == 1 ? "bloomery.pulled.ran.nugget" : "bloomery.pulled.ran.nuggets";
                 args = new Object[] {r.nuggets()};
             } else if (r.units() < burn.k.pickLeast) second = "bloomery.pulled.too_little";
             else if (r.lean()) second = "bloomery.pulled.lean";
             else if (r.slaggy()) second = "bloomery.pulled.slaggy";
-            // Two ticks short of the first sentence's time: the client puts its own heat readout back on the bar when
-            // that time is up, and the second sentence must be there before it, not a tick after.
-            if (second != null) later.add(new Later(by, second, args, now + LINE_TICKS - 2));
+            // Two ticks short of the line's time: the client puts its own heat readout back on the bar when that
+            // time is up, and the second sentence must be there before it, not a tick after.
+            if (second != null) later.add(new Later(by, second, args, now + PULL_LINE_TICKS - 2, Later.ALWAYS));
         } else {
             Handling.say(by, r.nuggets() == 1 ? "bloomery.melted_away.nugget" : "bloomery.melted_away.nuggets", r.nuggets());
         }
@@ -368,9 +387,6 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
         update(server);
         return null;
     }
-
-    /** Melted iron that ran this far is told of at the pull (units). */
-    public static final int RAN_TOLD_UNITS = 5;
 
     private ItemStack bloom(Burn.Result r) {
         return Pieces.bloom(r.units(), r.slagUnits(), MetalRecord.iron(r.carbonHundredths(), source.isEmpty() ? BurnTables.ORE : source), r.slaggy());
@@ -422,7 +438,7 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
             if (!shown.isEmpty()) showHints(server, now);
             return;
         }
-        if (burn.burning() && blowing && ++sinceStep >= burn.k.stepTicks) {
+        if (burn.burning() && blowing && !held && ++sinceStep >= burn.k.stepTicks) {
             sinceStep = 0;
             step(server);
         }
@@ -457,7 +473,7 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
         Burn b = burn;
         Burn.Result r = b.result();
         boolean bloom = r.units() >= 1;
-        String key = (b.whyDead == Burn.Ended.DROWNED ? "bloomery.dead.drowned" : "bloomery.dead.burnt_out") + (bloom ? ".bloom" : "");
+        String key = (b.whyDead == Burn.Ended.DROWNED ? "bloomery.dead.drowned" : "bloomery.dead.burnt_out") + (bloom ? ".bloom" : r.nuggets() > 0 ? ".nuggets" : "");
         for (Player p : nearby()) Handling.say(p, key);
         for (Hint h : Hint.values()) endHint(h, false);
         warning = 0;
@@ -508,7 +524,7 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
             Later l = later.get(i);
             if (now < l.at) continue;
             later.remove(i);
-            if (!l.player.isRemoved()) Handling.say(l.player, l.key, l.args);
+            if (!l.player.isRemoved() && (l.ifSaidAt == Later.ALWAYS || Handling.saidAt(l.player) == l.ifSaidAt)) Handling.say(l.player, l.key, l.args);
         }
     }
 
@@ -592,17 +608,19 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
      * every hint, and a hint waits for a line to have had its time. A hint that is done is cleared from the bar at once.
      */
     private void showHints(ServerLevel server, long now) {
-        if (shown.isEmpty() && hintsUp == 0) return;
+        // A lit furnace whose bellows are off says so in place of any hint, until they are on.
+        boolean off = burning() && !blowing;
+        if (shown.isEmpty() && hintsUp == 0 && !off) return;
         Set<UUID> here = new HashSet<>();
         for (Player p : nearby()) {
             UUID id = p.getUUID();
             here.add(id);
             Hint best = null;
-            if (warning == 0 && burning())
+            if (!off && warning == 0 && burning())
                 for (Hint h : Hint.values())
                     if (hintUp(h) && !h.finishedBy(p) && (best == null || hintOrder[h.ordinal()] > hintOrder[best.ordinal()])) best = h;
             Shown s = shown.get(id);
-            if (best == null) {
+            if (best == null && !off) {
                 if (s != null) {
                     shown.remove(id);
                     // A line said in the same tick as the hint was last shown came after it (a click is handled after
@@ -614,9 +632,9 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
             }
             if (now - Handling.saidAt(p) < LINE_TICKS && now >= Handling.saidAt(p)) continue;
             if (s == null || s.hint != best || now - s.at >= HINT_TICKS) {
-                Handling.hint(p, best.line());
+                Handling.hint(p, best == null ? Component.translatable("smith.wrought.bloomery.bellows_off") : best.line());
                 shown.put(id, new Shown(best, now));
-                shownTo.computeIfAbsent(best, h -> new HashSet<>()).add(id);
+                if (best != null) shownTo.computeIfAbsent(best, h -> new HashSet<>()).add(id);
             }
         }
         shown.keySet().retainAll(here);

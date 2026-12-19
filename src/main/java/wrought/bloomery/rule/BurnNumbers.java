@@ -20,7 +20,7 @@ public final class BurnNumbers {
     /** The text this was read from, sent to clients as it is. */
     public final String json;
 
-    public final int breathSteps, shaftRoom, lightCharcoal, rampSteps, drawSteps, smeltSteps, sparkMinUnits, bloomCap, bloomFull, bloomSlag, pickMark, pickLeast, chokeDeathSteps, gutterSteps, leanUnits, gutterWarnSteps, riseHoldSteps, stallSteps, nuggetUnits, stepTicks;
+    public final int breathSteps, shaftRoom, lightCharcoal, rampSteps, drawSteps, smeltSteps, sparkMinUnits, bloomCap, bloomFull, bloomSlag, pickMark, pickLeast, chokeDeathSteps, gutterSteps, leanUnits, gutterWarnSteps, riseHoldSteps, stallSteps, nuggetUnits, ranToldUnits, stepTicks;
     public final double charcoalSpread, bedS, oreDraw, fireS, flameStarved, flameSteel, flameRich, carbonUpS, slagHalfG, carbonDownS, solidusC, liquidusC, drainS, dripUnitsS, unitG, slagUnitG, poolFullG, tapMinG, slagTapped, deadBed, slaggy, riseGain, riseSlack, ferriteHv, pearliteHv, cementiteHv, ferriteC, eutectoidC, cementiteC, toughFromHv, toughPerHv, toughNetwork, levelStoneHv, levelIronHv, levelDiamondHv, usesBase, usesK, usesHv, usesPow, speedBase, speedK, speedHv, speedPow, densityRef, densityIron, densityPow, labelMildC, labelSteelC, labelHardC, solidusPureC, solidusEutecticC, solidusCmax, burnUnderSolidus, sparksUnderBurn;
     /** Seconds one step stands for: the game steps the burn every {@link #stepTicks} ticks. */
     public final double dt;
@@ -59,6 +59,7 @@ public final class BurnNumbers {
         riseHoldSteps = i(n, "rise_hold_steps");
         stallSteps = i(n, "stall_steps");
         nuggetUnits = i(n, "nugget_units");
+        ranToldUnits = i(n, "ran_told_units");
         stepTicks = i(n, "step_ticks");
         charcoalSpread = d(n, "charcoal_spread");
         bedS = d(n, "bed_s");

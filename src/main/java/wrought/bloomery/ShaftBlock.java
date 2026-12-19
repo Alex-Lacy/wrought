@@ -69,7 +69,7 @@ public class ShaftBlock extends Block {
         if (!ours(stack)) return InteractionResult.PASS;
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         // A torch on the shaft lights the furnace as one on the hearth does; it is never stuck on as a torch.
-        if (hearth.out()) return HearthBlock.answer(player, hearth, "bloomery.fire_out");
+        if (hearth.out()) return HearthBlock.answer(player, hearth, hearth.outLine());
         return HearthBlock.feedOrLight(stack, level, pos.below(), player, hand, hearth);
     }
 }

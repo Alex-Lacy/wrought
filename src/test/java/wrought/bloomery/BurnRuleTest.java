@@ -65,7 +65,9 @@ public class BurnRuleTest {
             checked++;
         }
         assertEquals(want.size(), checked);
-        assertEquals(want.size() - 3 + 1, mine.size(), "burn.json holds the reference's numbers and step_ticks, and no others");
+        // Two numbers are the game's alone: how many ticks a step takes, and from how many melted units the pull says so.
+        assertEquals(5, K.ranToldUnits, "ran_told_units");
+        assertEquals(want.size() - 3 + 2, mine.size(), "burn.json holds the reference's numbers, step_ticks and ran_told_units, and no others");
         JsonArray knots = root.getAsJsonArray("bed_knots");
         assertEquals(knots.size(), K.bedKnots.length);
         for (int n = 0; n < knots.size(); n++) {

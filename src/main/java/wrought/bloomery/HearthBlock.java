@@ -151,7 +151,7 @@ public class HearthBlock extends BaseEntityBlock {
         if (sneaking) return answer(player, be, be.tap(player));
         if (tongs) return answer(player, be, be.pull(stack, player));
         // A dead furnace with a bloom in it takes nothing but tongs.
-        if (be.out()) return answer(player, be, "bloomery.fire_out");
+        if (be.out()) return answer(player, be, be.outLine());
         if (!ours) return InteractionResult.PASS;
         return feedOrLight(stack, level, pos, player, hand, be);
     }

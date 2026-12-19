@@ -71,7 +71,7 @@ public final class BloomeryGameTests {
         OreGameTests.add(event, env, "bloomery_drips_start_and_stop_and_nuggets_drop_with_the_bloom", 200, BloomeryGameTests::drips);
         OreGameTests.add(event, env, "bloomery_bloom_that_melted_away_leaves_its_nuggets", BloomeryGameTests::meltedAway);
         OreGameTests.add(event, env, "bloomery_pull_mid_burn_full_tongs_and_no_bloom_yet", BloomeryGameTests::pullMidBurn);
-        OreGameTests.add(event, env, "bloomery_the_pull_says_what_was_made_then_one_more_sentence", 400, BloomeryGameTests::pullSentences);
+        OreGameTests.add(event, env, "bloomery_the_pull_says_what_was_made_then_one_more_sentence", 700, BloomeryGameTests::pullSentences);
         OreGameTests.add(event, env, "bloomery_broken_mid_burn_drops_the_bloom_hot", BloomeryGameTests::broken);
         OreGameTests.add(event, env, "bloomery_bellows_pause_stops_the_burn_where_it_stands", 200, BloomeryGameTests::bellowsPause);
         OreGameTests.add(event, env, "bloomery_unloaded_mid_burn_goes_on_step_for_step", 200, BloomeryGameTests::unloaded);
@@ -87,6 +87,8 @@ public final class BloomeryGameTests {
         OreGameTests.add(event, env, "bloomery_furnace_takes_nothing_until_its_table_is_ready", BloomeryGameTests::notReady);
         OreGameTests.add(event, env, "bloomery_table_is_still_ready_after_the_client_copy_replaces_the_ore_table", BloomeryGameTests::syncedCopy);
         OreGameTests.add(event, env, "bloomery_pull_in_the_tick_its_hint_was_shown_keeps_its_sentence", BloomeryGameTests::pullOverHint);
+        OreGameTests.add(event, env, "bloomery_lit_with_the_bellows_off_says_so_in_place_of_any_hint", BloomeryGameTests::bellowsOffLine);
+        OreGameTests.add(event, env, "bloomery_the_pull_line_does_not_come_back_over_a_newer_line", BloomeryGameTests::pullLineNotOverNewer);
         OreGameTests.add(event, env, "bloomery_bellows_stroke_at_each_breath_of_a_lit_furnace", 600, BloomeryGameTests::bellowsStroke);
     }
 
@@ -443,7 +445,7 @@ public final class BloomeryGameTests {
         check(helper, feed(helper, player, coal) == null && b.room == 0, "lit, there is room for one piece");
         check(helper, "No room yet. Wait for the next breath of the bellows.".equals(feed(helper, player, coal)), "a second at once finds no room");
         blow(helper, false);
-        check(helper, !be.blowing() && "The bellows are off.".equals(feed(helper, player, coal)), "the same with the bellows off");
+        check(helper, !be.blowing() && "The bellows are off. Pull the lever to start them.".equals(feed(helper, player, coal)), "the same with the bellows off");
         b.room = 1;
         check(helper, feed(helper, player, coal) == null, "with room, a piece goes in while the bellows are off");
         blow(helper, true);
@@ -620,7 +622,7 @@ public final class BloomeryGameTests {
         check(helper, r.nuggets() == r.ranUnits() / b.k.nuggetUnits && r.nuggets() >= 2 && itemsOf(helper, Items.IRON_NUGGET) == r.nuggets(),
                 "one nugget for every 7 units that ran drops with the bloom: " + itemsOf(helper, Items.IRON_NUGGET) + " for " + r.ranUnits() + " units");
         check(helper, metalIn(tongs) == r.units() && said.contains("% carbon. Mines like "), "and the bloom is lifted: \"" + said + "\"");
-        helper.runAfterDelay(HearthBlockEntity.LINE_TICKS + 2, () -> {
+        helper.runAfterDelay(HearthBlockEntity.PULL_LINE_TICKS + 2, () -> {
             String second = Handling.lastSaid(player);
             check(helper, second.equals("Some of it melted and ran. " + r.nuggets() + " nuggets set under the arch."), "the second sentence, once the first has had its time: \"" + second + "\"");
             items(helper).forEach(ItemEntity::discard);
@@ -646,8 +648,13 @@ public final class BloomeryGameTests {
         b = grown(helper, be, player, 0, 0, 0.3);
         b.metalG = 0.2;
         b.ranG = 8 * b.k.unitG;
+        Handling.lastSaid(player);
         be.run(b.k.gutterSteps);
         check(helper, be.out() && itemsOf(helper, Items.IRON_NUGGET) == 0, "the dead furnace keeps its nugget");
+        said = Handling.lastSaid(player);
+        check(helper, said.equals("The fire has burnt out. Rake out the nuggets with tongs."), "with only nuggets under the arch it says to rake them out: \"" + said + "\"");
+        said = feed(helper, player, charcoal(2));
+        check(helper, "The fire is out. Rake out the nuggets with tongs.".equals(said), "and it takes nothing till they are out: \"" + said + "\"");
         said = click(helper, player, HEARTH, tongs);
         check(helper, said.equals("The bloom melted away. 1 nugget set under the arch.") && itemsOf(helper, Items.IRON_NUGGET) == 1 && be.burn() == null, "tongs rake it out: \"" + said + "\"");
         items(helper).forEach(ItemEntity::discard);
@@ -716,12 +723,21 @@ public final class BloomeryGameTests {
         ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
         String said = click(helper, player, HEARTH, tongs);
         check(helper, said.equals(first), "case " + i + ": the pull should say \"" + first + "\", said \"" + said + "\"");
-        helper.runAfterDelay(HearthBlockEntity.LINE_TICKS - 5, () -> {
-            check(helper, Handling.lastSaid(player).isEmpty(), "case " + i + ": the line has its 3 seconds to itself");
+        // The line holds for 5 seconds: the bar keeps a line for 3, so it is put up once more after 2, and nothing
+        // else is said until its time is up.
+        helper.runAfterDelay(HearthBlockEntity.HINT_TICKS - 5, () -> {
+            check(helper, Handling.lastSaid(player).isEmpty(), "case " + i + ": nothing is said over the line in its first 2 seconds");
             helper.runAfterDelay(8, () -> {
-                String second = Handling.lastSaid(player);
-                check(helper, second.equals(c[5] == null ? "" : c[5]), "case " + i + ": the second sentence should be \"" + c[5] + "\", said \"" + second + "\"");
-                pullCase(helper, cases, i + 1);
+                String again = Handling.lastSaid(player);
+                check(helper, again.equals(first), "case " + i + ": the line is put up again to hold, said \"" + again + "\"");
+                helper.runAfterDelay(HearthBlockEntity.PULL_LINE_TICKS - HearthBlockEntity.HINT_TICKS - 8, () -> {
+                    check(helper, Handling.lastSaid(player).isEmpty(), "case " + i + ": the line has its 5 seconds to itself");
+                    helper.runAfterDelay(8, () -> {
+                        String second = Handling.lastSaid(player);
+                        check(helper, second.equals(c[5] == null ? "" : c[5]), "case " + i + ": the second sentence should be \"" + c[5] + "\", said \"" + second + "\"");
+                        pullCase(helper, cases, i + 1);
+                    });
+                });
             });
         });
     }
@@ -916,7 +932,7 @@ public final class BloomeryGameTests {
     static void hints(GameTestHelper helper) {
         HearthBlockEntity be = furnace(helper);
         FakePlayer player = smith(helper, be);
-        blow(helper, false);
+        be.held = true;
         light(helper, be, player);
         Burn b = be.burn();
         BurnNumbers k = b.k;
@@ -1018,7 +1034,7 @@ public final class BloomeryGameTests {
     static void shortTwice(GameTestHelper helper) {
         HearthBlockEntity be = furnace(helper);
         FakePlayer player = smith(helper, be);
-        blow(helper, false);
+        be.held = true;
         Burn b = grown(helper, be, player, 0, 0, 2.5);
         ItemStack ore = hematite(0, 8);
         int shown = 0;
@@ -1047,7 +1063,7 @@ public final class BloomeryGameTests {
         // The pull ends "short" too.
         be = furnace(helper);
         FakePlayer other = smith(helper, be);
-        blow(helper, false);
+        be.held = true;
         b = grown(helper, be, other, 0, 0, 2.5);
         b.room = 1;
         check(helper, feed(helper, other, Pieces.bloom(40, 0, MetalRecord.PLAIN)) == null, "a cold bloom of 40 units goes in");
@@ -1068,7 +1084,7 @@ public final class BloomeryGameTests {
     static void stallHint(GameTestHelper helper) {
         HearthBlockEntity be = furnace(helper);
         FakePlayer player = smith(helper, be);
-        blow(helper, false);
+        be.held = true;
         Burn b = grown(helper, be, player, 97, 0.30, 4.0);
         b.mark = 0.30;
         // A held flame at white tips: the bloom takes what this flame gives, then stops shimmering, and 8 seconds later it has stalled.
@@ -1100,13 +1116,14 @@ public final class BloomeryGameTests {
         for (Hint h : Hint.values()) lines.add(h.line().getString());
         for (String key : List.of("light.no_shaft", "light.no_bellows", "light.charcoal", "cold", "no_room", "bellows_off", "ore_full", "scrap_full", "tap.nothing", "fire_out",
                 "no_bloom", "hematite_only", "not_ready", "warn.drowned", "warn.dying", "warn.slag", "dead.burnt_out", "dead.burnt_out.bloom", "dead.drowned", "dead.drowned.bloom",
+                "dead.burnt_out.nuggets", "dead.drowned.nuggets", "fire_out.nuggets",
                 "pulled.ran", "pulled.too_little", "pulled.lean", "pulled.slaggy", "tongs_full"))
             lines.add(Component.translatable("smith.wrought.bloomery." + key).getString());
         lines.add(Component.translatable("smith.wrought.too_hot").getString());
         lines.add(Component.translatable("smith.wrought.bloomery.pulled", "Hard steel", "1.50", "diamond", 1234).getString());
         for (String key : List.of("pulled.ran.nugget", "pulled.ran.nuggets", "melted_away.nugget", "melted_away.nuggets"))
             lines.add(Component.translatable("smith.wrought.bloomery." + key, 16).getString());
-        check(helper, lines.size() == 10 + 25 + 1 + 1 + 4, "every line is counted");
+        check(helper, lines.size() == 10 + 28 + 1 + 1 + 4, "every line is counted");
         for (String line : lines) {
             check(helper, !line.isEmpty() && !line.startsWith("smith.wrought.") && !line.startsWith("hint.wrought."), "a line has no words: " + line);
             check(helper, line.length() <= 80, line.length() + " characters is over 80: " + line);
@@ -1201,7 +1218,7 @@ public final class BloomeryGameTests {
     static void pullOverHint(GameTestHelper helper) {
         HearthBlockEntity be = furnace(helper);
         FakePlayer player = smith(helper, be);
-        blow(helper, false);
+        be.held = true;
         Burn b = grown(helper, be, player, 96, 0.05, 2.5);
         b.poolG = b.k.slagHalfG + 5;
         Handling.forgetSaidAt(player);
@@ -1215,6 +1232,58 @@ public final class BloomeryGameTests {
         check(helper, Handling.onBar(player).equals(said) && Handling.lastHint(player).isEmpty(),
                 "the hint is gone and the sentence is still what the bar shows: \"" + Handling.onBar(player) + "\"");
         helper.succeed();
+    }
+
+    /**
+     * A furnace lit with the lever off says so at once, in place of the hint that would show, for as long as the
+     * bellows are off. With the bellows on, the hint that is up shows.
+     */
+    static void bellowsOffLine(GameTestHelper helper) {
+        HearthBlockEntity be = furnace(helper);
+        FakePlayer player = smith(helper, be);
+        blow(helper, false);
+        String off = "The bellows are off. Pull the lever to start them.";
+        check(helper, !be.blowing() && feed(helper, player, charcoal(2)) == null && feed(helper, player, charcoal(2)) == null, "two charcoal go in cold with the bellows off");
+        check(helper, click(helper, player, HEARTH, new ItemStack(Items.TORCH)).isEmpty() && be.burning(), "and it lights");
+        check(helper, be.hintUp(Hint.LIGHT), "the first hint is up");
+        Handling.forgetSaidAt(player);
+        be.run(0);
+        check(helper, Handling.lastHint(player).equals(off), "but the bar says the bellows are off: \"" + Handling.lastHint(player) + "\"");
+        check(helper, !Hint.LIGHT.finishedBy(player), "and the hint it stands in for is not used up");
+        blow(helper, true);
+        check(helper, be.blowing(), "the lever starts them");
+        be.run(0);
+        check(helper, Handling.lastHint(player).equals(Hint.LIGHT.line().getString()), "with the bellows on the hint shows: \"" + Handling.lastHint(player) + "\"");
+        // With no hint up, turning the bellows on clears the line.
+        be = furnace(helper);
+        player = smith(helper, be);
+        grown(helper, be, player, 30, 0.05, 2.5);
+        for (Hint h : Hint.values()) h.finish(player);
+        blow(helper, false);
+        Handling.forgetSaidAt(player);
+        be.run(0);
+        check(helper, Handling.lastHint(player).equals(off), "a player with no hint to be shown is told too: \"" + Handling.lastHint(player) + "\"");
+        blow(helper, true);
+        be.run(0);
+        check(helper, Handling.lastHint(player).isEmpty(), "and the line goes when the bellows are on: \"" + Handling.lastHint(player) + "\"");
+        helper.succeed();
+    }
+
+    /** The pull line is put up again after 2 seconds to hold for 5, but never over a line said since. */
+    static void pullLineNotOverNewer(GameTestHelper helper) {
+        HearthBlockEntity be = furnace(helper);
+        FakePlayer player = smith(helper, be);
+        grown(helper, be, player, 96, 0.36, 2.5);
+        ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
+        check(helper, click(helper, player, HEARTH, tongs).startsWith("Steel, 0.36% carbon."), "the pull says what was made");
+        helper.runAfterDelay(10, () -> {
+            String cold = feed(helper, player, hematite(0, 1));
+            check(helper, "Two charcoal, then light it.".equals(cold), "ore offered to the cold furnace is refused: \"" + cold + "\"");
+            helper.runAfterDelay(HearthBlockEntity.HINT_TICKS, () -> {
+                check(helper, Handling.lastSaid(player).isEmpty(), "the pull line did not come back over the refusal");
+                helper.succeed();
+            });
+        });
     }
 
     /** While its fire is alight the furnace works its bellows: one stroke at each breath, and none between. */

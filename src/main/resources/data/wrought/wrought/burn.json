@@ -42,6 +42,7 @@
   "rise_slack": 0.08,
   "stall_steps": 32,
   "nugget_units": 7,
+  "ran_told_units": 5,
   "ferrite_hv": 100.0,
   "pearlite_hv": 260.0,
   "cementite_hv": 800.0,
