@@ -97,7 +97,7 @@ public abstract class PieceHolderBlock extends BaseEntityBlock {
         if (glow != was || occupied != state.getValue(OCCUPIED)) {
             level.setBlock(pos, state.setValue(GLOW, glow).setValue(OCCUPIED, occupied), Block.UPDATE_ALL);
             if (cooled && glow < was && state.getBlock() instanceof StoneAnvilBlock)
-                level.playSound(null, pos, SoundEvents.WOODEN_BUTTON_CLICK_OFF, SoundSource.BLOCKS, 0.4f, 1.8f);
+                level.playSound(null, pos, wrought.bloomery.BloomeryContent.PIECE_COOLS.get(), SoundSource.BLOCKS, 0.4f, 1.8f);
         }
         // A tick left waiting by an earlier piece would come at the wrong time for this one.
         if (!cooled) level.getBlockTicks().clearArea(new BoundingBox(pos));

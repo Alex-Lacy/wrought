@@ -89,6 +89,8 @@ public final class BloomeryGameTests {
         OreGameTests.add(event, env, "bloomery_pull_in_the_tick_its_hint_was_shown_keeps_its_sentence", BloomeryGameTests::pullOverHint);
         OreGameTests.add(event, env, "bloomery_lit_with_the_bellows_off_says_so_in_place_of_any_hint", BloomeryGameTests::bellowsOffLine);
         OreGameTests.add(event, env, "bloomery_the_pull_line_does_not_come_back_over_a_newer_line", BloomeryGameTests::pullLineNotOverNewer);
+        OreGameTests.add(event, env, "bloomery_first_pull_says_where_the_bloom_is_until_it_leaves_the_tongs", BloomeryGameTests::tongsHint);
+        OreGameTests.add(event, env, "bloomery_bellows_keep_the_slow_breath_with_no_burn", 300, BloomeryGameTests::bellowsIdle);
         OreGameTests.add(event, env, "bloomery_bellows_stroke_at_each_breath_of_a_lit_furnace", 600, BloomeryGameTests::bellowsStroke);
     }
 
@@ -468,10 +470,12 @@ public final class BloomeryGameTests {
         check(helper, player.getMainHandItem().getCount() == 3, "a stick is not a piece");
         click(helper, player, SHAFT, new ItemStack(SmithContent.FORGED_PICK.get()));
         check(helper, player.getMainHandItem().is(SmithContent.FORGED_PICK.get()) && b.smelting.size() == 1, "a finished pick is a tool, not scrap");
-        // The furnace holds one bloom: an ore whose iron would not fit is refused.
-        b.metalG = 100 * b.k.unitG;
+        // Ore is taken exactly while the bloom is short of the notch: at the notch it is refused, one unit under it is not.
+        b.metalG = b.k.pickMark * b.k.unitG;
         b.smelting.clear();
-        check(helper, "The furnace has all the ore it can hold.".equals(feed(helper, player, hematite(0, 2))), "an ore too many");
+        check(helper, "The furnace has all the ore it can hold.".equals(feed(helper, player, hematite(0, 2))), "an ore too many: the bloom is at the notch");
+        b.metalG = (b.k.pickMark - 1) * b.k.unitG;
+        check(helper, feed(helper, player, hematite(0, 2)) == null, "one unit short of the notch, the ore is taken");
         helper.succeed();
     }
 
@@ -697,7 +701,7 @@ public final class BloomeryGameTests {
                 {96, 0.36, 0.0, 0, 0, null},
                 {96, 0.36, 0.0, 0, 6, "Some of it melted and ran."},
                 {50, 0.05, 0.0, 0, 0, "Too little iron for a pick head. Smelt it again with fresh ore."},
-                {70, 0.05, 0.0, 20, 0, "The fire was starved: iron went out with the slag."},
+                {70, 0.05, 0.0, 20, 0, "The fire ran orange and starved: iron went out with the slag."},
                 {90, 0.05, 60.0, 0, 0, "Slaggy: it sat in its slag."},
                 {50, 0.05, 60.0, 20, 9, "Some of it melted and ran. 1 nugget set under the arch."},
         };
@@ -854,7 +858,7 @@ public final class BloomeryGameTests {
         check(helper, metal(helper, player) == 60, "sixty units before, sixty in the fire: nothing is copied");
         // A piece that would not fit beside the bloom is refused.
         b.room = 1;
-        check(helper, "That piece will not fit beside the bloom.".equals(feed(helper, player, Pieces.bloom(60, 0, MetalRecord.PLAIN))), "sixty more would not fit");
+        check(helper, "That piece will not fit beside the bloom.".equals(feed(helper, player, Pieces.bloom(70, 0, MetalRecord.PLAIN))), "seventy more would not fit: the furnace holds 126");
         ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
         click(helper, player, HEARTH, tongs);
         check(helper, metalIn(tongs) == 60 && metal(helper, player) == 60, "and it comes back its own size");
@@ -1120,10 +1124,10 @@ public final class BloomeryGameTests {
                 "pulled.ran", "pulled.too_little", "pulled.lean", "pulled.slaggy", "tongs_full"))
             lines.add(Component.translatable("smith.wrought.bloomery." + key).getString());
         lines.add(Component.translatable("smith.wrought.too_hot").getString());
-        lines.add(Component.translatable("smith.wrought.bloomery.pulled", "Hard steel", "1.50", "diamond", 1234).getString());
+        lines.add(Component.translatable("smith.wrought.bloomery.pulled", "Brittle steel", "1.50", "diamond", 1234).getString());
         for (String key : List.of("pulled.ran.nugget", "pulled.ran.nuggets", "melted_away.nugget", "melted_away.nuggets"))
             lines.add(Component.translatable("smith.wrought.bloomery." + key, 16).getString());
-        check(helper, lines.size() == 10 + 28 + 1 + 1 + 4, "every line is counted");
+        check(helper, lines.size() == 11 + 28 + 1 + 1 + 4, "every line is counted");
         for (String line : lines) {
             check(helper, !line.isEmpty() && !line.startsWith("smith.wrought.") && !line.startsWith("hint.wrought."), "a line has no words: " + line);
             check(helper, line.length() <= 80, line.length() + " characters is over 80: " + line);
@@ -1284,6 +1288,68 @@ public final class BloomeryGameTests {
                 helper.succeed();
             });
         });
+    }
+
+    /**
+     * A player's first pull: once the pull's own line has had its time, the bar says where the bloom is and how to set
+     * it down, and goes on saying it until the bloom has left the tongs. That player is never told again.
+     */
+    static void tongsHint(GameTestHelper helper) {
+        HearthBlockEntity be = furnace(helper);
+        FakePlayer player = smith(helper, be);
+        grown(helper, be, player, 96, 0.36, 2.5);
+        ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
+        String hint = "The bloom is in your tongs. Right-click the anvil with them to set it down.";
+        check(helper, click(helper, player, HEARTH, tongs).startsWith("Steel, 0.36% carbon.") && !TongsItem.held(tongs).isEmpty(), "the bloom is lifted");
+        helper.runAfterDelay(3, () -> {
+            check(helper, !Handling.lastHint(player).equals(hint), "the hint waits for the line that says what was made");
+            Handling.forgetSaidAt(player);
+            helper.runAfterDelay(2, () -> {
+                check(helper, Handling.lastHint(player).equals(hint) && !Hint.TONGS.finishedBy(player), "then it shows: \"" + Handling.lastHint(player) + "\"");
+                // Set down: the bloom leaves the tongs.
+                TongsItem.setHeld(tongs, ItemStack.EMPTY);
+                helper.runAfterDelay(2, () -> {
+                    check(helper, Handling.lastHint(player).isEmpty() && Hint.TONGS.finishedBy(player), "with the bloom out of the tongs the hint is gone and done");
+                    // The next bloom this player pulls comes with no hint.
+                    HearthBlockEntity next = furnace(helper);
+                    next.watchers.add(player);
+                    grown(helper, next, player, 96, 0.36, 2.5);
+                    check(helper, click(helper, player, HEARTH, tongs).startsWith("Steel, 0.36% carbon."), "a second pull");
+                    Handling.forgetSaidAt(player);
+                    helper.runAfterDelay(3, () -> {
+                        check(helper, Handling.lastHint(player).isEmpty(), "and no hint the second time: \"" + Handling.lastHint(player) + "\"");
+                        helper.succeed();
+                    });
+                });
+            });
+        });
+    }
+
+    /**
+     * With no burn in the furnace the bellows keep the furnace's 4-second breath: they do not go back to the quick
+     * stroke of a forge's bellows, before lighting or after the pull.
+     */
+    static void bellowsIdle(GameTestHelper helper) {
+        HearthBlockEntity be = furnace(helper);
+        FakePlayer player = smith(helper, be);
+        grown(helper, be, player, 96, 0.36, 2.5);
+        check(helper, click(helper, player, HEARTH, new ItemStack(SmithContent.TONGS.get())).startsWith("Steel"), "pulled: no burn in the furnace");
+        int breath = k().breathSteps * k().stepTicks;
+        int[] presses = {0};
+        boolean[] was = {at(helper, BELLOWS).getValue(BellowsBlock.PRESSED)};
+        long start = helper.getLevel().getGameTime();
+        Runnable[] watch = new Runnable[1];
+        watch[0] = () -> {
+            boolean pressed = at(helper, BELLOWS).getValue(BellowsBlock.PRESSED);
+            if (pressed && !was[0]) presses[0]++;
+            was[0] = pressed;
+            if (helper.getLevel().getGameTime() - start < 3 * breath) helper.runAfterDelay(1, () -> watch[0].run());
+            else {
+                check(helper, be.burn() == null && presses[0] >= 2 && presses[0] <= 4, "three breaths' time, about three strokes: " + presses[0]);
+                helper.succeed();
+            }
+        };
+        watch[0].run();
     }
 
     /** While its fire is alight the furnace works its bellows: one stroke at each breath, and none between. */

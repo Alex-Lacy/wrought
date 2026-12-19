@@ -22,5 +22,9 @@
   "bloomery.fire_sinks": {
     "subtitle": "subtitles.wrought.bloomery.fire_sinks",
     "sounds": [{"name": "minecraft:block.fire.extinguish", "type": "event"}]
+  },
+  "smith.piece_cools": {
+    "subtitle": "subtitles.wrought.smith.piece_cools",
+    "sounds": [{"name": "minecraft:block.wooden_button.click_off", "type": "event"}]
   }
 }

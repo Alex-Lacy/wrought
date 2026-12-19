@@ -41,7 +41,7 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
     static final float[] FLAME_HIGH = {2, 6, 10, 14, 20};
     static final int FLAME_ORANGE = 0xFFFF8A1E, FLAME_EMBER = 0xFFC8421A, FLAME_BLUE = 0xFF3D7BFF, FLAME_DEEP_BLUE = 0xFF2450C8, FLAME_WHITE = 0xFFF6FAFF;
     static final int SLAG = 0xFFFF6A00, SLAG_DROWNED = 0xFFD82A08, MARK_NOTCH = 0xFFE8E0D0, MARK_HALF = 0xFFC86A1E, MARK_BRIM = 0xFFD02810, CHARCOAL = 0xFF2B2622;
-    static final int SHIMMER = 0xFFFFFFFF;
+    static final int SHIMMER = 0xFFFFFFFF, NOTCH_WIRE = 0xFF141210;
 
     public static class State extends BlockEntityRenderState {
         Direction facing = Direction.NORTH;
@@ -107,6 +107,8 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
             // It flickers about its height, harder when it roars; it dips when ore goes in and sinks to a flicker while the bellows are off.
             float high = flameHigh(be.shownC(), k) + (float) Math.sin(state.time * (roar ? 1.7 : 0.8)) * (roar ? 1.2f : 0.4f);
             high *= 1f - 0.45f * be.dip(now);
+            // A fed charcoal makes it leap, and every breath of the bellows makes it jump.
+            high += be.leap(now);
             if (look.bellowsOff()) high = 1.5f;
             if (look.drowned()) high *= 0.5f;
             state.flameHigh = Math.max(1f, high);
@@ -188,6 +190,20 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
                 for (int i = 0; i < 12; i += 3) vertex(q[i], q[i + 1], q[i + 2], argb, light, 0, 1, 0);
         }
 
+        /** The notch's bars: one on each jamb of the arch, on the face of the hearth, wide and bright. */
+        void bars(float y, int argb) {
+            float t = 0.45f, z = -0.02f;
+            int light = LightCoordsUtil.FULL_BRIGHT;
+            north(ARCH_X0 - 3.2f, y - t, ARCH_X0 - 0.1f, y + t, z, argb, light);
+            north(ARCH_X1 + 0.1f, y - t, ARCH_X1 + 3.2f, y + t, z, argb, light);
+        }
+
+        /** A thin wire across the mouth of the arch. */
+        void wire(float y, int argb) {
+            float t = 0.22f;
+            north(ARCH_X0, y - t, ARCH_X1, y + t, 0.05f, argb, LightCoordsUtil.FULL_BRIGHT);
+        }
+
         /** A level line round the inside of the arch: on both side walls and the back. */
         void line(float y, int argb, int light) {
             float t = 0.3f;
@@ -228,7 +244,10 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
         float notch = ARCH_FLOOR + ARCH_HIGH * (float) (state.pickMark / state.bloomFull);
         float half = ARCH_FLOOR + SLAG_HIGH * (float) (state.half / state.poolFull), brim = ARCH_FLOOR + SLAG_HIGH * (float) (state.brim / state.poolFull);
         pen.line(notch, MARK_NOTCH, dim);
-        pen.ticks(notch, MARK_NOTCH, dim);
+        // The notch must read from three blocks: a bar on each jamb, bright whatever the light, and a dark wire across
+        // the mouth of the arch at the same height, so the bloom's glowing top is seen under it, at it or over it.
+        pen.bars(notch, MARK_NOTCH);
+        pen.wire(notch, NOTCH_WIRE);
         pen.ticks(half, MARK_HALF, dim);
         pen.ticks(brim, MARK_BRIM, dim);
 

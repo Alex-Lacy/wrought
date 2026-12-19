@@ -5,8 +5,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * The ten hints of the burn (spec section 8). A hint stays on the action bar until the player has done what it says or
- * its moment has passed; nine of them then never show that player again, and {@link #SHORT} shows each time it applies.
+ * The eleven hints of the burn (spec section 8). A hint stays on the action bar until the player has done what it says or
+ * its moment has passed; ten of them then never show that player again, and {@link #SHORT} shows each time it applies.
  * What a player has finished is kept on the player, through death.
  */
 public enum Hint {
@@ -16,9 +16,9 @@ public enum Hint {
     BLUE("blue", false),
     /** The slag line first reaches the half mark. Until a tap. */
     SLAG("slag", false),
-    /** The bloom stops growing under the notch with room for another ore, every time. Until the ore, or the pull. */
+    /** The bloom stops growing under the notch, every time. By the rule an ore is always taken then. Until the ore, or the pull. */
     SHORT("short", true),
-    /** The bloom first stops growing at the notch or over, or with no room for another ore. Until white tips, or the pull. */
+    /** The bloom first stops growing at the notch or over. Until white tips, or the pull. */
     FULL("full", true),
     /** White tips first show over a bloom that can take carbon. For 5 seconds. */
     TIPS("tips", false),
@@ -29,7 +29,12 @@ public enum Hint {
     /** The first bursting sparks. Until the pull, or the drips. */
     BURST("burst", true),
     /** The first drips. Until the pull, or the drips stopping. */
-    DRIPS("drips", true);
+    DRIPS("drips", true),
+    /**
+     * A player's first pull: where the bloom is and how to set it down. Until the bloom leaves the tongs. This one
+     * belongs to the player and not to a burn: the furnace that was pulled keeps it up.
+     */
+    TONGS("tongs", false);
 
     /** How long {@link #TIPS} stays (ticks). */
     public static final int TIPS_TICKS = 100;

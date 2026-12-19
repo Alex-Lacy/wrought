@@ -167,15 +167,18 @@ public final class Burn {
         return true;
     }
 
-    /** Whether the bloom, with what the pieces in the fire still owe, has room for one more ore's iron in the fire as it is. */
-    public boolean fitsOre() {
-        return !(unitsComing() + table.ironG(c) / k.unitG > k.bloomCap);
+    /**
+     * Whether the bloom, with what the pieces in the fire still owe, is short of the notch. Ore is taken exactly while
+     * it is, whatever the fire: a bloom that stops growing short of the notch can always be fed another.
+     */
+    public boolean shortOfNotch() {
+        return BurnNumbers.halfUp(unitsComing()) < k.pickMark;
     }
 
     /** Whether a piece of ore would be taken now. */
     public boolean takesOre() {
         if (dead || !lit || choked || room < 1) return false;
-        return fitsOre() || dripping();   // ore always goes in to save a melting bloom
+        return shortOfNotch() || dripping();   // ore always goes in to save a melting bloom
     }
 
     public boolean feedOre() {

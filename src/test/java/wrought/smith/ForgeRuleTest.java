@@ -113,9 +113,10 @@ public class ForgeRuleTest {
     }
 
     static Piece randomPiece(Random rnd) {
-        Piece p = Piece.bloom();
-        int mode = rnd.nextInt(4);
-        if (mode != 0) {
+        int mode = rnd.nextInt(5);
+        // the biggest blooms the furnace makes: up to 126 units, more than the feel-check bloom's 98
+        Piece p = mode == 4 ? Blooms.of(99 + rnd.nextInt(28), rnd.nextInt(79)) : Piece.bloom();
+        if (mode != 0 && mode != 4) {
             // a billet: no slag, sometimes thinned and spread, sometimes with a ragged random shape
             for (int y = 0; y < Grid.H; y++)
                 for (int x = 0; x < Grid.W; x++) {
@@ -458,7 +459,7 @@ public class ForgeRuleTest {
             String[] size = e.getKey().split("_");
             assertNull(Reference.mismatch(Blooms.of(Integer.parseInt(size[0]), Integer.parseInt(size[1])), e.getValue().getAsJsonObject()), e.getKey());
         }
-        for (int metal = 8; metal <= 105; metal++) {
+        for (int metal = 8; metal <= 126; metal++) {
             for (double share : new double[] {0.30, 0.46, 0.62, 0.78}) {
                 int slag = Math.min(3 * Blooms.cells(metal), (int) Math.rint(metal * share));
                 Piece p = Blooms.of(metal, slag);

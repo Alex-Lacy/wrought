@@ -9,11 +9,11 @@ Kept by Wrought: Design. Read `/mnt/project-files/wrought/principles.md` first. 
 | `burn_rule.py` | The live burn, as a reference. Numbers at the top (Balance owns them). `python3 burn_rule.py` rewrites the fixtures and prints one line per case. |
 | `hematite_table.json` | The whole-charge rule (`first-iron/bloomery_rule.py`, unchanged) run for 6 clean hematite with 6 to 27 charcoal: 22 rows, per piece. The burn reads four columns: `c`, `bloom_g` + `cast_g` (iron won), `carbon_in` (the carbon that fire gives), `slag_g`. |
 | `table.py` | Makes that table from the whole-charge rule. The game makes the same table for any ore type and roast count from the Java rule, when first needed, and caches it. |
-| `burn_rule_fixtures.json` | `numbers`, `bed_knots`, the `table` used, `worth` (label, spark level, hardness, mining level, uses, speed and the anvil's working table at 28 carbon values) and 39 `cases`. |
+| `burn_rule_fixtures.json` | `numbers`, `bed_knots`, the `table` used, `worth` (label, spark level, hardness, mining level, uses, speed and the anvil's working table at 28 carbon values) and 40 `cases`. |
 | `sweep4.py`, `sweep4_out.txt` | The lever sweep: 200 burns per row with uneven charcoal, by a player who reads the signs, by one who counts, and (part B4) by one who does only what the hints say. Part B5 is the shimmer on a held flame. |
 | `beat.py`, `beat_out.txt` | When each sign first shows, over 200 burns: the timings behind the spec's beat sheet. |
 | `cases_out.txt` | One line per fixture case, then the scrap check and the cases that reach a stall. The time shown is the last sample, not the pull. |
-| `draft1/` to `draft4/` | Earlier drafts' rule and spec, kept for the record. Do not build from them. |
+| `draft1/` to `draft5/` | Earlier drafts' rule and spec, kept for the record. Do not build from them. |
 
 ## How a case is replayed
 
@@ -39,9 +39,9 @@ up iron and slag over 16 s at whatever c the fire has at that moment. New iron c
 gives. The bloom's carbon then follows the fire's: up with a 10 s constant scaled by how empty the slag pool is (none
 at all from 35 g, the slag line's half mark), down with an 8 s constant. Over 1.5% carbon the bloom melts and iron runs out of it.
 Slag pools and is tapped; a full pool drowns the fire, which then takes nothing until it is tapped. One bloom per
-burn, 112 units at most: ore is refused when its iron would not fit.
+burn, 126 units at most: ore is taken while the bloom, with the iron still coming, is short of the notch (85 units).
 
-This is draft 5 (19 Dec). AL has answered the six open choices (spec section 1): the burn is played in the world with
+This is draft 6 (19 Dec), after the cold play of Code's build (`cold-play-report.md`). AL has answered the six open choices (spec section 1): the burn is played in the world with
 no screen. A tool's worth comes from hardness and toughness, worked out from the metal's makeup (spec section 5, and
 the `worth` block of `burn_rule.py`): mining level by hardness steps, uses and speed on smooth curves. This is the old
 mod's rule (`metal/Steel.java` and `forge/ToolStats.java` at commit b03db33, before the clean slate), less its copper
@@ -57,3 +57,9 @@ in `read()` and the hints that hang on them (spec section 8), and the speed powe
 - `dying` is the dying-fire line. `result()` gives `nuggets`.
 
 A case is replayed until the burn is dead: events after that are not in the fixtures.
+
+Draft 6 changed three things in the reference, all in `burn_rule.py`: `feed()` takes ore while
+`half_up(units_coming()) < PICK_MARK` (it used to test room against `BLOOM_CAP` in the fire of the moment);
+`BLOOM_CAP` is 126; `label()` has a fifth name, brittle steel, from `LABEL_BRITTLE`. One new case,
+`short_takes_fourth_ore`. Every draft 5 case replays to the same samples except `melting_cooled_with_ore` (more room)
+and the `label` of `rich_hold_48`.

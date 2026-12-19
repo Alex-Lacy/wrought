@@ -73,9 +73,11 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
     public static final int HINT_TICKS = 40;
 
     /** The block events: what the client shows of a click. */
-    public static final int EVENT_CHARCOAL = 1, EVENT_PIECE = 2, EVENT_TAP = 3, EVENT_LIFT = 4, EVENT_SINK = 5;
+    public static final int EVENT_CHARCOAL = 1, EVENT_PIECE = 2, EVENT_TAP = 3, EVENT_LIFT = 4, EVENT_SINK = 5, EVENT_BREATH = 6;
     /** Client only: how long each of those shows (ticks). */
-    public static final int KICK_TICKS = 12, DIP_TICKS = 16, TAP_TICKS = 40, LIFT_TICKS = 40;
+    public static final int KICK_TICKS = 12, DIP_TICKS = 16, TAP_TICKS = 40, LIFT_TICKS = 40, BREATH_TICKS = 8;
+    /** How far the flame jumps at a breath of the bellows (pixels). */
+    public static final float BREATH_HIGH = 3f;
 
     /**
      * What a furnace shows, as its clients are told: the flame's look, the fire's richness in steps of 0.05, the
@@ -143,6 +145,11 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
     private Look sent = Look.NONE;
     private final Map<UUID, Shown> shown = new HashMap<>();
     private final Map<Hint, Set<UUID>> shownTo = new EnumMap<>(Hint.class);
+    /**
+     * Players who have pulled their first bloom here and still carry it: each is told where it is and how to set it
+     * down, until it leaves their tongs. The value is when they were last shown the hint.
+     */
+    private final Map<Player, Long> carrying = new java.util.LinkedHashMap<>();
     private final List<Later> later = new ArrayList<>();
     /** For tests: the worth of every charcoal fed, in place of the draw. */
     public @Nullable Double fixedWorth;
@@ -155,8 +162,9 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
     private Look look = Look.NONE;
     private double shownC;
     private float shimmer;
-    private long kickAt = Long.MIN_VALUE / 2, dipAt = Long.MIN_VALUE / 2, tapAt = Long.MIN_VALUE / 2, liftAt = Long.MIN_VALUE / 2;
-    private int kickSparks, liftSparks;
+    private long kickAt = Long.MIN_VALUE / 2, dipAt = Long.MIN_VALUE / 2, tapAt = Long.MIN_VALUE / 2, liftAt = Long.MIN_VALUE / 2, breathAt = Long.MIN_VALUE / 2;
+    private int liftSparks;
+    private float kickHigh;
 
     public HearthBlockEntity(BlockPos pos, BlockState state) {
         super(BloomeryContent.HEARTH_BE.get(), pos, state);
@@ -360,6 +368,7 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
             ItemStack bloom = bloom(r);
             Pieces.setTemp(bloom, OrePieces.numbers().bloomC, now);
             TongsItem.setHeld(tongs, bloom);
+            if (!Hint.TONGS.finishedBy(by)) carrying.put(by, Long.MIN_VALUE / 2);
             Object[] made = {MetalText.capital(MetalText.label(r.carbonHundredths())), MetalText.carbon(r.carbonHundredths()),
                     MetalText.level(MetalWorth.miningLevel(r.carbonHundredths() / 100.0, burn.k)), MetalWorth.usesFine(r.carbonHundredths() / 100.0, burn.k)};
             Handling.say(by, "bloomery.pulled", made);
@@ -422,6 +431,13 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
         return burning();
     }
 
+    /** With no burn the bellows keep the furnace's own breath, and do not speed up. */
+    @Override
+    public int breathTicks() {
+        BurnNumbers k = OrePieces.burn();
+        return k.breathSteps * k.stepTicks;
+    }
+
     void serverTick(ServerLevel server) {
         if (!checked) firstTick(server);
         long now = server.getGameTime();
@@ -434,6 +450,7 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
             update(server);
         }
         if (!later.isEmpty()) sayLater(server, now);
+        if (!carrying.isEmpty()) tongsHint(now);
         if (burn == null) {
             if (!shown.isEmpty()) showHints(server, now);
             return;
@@ -461,7 +478,11 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
     private void step(ServerLevel server) {
         Burn b = burn;
         b.step();
-        if (b.burning() && b.litSteps % b.k.breathSteps == 0) BellowsBlock.stroke(server, worldPosition, facing());
+        if (b.burning() && b.litSteps % b.k.breathSteps == 0) {
+            // A breath is seen as well as heard: the bellows squeeze and the flame jumps.
+            BellowsBlock.stroke(server, worldPosition, facing());
+            server.blockEvent(worldPosition, getBlockState().getBlock(), EVENT_BREATH, 0);
+        }
         if (b.dead) died(server);
         // The burn is saved with the chunk; clients hear of it only when what they draw changes.
         server.getChunkAt(worldPosition).markUnsaved();
@@ -552,6 +573,44 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
         for (Player p : nearby()) Handling.say(p, WARNINGS[w]);
     }
 
+    /** Whether any tongs this player carries hold a piece. */
+    private static boolean carriesPiece(Player player) {
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack s = inv.getItem(i);
+            if (s.is(SmithContent.TONGS.get()) && !TongsItem.held(s).isEmpty()) return true;
+        }
+        return false;
+    }
+
+    /**
+     * The hint at a player's first pull: where the bloom is and how to set it down. It waits for the pull's own lines,
+     * stays until the bloom has left the tongs, and stands in front of the burn's hints for that player meanwhile.
+     */
+    private void tongsHint(long now) {
+        for (var it = carrying.entrySet().iterator(); it.hasNext();) {
+            var e = it.next();
+            Player p = e.getKey();
+            if (p.isRemoved() || p.level() != level) {
+                it.remove();
+                continue;
+            }
+            if (!carriesPiece(p)) {
+                Hint.TONGS.finish(p);
+                if (e.getValue() > Handling.saidAt(p)) Handling.hint(p, Component.empty());
+                else Handling.hintGone(p);
+                it.remove();
+                continue;
+            }
+            // Two ticks early, so the heat readout does not flash on the bar between the line and the hint.
+            if (now - Handling.saidAt(p) < LINE_TICKS - 2 && now >= Handling.saidAt(p)) continue;
+            if (now - e.getValue() >= HINT_TICKS) {
+                Handling.hint(p, Hint.TONGS.line());
+                e.setValue(now);
+            }
+        }
+    }
+
     private void startHint(Hint h, long now) {
         if (hintUp(h) || (!h.everyTime() && (hintsFired & h.bit()) != 0)) return;
         hintsFired |= h.bit();
@@ -585,7 +644,7 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
         if (oresFed > 0 && charcoalSinceOre >= 2) endHint(Hint.BLUE, true);
         if (b.poolG >= k.slagHalfG) startHint(Hint.SLAG, now);
         boolean smelting = !b.smelting.isEmpty();
-        if (wasSmelting && !smelting && units >= k.sparkMinUnits) startHint(units < k.pickMark && b.fitsOre() ? Hint.SHORT : Hint.FULL, now);
+        if (wasSmelting && !smelting && units >= k.sparkMinUnits) startHint(units < k.pickMark ? Hint.SHORT : Hint.FULL, now);
         wasSmelting = smelting;
         if (tips) {
             endHint(Hint.FULL, true);
@@ -615,6 +674,11 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
         for (Player p : nearby()) {
             UUID id = p.getUUID();
             here.add(id);
+            if (carrying.containsKey(p) && carriesPiece(p)) {
+                // The burn's own hints stand behind that one. Nothing is sent: the pull's line is on the bar.
+                if (shown.remove(id) != null) Handling.hintGone(p);
+                continue;
+            }
             Hint best = null;
             if (!off && warning == 0 && burning())
                 for (Hint h : Hint.values())
@@ -825,6 +889,13 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
         return 1f - through(now, dipAt, DIP_TICKS);
     }
 
+    /** How far the flame stands above its height now (pixels): the leap of a fed charcoal, or the jump of a breath. */
+    public float leap(long now) {
+        float kick = (1f - through(now, kickAt, KICK_TICKS)) * kickHigh;
+        float breath = (1f - through(now, breathAt, BREATH_TICKS)) * BREATH_HIGH;
+        return Math.max(kick, breath);
+    }
+
     /** The stream of a tap: 0 none, 1 just tapped. */
     public float stream(long now) {
         return 1f - through(now, tapAt, TAP_TICKS);
@@ -832,19 +903,18 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
 
     @Override
     public boolean triggerEvent(int id, int param) {
-        if (level == null || !level.isClientSide()) return id >= EVENT_CHARCOAL && id <= EVENT_SINK || super.triggerEvent(id, param);
+        if (level == null || !level.isClientSide()) return id >= EVENT_CHARCOAL && id <= EVENT_BREATH || super.triggerEvent(id, param);
         long now = level.getGameTime();
         var random = level.getRandom();
         double x = worldPosition.getX() + 0.5, z = worldPosition.getZ() + 0.5, top = worldPosition.getY() + 2.05;
         switch (id) {
             case EVENT_CHARCOAL -> {
-                // The kick: sparks up the shaft, more for a big piece and fewer for a small one.
+                // The kick: the flame leaps, higher for a big piece. No sparks or embers: only the bloom throws those.
                 kickAt = now;
                 double worth = 0.5 + param / 200.0;
-                int sparks = (int) Math.round(3 + (worth - 0.75) / 0.5 * 15);
-                for (int i = 0; i < sparks; i++)
-                    level.addParticle(ParticleTypes.LAVA, x + (random.nextDouble() - 0.5) * 0.3, top, z + (random.nextDouble() - 0.5) * 0.3, 0, 0, 0);
+                kickHigh = (float) (3.0 + (worth - 0.75) / 0.5 * 5.0);
             }
+            case EVENT_BREATH -> breathAt = now;
             case EVENT_PIECE -> {
                 // Ore or scrap: a dark puff, and the flame dips.
                 dipAt = now;
@@ -873,11 +943,14 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
     private void throwSparks(int sparks, long now, double x, double y, double z) {
         if (sparks <= 0 || level == null) return;
         var random = level.getRandom();
-        int n = sparks == 1 ? (now % 14 == 0 ? 1 : 0) : sparks == 2 ? (now % 3 == 0 ? 1 : 0) : (now % 10 < 2 ? 7 : 0);
-        double burst = sparks == 3 ? 0.5 : 0.25;
+        // Three levels that cannot be mistaken for each other, in a still as well as in motion (a spark lives two or
+        // three ticks): single sparks with gaps between them, a thin unbroken stream straight up, and a wide shower
+        // that never stops and bursts every half second.
+        int n = sparks == 1 ? (now % 8 == 0 ? 1 : 0) : sparks == 2 ? 1 : now % 10 == 0 ? 18 : 3;
+        double across = sparks >= 3 ? 0.9 : sparks == 2 ? 0.06 : 0.1, up = sparks >= 3 ? 0.55 : sparks == 2 ? 0.3 : 0.15;
         for (int i = 0; i < n; i++)
             level.addParticle(ParticleTypes.ELECTRIC_SPARK, x + (random.nextDouble() - 0.5) * 0.2, y, z + (random.nextDouble() - 0.5) * 0.2,
-                    (random.nextDouble() - 0.5) * burst, 0.1 + random.nextDouble() * burst, (random.nextDouble() - 0.5) * burst);
+                    (random.nextDouble() - 0.5) * across, up * (0.6 + 0.4 * random.nextDouble()), (random.nextDouble() - 0.5) * across);
     }
 
     void clientTick() {
@@ -892,10 +965,6 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
         // The mouth of the arch, and the ground in front of it.
         double ax = x + 0.42 * f.getStepX(), az = z + 0.42 * f.getStepZ(), ay = worldPosition.getY() + 0.45;
         if (now - liftAt >= 0 && now - liftAt < LIFT_TICKS) throwSparks(liftSparks, now, ax + 0.3 * f.getStepX(), ay + 0.2, az + 0.3 * f.getStepZ());
-        if (now - tapAt >= 0 && now - tapAt < TAP_TICKS && now % 2 == 0) {
-            double side = (random.nextDouble() - 0.5) * 0.3;
-            level.addParticle(ParticleTypes.LAVA, ax + 0.2 * f.getStepX() - side * f.getStepZ(), worldPosition.getY() + 0.2, az + 0.2 * f.getStepZ() + side * f.getStepX(), 0, 0, 0);
-        }
         if (l.flame() == 0) return;
         if (l.bellowsOff()) {
             // The fire waits: a flicker and thin smoke.
@@ -909,8 +978,7 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
                 if (random.nextDouble() < (l.dying() ? 0.6 : 0.35)) level.addParticle(ParticleTypes.SMOKE, x + jx, top + 0.2, z + jz, 0, 0.03, 0);
             }
             case TOO_RICH -> {
-                // The roar: sparks torn off the top of the flame.
-                if (random.nextDouble() < 0.7) level.addParticle(ParticleTypes.ELECTRIC_SPARK, x + jx, top + 0.9, z + jz, jx * 0.4, 0.25, jz * 0.4);
+                // The roar is heard, and seen in the flame itself. It throws no sparks: only the bloom does.
                 if (now % 12 == 0) level.playLocalSound(x, top, z, net.minecraft.sounds.SoundEvents.BLASTFURNACE_FIRE_CRACKLE, SoundSource.BLOCKS, 1.0f, 0.6f, false);
             }
             default -> { }

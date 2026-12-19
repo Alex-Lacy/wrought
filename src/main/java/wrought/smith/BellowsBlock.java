@@ -42,6 +42,11 @@ public class BellowsBlock extends Block {
         default boolean strokes() {
             return false;
         }
+
+        /** Ticks from one stroke to the next while a bellows facing it strokes on its own. */
+        default int breathTicks() {
+            return 2 * HALF_STROKE;
+        }
     }
 
     public BellowsBlock(Properties properties) {
@@ -145,7 +150,9 @@ public class BellowsBlock extends Block {
             BlockState s = level.getBlockState(at);
             if (!(s.getBlock() instanceof BellowsBlock bellows) || s.getValue(FACING) != d.getOpposite() || !s.getValue(POWERED)) continue;
             if (!s.getValue(PRESSED)) bellows.press(s, level, at);
-            if (!level.getBlockTicks().hasScheduledTick(at, bellows)) level.scheduleTick(at, bellows, HALF_STROKE);
+            // It comes up again half a stroke from now, whatever it was waiting for before.
+            level.getBlockTicks().clearArea(new net.minecraft.world.level.levelgen.structure.BoundingBox(at));
+            level.scheduleTick(at, bellows, HALF_STROKE);
         }
     }
 
@@ -153,13 +160,18 @@ public class BellowsBlock extends Block {
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         boolean pressed = state.getValue(PRESSED);
         // A furnace that is alight works the bellows itself, a stroke at each breath: here they only come up again, and wait.
-        boolean led = level.getBlockEntity(pos.relative(state.getValue(FACING))) instanceof Blown blown && blown.strokes();
+        Blown blown = level.getBlockEntity(pos.relative(state.getValue(FACING))) instanceof Blown b ? b : null;
+        boolean led = blown != null && blown.strokes();
+        // On its own a bellows strokes at the pace of what it blows: a furnace with no burn keeps its slow breath.
+        int breath = Math.max(2 * HALF_STROKE, blown != null ? blown.breathTicks() : 2 * HALF_STROKE);
         if (pressed) {
             level.setBlock(pos, state.setValue(PRESSED, false), Block.UPDATE_ALL);
+            if (!state.getValue(POWERED)) return;
+            // Led, it only watches for the furnace to let go of it. On its own, it waits out the rest of the breath.
+            level.scheduleTick(pos, this, led ? HALF_STROKE : breath - HALF_STROKE);
         } else if (state.getValue(POWERED)) {
             if (!led) press(state, level, pos);
-        } else return;
-        if (pressed && !state.getValue(POWERED)) return;
-        level.scheduleTick(pos, this, HALF_STROKE);
+            level.scheduleTick(pos, this, HALF_STROKE);
+        }
     }
 }

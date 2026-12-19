@@ -21,7 +21,7 @@ public final class MetalWorth {
 
     /** The label of a carbon range. A label only: no stat reads it. */
     public enum Label {
-        SOFT_IRON, MILD_STEEL, STEEL, HARD_STEEL;
+        SOFT_IRON, MILD_STEEL, STEEL, HARD_STEEL, BRITTLE_STEEL;
 
         public String key() {
             return name().toLowerCase(java.util.Locale.ROOT);
@@ -74,7 +74,12 @@ public final class MetalWorth {
                 * Math.pow(k.densityRef / k.densityIron, k.densityPow));
     }
 
+    /**
+     * The metal's name. Brittle steel is named from the toughness rule, not from a carbon edge: it starts where the
+     * cementite network has cost {@code label_brittle} of toughness.
+     */
     public static Label label(double carbon, BurnNumbers k) {
+        if (k.toughNetwork * Math.max(0.0, (carbon - k.eutectoidC) / (k.cementiteC - k.eutectoidC)) >= k.labelBrittle) return Label.BRITTLE_STEEL;
         return carbon < k.labelMildC ? Label.SOFT_IRON : carbon < k.labelSteelC ? Label.MILD_STEEL : carbon < k.labelHardC ? Label.STEEL : Label.HARD_STEEL;
     }
 

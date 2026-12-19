@@ -1,4 +1,4 @@
-"""Wrought, burn feel-check: the reference for the live burn (one ore type at a time). Draft 5.
+"""Wrought, burn feel-check: the reference for the live burn (one ore type at a time). Draft 6.
 
 The whole-charge smelting rule (first-iron/bloomery_rule.py) is not changed. It is sampled for one ore across the
 charcoal range (hematite_table.json: per piece, at each charcoal-per-ore ratio c, the iron won, the carbon the fire
@@ -38,7 +38,7 @@ DRIP_UNITS_S = 0.5      # the drips show when the bloom is losing at least this 
 SPARK_MIN_UNITS = 24    # a bloom smaller than this (a quarter of the arch) throws no sparks
 POOL_LOOKS_G = (5.0, 35.0, 55.0)   # the slag line shows none | low | half | brimming at these grams; at POOL_FULL_G it wells out
 UNIT_G = 1.16           # grams of metal per bloom unit
-BLOOM_CAP = 112         # the most the hearth holds. One bloom per burn.
+BLOOM_CAP = 126         # the most the hearth holds: a bloom just short of the notch and the most one more ore can give. One bloom per burn.
 BLOOM_FULL = 98         # the anvil's standard bloom: the arch looks full here
 BLOOM_SLAG = 45         # slag units in a 98-unit bloom at slag factor 1.0
 SLAG_UNIT_G = 1.4       # grams of slag a slag unit of scrap brings back into the pool
@@ -80,6 +80,7 @@ DENSITY_REF, DENSITY_IRON, DENSITY_POW = 8.9, 7.85, 0.3
 # labels and sparks share one set of carbon edges. For plain iron and carbon the second is where the hardness crosses
 # the iron mining step; the third is just under the eutectoid, where an unhardened pick is at its best.
 LABEL_MILD_C, LABEL_STEEL_C, LABEL_HARD_C = 0.12, 0.35, 0.70   # soft iron | mild steel | steel | hard steel (labels only)
+LABEL_BRITTLE = 0.05    # ... and brittle steel once the cementite network has cost this much toughness (0.92% carbon for plain iron and carbon)
 SPARK_C = (0.12, 0.35, 0.70)   # sparks off the bloom: none | a few | steady | bursting
 # the anvil's working table, by hardness: three anchors (the stage 1 tables' hardness), straight lines between them,
 # flat outside them. A harder metal moves less under each blow.
@@ -170,6 +171,7 @@ def mining_speed(carbon):
 
 
 def label(carbon):
+    if TOUGH_NETWORK * max(0.0, (carbon - EUTECTOID_C) / (CEMENTITE_C - EUTECTOID_C)) >= LABEL_BRITTLE: return "brittle steel"
     return "soft iron" if carbon < LABEL_MILD_C else "mild steel" if carbon < LABEL_STEEL_C else "steel" if carbon < LABEL_HARD_C else "hard steel"
 
 
@@ -278,7 +280,7 @@ class Burn:
             self.coming.append([RAMP_STEPS, kind[1]])
             return True
         if self.room < 1: return False
-        if k == "O" and self.units_coming() + iron_g(self.c) / UNIT_G > BLOOM_CAP and not self.dripping(): return False   # ore always goes in to save a melting bloom
+        if k == "O" and half_up(self.units_coming()) >= PICK_MARK and not self.dripping(): return False   # ore goes in while the bloom, with what is coming, is short of the notch; and always to save a melting bloom
         if k == "S" and self.units_coming() + kind[1] > BLOOM_CAP: return False
         self.room -= 1
         self.drawing.append([DRAW_STEPS])
@@ -492,6 +494,9 @@ def cases():
     add("held_flame_stalls", seq(SOUND) + [(24.0, "tap"), (t0, "tap")] + [(t0 + 2.0 + 8.0 * i, "C") for i in range(10)] + [(t0 + 84.0, "pull")])
     # the same, then fed every breath once it has stalled: the shimmer comes back and the bloom reaches steady sparks
     add("stall_then_fed_harder", seq(SOUND) + [(24.0, "tap"), (t0, "tap")] + [(t0 + 2.0 + 8.0 * i, "C") for i in range(11)] + [(t0 + 92.0 + 4.0 * i, "C") for i in range(5)] + [(t0 + 112.0, "pull")])
+    # a lean burn that stops short of the notch (76 units) always takes another ore: ore from the start, then a fourth ore
+    p1 = "CC O C O C O C C C C C"
+    add("short_takes_fourth_ore", seq(p1) + [(t, "tap") for t in (10.0, 16.0, 22.0, 28.0, 34.0)] + [(44.0, "O"), (48.0, "C"), (52.0, "C"), (56.0, "C"), (60.0, "C"), (46.0, "tap"), (52.0, "tap"), (62.0, "tap"), (64.0, "pull")])
     add("fourth_ore_refused", seq(SOUND + " O C C") + [(24.0, "tap"), (end(SOUND) + 22.0, "tap"), (end(SOUND) + 24.0, "pull")])
     add("scrap_and_two_ore", seq("CC C") + [(4.0, ("S", 55, 0.05, 30)), (8.0, "C"), (12.0, "O"), (16.0, "C"), (20.0, "C"), (24.0, "O"), (28.0, "C"), (32.0, "C"), (22.0, "tap"), (44.0, "tap"), (46.0, "pull")])
     add("scrap_too_big_refused", seq(SOUND) + [(24.0, "tap"), (44.0, ("S", 60, 0.05, 20)), (56.0, "tap"), (58.0, "pull")])

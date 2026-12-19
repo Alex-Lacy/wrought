@@ -1493,7 +1493,7 @@ public final class SmithGameTests {
     static void kit(GameTestHelper helper) {
         List<ItemStack> kit = SmithyCommand.kit();
         long blooms = kit.stream().filter(s -> Pieces.isWorkpiece(s) && Pieces.read(s).equals(Piece.bloom())).count();
-        check(helper, blooms == 3, "the kit should hold 3 feel-check blooms, got " + blooms);
+        check(helper, blooms == 0 && kit.stream().noneMatch(Pieces::isWorkpiece), "the kit holds no bloom: the first one forged is one the player smelted, got " + blooms);
         for (var item : List.of(SmithContent.STONE_HAMMER.get(), SmithContent.PUNCH.get(), SmithContent.PICK_HEAD_PATTERN.get(), Items.FLINT_AND_STEEL,
                 wrought.bloomery.BloomeryContent.SMITHS_NOTES.get(), wrought.bloomery.BloomeryContent.HEARTH_ITEM.get(), wrought.bloomery.BloomeryContent.SHAFT_ITEM.get()))
             check(helper, kit.stream().filter(s -> s.is(item)).count() == 1, "the kit should hold one " + item);

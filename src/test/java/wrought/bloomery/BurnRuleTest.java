@@ -22,7 +22,7 @@ import wrought.smith.rule.HeatState;
 import wrought.smith.rule.MetalWorth;
 
 /**
- * The live burn against its reference, {@code tools/burn-feel-check/burn_rule.py}: 39 burns in
+ * The live burn against its reference, {@code tools/burn-feel-check/burn_rule.py}: 40 burns in
  * {@code burn_rule_fixtures.json}, compared sample by sample, and the 28 rows of what a metal is worth. The stepper is
  * fed the reference's own ore table, so every decimal must be within 0.006 of the printed value and every whole number
  * and flag exact. The table the Java smelting rule makes for clean hematite may differ from the reference's by 2%.
@@ -175,8 +175,8 @@ public class BurnRuleTest {
             if (name.equals("held_flame_stalls") || name.equals("stall_then_fed_harder"))
                 assertTrue(stalled && shimmerAfterStall, name + ": the bloom stalls, and shimmers again after it");
         }
-        assertEquals(39, cases);
-        assertEquals(2846, samples);
+        assertEquals(40, cases);
+        assertEquals(2910, samples);
         assertEquals(2, stalls, "two cases run a bloom into a stall and out of it");
     }
 
@@ -209,6 +209,32 @@ public class BurnRuleTest {
             assertEquals(t.get("burn_c").getAsInt(), MetalWorth.burnC(carbon, K), at + "burn");
             assertEquals(t.get("sparks_c").getAsInt(), MetalWorth.sparksC(carbon, K), at + "sparks heat");
         }
+    }
+
+    /**
+     * A bloom that has stopped growing short of the notch takes another ore at once, whatever the fire: orange, blue
+     * or white-tipped. At the notch it takes none. The hint "short of the notch" can therefore always be obeyed.
+     */
+    @Test
+    void aBloomShortOfTheNotchAlwaysTakesAnotherOre() throws IOException {
+        OreTable table = table(fixtures());
+        for (double bed : new double[] {1.0, 2.5, 4.5}) {
+            for (int units = K.sparkMinUnits; units <= K.pickMark + 2; units++) {
+                Burn b = new Burn(K, table);
+                assertTrue(b.feedCharcoal(1.0) && b.feedCharcoal(1.0) && b.light());
+                b.coming.clear();
+                b.bed = bed;
+                b.c = K.bedRichness(bed);
+                b.metalG = units * K.unitG;
+                b.room = 1;
+                String at = units + " units at a bed of " + bed + ": ";
+                assertTrue(b.smelting.isEmpty() && b.units() == units, at + "a bloom that has stopped growing");
+                assertEquals(units < K.pickMark, b.takesOre(), at + "ore is taken exactly while it is short of the notch");
+                assertEquals(units < K.pickMark, b.feedOre(), at + "and the feed agrees");
+            }
+        }
+        // The flames the three beds stand for.
+        assertTrue(K.bedRichness(1.0) < K.flameStarved && K.bedRichness(2.5) < K.flameSteel && K.bedRichness(4.5) >= K.flameSteel && K.bedRichness(4.5) < K.flameRich);
     }
 
     /** Two charcoal, a light and a third; the scrap at 4 s; charcoal at 8, 12, 16 and 20 s; a tap at 22 s and the pull at 24 s. */

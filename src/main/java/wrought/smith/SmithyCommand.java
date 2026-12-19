@@ -63,8 +63,6 @@ public final class SmithyCommand {
                 new ItemStack(SmithContent.STONE_HAMMER.get()),
                 new ItemStack(SmithContent.PUNCH.get()),
                 new ItemStack(SmithContent.PICK_HEAD_PATTERN.get())));
-        // Three practice blooms of soft iron (0.05% carbon).
-        for (int i = 0; i < 3; i++) out.add(Pieces.newBloom());
         out.add(new ItemStack(Items.CHARCOAL, 16));
         out.add(new ItemStack(Items.FLINT_AND_STEEL));
         out.add(new ItemStack(Items.STICK, 8));

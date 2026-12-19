@@ -49,6 +49,8 @@ public final class BloomeryContent {
     public static final DeferredHolder<SoundEvent, SoundEvent> SLAG_RUNS = sound("bloomery.slag_runs");
     public static final DeferredHolder<SoundEvent, SoundEvent> IRON_DRIPS = sound("bloomery.iron_drips");
     public static final DeferredHolder<SoundEvent, SoundEvent> FIRE_SINKS = sound("bloomery.fire_sinks");
+    /** The soft tick of a piece on the anvil dropping a heat. Its own event, so its subtitle does not name a button. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> PIECE_COOLS = sound("smith.piece_cools");
 
     private static DeferredHolder<SoundEvent, SoundEvent> sound(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(Wrought.id(name)));

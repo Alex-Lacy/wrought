@@ -21,7 +21,7 @@ public final class BurnNumbers {
     public final String json;
 
     public final int breathSteps, shaftRoom, lightCharcoal, rampSteps, drawSteps, smeltSteps, sparkMinUnits, bloomCap, bloomFull, bloomSlag, pickMark, pickLeast, chokeDeathSteps, gutterSteps, leanUnits, gutterWarnSteps, riseHoldSteps, stallSteps, nuggetUnits, ranToldUnits, stepTicks;
-    public final double charcoalSpread, bedS, oreDraw, fireS, flameStarved, flameSteel, flameRich, carbonUpS, slagHalfG, carbonDownS, solidusC, liquidusC, drainS, dripUnitsS, unitG, slagUnitG, poolFullG, tapMinG, slagTapped, deadBed, slaggy, riseGain, riseSlack, ferriteHv, pearliteHv, cementiteHv, ferriteC, eutectoidC, cementiteC, toughFromHv, toughPerHv, toughNetwork, levelStoneHv, levelIronHv, levelDiamondHv, usesBase, usesK, usesHv, usesPow, speedBase, speedK, speedHv, speedPow, densityRef, densityIron, densityPow, labelMildC, labelSteelC, labelHardC, solidusPureC, solidusEutecticC, solidusCmax, burnUnderSolidus, sparksUnderBurn;
+    public final double charcoalSpread, bedS, oreDraw, fireS, flameStarved, flameSteel, flameRich, carbonUpS, slagHalfG, carbonDownS, solidusC, liquidusC, drainS, dripUnitsS, unitG, slagUnitG, poolFullG, tapMinG, slagTapped, deadBed, slaggy, riseGain, riseSlack, ferriteHv, pearliteHv, cementiteHv, ferriteC, eutectoidC, cementiteC, toughFromHv, toughPerHv, toughNetwork, levelStoneHv, levelIronHv, levelDiamondHv, usesBase, usesK, usesHv, usesPow, speedBase, speedK, speedHv, speedPow, densityRef, densityIron, densityPow, labelMildC, labelSteelC, labelHardC, labelBrittle, solidusPureC, solidusEutecticC, solidusCmax, burnUnderSolidus, sparksUnderBurn;
     /** Seconds one step stands for: the game steps the burn every {@link #stepTicks} ticks. */
     public final double dt;
     /** The fire's richness at an empty bed and at the richest. */
@@ -110,6 +110,7 @@ public final class BurnNumbers {
         labelMildC = d(n, "label_mild_c");
         labelSteelC = d(n, "label_steel_c");
         labelHardC = d(n, "label_hard_c");
+        labelBrittle = d(n, "label_brittle");
         solidusPureC = d(n, "solidus_pure_c");
         solidusEutecticC = d(n, "solidus_eutectic_c");
         solidusCmax = d(n, "solidus_cmax");

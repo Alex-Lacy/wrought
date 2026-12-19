@@ -360,8 +360,14 @@ public final class SmithClient {
     private static void onSystemMessage(ClientChatReceivedEvent.System event) {
         Minecraft mc = Minecraft.getInstance();
         if (event.isOverlay() && mc.level != null) {
-            serverMessageAt = mc.level.getGameTime();
             readoutShown = false;
+            // An empty line only takes a hint off the bar. Nothing is being said, so nothing is held back for it:
+            // the heat readout returns at once, and a metal's line that came with the same click stays.
+            if (event.getMessage().getString().isEmpty()) {
+                serverMessageAt = Long.MIN_VALUE / 2;
+                return;
+            }
+            serverMessageAt = mc.level.getGameTime();
             BloomeryClient.clearMetalLines();
         }
     }
@@ -468,6 +474,8 @@ public final class SmithClient {
                 add.add(Component.translatable(units >= k.pickMark ? "tooltip.wrought.bloom.enough" : units >= k.pickLeast ? "tooltip.wrought.bloom.barely"
                         : "tooltip.wrought.bloom.too_little").withStyle(ChatFormatting.GRAY));
                 if (Pieces.slaggy(stack)) add.add(Component.translatable("tooltip.wrought.bloom.slaggy").withStyle(ChatFormatting.GRAY));
+                if (MetalWorth.label(carbon, k) == MetalWorth.Label.BRITTLE_STEEL)
+                    add.add(Component.translatable("tooltip.wrought.bloom.brittle").withStyle(ChatFormatting.GRAY));
             }
             if (!metal.traits().isEmpty()) add.add(MetalText.capital(MetalText.traits(metal)).withStyle(ChatFormatting.GRAY));
             List<Component> behindShift = new ArrayList<>();
