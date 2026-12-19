@@ -466,7 +466,10 @@ public final class SmithClient {
             MetalWorth.Level level = MetalWorth.miningLevel(carbon, k);
             boolean bloom = Pieces.isWorkpiece(stack) && piece.isBloom();
             // What it will make, before any effort is spent on it: "Mines like iron. A fine pick: about 433 uses, speed 6.2."
-            if (Pieces.isWorkpiece(stack))
+            // A bloom too small for a pick head is promised no pick: it shows only its mining level.
+            if (bloom && piece.g.metal() < k.pickLeast)
+                add.add(Component.translatable("tooltip.wrought.mines_like", MetalText.level(level)).withStyle(ChatFormatting.GRAY));
+            else if (Pieces.isWorkpiece(stack))
                 add.add(Component.translatable("tooltip.wrought.worth", MetalText.worth(metal.c()), MetalText.speed(MetalWorth.miningSpeedTenths(carbon, k)))
                         .withStyle(ChatFormatting.GRAY));
             if (bloom) {
