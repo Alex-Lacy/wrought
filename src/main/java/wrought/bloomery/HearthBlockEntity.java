@@ -355,7 +355,9 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
             } else if (r.units() < burn.k.pickLeast) second = "bloomery.pulled.too_little";
             else if (r.lean()) second = "bloomery.pulled.lean";
             else if (r.slaggy()) second = "bloomery.pulled.slaggy";
-            if (second != null) later.add(new Later(by, second, args, now + LINE_TICKS));
+            // Two ticks short of the first sentence's time: the client puts its own heat readout back on the bar when
+            // that time is up, and the second sentence must be there before it, not a tick after.
+            if (second != null) later.add(new Later(by, second, args, now + LINE_TICKS - 2));
         } else {
             Handling.say(by, r.nuggets() == 1 ? "bloomery.melted_away.nugget" : "bloomery.melted_away.nuggets", r.nuggets());
         }
@@ -603,7 +605,10 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
             if (best == null) {
                 if (s != null) {
                     shown.remove(id);
-                    if (s.at >= Handling.saidAt(p)) Handling.hint(p, Component.empty());
+                    // A line said in the same tick as the hint was last shown came after it (a click is handled after
+                    // the furnace's tick, and no hint is shown over a fresh line): the line stays.
+                    if (s.at > Handling.saidAt(p)) Handling.hint(p, Component.empty());
+                    else Handling.hintGone(p);
                 }
                 continue;
             }

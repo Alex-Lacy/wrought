@@ -85,6 +85,8 @@ public final class BloomeryGameTests {
         OreGameTests.add(event, env, "bloomery_forged_pick_stats_follow_its_carbon", BloomeryGameTests::pickStats);
         OreGameTests.add(event, env, "bloomery_stage_1_furnace_drops_its_blooms_and_is_cold", BloomeryGameTests::stageOne);
         OreGameTests.add(event, env, "bloomery_furnace_takes_nothing_until_its_table_is_ready", BloomeryGameTests::notReady);
+        OreGameTests.add(event, env, "bloomery_table_is_still_ready_after_the_client_copy_replaces_the_ore_table", BloomeryGameTests::syncedCopy);
+        OreGameTests.add(event, env, "bloomery_pull_in_the_tick_its_hint_was_shown_keeps_its_sentence", BloomeryGameTests::pullOverHint);
         OreGameTests.add(event, env, "bloomery_bellows_stroke_at_each_breath_of_a_lit_furnace", 600, BloomeryGameTests::bellowsStroke);
     }
 
@@ -1168,6 +1170,50 @@ public final class BloomeryGameTests {
         OreTable table = BurnTables.makeNow();
         check(helper, "The furnace is not ready yet.".equals(said) && be.burn() == null, "no table, no piece: \"" + said + "\"");
         check(helper, feed(helper, player, charcoal(2)) == null && be.burn().table == table, "with the table made, it takes charcoal");
+        helper.succeed();
+    }
+
+    /**
+     * In single player the client's copy of the ore table, decoded from the server's own message, replaces the one
+     * the server loaded. The table made before that is still the furnace's table after it.
+     */
+    static void syncedCopy(GameTestHelper helper) {
+        HearthBlockEntity be = furnace(helper);
+        FakePlayer player = smith(helper, be);
+        OreTable made = BurnTables.makeNow();
+        OrePieces.Table loaded = OrePieces.table();
+        try {
+            OrePieces.set(OrePieces.decode(OrePieces.encode(loaded)));
+            check(helper, OrePieces.numbers() != loaded.k(), "the copy is a new object");
+            check(helper, BurnTables.table() == made, "the table made from the first copy is found from the second");
+            String said = feed(helper, player, charcoal(2));
+            check(helper, said == null && be.burn() != null, "and the furnace takes charcoal: \"" + said + "\"");
+        } finally {
+            OrePieces.set(loaded);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * A hint is shown again every two seconds. A pull in the very tick of one of those showings says its sentence
+     * after the hint, and taking the hint down must not wipe the sentence off the bar.
+     */
+    static void pullOverHint(GameTestHelper helper) {
+        HearthBlockEntity be = furnace(helper);
+        FakePlayer player = smith(helper, be);
+        blow(helper, false);
+        Burn b = grown(helper, be, player, 96, 0.05, 2.5);
+        b.poolG = b.k.slagHalfG + 5;
+        Handling.forgetSaidAt(player);
+        be.run(1);
+        String hint = Hint.SLAG.line().getString();
+        check(helper, be.hintUp(Hint.SLAG) && Handling.lastHint(player).equals(hint), "the slag hint is on the bar: \"" + Handling.lastHint(player) + "\"");
+        ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
+        String said = click(helper, player, HEARTH, tongs);
+        check(helper, said.startsWith("Soft iron, 0.05% carbon.") && be.burn() == null, "the pull says its sentence: \"" + said + "\"");
+        be.run(0);
+        check(helper, Handling.onBar(player).equals(said) && Handling.lastHint(player).isEmpty(),
+                "the hint is gone and the sentence is still what the bar shows: \"" + Handling.onBar(player) + "\"");
         helper.succeed();
     }
 

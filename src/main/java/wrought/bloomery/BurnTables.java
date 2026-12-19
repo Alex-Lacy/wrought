@@ -31,7 +31,12 @@ public final class BurnTables {
     /** The one ore this build smelts. */
     public static final String ORE = "wrought:clean_hematite";
 
-    private record Key(OrePiece piece, Numbers k) {}
+    /**
+     * A table is known by what it was made from: the piece and the text of the numbers file. Not by the numbers
+     * object: in single player the client's copy of the ore table, read from the server's own message, takes the place
+     * of the one the server loaded, and a table made at server start must still be found after that.
+     */
+    private record Key(OrePiece piece, String numbers) {}
 
     private static final Map<Key, OreTable> READY = new ConcurrentHashMap<>();
     private static final Set<Key> ASKED = ConcurrentHashMap.newKeySet();
@@ -67,7 +72,8 @@ public final class BurnTables {
     public static @Nullable OreTable table() {
         OrePiece piece = piece();
         if (piece == null) return null;
-        Key key = new Key(piece, OrePieces.numbers());
+        Numbers k = OrePieces.numbers();
+        Key key = new Key(piece, k.json);
         OreTable t = READY.get(key);
         if (t != null) return t;
         ExecutorService w = worker;
@@ -75,7 +81,7 @@ public final class BurnTables {
         try {
             w.execute(() -> {
                 try {
-                    READY.put(key, OreTable.of(key.piece, key.k));
+                    READY.put(key, OreTable.of(piece, k));
                 } catch (Throwable e) {
                     Wrought.LOGGER.error("[wrought] The furnace's table could not be made", e);
                     ASKED.remove(key);
@@ -97,6 +103,7 @@ public final class BurnTables {
     public static OreTable makeNow() {
         OrePiece piece = piece();
         if (piece == null) throw new IllegalStateException("clean hematite is not in the ore table");
-        return READY.computeIfAbsent(new Key(piece, OrePieces.numbers()), k -> OreTable.of(k.piece, k.k));
+        Numbers k = OrePieces.numbers();
+        return READY.computeIfAbsent(new Key(piece, k.json), key -> OreTable.of(piece, k));
     }
 }

@@ -172,6 +172,22 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
             side(x1, y0, z0, y1, z1, false, wall, light);
         }
 
+        /**
+         * A box that gives its own light: every face at its full colour whatever way it faces, so a white flame is
+         * white from the ground and not the grey of a shaded wall.
+         */
+        void glow(float x0, float y0, float z0, float x1, float y1, float z1, int argb) {
+            int light = LightCoordsUtil.FULL_BRIGHT;
+            float[][] quads = {
+                    {x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0},
+                    {x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0},
+                    {x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1},
+                    {x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0},
+                    {x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1}};
+            for (float[] q : quads)
+                for (int i = 0; i < 12; i += 3) vertex(q[i], q[i + 1], q[i + 2], argb, light, 0, 1, 0);
+        }
+
         /** A level line round the inside of the arch: on both side walls and the back. */
         void line(float y, int argb, int light) {
             float t = 0.3f;
@@ -263,22 +279,22 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
             float base = 32f, top = base + state.flameHigh, r = state.flameHalf, cx = 8f, cz = 8f;
             switch (state.flame) {
                 case STARVED -> {
-                    pen.box(cx - r, base, cz - r, cx + r, base + state.flameHigh * 0.5f, cz + r, FLAME_EMBER, bright);
-                    pen.box(cx - r * 0.7f, base + state.flameHigh * 0.5f, cz - r * 0.7f, cx + r * 0.7f, top, cz + r * 0.7f, FLAME_ORANGE, bright);
+                    pen.glow(cx - r, base, cz - r, cx + r, base + state.flameHigh * 0.5f, cz + r, FLAME_EMBER);
+                    pen.glow(cx - r * 0.7f, base + state.flameHigh * 0.5f, cz - r * 0.7f, cx + r * 0.7f, top, cz + r * 0.7f, FLAME_ORANGE);
                 }
                 case IRON -> {
-                    pen.box(cx - r, base, cz - r, cx + r, base + state.flameHigh * 0.6f, cz + r, FLAME_DEEP_BLUE, bright);
-                    pen.box(cx - r * 0.7f, base + state.flameHigh * 0.6f, cz - r * 0.7f, cx + r * 0.7f, top, cz + r * 0.7f, FLAME_BLUE, bright);
+                    pen.glow(cx - r, base, cz - r, cx + r, base + state.flameHigh * 0.6f, cz + r, FLAME_DEEP_BLUE);
+                    pen.glow(cx - r * 0.7f, base + state.flameHigh * 0.6f, cz - r * 0.7f, cx + r * 0.7f, top, cz + r * 0.7f, FLAME_BLUE);
                 }
                 case STEEL -> {
                     // The white tips are a fixed 4 pixels, so they read the same on a low flame and a high one.
                     float tips = Math.min(4f, state.flameHigh * 0.4f);
-                    pen.box(cx - r, base, cz - r, cx + r, top - tips, cz + r, FLAME_BLUE, bright);
-                    pen.box(cx - r * 0.7f, top - tips, cz - r * 0.7f, cx + r * 0.7f, top, cz + r * 0.7f, FLAME_WHITE, bright);
+                    pen.glow(cx - r, base, cz - r, cx + r, top - tips, cz + r, FLAME_BLUE);
+                    pen.glow(cx - r * 0.7f, top - tips, cz - r * 0.7f, cx + r * 0.7f, top, cz + r * 0.7f, FLAME_WHITE);
                 }
                 case TOO_RICH -> {
-                    pen.box(cx - r, base, cz - r, cx + r, base + state.flameHigh * 0.7f, cz + r, FLAME_WHITE, bright);
-                    pen.box(cx - r * 0.6f, base + state.flameHigh * 0.7f, cz - r * 0.6f, cx + r * 0.6f, top, cz + r * 0.6f, FLAME_WHITE, bright);
+                    pen.glow(cx - r, base, cz - r, cx + r, base + state.flameHigh * 0.7f, cz + r, FLAME_WHITE);
+                    pen.glow(cx - r * 0.6f, base + state.flameHigh * 0.7f, cz - r * 0.6f, cx + r * 0.6f, top, cz + r * 0.6f, FLAME_WHITE);
                 }
                 default -> { }
             }

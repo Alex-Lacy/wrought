@@ -57,6 +57,7 @@ public final class Handling {
         Component line = Component.translatable("smith.wrought." + key, args);
         SAID.put(player, line);
         SAID_AT.put(player, player.level().getGameTime());
+        ON_BAR.put(player, line);
         player.sendOverlayMessage(line);
     }
 
@@ -73,7 +74,22 @@ public final class Handling {
     public static void hint(Player player, Component line) {
         if (player.level().isClientSide()) return;
         HINTED.put(player, line);
+        ON_BAR.put(player, line);
         player.sendOverlayMessage(line);
+    }
+
+    /**
+     * A hint that has gone from the bar without anything being sent: a line was said over it, and the line stays. The
+     * hint is no longer what the bar shows.
+     */
+    public static void hintGone(Player player) {
+        HINTED.remove(player);
+    }
+
+    /** The last thing sent to this player's action bar, line or hint, as text; empty if it was cleared. For tests. */
+    public static String onBar(Player player) {
+        Component line = ON_BAR.get(player);
+        return line == null ? "" : line.getString();
     }
 
     /** Forgets when this player was last told a line, so a hint need not wait for it. For tests, which cannot wait. */
@@ -92,6 +108,7 @@ public final class Handling {
         if (player.level().isClientSide()) return;
         SAID.put(player, line);
         SAID_AT.put(player, player.level().getGameTime());
+        ON_BAR.put(player, line);
         player.sendOverlayMessage(line);
     }
 
@@ -141,6 +158,7 @@ public final class Handling {
     private static final Map<Player, Component> SAID = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<Player, Long> SAID_AT = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<Player, Component> HINTED = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Player, Component> ON_BAR = Collections.synchronizedMap(new WeakHashMap<>());
 
     /** The last line {@link #say} put on this player's action bar, as text; empty if none. Reading it forgets it. */
     public static String lastSaid(Player player) {
