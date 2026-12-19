@@ -1,0 +1,140 @@
+{
+ "numbers": {
+  "breath_steps": 16,
+  "shaft_room": 2,
+  "light_charcoal": 2,
+  "charcoal_spread": 0.25,
+  "ramp_steps": 6,
+  "bed_s": 30.0,
+  "ore_draw": 1.0,
+  "draw_steps": 24,
+  "fire_s": 2.5,
+  "flame_starved": 1.8,
+  "flame_steel": 2.75,
+  "flame_rich": 3.3,
+  "smelt_steps": 64,
+  "carbon_up_s": 10.0,
+  "slag_half_g": 35.0,
+  "slag_warn_g": 17.5,
+  "carbon_down_s": 8.0,
+  "solidus_c": 1.5,
+  "liquidus_c": 3.5,
+  "drain_s": 4.0,
+  "drip_units_s": 0.5,
+  "spark_min_units": 24,
+  "unit_g": 1.16,
+  "bloom_cap": 126,
+  "bloom_full": 98,
+  "bloom_slag": 45,
+  "slag_unit_g": 1.4,
+  "pick_mark": 85,
+  "pick_least": 64,
+  "pool_full_g": 70.0,
+  "tap_min_g": 5.0,
+  "choke_death_steps": 80,
+  "slag_tapped": 0.5,
+  "dead_bed": 1.0,
+  "gutter_steps": 40,
+  "lean_units": 15,
+  "slaggy": 0.75,
+  "gutter_warn_steps": 8,
+  "rise_gain": 0.02,
+  "rise_hold_steps": 12,
+  "rise_slack": 0.08,
+  "stall_steps": 32,
+  "nugget_units": 7,
+  "ran_told_units": 5,
+  "ferrite_hv": 100.0,
+  "pearlite_hv": 260.0,
+  "cementite_hv": 800.0,
+  "ferrite_c": 0.02,
+  "eutectoid_c": 0.77,
+  "cementite_c": 6.67,
+  "tough_from_hv": 200.0,
+  "tough_per_hv": 1000.0,
+  "tough_network": 2.0,
+  "level_stone_hv": 90.0,
+  "level_iron_hv": 170.0,
+  "level_diamond_hv": 700.0,
+  "uses_base": 30.0,
+  "uses_k": 1800.0,
+  "uses_hv": 600.0,
+  "uses_pow": 1.2,
+  "speed_base": 2.0,
+  "speed_k": 4.0,
+  "speed_hv": 181.0,
+  "speed_pow": 0.26,
+  "density_ref": 8.9,
+  "density_iron": 7.85,
+  "density_pow": 0.3,
+  "label_mild_c": 0.12,
+  "label_steel_c": 0.35,
+  "label_hard_c": 0.7,
+  "label_brittle": 0.05,
+  "solidus_pure_c": 1538.0,
+  "solidus_eutectic_c": 1148.0,
+  "solidus_cmax": 2.11,
+  "burn_under_solidus": 50.0,
+  "sparks_under_burn": 50.0,
+  "step_ticks": 5
+ },
+ "bed_knots": [
+  [
+   0.0,
+   1.0
+  ],
+  [
+   1.5,
+   1.8
+  ],
+  [
+   3.5,
+   2.75
+  ],
+  [
+   5.5,
+   3.3
+  ],
+  [
+   7.0,
+   4.5
+  ]
+ ],
+ "pool_looks_g": [
+  5.0,
+  35.0,
+  55.0
+ ],
+ "spark_c": [
+  0.12,
+  0.35,
+  0.7
+ ],
+ "anvil_anchors_hv": [
+  117.0,
+  202.0,
+  299.0
+ ],
+ "anvil_budget": {
+  "red": [
+   2,
+   1,
+   0
+  ],
+  "orange": [
+   4,
+   3,
+   2
+  ],
+  "yellow": [
+   6,
+   5,
+   4
+  ],
+  "white": [
+   8,
+   7,
+   4
+  ]
+ }
+}

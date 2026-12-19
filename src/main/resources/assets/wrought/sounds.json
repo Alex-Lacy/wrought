@@ -1,0 +1,30 @@
+{
+  "bloomery.bellows_breathe": {
+    "subtitle": "subtitles.wrought.bloomery.bellows_breathe",
+    "sounds": [{"name": "minecraft:entity.horse.breathe", "type": "event"}]
+  },
+  "bloomery.piece_lands": {
+    "subtitle": "subtitles.wrought.bloomery.piece_lands",
+    "sounds": [{"name": "minecraft:block.gravel.place", "type": "event"}]
+  },
+  "bloomery.furnace_knocks": {
+    "subtitle": "subtitles.wrought.bloomery.furnace_knocks",
+    "sounds": [{"name": "minecraft:block.deepslate.hit", "type": "event"}]
+  },
+  "bloomery.slag_runs": {
+    "subtitle": "subtitles.wrought.bloomery.slag_runs",
+    "sounds": [{"name": "minecraft:block.lava.extinguish", "type": "event"}]
+  },
+  "bloomery.iron_drips": {
+    "subtitle": "subtitles.wrought.bloomery.iron_drips",
+    "sounds": [{"name": "minecraft:block.lava.pop", "type": "event"}]
+  },
+  "bloomery.fire_sinks": {
+    "subtitle": "subtitles.wrought.bloomery.fire_sinks",
+    "sounds": [{"name": "minecraft:block.fire.extinguish", "type": "event"}]
+  },
+  "smith.piece_cools": {
+    "subtitle": "subtitles.wrought.smith.piece_cools",
+    "sounds": [{"name": "minecraft:block.wooden_button.click_off", "type": "event"}]
+  }
+}

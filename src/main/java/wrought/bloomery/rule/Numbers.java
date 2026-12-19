@@ -26,12 +26,6 @@ public final class Numbers {
     /** The file as shipped in the mod. A datapack's copy replaces it on the server and is sent to each client. */
     public static final Numbers SHIPPED = parse(shipped());
 
-    /**
-     * One metal kind's row of the anvil table: units a blow may move by heat state, the states struck as dark, its
-     * heats, and what a Fine tool of each pattern lasts.
-     */
-    public record Kind(int[] budget, Set<String> coldStates, double sparksC, double burnC, Map<String, Integer> fine) {}
-
     /** The text this was read from, sent to clients as it is. */
     public final String json;
 
@@ -59,7 +53,6 @@ public final class Numbers {
     public final int heatSeconds, measureSeconds, shaftRoom, smeltLimit, settleSeconds;
     public final double bloomC, doorCoolingSeconds;
     public final int slagGlowSeconds, packingSticks, packingWheat, logKept;
-    public final Map<String, Kind> kinds;
     public final Map<String, Integer> traitEighths;
     public final Set<String> hotShortStates;
     public final int hotShortLoss;
@@ -153,18 +146,6 @@ public final class Numbers {
         packingSticks = i(o.getAsJsonObject("packing"), "sticks");
         packingWheat = i(o.getAsJsonObject("packing"), "wheat");
         logKept = i(o.getAsJsonObject("log"), "kept");
-        Map<String, Kind> ks = new LinkedHashMap<>();
-        for (var e : anvil.getAsJsonObject("kinds").entrySet()) {
-            JsonObject k = e.getValue().getAsJsonObject();
-            double[] b = array(k.getAsJsonArray("budget"));
-            if (b.length != 5) throw new IllegalArgumentException("first_iron.json: a kind's budget has five entries, dark to white");
-            int[] budget = new int[5];
-            for (int n = 0; n < 5; n++) budget[n] = (int) b[n];
-            Map<String, Integer> fine = new LinkedHashMap<>();
-            doubles(k.getAsJsonObject("fine")).forEach((pattern, v) -> fine.put(pattern, v.intValue()));
-            ks.put(e.getKey(), new Kind(budget, strings(k.getAsJsonArray("cold_states")), d(k, "sparks_c"), d(k, "burn_c"), Collections.unmodifiableMap(fine)));
-        }
-        kinds = Collections.unmodifiableMap(ks);
         Map<String, Integer> eighths = new LinkedHashMap<>();
         doubles(anvil.getAsJsonObject("trait_eighths")).forEach((k, v) -> eighths.put(k, v.intValue()));
         traitEighths = Collections.unmodifiableMap(eighths);

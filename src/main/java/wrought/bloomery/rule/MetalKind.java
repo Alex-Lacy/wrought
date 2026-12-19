@@ -1,8 +1,12 @@
-package wrought.smith.rule;
+package wrought.bloomery.rule;
 
 import java.util.Locale;
 
-/** What a bloom is, by its carbon. The kind picks the working table and the worth of what is forged from it. */
+/**
+ * What the whole-charge rule calls a bloom, by its carbon ({@link Outcome}). A word of that rule and its fixtures
+ * only: no tool, table or tooltip reads it. What a metal is worth is worked out from its makeup
+ * ({@link wrought.smith.rule.MetalWorth}).
+ */
 public enum MetalKind {
     BLOOMERY_IRON, STEELY_IRON, HARD_STEEL;
 

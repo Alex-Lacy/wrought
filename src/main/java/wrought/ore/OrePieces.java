@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import wrought.Wrought;
+import wrought.bloomery.rule.BurnNumbers;
 import wrought.bloomery.rule.Numbers;
 import wrought.bloomery.rule.OrePiece;
 import wrought.chem.RoastConfig;
@@ -44,6 +45,7 @@ public final class OrePieces {
     private OrePieces() {}
 
     public static final Identifier FILE = Wrought.id("wrought/first_iron.json");
+    public static final Identifier BURN_FILE = Wrought.id("wrought/burn.json");
 
     /** Raw, part-way through a roast that sulfur needs, or roasted. */
     public enum RoastState {
@@ -51,8 +53,8 @@ public final class OrePieces {
     }
 
     /** The numbers and every iron ore type's pieces, by ore id, at roast counts 0 to the most the game hands out. */
-    public record Table(Numbers k, Map<String, List<OrePiece>> byOre) {
-        static final Table EMPTY = new Table(Numbers.SHIPPED, Map.of());
+    public record Table(Numbers k, BurnNumbers burn, Map<String, List<OrePiece>> byOre) {
+        static final Table EMPTY = new Table(Numbers.SHIPPED, BurnNumbers.SHIPPED, Map.of());
     }
 
     private static volatile Table table = Table.EMPTY;
@@ -63,6 +65,11 @@ public final class OrePieces {
 
     public static Numbers numbers() {
         return table.k;
+    }
+
+    /** The numbers of the live burn and of what a metal is worth ({@code burn.json}). */
+    public static BurnNumbers burn() {
+        return table.burn;
     }
 
     public static void set(Table t) {
@@ -129,7 +136,7 @@ public final class OrePieces {
     // ---- building it when data loads ----
 
     /** Every iron ore type's pieces. An ore the roasting model cannot run is left out, with the reason in the log. */
-    public static Table build(Numbers k, RoastConfig roast, HolderLookup.Provider registries) {
+    public static Table build(Numbers k, BurnNumbers burn, RoastConfig roast, HolderLookup.Provider registries) {
         Map<String, List<OrePiece>> out = new TreeMap<>();
         var reactions = RoastReactions.sorted(registries);
         registries.lookupOrThrow(OreType.REGISTRY).listElements().forEach(h -> {
@@ -141,10 +148,10 @@ public final class OrePieces {
                 Wrought.LOGGER.error("[wrought] Could not work out the pieces of ore type {}", id, e);
             }
         });
-        return new Table(k, Collections.unmodifiableMap(out));
+        return new Table(k, burn, Collections.unmodifiableMap(out));
     }
 
-    private record Loaded(Numbers k, RoastConfig roast) {}
+    private record Loaded(Numbers k, BurnNumbers burn, RoastConfig roast) {}
 
     static void onReload(AddServerReloadListenersEvent event) {
         HolderLookup.Provider registries = event.getServerResources().getRegistryLookup();
@@ -162,17 +169,28 @@ public final class OrePieces {
                         Wrought.LOGGER.error("[wrought] Could not read {}; using the numbers the mod ships", FILE, e);
                     }
                 }
-                return new Loaded(k, RoastingSettings.read(resources));
+                BurnNumbers burn = BurnNumbers.SHIPPED;
+                var burnRes = resources.getResource(BURN_FILE);
+                if (burnRes.isEmpty()) {
+                    Wrought.LOGGER.warn("[wrought] {} is missing; using the numbers the mod ships", BURN_FILE);
+                } else {
+                    try (var in = burnRes.get().open()) {
+                        burn = BurnNumbers.parse(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+                    } catch (Exception e) {
+                        Wrought.LOGGER.error("[wrought] Could not read {}; using the numbers the mod ships", BURN_FILE, e);
+                    }
+                }
+                return new Loaded(k, burn, RoastingSettings.read(resources));
             }
 
             @Override
             protected void apply(Loaded loaded, ResourceManager resources, ProfilerFiller profiler) {
                 try {
-                    table = build(loaded.k, loaded.roast, registries);
+                    table = build(loaded.k, loaded.burn, loaded.roast, registries);
                     Wrought.LOGGER.info("[wrought] First iron: {} iron ore types worked out", table.byOre.size());
                 } catch (RuntimeException e) {
                     Wrought.LOGGER.error("[wrought] Could not work out the ore pieces", e);
-                    table = new Table(loaded.k, Map.of());
+                    table = new Table(loaded.k, loaded.burn, Map.of());
                 }
             }
         });
@@ -194,6 +212,7 @@ public final class OrePieces {
     public static String encode(Table t) {
         JsonObject root = new JsonObject();
         root.addProperty("numbers", t.k.json);
+        root.addProperty("burn", t.burn.json);
         JsonObject ores = new JsonObject();
         t.byOre.forEach((id, row) -> {
             JsonArray a = new JsonArray();
@@ -220,6 +239,7 @@ public final class OrePieces {
     public static Table decode(String json) {
         JsonObject root = JsonParser.parseString(json).getAsJsonObject();
         Numbers k = Numbers.parse(root.get("numbers").getAsString());
+        BurnNumbers burn = root.has("burn") ? BurnNumbers.parse(root.get("burn").getAsString()) : BurnNumbers.SHIPPED;
         Map<String, List<OrePiece>> out = new TreeMap<>();
         for (var e : root.getAsJsonObject("ores").entrySet()) {
             List<OrePiece> row = new ArrayList<>();
@@ -235,7 +255,7 @@ public final class OrePieces {
             }
             out.put(e.getKey(), Collections.unmodifiableList(row));
         }
-        return new Table(k, Collections.unmodifiableMap(out));
+        return new Table(k, burn, Collections.unmodifiableMap(out));
     }
 
     static void registerPayloads(RegisterPayloadHandlersEvent event) {

@@ -30,11 +30,11 @@ public class PieceItem extends Item {
     @Override
     public Component getName(ItemStack stack) {
         if (!Pieces.isWorkpiece(stack)) return super.getName(stack);
-        // A bloom and a billet are named for their metal: "Bloom", "Steely Bloom", "Steel Bloom".
-        String kind = Pieces.metal(stack).kind().key();
+        // A bloom and a billet are named with their metal's label: "Bloom of steel".
+        Component label = MetalText.label(Pieces.metal(stack));
         return switch (stage(stack)) {
-            case 0 -> Component.translatable("item.wrought.workpiece.bloom." + kind);
-            case 1 -> Component.translatable("item.wrought.workpiece.billet." + kind);
+            case 0 -> Component.translatable("item.wrought.workpiece.bloom", label);
+            case 1 -> Component.translatable("item.wrought.workpiece.billet", label);
             default -> Component.translatable("item.wrought.workpiece.unfinished_pick_head");
         };
     }

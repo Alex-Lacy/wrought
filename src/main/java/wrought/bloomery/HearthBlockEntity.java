@@ -1,14 +1,16 @@
 package wrought.bloomery;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -16,7 +18,8 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -27,83 +30,147 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
-import wrought.bloomery.rule.Numbers;
-import wrought.bloomery.rule.OrePiece;
-import wrought.bloomery.rule.Outcome;
-import wrought.bloomery.rule.Smelt;
+import wrought.bloomery.rule.Burn;
+import wrought.bloomery.rule.BurnNumbers;
+import wrought.bloomery.rule.OreTable;
 import wrought.ore.OrePieces;
 import wrought.smith.BellowsBlock;
 import wrought.smith.Geometry;
 import wrought.smith.Handling;
 import wrought.smith.MetalRecord;
+import wrought.smith.MetalText;
 import wrought.smith.PieceBlockEntity;
 import wrought.smith.PieceHolderBlock;
 import wrought.smith.Pieces;
 import wrought.smith.SmithContent;
-import wrought.smith.rule.Heat;
-import wrought.smith.rule.HeatState;
+import wrought.smith.TongsItem;
+import wrought.smith.rule.MetalWorth;
 import wrought.smith.rule.Piece;
 
 /**
- * Everything the furnace knows (spec sections 5 to 8 and 16). The hearth is the furnace's only block entity: it holds
- * the state, the smelt's id and revision, the ordered charge, who lit it, the burn clock and the blooms with their heat.
+ * Everything the furnace knows (burn feel-check spec, sections 2 to 5 and 8). The hearth is the furnace's only block
+ * entity: it holds the live burn ({@link Burn}), whether the bellows blow, the hints in play and what its players have
+ * been shown.
  * <p>
- * <b>The smelt.</b> A smelt gets an id when it is lit, and its charge a revision that rises with every top-up. The
- * result is worked out off the server thread ({@link SmeltWorker}) for the charge as it stands: once when lit, and
- * again 2 seconds after the last top-up. The drips read that answer. At burn-out the hearth is Burnt out at once; if
- * the answer for the final revision is there it is applied in the same tick, and if not the hearth is settling until it
- * comes. A hearth that loads while burning or settling holds no answer and asks again, so a server stop or a chunk
- * unload at any moment loses nothing.
+ * <b>The burn.</b> It takes one step every {@link BurnNumbers#stepTicks} ticks while the chunk is loaded and a bellows
+ * blows it. Feeding, tapping and pulling also work while the bellows are off. The whole burn is saved, number for
+ * number, so a chunk unload or a server stop at any moment loses nothing.
  * <p>
- * <b>The clock.</b> It counts the ticks the hearth spent burning with a bellows blowing it, in a loaded chunk. The
- * client is sent the clock only when something changes and counts on from there by itself.
+ * <b>What the client gets.</b> Only what it draws ({@link Look}), and only when that changes. Kicks, the tap and the
+ * lift are block events. All particles are made on the client and the three signs are drawn by the renderer: the
+ * block states say only which way the arch faces and whether the fire is alight, for the light it gives.
  */
 public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown {
-    public enum State {
-        COLD, BURNING, BURNT_OUT, OPEN
+    /** Lines, warnings and hints reach the players this near the hearth (blocks). */
+    public static final int NEAR_BLOCKS = 6;
+    /** A warning is said again this often while it lasts (ticks). */
+    public static final int WARN_TICKS = 100;
+    /** A line has the action bar to itself this long, before a second sentence or a hint (ticks). */
+    public static final int LINE_TICKS = 60;
+    /** The line that says what a pull made holds this long, ahead of the tongs' heat readout. */
+    public static final int PULL_LINE_TICKS = 100;
+    /** A hint that is still in play is put up again this often, so it never fades (ticks). */
+    public static final int HINT_TICKS = 40;
+
+    /** The block events: what the client shows of a click. */
+    public static final int EVENT_CHARCOAL = 1, EVENT_PIECE = 2, EVENT_TAP = 3, EVENT_LIFT = 4, EVENT_SINK = 5, EVENT_BREATH = 6;
+    /** Client only: how long each of those shows (ticks). */
+    public static final int KICK_TICKS = 12, DIP_TICKS = 16, TAP_TICKS = 40, LIFT_TICKS = 40, BREATH_TICKS = 8;
+    /** How far the flame jumps at a breath of the bellows (pixels). */
+    public static final float BREATH_HIGH = 3f;
+
+    /**
+     * What a furnace shows, as its clients are told: the flame's look, the fire's richness in steps of 0.05, the
+     * bloom's units and spark level, whether it shimmers and drips, the slag pool in whole grams, and whether the fire
+     * is drowned, dying, waiting for its bellows, or out with something to lift. {@code cold} is the charcoal loaded
+     * before lighting.
+     */
+    public record Look(int flame, int richness, int units, int sparks, boolean rising, boolean drips, int poolG, boolean drowned, boolean dying,
+                       boolean bellowsOff, boolean out, int cold) {
+        public static final Look NONE = new Look(0, 0, 0, 0, false, false, 0, false, false, false, false, 0);
+
+        /** The richness as the rule counts it. */
+        public double c() {
+            return richness * 0.05;
+        }
+
+        int[] ints() {
+            return new int[] {flame, richness, units, sparks, rising ? 1 : 0, drips ? 1 : 0, poolG, drowned ? 1 : 0, dying ? 1 : 0, bellowsOff ? 1 : 0,
+                    out ? 1 : 0, cold};
+        }
+
+        static Look of(int[] v) {
+            if (v.length < 12) return NONE;
+            return new Look(v[0], v[1], v[2], v[3], v[4] != 0, v[5] != 0, v[6], v[7] != 0, v[8] != 0, v[9] != 0, v[10] != 0, v[11]);
+        }
     }
 
-    /** What an item counts as in the shaft. */
-    public enum Measure {
-        CHARCOAL, ORE, SCRAP
+    /** A second sentence, waiting for the first to have had its time. */
+    /**
+     * A line to say later. With {@code ifSaidAt} set it is said only if that player has been told nothing since that
+     * time: a line shown again to keep it up must not come back over a newer one.
+     */
+    private record Later(Player player, String key, Object[] args, long at, long ifSaidAt) {
+        static final long ALWAYS = Long.MIN_VALUE;
     }
 
-    /** "Nothing but slag." stands for this long after the door opens on no bloom (ticks). */
-    public static final int EMPTY_LINE_TICKS = 100;
-    /** The puff of smoke at burn-out stands for this long (ticks). */
-    public static final int PUFF_TICKS = 100;
+    /** The hint a player has on their action bar from this furnace, and when it was last put up. */
+    private record Shown(@Nullable Hint hint, long at) {}
 
-    private State state = State.COLD;
-    /** Everything charged in this smelt, in the order it went in, one item each. */
-    private final List<ItemStack> charge = new ArrayList<>();
-    private @Nullable UUID smelt, lighter;
-    private int revision;
-    /** Ticks burnt with the bellows on. */
-    private int burnTicks;
+    /** The burn, or null in a furnace that is cold and empty. */
+    private @Nullable Burn burn;
+    /** A saved burn that waits for the ore table before it can go on. */
+    private @Nullable CompoundTag waiting;
     private boolean blowing;
-    /** Game time of the last top-up; the charge is worked out again 2 seconds after it. */
-    private long toppedUpAt = Long.MIN_VALUE / 2;
-    /** Whether iron is melting: the answer for the charge as it stands, shown from the 60-second mark. */
-    private boolean drips;
-    /** Burnt out, and the result has been applied. Until then the hearth is settling. */
-    private boolean applied;
-    /** The blooms inside, largest first, without a heat of their own: their heat follows from the times below. */
-    private final List<ItemStack> blooms = new ArrayList<>();
-    /** Game times of burn-out and of the door opening, and the blooms' temperature when it opened. */
-    private long burntOutAt, openedAt;
-    private double openTemp = Heat.AIR_C;
-    /** Game time the door opened on no bloom. */
-    private long emptyAt = Long.MIN_VALUE / 2;
+    /** Ticks blown since the last step. */
+    private int sinceStep;
+    /** The ore every piece fed to this burn came from, or {@link MetalRecord#MIXED}; empty before the first. */
+    private String source = "";
 
-    /** An answer that has not come this long after it was asked for is asked for again (ticks). */
-    public static final int ASK_AGAIN_TICKS = 100;
+    // The hints in play: which have fired in this burn, which are up, and in what order they came.
+    private int hintsFired, hintsUp, hintCount;
+    private final int[] hintOrder = new int[Hint.values().length];
+    private int oresFed, charcoalSinceOre;
+    private boolean wasSmelting;
+    private long tipsAt;
+    /** The warning that stands (0 none, 1 drowned, 2 dying, 3 slag keeps the carbon out) and when it was last said. */
+    private int warning;
+    private long warnedAt = Long.MIN_VALUE / 2;
+    /**
+     * When the last warning's cause ended. A hint waits until the warning would have been due again
+     * ({@link #WARN_TICKS}): a cause that goes and is back within seconds, such as a fire fed one charcoal at the
+     * edge of dying, must not let a hint and the warning take turns on the bar.
+     */
+    private long calmFrom = Long.MIN_VALUE / 2;
 
-    /** Not saved: the revision a smelt is queued for, when it was queued, and the newest answer. */
-    private int askedRevision = -1;
-    private long askedAt;
-    private SmeltWorker.@Nullable Answer answer;
-    /** Client only: the game time the clock was received at, or unset. */
-    private long clockAt = Long.MIN_VALUE;
+    /** Blooms of a stage 1 furnace, dropped when it first ticks. */
+    private List<ItemStack> legacy = List.of();
+    private boolean checked;
+
+    // Not saved.
+    private Look sent = Look.NONE;
+    private final Map<UUID, Shown> shown = new HashMap<>();
+    private final Map<Hint, Set<UUID>> shownTo = new EnumMap<>(Hint.class);
+    /**
+     * Players who have pulled their first bloom here and still carry it: each is told where it is and how to set it
+     * down, until it leaves their tongs. The value is when they were last shown the hint.
+     */
+    private final Map<Player, Long> carrying = new java.util.LinkedHashMap<>();
+    private final List<Later> later = new ArrayList<>();
+    /** For tests: the worth of every charcoal fed, in place of the draw. */
+    public @Nullable Double fixedWorth;
+    /** For tests: scripted players, who are not on the server's list, hear the furnace's lines as players near it do. */
+    public final List<Player> watchers = new ArrayList<>();
+    /** For tests: the bellows blow but the burn takes no step by itself, so a test can step it by hand. */
+    public boolean held;
+
+    // Client only.
+    private Look look = Look.NONE;
+    private double shownC;
+    private float shimmer;
+    private long kickAt = Long.MIN_VALUE / 2, dipAt = Long.MIN_VALUE / 2, tapAt = Long.MIN_VALUE / 2, liftAt = Long.MIN_VALUE / 2, breathAt = Long.MIN_VALUE / 2;
+    private int liftSparks;
+    private float kickHigh;
 
     public HearthBlockEntity(BlockPos pos, BlockState state) {
         super(BloomeryContent.HEARTH_BE.get(), pos, state);
@@ -111,569 +178,552 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
 
     // ---- reading it ----
 
-    public State state() {
-        return state;
-    }
-
-    /** Burnt out with the result still being worked out. */
-    public boolean settling() {
-        return state == State.BURNT_OUT && !applied;
-    }
-
-    public List<ItemStack> charge() {
-        return charge;
-    }
-
-    public List<ItemStack> blooms() {
-        return blooms;
-    }
-
-    public boolean drips() {
-        return drips;
+    /** The burn, or null in a furnace that is cold and empty. Server only. */
+    public @Nullable Burn burn() {
+        return burn;
     }
 
     public boolean blowing() {
         return blowing;
     }
 
-    public @Nullable UUID smelt() {
-        return smelt;
+    /** Whether the fire is alight. */
+    public boolean burning() {
+        return burn != null && burn.burning();
     }
 
-    public int revision() {
-        return revision;
+    /** Whether the fire is out with a bloom, or the nuggets of one, still under the arch. */
+    public boolean out() {
+        return burn != null && burn.dead;
     }
 
-    public static @Nullable Measure measure(ItemStack stack) {
-        if (stack.is(Items.CHARCOAL)) return Measure.CHARCOAL;
-        if (OrePieces.isPiece(stack)) return Measure.ORE;
-        if (Pieces.isPiece(stack)) return Measure.SCRAP;
-        return null;
+    /** What a dead furnace answers to anything but tongs: what is under its arch to take out. */
+    public String outLine() {
+        return burn != null && burn.result().units() < 1 ? "bloomery.fire_out.nuggets" : "bloomery.fire_out";
     }
 
-    public int count(Measure kind) {
-        int n = 0;
-        for (ItemStack s : charge) if (measure(s) == kind) n++;
-        return n;
+    /** The warning that stands: 0 none, 1 drowned, 2 dying, 3 slag is keeping the carbon out. */
+    public int warning() {
+        return warning;
     }
 
-    /** Charcoal per piece over everything charged, scrap counted by its weight: the ratio the smelt itself uses. */
-    public double charcoalPerOre() {
-        Numbers k = OrePieces.numbers();
-        Map<String, Double> scrap = scrapMoles();
-        return count(Measure.CHARCOAL) / Math.max(count(Measure.ORE) + (scrap.isEmpty() ? 0.0 : OrePiece.grams(scrap) / k.scrapPieceG), 1.0);
-    }
-
-    /** The metal of every piece of scrap in the charge, as element moles. */
-    private Map<String, Double> scrapMoles() {
-        Numbers k = OrePieces.numbers();
-        Map<String, Double> scrap = new LinkedHashMap<>();
-        for (ItemStack s : charge) {
-            if (measure(s) != Measure.SCRAP) continue;
-            Piece p = Pieces.view(s);
-            if (p != null) Pieces.metal(s).moles(p.g.metal(), k.unitG).forEach((el, mol) -> scrap.merge(el, mol, Double::sum));
-        }
-        return scrap;
-    }
-
-    public Outcome.Flame flame() {
-        return Outcome.Flame.of(charcoalPerOre(), OrePieces.numbers());
-    }
-
-    /** Whether any piece charged still holds enough sulfur to fume. */
-    public boolean fume() {
-        Numbers k = OrePieces.numbers();
-        for (ItemStack s : charge) {
-            OrePiece p = OrePieces.of(s);
-            if (p != null && p.sulfurous(k)) return true;
-        }
-        return false;
-    }
-
-    private static int heatTicks(Numbers k) {
-        return k.heatSeconds * 20;
-    }
-
-    private static int measureTicks(Numbers k) {
-        return Math.max(1, k.measureSeconds * 20);
-    }
-
-    /** How long this smelt burns: the time to come to heat, then a step for each measure. */
-    public int burnLength() {
-        Numbers k = OrePieces.numbers();
-        return heatTicks(k) + measureTicks(k) * charge.size();
-    }
-
-    /** The clock at game time {@code now}. The client counts on from the clock it was last sent. */
-    public int clock(long now) {
-        int t = burnTicks;
-        if (level != null && level.isClientSide() && state == State.BURNING && blowing && clockAt != Long.MIN_VALUE) t += (int) Math.max(0, now - clockAt);
-        return Math.min(t, burnLength());
-    }
-
-    /** Measures still standing in the shaft when the clock reads {@code ticks}: the stack sinks one step at a time from the 60-second mark. */
-    public int inShaft(int ticks) {
-        if (state != State.BURNING) return state == State.COLD ? charge.size() : 0;
-        Numbers k = OrePieces.numbers();
-        int gone = Math.max(0, (ticks - heatTicks(k)) / measureTicks(k));
-        return Math.max(0, charge.size() - gone);
-    }
-
-    /** How many more measures fit now: the shaft's room, and the smelt's limit. */
-    public int room(int ticks) {
-        Numbers k = OrePieces.numbers();
-        return Math.max(0, Math.min(k.shaftRoom - inShaft(ticks), k.smeltLimit - charge.size()));
+    public boolean hintUp(Hint hint) {
+        return (hintsUp & hint.bit()) != 0;
     }
 
     public boolean hasShaft() {
         return level != null && level.getBlockState(worldPosition.above()).getBlock() instanceof ShaftBlock;
     }
 
-    public boolean packed() {
-        return getBlockState().getValue(HearthBlock.PACKED);
-    }
-
     private Direction facing() {
         return getBlockState().getValue(HearthBlock.FACING);
     }
 
-    /** The temperature behind the door at {@code now}: the blooms', and the furnace's own for a bare hand on the door. */
-    public double insideTemp(long now) {
-        if (state == State.BURNING) return OrePieces.numbers().bloomC;
-        if (state == State.BURNT_OUT) return closedTemp(now);
-        if (state == State.OPEN) return Heat.cool(openTemp, Math.max(0, now - openedAt));
-        return Heat.AIR_C;
+    private boolean near(Player player) {
+        return player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5) <= NEAR_BLOCKS * NEAR_BLOCKS;
     }
 
-    private double closedTemp(long now) {
-        Numbers k = OrePieces.numbers();
-        double tau = Math.max(1, k.doorCoolingSeconds * 20);
-        return Heat.AIR_C + (k.bloomC - Heat.AIR_C) * Math.exp(-Math.max(0, now - burntOutAt) / tau);
-    }
-
-    private Component counts() {
-        int ore = count(Measure.ORE), scrap = count(Measure.SCRAP), coal = count(Measure.CHARCOAL);
-        return scrap > 0 ? Component.translatable("smith.wrought.bloomery.counts.scrap", ore, scrap, coal) : Component.translatable("smith.wrought.bloomery.counts", ore, coal);
-    }
-
-    /** The one line shown while the furnace is looked at. It counts what was put in and never judges it. */
-    public Component reading(long now) {
-        switch (state) {
-            case BURNING:
-                if (!blowing) return Component.translatable("smith.wrought.bloomery.read.sinking");
-                return Component.translatable("smith.wrought.bloomery.read.burning", counts(), room(clock(now)));
-            case BURNT_OUT:
-                return Component.translatable("smith.wrought.bloomery.read.burnt_out");
-            case OPEN:
-                return blooms.size() == 1 ? Component.translatable("smith.wrought.bloomery.read.bloom") : Component.translatable("smith.wrought.bloomery.read.blooms", blooms.size());
-            default:
-                if (now - emptyAt >= 0 && now - emptyAt < EMPTY_LINE_TICKS) return Component.translatable("smith.wrought.bloomery.read.nothing");
-                if (charge.isEmpty()) return Component.translatable(packed() ? "smith.wrought.bloomery.read.empty_packed" : "smith.wrought.bloomery.read.empty");
-                return Component.translatable("smith.wrought.bloomery.read.charge", counts());
-        }
-    }
-
-    // ---- charging ----
-
-    /**
-     * Puts up to {@code want} of the stack into the shaft. Returns the refusal's message key, or null when at least
-     * one went in. The caller has checked that the item is a measure.
-     */
-    public @Nullable String charge(ItemStack stack, Player player, int want) {
-        if (level == null) return "bloomery.shaft_full";
-        if (state != State.COLD && state != State.BURNING) return "";
-        Numbers k = OrePieces.numbers();
-        long now = level.getGameTime();
-        if (charge.size() >= k.smeltLimit) return "bloomery.smelt_full";
-        int fit = Math.min(Math.min(want, stack.getCount()), room(clock(now)));
-        if (fit <= 0) return "bloomery.shaft_full";
-        for (int i = 0; i < fit; i++) charge.add(stack.copyWithCount(1));
-        stack.consume(fit, player);
-        if (state == State.BURNING) {
-            revision++;
-            toppedUpAt = now;
-        }
-        changed();
-        return null;
-    }
-
-    /** Takes the last item back out of a cold furnace; empty if there is none or it is lit. */
-    public ItemStack takeBack() {
-        if (state != State.COLD || charge.isEmpty()) return ItemStack.EMPTY;
-        ItemStack out = charge.remove(charge.size() - 1);
-        changed();
+    private List<Player> nearby() {
+        List<Player> out = new ArrayList<>();
+        if (level instanceof ServerLevel server) for (ServerPlayer p : server.players()) if (near(p)) out.add(p);
+        watchers.removeIf(Player::isRemoved);
+        for (Player p : watchers) if (near(p) && !out.contains(p)) out.add(p);
         return out;
     }
 
-    // ---- lighting and the burn ----
+    /** What an item is to the furnace. */
+    public enum Fed {
+        CHARCOAL, ORE, SCRAP
+    }
 
-    /** Lights the furnace for {@code by}. Returns the message key of what is missing, or null when it lit. */
-    public @Nullable String light(@Nullable Player by) {
-        if (level == null || state != State.COLD) return "";
-        if (!hasShaft()) return "bloomery.light.no_shaft";
-        if (!packed()) return "bloomery.light.no_packing";
-        if (!BellowsBlock.touches(level, worldPosition, facing())) return "bloomery.light.no_bellows";
-        int ore = count(Measure.ORE);
-        if (ore == 0 && count(Measure.SCRAP) > 0) return "bloomery.light.scrap_alone";
-        if (ore == 0 || count(Measure.CHARCOAL) == 0) return "bloomery.light.nothing";
-        state = State.BURNING;
-        smelt = UUID.randomUUID();
-        lighter = by == null ? null : by.getUUID();
-        revision = 0;
-        burnTicks = 0;
-        drips = false;
-        applied = false;
-        answer = null;
-        askedRevision = -1;
-        emptyAt = Long.MIN_VALUE / 2;
-        blowing = BellowsBlock.blowing(level, worldPosition, facing());
-        ask();
-        changed();
-        refreshLook();
+    public static @Nullable Fed fed(ItemStack stack) {
+        if (stack.is(Items.CHARCOAL)) return Fed.CHARCOAL;
+        if (OrePieces.isPiece(stack)) return Fed.ORE;
+        if (Pieces.isPiece(stack)) return Fed.SCRAP;
         return null;
     }
+
+    // ---- the clicks: each returns the refusal's message key, or null when the furnace took it ----
+
+    /** The burn to feed, made when the first charcoal goes into a cold furnace; null while the table is not ready. */
+    private @Nullable Burn burnToFeed() {
+        if (burn != null) return burn;
+        OreTable table = BurnTables.table();
+        if (table == null) return null;
+        newBurn(new Burn(OrePieces.burn(), table));
+        return burn;
+    }
+
+    private void newBurn(@Nullable Burn b) {
+        burn = b;
+        waiting = null;
+        sinceStep = 0;
+        source = "";
+        hintsFired = hintsUp = hintCount = 0;
+        oresFed = charcoalSinceOre = 0;
+        wasSmelting = false;
+        warning = 0;
+        shownTo.clear();
+    }
+
+    /** One piece from the stack: charcoal, ore, or a cold bloom or head. The caller has checked that it is one of those. */
+    public @Nullable String feed(ItemStack stack, Player player) {
+        if (!(level instanceof ServerLevel server)) return "";
+        if (waiting != null) return "bloomery.not_ready";
+        if (out()) return outLine();
+        if (!hasShaft()) return "bloomery.light.no_shaft";
+        Fed kind = fed(stack);
+        if (kind == null) return "";
+        long now = server.getGameTime();
+        if (kind == Fed.ORE && !BurnTables.ORE.equals(OrePieces.oreId(stack))) return "bloomery.hematite_only";
+        Piece scrap = kind == Fed.SCRAP ? Pieces.view(stack) : null;
+        if (kind == Fed.SCRAP && (scrap == null || scrap.g.metal() < 1)) return "";
+        if (kind == Fed.SCRAP && Pieces.tooHot(stack, now)) return "too_hot";
+        boolean cold = burn == null || !burn.lit;
+        if (cold && (kind != Fed.CHARCOAL || (burn != null && burn.cold.size() >= burn.k.lightCharcoal))) return "bloomery.cold";
+        Burn b = burnToFeed();
+        if (b == null) return "bloomery.not_ready";
+        if (b.choked) return "bloomery.warn.drowned";
+        String noRoom = blowing ? "bloomery.no_room" : "bloomery.bellows_off";
+        switch (kind) {
+            case CHARCOAL -> {
+                double worth = fixedWorth != null ? fixedWorth
+                        : Math.round((1.0 + b.k.charcoalSpread * (2.0 * server.getRandom().nextDouble() - 1.0)) * 1000.0) / 1000.0;
+                if (!b.feedCharcoal(worth)) return noRoom;
+                if (oresFed > 0) charcoalSinceOre++;
+                endHint(Hint.STALL, true);
+                server.blockEvent(worldPosition, getBlockState().getBlock(), EVENT_CHARCOAL, (int) Math.round((worth - 0.5) * 200.0));
+            }
+            case ORE -> {
+                if (b.room < 1) return noRoom;
+                if (!b.feedOre()) return "bloomery.ore_full";
+                oresFed++;
+                charcoalSinceOre = 0;
+                note(BurnTables.ORE);
+                endHint(Hint.SHORT, true);
+                server.blockEvent(worldPosition, getBlockState().getBlock(), EVENT_PIECE, 0);
+            }
+            case SCRAP -> {
+                if (b.room < 1) return noRoom;
+                MetalRecord metal = Pieces.metal(stack);
+                if (!b.feedScrap(scrap.g.metal(), metal.carbon(), scrap.g.slagTotal())) return "bloomery.scrap_full";
+                note(metal.source());
+                server.blockEvent(worldPosition, getBlockState().getBlock(), EVENT_PIECE, 0);
+            }
+        }
+        stack.consume(1, player);
+        sound(BloomeryContent.PIECE_LANDS.get(), 0.8f, kind == Fed.CHARCOAL ? 0.7f : 0.5f);
+        wasSmelting = !b.smelting.isEmpty();
+        update(server);
+        return null;
+    }
+
+    private void note(String from) {
+        if (from == null || from.isEmpty()) from = MetalRecord.MIXED;
+        source = source.isEmpty() || source.equals(from) ? from : MetalRecord.MIXED;
+    }
+
+    /** A torch, flint and steel or a fire charge. */
+    public @Nullable String light(Player by) {
+        if (!(level instanceof ServerLevel server)) return "";
+        if (waiting != null) return "bloomery.not_ready";
+        if (out()) return outLine();
+        if (burn != null && burn.lit) return "";
+        if (!hasShaft()) return "bloomery.light.no_shaft";
+        if (!BellowsBlock.touches(server, worldPosition, facing())) return "bloomery.light.no_bellows";
+        if (burn == null || !burn.light()) return "bloomery.light.charcoal";
+        blowing = BellowsBlock.blowing(server, worldPosition, facing());
+        sinceStep = 0;
+        startHint(Hint.LIGHT, server.getGameTime());
+        refreshLit();
+        update(server);
+        return null;
+    }
+
+    /** Sneak and right-click on the arch: the slag runs out. */
+    public @Nullable String tap(Player by) {
+        if (!(level instanceof ServerLevel server)) return "";
+        if (waiting != null) return "bloomery.not_ready";
+        if (out()) return outLine();
+        if (burn == null || !burn.tap()) return "bloomery.tap.nothing";
+        endHint(Hint.SLAG, true);
+        server.blockEvent(worldPosition, getBlockState().getBlock(), EVENT_TAP, 0);
+        sound(BloomeryContent.SLAG_RUNS.get(), 0.9f, 0.8f);
+        update(server);
+        return null;
+    }
+
+    /**
+     * Tongs on the arch: the door opens, the burn ends as it stands and the bloom is lifted out on the tongs at the
+     * furnace's heat, in one click, whether the fire is alive or dead. Nuggets of melted iron drop in front of the
+     * arch. With no bloom and no nuggets the burn goes on.
+     */
+    public @Nullable String pull(ItemStack tongs, Player by) {
+        if (!(level instanceof ServerLevel server)) return "";
+        if (waiting != null) return "bloomery.not_ready";
+        if (burn == null || !burn.lit) return "bloomery.no_bloom";
+        Burn.Result r = burn.result();
+        if (r.units() < 1 && r.nuggets() == 0) return "bloomery.no_bloom";
+        if (r.units() >= 1 && !TongsItem.held(tongs).isEmpty()) return "bloomery.tongs_full";
+        int sparks = burn.sparks();
+        burn.pull();
+        r = burn.result();
+        for (Hint h : Hint.values()) endHint(h, h.endsOnPull);
+        long now = server.getGameTime();
+        if (r.units() >= 1) {
+            ItemStack bloom = bloom(r);
+            Pieces.setTemp(bloom, OrePieces.numbers().bloomC, now);
+            TongsItem.setHeld(tongs, bloom);
+            if (!Hint.TONGS.finishedBy(by)) carrying.put(by, Long.MIN_VALUE / 2);
+            double carbon = r.carbonHundredths() / 100.0;
+            boolean small = r.units() < burn.k.pickLeast;
+            Object[] made = {MetalText.capital(MetalText.label(r.carbonHundredths())), MetalText.carbon(r.carbonHundredths()),
+                    MetalText.level(MetalWorth.miningLevel(carbon, burn.k)), MetalWorth.usesFine(carbon, burn.k)};
+            // A bloom too small for a pick head is promised no uses: its line stops after the mining level.
+            String line = small ? "bloomery.pulled.small" : "bloomery.pulled";
+            Handling.say(by, line, made);
+            // The one line that says what was made holds for 5 seconds. The bar keeps a line for 3, so it is shown
+            // again after 2, unless the player has been told something newer.
+            later.add(new Later(by, line, made, now + HINT_TICKS, now));
+            // One more sentence, the first that fits.
+            String second = null;
+            Object[] args = {};
+            if (small) second = "bloomery.pulled.too_little";
+            else if (r.ranUnits() >= burn.k.ranToldUnits) {
+                second = r.nuggets() == 0 ? "bloomery.pulled.ran" : r.nuggets() == 1 ? "bloomery.pulled.ran.nugget" : "bloomery.pulled.ran.nuggets";
+                args = new Object[] {r.nuggets()};
+            } else if (MetalWorth.label(carbon, burn.k) == MetalWorth.Label.BRITTLE_STEEL) second = "bloomery.pulled.brittle";
+            else if (r.lean()) second = "bloomery.pulled.lean";
+            else if (r.slaggy()) second = "bloomery.pulled.slaggy";
+            // Two ticks short of the line's time: the client puts its own heat readout back on the bar when that
+            // time is up, and the second sentence must be there before it, not a tick after.
+            if (second != null) later.add(new Later(by, second, args, now + PULL_LINE_TICKS - 2, Later.ALWAYS));
+        } else {
+            Handling.say(by, r.nuggets() == 1 ? "bloomery.melted_away.nugget" : "bloomery.melted_away.nuggets", r.nuggets());
+        }
+        dropNuggets(server, r.nuggets());
+        server.blockEvent(worldPosition, getBlockState().getBlock(), EVENT_LIFT, sparks);
+        newBurn(null);
+        refreshLit();
+        update(server);
+        return null;
+    }
+
+    private ItemStack bloom(Burn.Result r) {
+        return Pieces.bloom(r.units(), r.slagUnits(), MetalRecord.iron(r.carbonHundredths(), source.isEmpty() ? BurnTables.ORE : source), r.slaggy());
+    }
+
+    private void dropNuggets(ServerLevel server, int nuggets) {
+        if (nuggets > 0) Block.popResource(server, worldPosition.relative(facing()), new ItemStack(Items.IRON_NUGGET, nuggets));
+    }
+
+    private void sound(SoundEvent sound, float volume, float pitch) {
+        if (level != null) level.playSound(null, worldPosition, sound, SoundSource.BLOCKS, volume, pitch);
+    }
+
+    /** The dull knock of a refused piece. */
+    public void knock() {
+        sound(BloomeryContent.FURNACE_KNOCKS.get(), 0.6f, 0.6f);
+    }
+
+    // ---- the burn ----
 
     @Override
     public void bellowsChanged() {
-        if (level == null || level.isClientSide()) return;
-        boolean now = BellowsBlock.blowing(level, worldPosition, facing());
+        if (!(level instanceof ServerLevel server)) return;
+        boolean now = BellowsBlock.blowing(server, worldPosition, facing());
         if (now == blowing) return;
         blowing = now;
-        changed();
+        update(server);
     }
 
-    /** The charge as the worker gets it: an immutable snapshot, in a fixed order. */
-    public Smelt.Charge snapshot() {
-        return new Smelt.Charge(orePieces(), count(Measure.CHARCOAL), scrapMoles());
+    /** While its fire is alight the furnace works its own bellows: one stroke at each breath. */
+    @Override
+    public boolean strokes() {
+        return burning();
     }
 
-    private List<OrePiece> orePieces() {
-        List<OrePiece> pieces = new ArrayList<>();
-        for (ItemStack s : charge) {
-            OrePiece p = OrePieces.of(s);
-            if (p != null) pieces.add(p);
+    /** With no burn the bellows keep the furnace's own breath, and do not speed up. */
+    @Override
+    public int breathTicks() {
+        BurnNumbers k = OrePieces.burn();
+        return k.breathSteps * k.stepTicks;
+    }
+
+    void serverTick(ServerLevel server) {
+        if (!checked) firstTick(server);
+        long now = server.getGameTime();
+        if (waiting != null) {
+            OreTable table = BurnTables.table();
+            if (table == null) return;
+            burn = BurnTag.read(waiting, OrePieces.burn(), table);
+            waiting = null;
+            wasSmelting = !burn.smelting.isEmpty();
+            update(server);
         }
-        return pieces;
-    }
-
-    private void ask() {
-        if (level == null || smelt == null) return;
-        if (SmeltWorker.ask(level.dimension(), worldPosition, smelt, revision, snapshot(), OrePieces.numbers())) {
-            askedRevision = revision;
-            askedAt = level.getGameTime();
-        }
-    }
-
-    /** An answer from the worker. One for another smelt or an older charge is dropped. */
-    void answer(SmeltWorker.Answer a) {
-        if (smelt == null || !smelt.equals(a.smelt()) || a.revision() != revision) return;
-        if (state == State.BURNING) {
-            answer = a;
-            refreshDrips();
-        } else if (settling()) {
-            answer = a;
-            apply();
-        }
-    }
-
-    private void refreshDrips() {
-        Numbers k = OrePieces.numbers();
-        boolean now = state == State.BURNING && answer != null && answer.revision() == revision && answer.chem() != null
-                && burnTicks >= heatTicks(k) && Outcome.drips(answer.chem(), answer.k());
-        if (now == drips) return;
-        drips = now;
-        changed();
-    }
-
-    void serverTick(ServerLevel level) {
-        if (state == State.BURNING) {
-            Numbers k = OrePieces.numbers();
-            long now = level.getGameTime();
-            if (askedRevision != revision && (revision == 0 || now - toppedUpAt >= k.settleSeconds * 20L || now < toppedUpAt)) ask();
-            else if (askedRevision == revision && !answered() && overdue(now)) ask();
-            if (!blowing) return;
-            burnTicks++;
-            // The clock is saved with the chunk; nothing else needs to hear of it every tick.
-            level.getChunkAt(worldPosition).markUnsaved();
-            if (burnTicks == heatTicks(k)) refreshDrips();
-            if (burnTicks >= burnLength()) burnOut(level);
-        } else if (settling() && (askedRevision != revision || overdue(level.getGameTime()))) {
-            ask();
-        }
-    }
-
-    /** Whether the answer for the charge as it stands is here. */
-    private boolean answered() {
-        return answer != null && answer.revision() == revision;
-    }
-
-    /**
-     * Whether the answer asked for has been too long in coming. An answer is dropped when it arrives while the hearth's
-     * chunk is not loaded, and a hearth that kept waiting for it would settle for good.
-     */
-    private boolean overdue(long now) {
-        return now - askedAt >= ASK_AGAIN_TICKS || now < askedAt;
-    }
-
-    private void burnOut(ServerLevel level) {
-        if (!hasShaft()) {
-            // The shaft went without the hearth hearing of it (a /fill tells no neighbour): the smelt is lost.
-            ruin(level);
-            changed();
-            refreshLook();
+        if (!later.isEmpty()) sayLater(server, now);
+        if (!carrying.isEmpty()) tongsHint(now);
+        if (burn == null) {
+            if (!shown.isEmpty()) showHints(server, now);
             return;
         }
-        state = State.BURNT_OUT;
-        applied = false;
-        drips = false;
-        burntOutAt = level.getGameTime();
-        double x = worldPosition.getX() + 0.5, y = worldPosition.getY() + 2.1, z = worldPosition.getZ() + 0.5;
-        // Heard to 24 blocks: a sound carries 16 blocks for each whole point of volume.
-        level.playSound(null, worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.5f, 0.6f);
-        level.playSound(null, worldPosition, SoundEvents.GRAVEL_BREAK, SoundSource.BLOCKS, 1.5f, 0.5f);
-        level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, x, y, z, 8, 0.15, 0.1, 0.15, 0.002);
-        level.sendParticles(ParticleTypes.LARGE_SMOKE, x, y - 0.1, z, 10, 0.15, 0.1, 0.15, 0.01);
-        if (answer != null && answer.revision() == revision) apply();
-        else if (askedRevision != revision) ask();
-        changed();
-        refreshLook();
-    }
-
-    /** Whether slag can run into this space: packing, air, a fluid, or anything a placed block would replace. */
-    static boolean pitFree(net.minecraft.world.level.Level level, BlockPos pit) {
-        if (level.isOutsideBuildHeight(pit)) return false;
-        BlockState s = level.getBlockState(pit);
-        return s.is(BloomeryContent.PACKING.get()) || s.canBeReplaced();
-    }
-
-    /** Applies the answer, in one step on the server thread: check the pit, place the slag, set the blooms, write the log. */
-    private void apply() {
-        if (!(level instanceof ServerLevel server) || answer == null || smelt == null) return;
-        Numbers k = answer.k();
-        BlockPos pit = worldPosition.below();
-        boolean free = pitFree(server, pit);
-        List<OrePiece> pieces = orePieces();
-        int scrap = count(Measure.SCRAP), charcoal = count(Measure.CHARCOAL);
-        LogEntry entry;
-        blooms.clear();
-        if (answer.chem() == null) {
-            if (free) server.setBlock(pit, SlagBlock.state(Outcome.SlagKind.SINTER, false, false, true), Block.UPDATE_ALL);
-            entry = LogEntry.lost(smelt.toString(), pieces, scrap, scrapIron(), charcoal, charcoalPerOre(), fume(), flame().key(), Outcome.Why.SINTERED.key());
-        } else {
-            Outcome o = Outcome.of(answer.chem(), k, !free);
-            if (free) server.setBlock(pit, SlagBlock.state(o.slag(), o.beads(), o.lumps(), true), Block.UPDATE_ALL);
-            entry = LogEntry.of(smelt.toString(), pieces, scrap, charcoal, answer.chem().c(), o);
-            if (o.kind() != null && !o.blooms().isEmpty()) {
-                String source = pieces.isEmpty() ? MetalRecord.MIXED : pieces.get(0).ore();
-                for (OrePiece p : pieces) if (!p.ore().equals(source)) source = MetalRecord.MIXED;
-                int number = lighter == null ? 0 : SmeltLog.get(server.getServer()).numberFor(lighter, smelt.toString());
-                Map<String, Double> metal = new LinkedHashMap<>();
-                o.metalPct().entrySet().stream().sorted((a, b) -> Double.compare(b.getValue(), a.getValue())).forEach(e -> metal.put(e.getKey(), e.getValue()));
-                MetalRecord record = new MetalRecord(o.kind(), o.traits(), metal, source, number);
-                for (Outcome.Bloom b : o.blooms()) blooms.add(Pieces.bloom(b.metal(), b.slag(), record));
-            }
+        if (burn.burning() && blowing && !held && ++sinceStep >= burn.k.stepTicks) {
+            sinceStep = 0;
+            step(server);
         }
-        if (lighter != null) SmeltLog.get(server.getServer()).write(lighter, entry);
-        lastEntry = entry;
-        charge.clear();
-        applied = true;
-        answer = null;
-        changed();
-        refreshLook();
+        if (burn == null) return;
+        warn(server, now);
+        // The white-tips hint has its 5 seconds on the bar, not behind a warning: its clock waits while no hint can show.
+        if (hintUp(Hint.TIPS) && (warning != 0 || now - calmFrom < WARN_TICKS)) tipsAt = now;
+        if (hintUp(Hint.TIPS) && now - tipsAt >= Hint.TIPS_TICKS) endHint(Hint.TIPS, true);
+        showHints(server, now);
     }
 
-    /** The entry of the last smelt this hearth applied or lost. Not saved; the game tests read it. */
-    public @Nullable LogEntry lastEntry;
+    private void firstTick(ServerLevel server) {
+        checked = true;
+        blowing = BellowsBlock.blowing(server, worldPosition, facing());
+        for (ItemStack bloom : legacy) Block.popResource(server, worldPosition.relative(facing()), bloom);
+        if (!legacy.isEmpty()) setChanged();
+        legacy = List.of();
+        refreshLit();
+    }
 
-    private int scrapIron() {
-        Numbers k = OrePieces.numbers();
-        double g = 0;
-        for (ItemStack s : charge) {
-            if (measure(s) != Measure.SCRAP) continue;
-            Piece p = Pieces.view(s);
-            if (p != null) g += Pieces.metal(s).moles(p.g.metal(), k.unitG).getOrDefault("FE", 0.0) * wrought.hearth.Thermo.am("FE");
+    /** One step of the burn, and everything that follows from it. */
+    private void step(ServerLevel server) {
+        Burn b = burn;
+        b.step();
+        if (b.burning() && b.litSteps % b.k.breathSteps == 0) {
+            // A breath is seen as well as heard: the bellows squeeze and the flame jumps.
+            BellowsBlock.stroke(server, worldPosition, facing());
+            server.blockEvent(worldPosition, getBlockState().getBlock(), EVENT_BREATH, 0);
         }
-        return (int) (g / k.unitG);
+        if (b.dead) died(server);
+        // The burn is saved with the chunk; clients hear of it only when what they draw changes.
+        server.getChunkAt(worldPosition).markUnsaved();
+        update(server);
     }
 
-    /**
-     * The smelt is lost: the furnace was broken while it burned or settled. The charge is gone, a sinter is left in the
-     * pit if the pit space is free, and the log says the charge clinkered.
-     */
-    private void ruin(ServerLevel server) {
-        BlockPos pit = worldPosition.below();
-        if (pitFree(server, pit)) server.setBlock(pit, SlagBlock.state(Outcome.SlagKind.SINTER, false, false, true), Block.UPDATE_ALL);
-        if (smelt != null) {
-            LogEntry entry = LogEntry.lost(smelt.toString(), orePieces(), count(Measure.SCRAP), scrapIron(), count(Measure.CHARCOAL), charcoalPerOre(), fume(), flame().key(), LogEntry.BROKEN);
-            if (lighter != null) SmeltLog.get(server.getServer()).write(lighter, entry);
-            lastEntry = entry;
-        }
-        charge.clear();
-        blooms.clear();
-        state = State.COLD;
-        applied = false;
-        drips = false;
-        answer = null;
-        smelt = null;
-        // Heard and told: a broken furnace does not lose its smelt in silence.
-        server.playSound(null, worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.0f, 0.7f);
-        server.playSound(null, worldPosition, SoundEvents.ANVIL_BREAK, SoundSource.BLOCKS, 0.6f, 0.6f);
-        tellBroken(server.players(), worldPosition);
+    /** The fire has burnt out or drowned. The bloom stays as it stands until tongs lift it. */
+    private void died(ServerLevel server) {
+        Burn b = burn;
+        Burn.Result r = b.result();
+        boolean bloom = r.units() >= 1;
+        String key = (b.whyDead == Burn.Ended.DROWNED ? "bloomery.dead.drowned" : "bloomery.dead.burnt_out") + (bloom ? ".bloom" : r.nuggets() > 0 ? ".nuggets" : "");
+        for (Player p : nearby()) Handling.say(p, key);
+        for (Hint h : Hint.values()) endHint(h, false);
+        warning = 0;
+        server.blockEvent(worldPosition, getBlockState().getBlock(), EVENT_SINK, 0);
+        sound(BloomeryContent.FIRE_SINKS.get(), 1.2f, 0.6f);
+        // With nothing under the arch the furnace is cold at once, and ready again.
+        if (!bloom && r.nuggets() == 0) newBurn(null);
+        refreshLit();
     }
 
-    /** Players this near a furnace broken while it burned are told the smelt is lost (blocks). */
-    public static final int BROKEN_LINE_BLOCKS = 16;
-
-    /** Tells those of the players who are near enough to the hearth at {@code at} that its smelt is lost. */
-    static void tellBroken(Iterable<? extends Player> players, BlockPos at) {
-        double reach = BROKEN_LINE_BLOCKS * BROKEN_LINE_BLOCKS;
-        for (Player player : players)
-            if (player.distanceToSqr(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5) <= reach) Handling.say(player, "bloomery.broken");
-    }
-
-    // ---- opening ----
-
-    /**
-     * Opens the door of a burnt-out furnace. Returns the refusal's message key, or null when it opened. With no bloom
-     * inside the furnace is cold again at once.
-     */
-    public @Nullable String open(boolean tongs) {
-        if (level == null || state != State.BURNT_OUT) return "";
-        if (!applied) return "bloomery.settling";
-        long now = level.getGameTime();
-        double temp = closedTemp(now);
-        if (!tongs && temp >= Heat.TOO_HOT_C) return "bloomery.door_hot";
-        openTemp = temp;
-        openedAt = now;
-        if (blooms.isEmpty()) {
-            state = State.COLD;
-            emptyAt = now;
-            smelt = null;
-        } else {
-            state = State.OPEN;
-        }
-        level.playSound(null, worldPosition, SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, 0.7f, 0.7f);
-        changed();
-        refreshLook();
-        return null;
-    }
-
-    /** Lifts the largest bloom out of the open hearth, carrying its heat. With the last one out the furnace is cold. */
-    public ItemStack takeBloom() {
-        if (level == null || state != State.OPEN || blooms.isEmpty()) return ItemStack.EMPTY;
-        long now = level.getGameTime();
-        ItemStack out = blooms.remove(0);
-        Pieces.setTemp(out, insideTemp(now), now);
-        if (blooms.isEmpty()) {
-            state = State.COLD;
-            smelt = null;
-        }
-        changed();
-        refreshLook();
-        return out;
-    }
-
-    // ---- how it looks ----
-
-    private void changed() {
+    /** Works out the hints and what the clients are shown again, after anything that changed the burn. */
+    private void update(ServerLevel server) {
         setChanged();
-        if (level instanceof ServerLevel server) {
+        hints(server.getGameTime());
+        Look now = look();
+        if (!now.equals(sent)) {
+            sent = now;
             BlockState s = getBlockState();
             server.sendBlockUpdated(worldPosition, s, s, Block.UPDATE_CLIENTS);
         }
     }
 
-    /** Sets the hearth's and the shaft's block states from the furnace's state: lit, the door, and the glow of the hottest bloom. */
-    public void refreshLook() {
-        if (level == null || level.isClientSide()) return;
-        BlockState s = getBlockState();
-        if (!(s.getBlock() instanceof HearthBlock)) return;
-        long now = level.getGameTime();
-        int glow = blooms.isEmpty() || (state != State.BURNT_OUT && state != State.OPEN) ? 0 : HeatState.of(insideTemp(now)).ordinal();
-        BlockState want = s.setValue(HearthBlock.LIT, state == State.BURNING).setValue(HearthBlock.OPEN, state == State.COLD || state == State.OPEN)
-                .setValue(HearthBlock.GLOW, glow);
-        if (want != s) level.setBlock(worldPosition, want, Block.UPDATE_ALL);
-        if (glow > 0 && !level.getBlockTicks().hasScheduledTick(worldPosition, s.getBlock())) level.scheduleTick(worldPosition, s.getBlock(), HearthBlock.GLOW_CHECK_TICKS);
-        BlockPos up = worldPosition.above();
-        BlockState shaft = level.getBlockState(up);
-        if (shaft.getBlock() instanceof ShaftBlock && shaft.getValue(ShaftBlock.LIT) != (state == State.BURNING))
-            level.setBlock(up, shaft.setValue(ShaftBlock.LIT, state == State.BURNING), Block.UPDATE_ALL);
+    /** What the furnace shows now. */
+    public Look look() {
+        Burn b = burn;
+        if (b == null) return Look.NONE;
+        if (!b.lit) return new Look(0, 0, 0, 0, false, false, 0, false, false, false, false, b.cold.size());
+        if (b.dead) return new Look(0, 0, b.units(), 0, false, false, (int) b.poolG, false, false, false, true, 0);
+        return new Look(b.flame().ordinal(), (int) Math.floor(b.c / 0.05 + 1e-9), b.units(), b.sparks(), b.rising(), b.dripping(), (int) b.poolG, b.choked,
+                b.dying(), !blowing, false, 0);
     }
 
-    /** The flame, the fume, the drips and the furnace's sounds, drawn from the synced state. */
-    void clientTick() {
-        if (level == null) return;
-        long now = level.getGameTime();
-        if (clockAt == Long.MIN_VALUE) clockAt = now;
-        if (state != State.BURNING) return;
-        Numbers k = OrePieces.numbers();
-        var random = level.getRandom();
-        Direction f = facing();
-        double x = worldPosition.getX() + 0.5, z = worldPosition.getZ() + 0.5, top = worldPosition.getY() + 2.0;
-        double ax = x + 0.45 * f.getStepX(), az = z + 0.45 * f.getStepZ(), ay = worldPosition.getY() + 0.3;
-        if (!blowing) {
-            // Lit, bellows off: a flicker in the arch slit and thin smoke.
-            if (now % 6 == 0) level.addParticle(ParticleTypes.SMALL_FLAME, ax, ay, az, 0, 0.005, 0);
-            if (now % 20 == 0) level.addParticle(ParticleTypes.SMOKE, x, top, z, 0, 0.02, 0);
-            if (now % 50 == 0) level.playLocalSound(x, ay, z, SoundEvents.FURNACE_FIRE_CRACKLE, SoundSource.BLOCKS, 0.3f, 1f, false);
-            return;
+    /** The hearth's and the shaft's block states follow the fire: alight or not, for the light they give. */
+    private void refreshLit() {
+        if (level == null || level.isClientSide()) return;
+        boolean lit = burning();
+        BlockState s = getBlockState();
+        if (s.getBlock() instanceof HearthBlock && s.getValue(HearthBlock.LIT) != lit) level.setBlock(worldPosition, s.setValue(HearthBlock.LIT, lit), Block.UPDATE_ALL);
+        BlockPos up = worldPosition.above();
+        BlockState shaft = level.getBlockState(up);
+        if (shaft.getBlock() instanceof ShaftBlock && shaft.getValue(ShaftBlock.LIT) != lit) level.setBlock(up, shaft.setValue(ShaftBlock.LIT, lit), Block.UPDATE_ALL);
+    }
+
+    // ---- lines, warnings and hints ----
+
+    private void sayLater(ServerLevel server, long now) {
+        for (int i = later.size() - 1; i >= 0; i--) {
+            Later l = later.get(i);
+            if (now < l.at) continue;
+            later.remove(i);
+            if (!l.player.isRemoved() && (l.ifSaidAt == Later.ALWAYS || Handling.saidAt(l.player) == l.ifSaidAt)) Handling.say(l.player, l.key, l.args);
         }
-        int clock = clock(now), length = burnLength();
-        // The flame grows from nothing while the furnace comes to heat, and halves in its last 10 seconds.
-        double size = Math.min(1.0, clock / (double) Math.max(1, heatTicks(k)));
-        if (length - clock <= 200) size *= 0.5;
-        Outcome.Flame flame = flame();
-        double jx = (random.nextDouble() - 0.5) * 0.25, jz = (random.nextDouble() - 0.5) * 0.25;
-        switch (flame) {
-            case STARVED -> {
-                if (random.nextDouble() < 0.5 * size) level.addParticle(ParticleTypes.FLAME, x + jx, top, z + jz, 0, 0.005, 0);
-                if (random.nextDouble() < 0.3) level.addParticle(ParticleTypes.SMOKE, x + jx, top + 0.1, z + jz, 0, 0.03, 0);
+    }
+
+    /**
+     * The warning that applies now: a drowned fire before a dying one before slag that holds the carbon back. Nothing
+     * here is remembered from one burn to the next or from one showing to the next: a warning shows in every burn it
+     * applies to, for as long as it applies.
+     */
+    private int warningNow() {
+        Burn b = burn;
+        if (b == null || !b.burning()) return 0;
+        if (b.choked) return 1;
+        if (b.dying()) return 2;
+        if (b.flame().ordinal() >= Burn.Flame.STEEL.ordinal() && b.units() >= b.k.sparkMinUnits && b.poolG >= b.k.slagWarnG) return 3;
+        return 0;
+    }
+
+    private static final String[] WARNINGS = {"", "bloomery.warn.drowned", "bloomery.warn.dying", "bloomery.warn.slag"};
+
+    /** A warning is said when it starts and every 5 seconds while it lasts. */
+    private void warn(ServerLevel server, long now) {
+        int w = warningNow();
+        if (w != warning) {
+            if (w == 0) calmFrom = now;
+            warning = w;
+            warnedAt = Long.MIN_VALUE / 2;
+        }
+        if (w == 0 || now - warnedAt < WARN_TICKS) return;
+        warnedAt = now;
+        for (Player p : nearby()) Handling.say(p, WARNINGS[w]);
+    }
+
+    /** Whether any tongs this player carries hold a piece. */
+    private static boolean carriesPiece(Player player) {
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack s = inv.getItem(i);
+            if (s.is(SmithContent.TONGS.get()) && !TongsItem.held(s).isEmpty()) return true;
+        }
+        return false;
+    }
+
+    /**
+     * The hint at a player's first pull: where the bloom is and how to set it down. It waits for the pull's own lines,
+     * stays until the bloom has left the tongs, and stands in front of the burn's hints for that player meanwhile.
+     */
+    private void tongsHint(long now) {
+        for (var it = carrying.entrySet().iterator(); it.hasNext();) {
+            var e = it.next();
+            Player p = e.getKey();
+            if (p.isRemoved() || p.level() != level) {
+                it.remove();
+                continue;
             }
-            case REDUCING -> {
-                if (random.nextDouble() < 0.9 * size) level.addParticle(ParticleTypes.SOUL_FIRE_FLAME, x + jx, top, z + jz, 0, 0.012 * size, 0);
+            if (!carriesPiece(p)) {
+                Hint.TONGS.finish(p);
+                if (e.getValue() > Handling.saidAt(p)) Handling.hint(p, Component.empty());
+                else Handling.hintGone(p);
+                it.remove();
+                continue;
             }
-            case RICH -> {
-                for (int i = 0; i < 2; i++) if (random.nextDouble() < size)
-                    level.addParticle(ParticleTypes.SOUL_FIRE_FLAME, x + (random.nextDouble() - 0.5) * 0.25, top, z + (random.nextDouble() - 0.5) * 0.25, 0, 0.035 * size, 0);
-                // White tips: orange is the starved fire's colour and must not show on a rich one.
-                if (random.nextDouble() < 0.6 * size) level.addParticle(ParticleTypes.ELECTRIC_SPARK, x + jx * 0.6, top + 0.55 * size, z + jz * 0.6, 0, 0.02, 0);
-                if (random.nextDouble() < 0.15 * size) level.addParticle(ParticleTypes.END_ROD, x + jx * 0.4, top + 0.7 * size, z + jz * 0.4, 0, 0.03, 0);
+            // Two ticks early, so the heat readout does not flash on the bar between the line and the hint.
+            if (now - Handling.saidAt(p) < LINE_TICKS - 2 && now >= Handling.saidAt(p)) continue;
+            if (now - e.getValue() >= HINT_TICKS) {
+                Handling.hint(p, Hint.TONGS.line());
+                e.setValue(now);
             }
         }
-        if (fume() && random.nextDouble() < 0.8) level.addParticle(ParticleTypes.CLOUD, x + jx, top + 0.1, z + jz, (random.nextDouble() - 0.5) * 0.03, 0.03, (random.nextDouble() - 0.5) * 0.03);
+    }
+
+    private void startHint(Hint h, long now) {
+        if (hintUp(h) || (!h.everyTime() && (hintsFired & h.bit()) != 0)) return;
+        hintsFired |= h.bit();
+        hintsUp |= h.bit();
+        hintOrder[h.ordinal()] = ++hintCount;
+        if (h == Hint.TIPS) tipsAt = now;
+    }
+
+    /**
+     * Takes a hint down. If the player did what it says, or its moment passed as the spec means it to, every player
+     * near the furnace who was shown it has finished it and is never shown it again.
+     */
+    private void endHint(Hint h, boolean done) {
+        if (!hintUp(h)) return;
+        hintsUp &= ~h.bit();
+        Set<UUID> seen = shownTo.remove(h);
+        if (done && seen != null) for (Player p : nearby()) if (seen.contains(p.getUUID())) h.finish(p);
+    }
+
+    /** Starts and ends the hints that follow from the burn as it stands. Hints that follow from a click are ended there. */
+    private void hints(long now) {
+        Burn b = burn;
+        if (b == null || !b.burning()) return;
+        BurnNumbers k = b.k;
+        int flame = b.flame().ordinal(), units = b.units(), sparks = b.sparks();
+        boolean blue = flame >= Burn.Flame.IRON.ordinal(), tips = flame >= Burn.Flame.STEEL.ordinal(), drips = b.dripping();
+        if (blue) {
+            endHint(Hint.LIGHT, true);
+            startHint(Hint.BLUE, now);
+        }
+        if (oresFed > 0 && charcoalSinceOre >= 2) endHint(Hint.BLUE, true);
+        if (b.poolG >= k.slagHalfG) startHint(Hint.SLAG, now);
+        boolean smelting = !b.smelting.isEmpty();
+        if (wasSmelting && !smelting && units >= k.sparkMinUnits) startHint(units < k.pickMark ? Hint.SHORT : Hint.FULL, now);
+        wasSmelting = smelting;
+        if (tips) {
+            endHint(Hint.FULL, true);
+            if (units >= k.sparkMinUnits && b.poolG < k.slagHalfG) startHint(Hint.TIPS, now);
+        }
+        if (b.stalled()) startHint(Hint.STALL, now);
+        if (sparks >= 2) startHint(Hint.STEADY, now);
+        if (flame >= Burn.Flame.TOO_RICH.ordinal()) endHint(Hint.STEADY, true);
+        if (sparks >= 3) startHint(Hint.BURST, now);
         if (drips) {
-            if (now % 5 == 0) {
-                double side = (random.nextDouble() - 0.5) * 0.3;
-                level.addParticle(ParticleTypes.END_ROD, ax - side * f.getStepZ(), ay + 0.25, az + side * f.getStepX(), 0, -0.06, 0);
-            }
-            if (now % 60 == 0) level.playLocalSound(ax, ay, az, SoundEvents.LAVA_POP, SoundSource.BLOCKS, 0.35f, 1.2f, false);
+            endHint(Hint.BURST, true);
+            startHint(Hint.DRIPS, now);
+        } else {
+            endHint(Hint.DRIPS, true);
         }
-        if (now % 30 == 0) level.playLocalSound(x, ay, z, SoundEvents.BLASTFURNACE_FIRE_CRACKLE, SoundSource.BLOCKS, (float) (0.4 + 0.6 * size), 0.8f, false);
+    }
+
+    /**
+     * Each player near the furnace sees the newest hint that is up and that they have not finished. A warning outranks
+     * every hint, and a hint waits for a line to have had its time. A hint that is done is cleared from the bar at once.
+     */
+    private void showHints(ServerLevel server, long now) {
+        // A lit furnace whose bellows are off says so in place of any hint, until they are on.
+        boolean off = burning() && !blowing;
+        if (shown.isEmpty() && hintsUp == 0 && !off) return;
+        Set<UUID> here = new HashSet<>();
+        for (Player p : nearby()) {
+            UUID id = p.getUUID();
+            here.add(id);
+            if (carrying.containsKey(p) && carriesPiece(p)) {
+                // The burn's own hints stand behind that one. Nothing is sent: the pull's line is on the bar.
+                if (shown.remove(id) != null) Handling.hintGone(p);
+                continue;
+            }
+            Hint best = null;
+            if (!off && warning == 0 && now - calmFrom >= WARN_TICKS && burning())
+                for (Hint h : Hint.values())
+                    if (hintUp(h) && !h.finishedBy(p) && (best == null || hintOrder[h.ordinal()] > hintOrder[best.ordinal()])) best = h;
+            Shown s = shown.get(id);
+            if (best == null && !off) {
+                if (s != null) {
+                    shown.remove(id);
+                    // A line said in the same tick as the hint was last shown came after it (a click is handled after
+                    // the furnace's tick, and no hint is shown over a fresh line): the line stays.
+                    if (s.at > Handling.saidAt(p)) Handling.hint(p, Component.empty());
+                    else Handling.hintGone(p);
+                }
+                continue;
+            }
+            if (now - Handling.saidAt(p) < LINE_TICKS && now >= Handling.saidAt(p)) continue;
+            if (s == null || s.hint != best || now - s.at >= HINT_TICKS) {
+                Handling.hint(p, best == null ? Component.translatable("smith.wrought.bloomery.bellows_off") : best.line());
+                shown.put(id, new Shown(best, now));
+                if (best != null) shownTo.computeIfAbsent(best, h -> new HashSet<>()).add(id);
+            }
+        }
+        shown.keySet().retainAll(here);
     }
 
     // ---- breaking ----
-
-    /** Every charged piece comes back as an item, cold. */
-    private void dropCharge(BlockPos at) {
-        if (level == null) return;
-        for (ItemStack s : charge) Block.popResource(level, at, s);
-        charge.clear();
-    }
-
-    /** The shaft above was broken or taken away, by any cause. */
-    void shaftGone() {
-        if (!(level instanceof ServerLevel server)) return;
-        if (state == State.COLD) {
-            if (charge.isEmpty()) return;
-            dropCharge(worldPosition.above());
-        } else if (state == State.BURNING || settling()) {
-            ruin(server);
-            refreshLook();
-        } else {
-            return;
-        }
-        changed();
-    }
 
     /** The places a bloom is set down when the hearth goes, nearest first: in front of the arch, then ring by ring clockwise at the hearth's level, then the same one level down. */
     static List<BlockPos> restSpots(BlockPos hearth, Direction facing) {
@@ -694,27 +744,28 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
     }
 
     /**
-     * The hearth is going, by any cause. Cold: the charge comes back. Burning or settling: the smelt is lost and a
-     * sinter is left in the pit. Burnt out or open: each bloom is set down on the nearest free solid top within 2
-     * blocks, hot as it was, or drops as an item at its heat if there is none.
+     * The furnace is broken, hearth or shaft, by any cause. A cold one gives its charcoal back. A lit one ends its burn
+     * as a pull: the bloom is set down hot on the nearest free solid top within 2 blocks, or drops as an item at its
+     * heat if there is none, and the nuggets drop with it. What had not smelted yet is lost.
      */
-    @Override
-    public void preRemoveSideEffects(BlockPos pos, BlockState old) {
-        if (!(level instanceof ServerLevel server)) return;
-        if (state == State.COLD) {
-            dropCharge(pos);
-        } else if (state == State.BURNING || settling()) {
-            ruin(server);
+    private void spill(ServerLevel server, BlockPos pos, Direction facing) {
+        if (burn == null && waiting != null) burn = BurnTag.read(waiting, OrePieces.burn(), null);
+        waiting = null;
+        Burn b = burn;
+        if (b == null) return;
+        if (!b.lit) {
+            if (!b.cold.isEmpty()) Block.popResource(server, pos, new ItemStack(Items.CHARCOAL, b.cold.size()));
         } else {
+            b.pull();
+            Burn.Result r = b.result();
             long now = server.getGameTime();
-            double temp = insideTemp(now);
-            List<BlockPos> spots = restSpots(pos, old.getValue(HearthBlock.FACING));
-            for (ItemStack bloom : blooms) {
-                Pieces.setTemp(bloom, temp, now);
+            if (r.units() >= 1) {
+                ItemStack bloom = bloom(r);
+                Pieces.setTemp(bloom, OrePieces.numbers().bloomC, now);
                 boolean placed = false;
-                for (BlockPos spot : spots) {
+                for (BlockPos spot : restSpots(pos, facing)) {
                     if (!Handling.canRest(server, spot.below(), Direction.UP)) continue;
-                    BlockState rest = SmithContent.RESTING_PIECE.get().defaultBlockState().setValue(PieceHolderBlock.AXIS, Geometry.axisFor(old.getValue(HearthBlock.FACING)));
+                    BlockState rest = SmithContent.RESTING_PIECE.get().defaultBlockState().setValue(PieceHolderBlock.AXIS, Geometry.axisFor(facing));
                     if (!server.setBlock(spot, rest, Block.UPDATE_ALL)) continue;
                     if (server.getBlockEntity(spot) instanceof PieceBlockEntity be) {
                         be.put(bloom, now);
@@ -725,8 +776,27 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
                 }
                 if (!placed) Block.popResource(server, pos, bloom);
             }
-            blooms.clear();
+            if (r.nuggets() > 0) Block.popResource(server, pos.relative(facing), new ItemStack(Items.IRON_NUGGET, r.nuggets()));
+            sound(BloomeryContent.FIRE_SINKS.get(), 1.0f, 0.7f);
         }
+        for (Hint h : Hint.values()) endHint(h, false);
+        newBurn(null);
+    }
+
+    /** The shaft above was broken or taken away, by any cause. */
+    void shaftGone() {
+        if (!(level instanceof ServerLevel server)) return;
+        spill(server, worldPosition, facing());
+        refreshLit();
+        update(server);
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState old) {
+        if (!(level instanceof ServerLevel server)) return;
+        spill(server, pos, old.getValue(HearthBlock.FACING));
+        for (ItemStack bloom : legacy) Block.popResource(server, pos, bloom);
+        legacy = List.of();
         BlockPos up = pos.above();
         BlockState shaft = server.getBlockState(up);
         if (shaft.getBlock() instanceof ShaftBlock && shaft.getValue(ShaftBlock.LIT)) server.setBlock(up, shaft.setValue(ShaftBlock.LIT, false), Block.UPDATE_ALL);
@@ -734,66 +804,74 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
 
     // ---- saving and sending ----
 
+    private static final String[] SAVED = {"burn", "blowing", "since_step", "source", "hints_fired", "hints_up", "hint_count", "hint_order", "ores_fed",
+            "charcoal_since_ore", "was_smelting", "tips_at", "blooms"};
+    /** What a stage 1 furnace saved. Read once for its blooms, never written. */
+    private static final String[] STAGE_1 = {"state", "charge", "smelt", "lighter", "revision", "clock", "topped_up", "drips", "applied", "burnt_out",
+            "opened", "open_temp", "empty"};
+
     @Override
     protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
-        state = State.values()[Math.max(0, Math.min(State.values().length - 1, in.getIntOr("state", 0)))];
-        charge.clear();
-        charge.addAll(in.read("charge", ItemStack.CODEC.listOf()).orElse(List.of()));
-        blooms.clear();
-        blooms.addAll(in.read("blooms", ItemStack.CODEC.listOf()).orElse(List.of()));
-        smelt = in.read("smelt", UUIDUtil.CODEC).orElse(null);
-        lighter = in.read("lighter", UUIDUtil.CODEC).orElse(null);
-        revision = in.getIntOr("revision", 0);
-        burnTicks = in.getIntOr("clock", 0);
+        int[] seen = in.getIntArray("look").orElse(null);
+        if (seen != null) {
+            // The client's copy: only what it draws.
+            look = Look.of(seen);
+            return;
+        }
+        burn = null;
+        waiting = in.read("burn", CompoundTag.CODEC).orElse(null);
         blowing = in.getBooleanOr("blowing", false);
-        toppedUpAt = in.getLongOr("topped_up", Long.MIN_VALUE / 2);
-        drips = in.getBooleanOr("drips", false);
-        applied = in.getBooleanOr("applied", false);
-        burntOutAt = in.getLongOr("burnt_out", 0);
-        openedAt = in.getLongOr("opened", 0);
-        openTemp = in.getDoubleOr("open_temp", Heat.AIR_C);
-        emptyAt = in.getLongOr("empty", Long.MIN_VALUE / 2);
-        clockAt = level != null ? level.getGameTime() : Long.MIN_VALUE;
-        askedRevision = -1;
-        answer = null;
+        sinceStep = in.getIntOr("since_step", 0);
+        source = in.getStringOr("source", "");
+        hintsFired = in.getIntOr("hints_fired", 0);
+        hintsUp = in.getIntOr("hints_up", 0);
+        hintCount = in.getIntOr("hint_count", 0);
+        int[] order = in.getIntArray("hint_order").orElse(new int[0]);
+        for (int i = 0; i < hintOrder.length; i++) hintOrder[i] = i < order.length ? order[i] : 0;
+        oresFed = in.getIntOr("ores_fed", 0);
+        charcoalSinceOre = in.getIntOr("charcoal_since_ore", 0);
+        wasSmelting = in.getBooleanOr("was_smelting", false);
+        tipsAt = in.getLongOr("tips_at", 0);
+        // A stage 1 furnace: its blooms come out, and it is cold.
+        legacy = new ArrayList<>(in.read("blooms", ItemStack.CODEC.listOf()).orElse(List.of()));
+        warning = 0;
+        checked = false;
+        shown.clear();
+        shownTo.clear();
     }
 
     @Override
     protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
-        out.putInt("state", state.ordinal());
-        if (!charge.isEmpty()) out.store("charge", ItemStack.CODEC.listOf(), charge);
-        if (!blooms.isEmpty()) out.store("blooms", ItemStack.CODEC.listOf(), blooms);
-        if (smelt != null) out.store("smelt", UUIDUtil.CODEC, smelt);
-        if (lighter != null) out.store("lighter", UUIDUtil.CODEC, lighter);
-        out.putInt("revision", revision);
-        out.putInt("clock", burnTicks);
+        CompoundTag saved = burn != null ? BurnTag.write(burn) : waiting;
+        if (saved != null) out.store("burn", CompoundTag.CODEC, saved);
         out.putBoolean("blowing", blowing);
-        out.putLong("topped_up", toppedUpAt);
-        out.putBoolean("drips", drips);
-        out.putBoolean("applied", applied);
-        out.putLong("burnt_out", burntOutAt);
-        out.putLong("opened", openedAt);
-        out.putDouble("open_temp", openTemp);
-        out.putLong("empty", emptyAt);
+        out.putInt("since_step", sinceStep);
+        out.putString("source", source);
+        out.putInt("hints_fired", hintsFired);
+        out.putInt("hints_up", hintsUp);
+        out.putInt("hint_count", hintCount);
+        out.putIntArray("hint_order", hintOrder.clone());
+        out.putInt("ores_fed", oresFed);
+        out.putInt("charcoal_since_ore", charcoalSinceOre);
+        out.putBoolean("was_smelting", wasSmelting);
+        out.putLong("tips_at", tipsAt);
+        if (!legacy.isEmpty()) out.store("blooms", ItemStack.CODEC.listOf(), legacy);
     }
 
     /** Pick-block never copies what is inside. */
     @Override
     public void removeComponentsFromTag(ValueOutput out) {
-        for (String key : new String[] {"state", "charge", "blooms", "smelt", "lighter", "revision", "clock", "blowing", "topped_up", "drips", "applied",
-                "burnt_out", "opened", "open_temp", "empty"}) out.discard(key);
+        for (String key : SAVED) out.discard(key);
+        for (String key : STAGE_1) out.discard(key);
     }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        // Clients get what they draw and read out. What is behind a shut door, who lit it and whether the result is
-        // in yet are the server's.
-        CompoundTag tag = saveCustomOnly(registries);
-        tag.remove("applied");
-        tag.remove("lighter");
-        if (state != State.OPEN) tag.remove("blooms");
+        // Clients get what they draw. The burn itself, the stall and the hints stay on the server.
+        CompoundTag tag = new CompoundTag();
+        tag.putIntArray("look", look().ints());
         return tag;
     }
 
@@ -802,20 +880,158 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
-    // ---- for tests ----
+    // ---- the client: particles, sounds and what the renderer reads ----
 
-    /** Moves the clock on by {@code ticks}, as if the furnace had burnt that long with the bellows on. */
-    public void skip(int ticks) {
-        burnTicks = Math.max(0, Math.min(burnLength() - 1, burnTicks + ticks));
-        if (burnTicks >= heatTicks(OrePieces.numbers())) refreshDrips();
-        changed();
+    /** What the client was last told. */
+    public Look seen() {
+        return look;
     }
 
-    /** Moves burn-out and the door's opening back in time, as if the blooms had waited {@code ticks} longer. */
-    public void age(long ticks) {
-        burntOutAt -= ticks;
-        openedAt -= ticks;
-        changed();
-        refreshLook();
+    /** The richness the flame stands at, eased toward what was last sent. */
+    public double shownC() {
+        return shownC;
+    }
+
+    /** The shimmer, faded in and out over a second: 0 none, 1 full. */
+    public float shimmer() {
+        return shimmer;
+    }
+
+    /** How far through its time something that began at {@code at} is, 0 to 1; 1 once it is over. */
+    private static float through(long now, long at, int ticks) {
+        long d = now - at;
+        return d < 0 || d >= ticks ? 1f : d / (float) ticks;
+    }
+
+    /** The dip of the flame after ore went in: 0 none, 1 deepest. */
+    public float dip(long now) {
+        return 1f - through(now, dipAt, DIP_TICKS);
+    }
+
+    /** How far the flame stands above its height now (pixels): the leap of a fed charcoal, or the jump of a breath. */
+    public float leap(long now) {
+        float kick = (1f - through(now, kickAt, KICK_TICKS)) * kickHigh;
+        float breath = (1f - through(now, breathAt, BREATH_TICKS)) * BREATH_HIGH;
+        return Math.max(kick, breath);
+    }
+
+    /** The stream of a tap: 0 none, 1 just tapped. */
+    public float stream(long now) {
+        return 1f - through(now, tapAt, TAP_TICKS);
+    }
+
+    @Override
+    public boolean triggerEvent(int id, int param) {
+        if (level == null || !level.isClientSide()) return id >= EVENT_CHARCOAL && id <= EVENT_BREATH || super.triggerEvent(id, param);
+        long now = level.getGameTime();
+        var random = level.getRandom();
+        double x = worldPosition.getX() + 0.5, z = worldPosition.getZ() + 0.5, top = worldPosition.getY() + 2.05;
+        switch (id) {
+            case EVENT_CHARCOAL -> {
+                // The kick: the flame leaps, higher for a big piece. No sparks or embers: only the bloom throws those.
+                kickAt = now;
+                double worth = 0.5 + param / 200.0;
+                kickHigh = (float) (3.0 + (worth - 0.75) / 0.5 * 5.0);
+            }
+            case EVENT_BREATH -> breathAt = now;
+            case EVENT_PIECE -> {
+                // Ore or scrap: a dark puff, and the flame dips.
+                dipAt = now;
+                for (int i = 0; i < 10; i++)
+                    level.addParticle(ParticleTypes.LARGE_SMOKE, x + (random.nextDouble() - 0.5) * 0.4, top + random.nextDouble() * 0.3,
+                            z + (random.nextDouble() - 0.5) * 0.4, 0, 0.04, 0);
+            }
+            case EVENT_TAP -> tapAt = now;
+            case EVENT_LIFT -> {
+                liftAt = now;
+                liftSparks = param;
+            }
+            case EVENT_SINK -> {
+                for (int i = 0; i < 12; i++)
+                    level.addParticle(i < 6 ? ParticleTypes.CAMPFIRE_COSY_SMOKE : ParticleTypes.LARGE_SMOKE, x + (random.nextDouble() - 0.5) * 0.3, top,
+                            z + (random.nextDouble() - 0.5) * 0.3, 0, 0.03 + random.nextDouble() * 0.03, 0);
+            }
+            default -> {
+                return super.triggerEvent(id, param);
+            }
+        }
+        return true;
+    }
+
+    /** Sparks off a bloom: a few, steady or bursting, by its carbon. */
+    private void throwSparks(int sparks, long now, double x, double y, double z) {
+        if (sparks <= 0 || level == null) return;
+        var random = level.getRandom();
+        // Three levels that cannot be mistaken for each other, in a still as well as in motion (a spark lives two or
+        // three ticks): single sparks with gaps between them, a thin unbroken stream straight up, and a wide shower
+        // that never stops and bursts every half second.
+        int n = sparks == 1 ? (now % 8 == 0 ? 1 : 0) : sparks == 2 ? 1 : now % 10 == 0 ? 18 : 3;
+        double across = sparks >= 3 ? 0.9 : sparks == 2 ? 0.06 : 0.1, up = sparks >= 3 ? 0.55 : sparks == 2 ? 0.3 : 0.15;
+        for (int i = 0; i < n; i++)
+            level.addParticle(ParticleTypes.ELECTRIC_SPARK, x + (random.nextDouble() - 0.5) * 0.2, y, z + (random.nextDouble() - 0.5) * 0.2,
+                    (random.nextDouble() - 0.5) * across, up * (0.6 + 0.4 * random.nextDouble()), (random.nextDouble() - 0.5) * across);
+    }
+
+    void clientTick() {
+        if (level == null) return;
+        long now = level.getGameTime();
+        Look l = look;
+        shownC += (l.c() - shownC) * 0.15;
+        shimmer = Math.max(0f, Math.min(1f, shimmer + (l.rising() ? 0.05f : -0.05f)));
+        var random = level.getRandom();
+        Direction f = facing();
+        double x = worldPosition.getX() + 0.5, z = worldPosition.getZ() + 0.5, top = worldPosition.getY() + 2.05;
+        // The mouth of the arch, and the ground in front of it.
+        double ax = x + 0.42 * f.getStepX(), az = z + 0.42 * f.getStepZ(), ay = worldPosition.getY() + 0.45;
+        if (now - liftAt >= 0 && now - liftAt < LIFT_TICKS) throwSparks(liftSparks, now, ax + 0.3 * f.getStepX(), ay + 0.2, az + 0.3 * f.getStepZ());
+        if (l.flame() == 0) return;
+        if (l.bellowsOff()) {
+            // The fire waits: a flicker and thin smoke.
+            if (now % 20 == 0) level.addParticle(ParticleTypes.SMOKE, x, top, z, 0, 0.02, 0);
+            return;
+        }
+        double jx = (random.nextDouble() - 0.5) * 0.3, jz = (random.nextDouble() - 0.5) * 0.3;
+        Burn.Flame flame = Burn.Flame.values()[Math.max(0, Math.min(Burn.Flame.values().length - 1, l.flame()))];
+        switch (flame) {
+            case STARVED -> {
+                if (random.nextDouble() < (l.dying() ? 0.6 : 0.35)) level.addParticle(ParticleTypes.SMOKE, x + jx, top + 0.2, z + jz, 0, 0.03, 0);
+            }
+            case TOO_RICH -> {
+                // The roar is heard, and seen in the flame itself. It throws no sparks: only the bloom does.
+                if (now % 12 == 0) level.playLocalSound(x, top, z, net.minecraft.sounds.SoundEvents.BLASTFURNACE_FIRE_CRACKLE, SoundSource.BLOCKS, 1.0f, 0.6f, false);
+            }
+            default -> { }
+        }
+        if (l.drowned() && random.nextDouble() < 0.5) level.addParticle(ParticleTypes.LARGE_SMOKE, x + jx, top, z + jz, 0, 0.02, 0);
+        throwSparks(l.sparks(), now, ax, ay, az);
+        if (l.drips()) {
+            if (now % 3 == 0) {
+                double side = (random.nextDouble() - 0.5) * 0.35;
+                level.addParticle(ParticleTypes.END_ROD, ax + 0.1 * f.getStepX() - side * f.getStepZ(), ay + 0.1, az + 0.1 * f.getStepZ() + side * f.getStepX(), 0, -0.07, 0);
+            }
+            if (now % 15 == 0) level.playLocalSound(ax, ay, az, BloomeryContent.IRON_DRIPS.get(), SoundSource.BLOCKS, 0.7f, 1.2f, false);
+        }
+        if (now % 40 == 0) level.playLocalSound(x, ay, z, net.minecraft.sounds.SoundEvents.FURNACE_FIRE_CRACKLE, SoundSource.BLOCKS, 0.5f, 0.8f, false);
+    }
+
+    // ---- for tests ----
+
+    /** Takes {@code steps} steps of the burn at once, as if the bellows had blown that long. */
+    public void run(int steps) {
+        if (!(level instanceof ServerLevel server)) return;
+        for (int i = 0; i < steps && burn != null && burn.burning(); i++) step(server);
+        if (burn != null) warn(server, server.getGameTime());
+        showHints(server, server.getGameTime());
+    }
+
+    /** The saved burn of a furnace that has just loaded, if it still waits for its table. */
+    public boolean waiting() {
+        return waiting != null;
+    }
+
+    /** The whole furnace as it is saved, and the same read back: what a chunk unload and reload does to it. */
+    public void reload(HolderLookup.Provider registries) {
+        CompoundTag tag = saveCustomOnly(registries);
+        loadCustomOnly(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, tag));
     }
 }

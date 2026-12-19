@@ -3,7 +3,6 @@ package wrought.smith;
 import wrought.ore.OreGameTests;
 import wrought.smith.BellowsBlock;
 import wrought.smith.rule.MetalTrait;
-import wrought.smith.rule.MetalKind;
 import wrought.smith.rule.BlowEvent;
 import wrought.smith.rule.Finish;
 import wrought.smith.rule.ForgeRule;
@@ -430,9 +429,9 @@ public final class SmithGameTests {
             var recipe = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
             check(helper, recipe.isPresent(), "a pick head and two sticks should craft");
             ItemStack pick = recipe.get().value().assemble(input);
-            check(helper, pick.is(SmithContent.WROUGHT_IRON_PICK.get()), "hafting should give a wrought-iron pick, got " + pick);
+            check(helper, pick.is(SmithContent.FORGED_PICK.get()), "hafting should give a forged pick, got " + pick);
             check(helper, Finish.of(Pieces.view(ground)) == Finish.BRIGHT, "a head forged in 2 heats has a bright finish");
-            check(helper, pick.getMaxDamage() == 450 && pick.getDamageValue() == 0, "a Fine pick with a bright finish should have 450 durability, got " + pick.getMaxDamage());
+            check(helper, pick.getMaxDamage() == 288 && pick.getDamageValue() == 0, "a Fine soft iron pick with a bright finish should have 288 durability, got " + pick.getMaxDamage());
             Piece record = Pieces.view(pick);
             check(helper, record != null && record.grade == Grade.FINE && record.heats == 2 && record.blows == 25 && !record.crack && record.g.equals(groundGrid.g),
                     "the pick should keep the head's record");
@@ -443,7 +442,7 @@ public final class SmithGameTests {
             BlockPos oreAbs = helper.absolutePos(orePos);
             BlockState ore = level.getBlockState(oreAbs);
             check(helper, pick.isCorrectToolForDrops(ore), "the pick should be the right tool for iron ore");
-            check(helper, pick.getDestroySpeed(ore) == new ItemStack(Items.IRON_PICKAXE).getDestroySpeed(ore), "the pick should dig as fast as a vanilla iron pick");
+            check(helper, Math.abs(pick.getDestroySpeed(ore) - 5.7f) < 1e-4, "a soft iron pick digs at 5.7, the speed its hardness gives, got " + pick.getDestroySpeed(ore));
             player.setItemInHand(InteractionHand.MAIN_HAND, pick);
             List<ItemStack> drops = Block.getDrops(ore, level, oreAbs, null, player, pick);
             check(helper, drops.stream().anyMatch(d -> d.is(Items.RAW_IRON)), "mining iron ore with the pick should drop raw iron, got " + drops);
@@ -941,6 +940,21 @@ public final class SmithGameTests {
         TongsItem.setHeld(tongs, billetAt(helper, 900));
         use(helper, player, new BlockPos(1, 1, 2), tongs);
         check(helper, Math.abs(Pieces.temp(TongsItem.held(tongs), now(helper)) - Handling.QUENCHED_C) < 1, "a water source should quench");
+        // A dry cauldron says so to tongs with a hot piece. Three quenches at orange or hotter empty a full one.
+        helper.setBlock(cauldron, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 1));
+        TongsItem.setHeld(tongs, billetAt(helper, 900));
+        use(helper, player, cauldron, tongs);
+        check(helper, level.getBlockState(helper.absolutePos(cauldron)).is(Blocks.CAULDRON), "the last level is spent by a quench at 900 °C");
+        TongsItem.setHeld(tongs, billetAt(helper, 900));
+        Handling.lastSaid(player);
+        use(helper, player, cauldron, tongs);
+        String dry = Handling.lastSaid(player);
+        check(helper, dry.equals("The cauldron is dry. Fill it with water."), "a hot piece on a dry cauldron: said \"" + dry + "\"");
+        check(helper, Math.abs(Pieces.temp(TongsItem.held(tongs), now(helper)) - 900) < 5, "and the piece is still hot in the tongs");
+        TongsItem.setHeld(tongs, billetAt(helper, 30));
+        use(helper, player, cauldron, tongs);
+        String cool = Handling.lastSaid(player);
+        check(helper, cool.equals("It cannot lie there. Set it on a flat top."), "a cool piece has no use for water: said \"" + cool + "\"");
         helper.succeed();
     }
 
@@ -1013,8 +1027,8 @@ public final class SmithGameTests {
         script.after(2, () -> {
             check(helper, forge.fire() == ForgeBlock.Fire.BLOWN && level.getBlockState(abs).getLightEmission(level, abs) == 15, "a working bellows blows the fire, light 15");
             fuel1[0] = forge.fuel();
-            // A bloom already past its burn point: it loses a unit for each full second it stays there.
-            forge.put(bloomAt(helper, 1460), now(helper));
+            // A bloom already past its burn point (1,479 °C for soft iron): it loses a unit for each full second it stays there.
+            forge.put(bloomAt(helper, 1490), now(helper));
         });
         script.after(100, () -> {
             int used = fuel1[0] - forge.fuel();
@@ -1066,9 +1080,9 @@ public final class SmithGameTests {
         setTemp(helper, anvil, 100);
         ItemStack head = use(helper, player, pos, ItemStack.EMPTY);
         check(helper, head.is(SmithContent.ROUGH_PICK_HEAD.get()) && Pieces.view(head).grade == Grade.FINE, "a bare hand takes it as a rough head, Fine, got " + head);
-        check(helper, Pieces.durability(head) == 450, "Fine with a bright finish is 450, got " + Pieces.durability(head));
-        // The finish follows the heats: 3 or fewer leave it bright and 50 tougher; 9 or more scale it, for looks only.
-        for (int[] c : new int[][] {{3, 450}, {4, 400}, {8, 400}, {9, 400}}) {
+        check(helper, Pieces.durability(head) == 288, "Fine soft iron with a bright finish is 288, got " + Pieces.durability(head));
+        // The finish follows the heats: 3 or fewer leave it bright and an eighth tougher; 9 or more scale it, for looks only.
+        for (int[] c : new int[][] {{3, 288}, {4, 256}, {8, 256}, {9, 256}}) {
             ItemStack billet = fineBilletAt(helper, 100);
             Piece heated = Pieces.read(billet);
             heated.heats = c[0];
@@ -1084,11 +1098,11 @@ public final class SmithGameTests {
         p.crack = true;
         Pieces.write(cracked, p);
         ItemStack rough = Pieces.finish(cracked);
-        check(helper, Pieces.view(rough).grade == Grade.ROUGH && Pieces.durability(rough) == 187, "a cracked head is Rough with 187 durability, got " + Pieces.durability(rough));
+        check(helper, Pieces.view(rough).grade == Grade.ROUGH && Pieces.durability(rough) == 120, "a cracked head is Rough with 120 durability, got " + Pieces.durability(rough));
         ItemStack pick = HaftRecipe.pick(rough.transmuteCopy(SmithContent.PICK_HEAD.get()));
-        check(helper, pick.getMaxDamage() == 187, "its pick has 187 durability");
+        check(helper, pick.getMaxDamage() == 120, "its pick has 120 durability");
         // The names by state, and a piece that does not meet its pattern stays a workpiece.
-        check(helper, Pieces.newBloom().getHoverName().getString().equals("Bloom") && billetAt(helper, 20).getHoverName().getString().equals("Billet"), "a bloom and a billet are named so");
+        check(helper, Pieces.newBloom().getHoverName().getString().equals("Bloom of soft iron") && billetAt(helper, 20).getHoverName().getString().equals("Billet of soft iron"), "a bloom and a billet are named by their metal");
         check(helper, Pieces.isWorkpiece(Pieces.finish(billetAt(helper, 20))), "a billet with no pattern does not become a head");
         helper.succeed();
     }
@@ -1230,7 +1244,7 @@ public final class SmithGameTests {
         Piece p = Piece.bloom();
         int tallest = drawn(p.g)[1];
         for (Reference.Step step : Reference.walkthrough().steps()) {
-            Reference.apply(p, step, WorkingTable.BLOOMERY_IRON);
+            Reference.apply(p, step, WorkingTable.SOFT_IRON);
             tallest = Math.max(tallest, drawn(p.g)[1]);
         }
         check(helper, tallest <= box, "the piece should never stand taller than " + box + " units, got " + tallest);
@@ -1391,7 +1405,7 @@ public final class SmithGameTests {
             Piece now = Pieces.view(anvil.piece());
             check(helper, now.g.metal() == 70, "scale should leave 70 units, left " + now.g.metal());
             String said = Handling.lastSaid(player);
-            check(helper, said.equals("Little spare iron left. Each heat burns a flake."), "low iron should be told, said \"" + said + "\"");
+            check(helper, said.equals("Little spare metal left. Each heat burns a flake."), "low iron should be told, said \"" + said + "\"");
         });
         script.when(() -> Striking.ready(player, now(helper)), () -> {
             strike(helper, player, pos, 9, 4, false, ForgeRule.Dir.PX, false);
@@ -1494,18 +1508,20 @@ public final class SmithGameTests {
     static void kit(GameTestHelper helper) {
         List<ItemStack> kit = SmithyCommand.kit();
         long blooms = kit.stream().filter(s -> Pieces.isWorkpiece(s) && Pieces.read(s).equals(Piece.bloom())).count();
-        check(helper, blooms == 3, "the kit should hold 3 feel-check blooms, got " + blooms);
+        check(helper, blooms == 0 && kit.stream().noneMatch(Pieces::isWorkpiece), "the kit holds no bloom: the first one forged is one the player smelted, got " + blooms);
         for (var item : List.of(SmithContent.STONE_HAMMER.get(), SmithContent.PUNCH.get(), SmithContent.PICK_HEAD_PATTERN.get(), Items.FLINT_AND_STEEL,
-                wrought.bloomery.BloomeryContent.SMITHS_NOTES.get(), wrought.bloomery.BloomeryContent.HEARTH_ITEM.get(), wrought.bloomery.BloomeryContent.SHAFT_ITEM.get(), Items.CAMPFIRE))
+                wrought.bloomery.BloomeryContent.SMITHS_NOTES.get(), wrought.bloomery.BloomeryContent.HEARTH_ITEM.get(), wrought.bloomery.BloomeryContent.SHAFT_ITEM.get()))
             check(helper, kit.stream().filter(s -> s.is(item)).count() == 1, "the kit should hold one " + item);
         check(helper, kit.stream().filter(s -> s.is(SmithContent.TONGS.get())).count() == 2, "the kit should hold two tongs");
         check(helper, kit.stream().filter(s -> s.is(Items.STONE_PICKAXE)).count() == 1, "the kit should hold a stone pickaxe, to take a furnace down");
         check(helper, kit.stream().anyMatch(s -> s.is(Items.CHARCOAL) && s.getCount() == 16) && kit.stream().anyMatch(s -> s.is(Items.STICK) && s.getCount() == 8), "16 charcoal and 8 sticks");
-        check(helper, kit.stream().anyMatch(s -> s.is(Items.CHARCOAL) && s.getCount() == 64) && kit.stream().anyMatch(s -> s.is(Items.STICK) && s.getCount() == 16)
-                && kit.stream().anyMatch(s -> s.is(Items.WHEAT) && s.getCount() == 8) && kit.stream().anyMatch(s -> s.is(Items.TORCH) && s.getCount() == 8),
-                "64 charcoal, 16 sticks, 8 wheat and 8 torches for the furnace");
-        SmithyCommand.KIT_ORE.forEach((ore, n) -> check(helper, kit.stream().anyMatch(s -> wrought.ore.OrePieces.isPiece(s) && s.getCount() == n
-                && wrought.ore.OrePieces.oreId(s).equals("wrought:" + ore) && wrought.ore.OrePieces.roasts(s) == 0), "the kit should hold " + n + " raw " + ore));
+        check(helper, kit.stream().anyMatch(s -> s.is(Items.CHARCOAL) && s.getCount() == 64) && kit.stream().anyMatch(s -> s.is(Items.TORCH) && s.getCount() == 4),
+                "64 charcoal and 4 torches for the furnace");
+        check(helper, kit.stream().filter(s -> s.is(Items.WATER_BUCKET)).count() == 1, "a bucket of water, to fill the cauldron again");
+        check(helper, kit.stream().noneMatch(s -> s.is(Items.CAMPFIRE) || s.is(Items.WHEAT)), "roasting and pit packing are not part of this build: no campfire, no wheat");
+        List<ItemStack> ores = kit.stream().filter(wrought.ore.OrePieces::isPiece).toList();
+        check(helper, ores.size() == 1 && ores.get(0).getCount() == 12 && wrought.ore.OrePieces.oreId(ores.get(0)).equals(wrought.bloomery.BurnTables.ORE)
+                && wrought.ore.OrePieces.roasts(ores.get(0)) == 0, "12 raw clean hematite should be the kit's only ore");
         check(helper, kit.stream().noneMatch(s -> s.isDamageableItem() && s.is(SmithContent.TONGS.get())), "tongs have no durability in this build");
         // The kit's forge is full of fuel and not lit: the tester lights it, and nothing burns while they read.
         floor(helper);
@@ -1524,15 +1540,14 @@ public final class SmithGameTests {
                 if (e.getValue().getBlock() instanceof BellowsBlock && layout.get(e.getKey().relative(e.getValue().getValue(BellowsBlock.FACING))).is(SmithContent.FORGE.get()))
                     bellowsAt = e.getKey();
             }
-            // The furnace: pit packed, step dug, shaft on the hearth, the arch toward the player, its own bellows on a side that is not the arch.
+            // The furnace: the shaft on the hearth, the arch toward the player and clear, its own bellows on a side that is not the arch.
             BlockPos hearthAt = layout.entrySet().stream().filter(e -> e.getValue().is(wrought.bloomery.BloomeryContent.HEARTH.get())).map(Map.Entry::getKey).findFirst().orElse(null);
             check(helper, hearthAt != null, "the layout should hold a bloomery hearth");
             BlockState hearth = layout.get(hearthAt);
             Direction arch = hearth.getValue(wrought.bloomery.HearthBlock.FACING);
-            check(helper, arch == ahead.getOpposite() && hearth.getValue(wrought.bloomery.HearthBlock.PACKED), "the arch faces the player and the pit is packed");
-            check(helper, layout.get(hearthAt.below()).is(wrought.bloomery.BloomeryContent.PACKING.get()) && layout.get(hearthAt.above()).is(wrought.bloomery.BloomeryContent.SHAFT.get()),
-                    "packing under the hearth and the shaft on it");
-            check(helper, layout.get(hearthAt.relative(arch).below()).isAir() && !layout.containsKey(hearthAt.relative(arch)), "a step is dug in front of the arch, and the arch is clear");
+            check(helper, arch == ahead.getOpposite(), "the arch faces the player");
+            check(helper, layout.get(hearthAt.above()).is(wrought.bloomery.BloomeryContent.SHAFT.get()) && !layout.containsKey(hearthAt.below()), "the shaft on the hearth, and nothing dug under it");
+            check(helper, !layout.containsKey(hearthAt.relative(arch)) && !layout.containsKey(hearthAt.relative(arch).below()), "the arch is clear, and no step is dug in front of it");
             long blowing = Direction.Plane.HORIZONTAL.stream().filter(d -> d != arch).map(hearthAt::relative)
                     .filter(p -> layout.containsKey(p) && layout.get(p).getBlock() instanceof BellowsBlock && p.relative(layout.get(p).getValue(BellowsBlock.FACING)).equals(hearthAt)).count();
             check(helper, blowing == 1, "the furnace has its own bellows");
@@ -1548,7 +1563,7 @@ public final class SmithGameTests {
         helper.succeed();
     }
 
-    // ---- first iron: metal kinds and traits at the forge and the anvil ----
+    // ---- metals of different carbon and traits at the forge and the anvil ----
 
     /** A torch, a soul torch or a fire charge lights the forge and is used up; one that cannot light it is kept. */
     static void forgeTorch(GameTestHelper helper) {
@@ -1571,16 +1586,17 @@ public final class SmithGameTests {
         helper.succeed();
     }
 
-    static ItemStack billetOf(GameTestHelper helper, double tempC, MetalKind kind, MetalTrait... traits) {
-        ItemStack billet = Pieces.bloom(98, 0, new MetalRecord(kind, List.of(traits), MetalRecord.PLAIN.composition(), MetalRecord.MIXED, 0));
+    /** A billet of 98 units with this much carbon, in whole hundredths of a percent, and these traits. */
+    static ItemStack billetOf(GameTestHelper helper, double tempC, int carbon, MetalTrait... traits) {
+        ItemStack billet = Pieces.bloom(98, 0, new MetalRecord(carbon, List.of(traits), MetalRecord.iron(carbon, MetalRecord.MIXED).composition(), MetalRecord.MIXED, 0));
         Pieces.setTemp(billet, tempC, now(helper));
         return billet;
     }
 
     /**
      * Sulfurous metal struck at red or orange is hot-short: the blow counts, moves nothing and loses one unit. At
-     * yellow it moves as iron does. Hard steel at red is struck as if dark, and phosphoric metal cracks at its first
-     * cold blow.
+     * yellow it moves as iron does. Steel of 1.2% carbon at red is struck as if dark, and phosphoric metal cracks at
+     * its first cold blow.
      */
     static void metalBlows(GameTestHelper helper) {
         floor(helper);
@@ -1591,47 +1607,47 @@ public final class SmithGameTests {
         // Sulfurous: red and orange are hot-short.
         int n = 0;
         for (double temp : new double[] {600, 900}) {
-            anvil.put(billetOf(helper, temp, MetalKind.BLOOMERY_IRON, MetalTrait.SULFUROUS), now(helper));
+            anvil.put(billetOf(helper, temp, 5, MetalTrait.SULFUROUS), now(helper));
             Piece before = Pieces.read(anvil.piece());
             List<BlowEvent> ev = strike(helper, smiths[n++], pos, 5, 4, false, ForgeRule.Dir.PX, false).events();
             Piece after = Pieces.read(anvil.piece());
             check(helper, has(ev, BlowEvent.Kind.HOT_SHORT) && !has(ev, BlowEvent.Kind.FACE), "sulfurous metal at " + temp + " should be hot-short, events " + Reference.json(ev));
             check(helper, after.g.metal() == before.g.metal() - 1 && after.blows == before.blows + 1, "a hot-short blow counts and loses one unit: " + after.g.metal() + " for " + before.g.metal());
             String told = Handling.lastSaid(smiths[n - 1]);
-            check(helper, told.equals("It crumbles: sulfurous iron is red-short. Heat it to yellow."), "a hot-short blow says why, said \"" + told + "\"");
+            check(helper, told.equals("It crumbles: sulfurous metal is red-short. Heat it to yellow."), "a hot-short blow says why, said \"" + told + "\"");
         }
-        anvil.put(billetOf(helper, 1200, MetalKind.BLOOMERY_IRON, MetalTrait.SULFUROUS), now(helper));
+        anvil.put(billetOf(helper, 1200, 5, MetalTrait.SULFUROUS), now(helper));
         int metal = Pieces.read(anvil.piece()).g.metal();
         List<BlowEvent> ev = strike(helper, smiths[n++], pos, 5, 4, false, ForgeRule.Dir.PX, false).events();
         check(helper, !has(ev, BlowEvent.Kind.HOT_SHORT) && has(ev, BlowEvent.Kind.FACE) && Pieces.read(anvil.piece()).g.metal() == metal, "at yellow it moves as iron does, events " + Reference.json(ev));
         // Hard steel: red is struck as dark; orange moves.
-        anvil.put(billetOf(helper, 600, MetalKind.HARD_STEEL), now(helper));
+        anvil.put(billetOf(helper, 600, 120), now(helper));
         ev = strike(helper, smiths[n++], pos, 5, 4, false, ForgeRule.Dir.PX, false).events();
-        check(helper, has(ev, BlowEvent.Kind.COLD) && !has(ev, BlowEvent.Kind.FACE) && Pieces.view(anvil.piece()).cold == 1, "hard steel at red is struck as if dark, events " + Reference.json(ev));
-        anvil.put(billetOf(helper, 900, MetalKind.HARD_STEEL), now(helper));
+        check(helper, has(ev, BlowEvent.Kind.COLD) && !has(ev, BlowEvent.Kind.FACE) && Pieces.view(anvil.piece()).cold == 1, "steel of 1.2% carbon at red is struck as if dark, events " + Reference.json(ev));
+        anvil.put(billetOf(helper, 900, 120), now(helper));
         ev = strike(helper, smiths[n++], pos, 5, 4, false, ForgeRule.Dir.PX, false).events();
-        check(helper, has(ev, BlowEvent.Kind.FACE) && !has(ev, BlowEvent.Kind.COLD), "hard steel moves at orange, events " + Reference.json(ev));
+        check(helper, has(ev, BlowEvent.Kind.FACE) && !has(ev, BlowEvent.Kind.COLD), "and it moves at orange, events " + Reference.json(ev));
         // The same red blow moves plain iron.
-        anvil.put(billetOf(helper, 600, MetalKind.BLOOMERY_IRON), now(helper));
+        anvil.put(billetOf(helper, 600, 5), now(helper));
         ev = strike(helper, smiths[n++], pos, 5, 4, false, ForgeRule.Dir.PX, false).events();
-        check(helper, has(ev, BlowEvent.Kind.FACE) && !has(ev, BlowEvent.Kind.COLD), "bloomery iron moves at red");
+        check(helper, has(ev, BlowEvent.Kind.FACE) && !has(ev, BlowEvent.Kind.COLD), "soft iron moves at red");
         // Phosphoric and cold-short: the first cold blow cracks.
         for (MetalTrait trait : List.of(MetalTrait.PHOSPHORIC, MetalTrait.COLD_SHORT)) {
-            anvil.put(billetOf(helper, 300, MetalKind.BLOOMERY_IRON, trait), now(helper));
+            anvil.put(billetOf(helper, 300, 5, trait), now(helper));
             strike(helper, smiths[n++], pos, 5, 4, false, ForgeRule.Dir.PX, false);
             check(helper, Pieces.view(anvil.piece()).crack, trait + " metal should crack at its first cold blow");
         }
         helper.succeed();
     }
 
-    /** Set on an anvil for the first time, a piece is told in one line: its most pressing trait, or its kind if it has none. After that it says nothing, and plain bloomery iron never does. */
+    /** Set on an anvil for the first time, a piece is told in one line: its most pressing trait, or that it is too stiff at red. After that it says nothing, and soft iron never does. */
     static void metalNamedOnce(GameTestHelper helper) {
         floor(helper);
         BlockPos pos = new BlockPos(1, 1, 1);
         PieceBlockEntity anvil = anvil(helper, pos);
         Player player = smith(helper, 0.5, 1, 1.5);
         ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
-        TongsItem.setHeld(tongs, billetOf(helper, 900, MetalKind.STEELY_IRON, MetalTrait.COLD_SHORT));
+        TongsItem.setHeld(tongs, billetOf(helper, 900, 50, MetalTrait.COLD_SHORT));
         Handling.lastSaid(player);
         use(helper, player, pos, tongs);
         check(helper, anvil.hasPiece(), "the tongs should set the piece on the anvil");
@@ -1644,17 +1660,17 @@ public final class SmithGameTests {
         told = Handling.lastSaid(player);
         check(helper, anvil.hasPiece() && told.isEmpty(), "set down a second time it says nothing, said \"" + told + "\"");
         use(helper, player, pos, tongs);
-        TongsItem.setHeld(tongs, billetOf(helper, 900, MetalKind.HARD_STEEL));
+        TongsItem.setHeld(tongs, billetOf(helper, 900, 120));
         use(helper, player, pos, tongs);
         told = Handling.lastSaid(player);
-        check(helper, told.equals("Hard steel: it will not move at red, and it must never see white."), "hard steel is named, said \"" + told + "\"");
+        check(helper, told.equals("Too stiff at red heat: work it orange or hotter."), "a metal too stiff to move at red says so, said \"" + told + "\"");
         use(helper, player, pos, tongs);
-        // One line only: cold-short before sulfurous before phosphoric, and the kind only when there is no trait.
-        check(helper, Handling.metalLines(Pieces.metal(billetOf(helper, 900, MetalKind.STEELY_IRON, MetalTrait.PHOSPHORIC, MetalTrait.SULFUROUS))).equals(List.of("smith.wrought.metal.sulfurous")), "sulfurous comes before phosphoric");
-        TongsItem.setHeld(tongs, billetOf(helper, 900, MetalKind.BLOOMERY_IRON));
+        // One line only: cold-short before sulfurous before phosphoric, and the red-heat line only when there is no trait.
+        check(helper, Handling.metalLines(Pieces.metal(billetOf(helper, 900, 50, MetalTrait.PHOSPHORIC, MetalTrait.SULFUROUS))).equals(List.of("smith.wrought.metal.sulfurous")), "sulfurous comes before phosphoric");
+        TongsItem.setHeld(tongs, billetOf(helper, 900, 5));
         use(helper, player, pos, tongs);
         told = Handling.lastSaid(player);
-        check(helper, anvil.hasPiece() && told.isEmpty(), "plain bloomery iron needs no line, said \"" + told + "\"");
+        check(helper, anvil.hasPiece() && told.isEmpty(), "soft iron needs no line, said \"" + told + "\"");
         helper.succeed();
     }
 }

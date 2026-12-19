@@ -22,7 +22,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Unit;
 import net.neoforged.neoforge.network.PacketDistributor;
 import wrought.Wrought;
-import wrought.smith.rule.MetalKind;
 import wrought.smith.rule.MetalTrait;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -57,25 +56,71 @@ public final class Handling {
         if (player.level().isClientSide()) return;
         Component line = Component.translatable("smith.wrought." + key, args);
         SAID.put(player, line);
+        SAID_AT.put(player, player.level().getGameTime());
+        ON_BAR.put(player, line);
         player.sendOverlayMessage(line);
+    }
+
+    /** The game time of the last line {@link #say} or {@link #sayLine} showed this player; far in the past if none. */
+    public static long saidAt(Player player) {
+        Long at = SAID_AT.get(player);
+        return at == null ? Long.MIN_VALUE / 2 : at;
+    }
+
+    /**
+     * Shows a hint on the player's action bar. A hint is not a line: it never counts as the last thing said, so a
+     * refusal or a result is not hidden behind it, and it waits for a line to clear.
+     */
+    public static void hint(Player player, Component line) {
+        if (player.level().isClientSide()) return;
+        HINTED.put(player, line);
+        ON_BAR.put(player, line);
+        player.sendOverlayMessage(line);
+    }
+
+    /**
+     * A hint that has gone from the bar without anything being sent: a line was said over it, and the line stays. The
+     * hint is no longer what the bar shows.
+     */
+    public static void hintGone(Player player) {
+        HINTED.remove(player);
+    }
+
+    /** The last thing sent to this player's action bar, line or hint, as text; empty if it was cleared. For tests. */
+    public static String onBar(Player player) {
+        Component line = ON_BAR.get(player);
+        return line == null ? "" : line.getString();
+    }
+
+    /** Forgets when this player was last told a line, so a hint need not wait for it. For tests, which cannot wait. */
+    public static void forgetSaidAt(Player player) {
+        SAID_AT.remove(player);
+    }
+
+    /** The hint on this player's action bar, as text; empty if none, or if it has been cleared. For tests. */
+    public static String lastHint(Player player) {
+        Component line = HINTED.get(player);
+        return line == null ? "" : line.getString();
     }
 
     /** Shows a line that is already put together, such as a furnace's count of its charge. */
     public static void sayLine(Player player, Component line) {
         if (player.level().isClientSide()) return;
         SAID.put(player, line);
+        SAID_AT.put(player, player.level().getGameTime());
+        ON_BAR.put(player, line);
         player.sendOverlayMessage(line);
     }
 
     /**
      * The one line that tells a smith how this metal forges: its most pressing trait (cold-short before sulfurous
-     * before phosphoric), or its kind if it has no trait. Plain bloomery iron needs no line. One line only, so the
-     * heat readout is back after a few seconds.
+     * before phosphoric), or that it is too stiff to move at red heat if its table says so. A metal that works from
+     * red and has no trait needs no line. One line only, so the heat readout is back after a few seconds.
      */
     public static List<String> metalLines(MetalRecord metal) {
         for (MetalTrait t : new MetalTrait[] {MetalTrait.COLD_SHORT, MetalTrait.SULFUROUS, MetalTrait.PHOSPHORIC})
             if (metal.traits().contains(t)) return List.of("smith.wrought.metal." + t.key());
-        if (metal.kind() != MetalKind.BLOOMERY_IRON) return List.of("smith.wrought.metal." + metal.kind().key());
+        if (Pieces.table(metal).cold(HeatState.RED)) return List.of("smith.wrought.metal.stiff_at_red");
         return List.of();
     }
 
@@ -111,6 +156,9 @@ public final class Handling {
 
     /** The last line said to each player. The game tests read it: a scripted player has no screen. */
     private static final Map<Player, Component> SAID = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Player, Long> SAID_AT = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Player, Component> HINTED = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Player, Component> ON_BAR = Collections.synchronizedMap(new WeakHashMap<>());
 
     /** The last line {@link #say} put on this player's action bar, as text; empty if none. Reading it forgets it. */
     public static String lastSaid(Player player) {

@@ -82,8 +82,17 @@ public final class SmithContent {
     public static final DeferredItem<PieceItem> WORKPIECE_ITEM = ITEMS.registerItem("workpiece", PieceItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<PieceItem> ROUGH_PICK_HEAD = ITEMS.registerItem("rough_pick_head", RoughHeadItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<PieceItem> PICK_HEAD = ITEMS.registerItem("pick_head", PieceItem::new, p -> p.stacksTo(1));
-    /** Mining level and speed of a vanilla iron pick; its durability comes from the head's grade, set when it is hafted. */
-    public static final DeferredItem<Item> WROUGHT_IRON_PICK = ITEMS.registerItem("wrought_iron_pick", ForgedPickItem::new, p -> p.pickaxe(ToolMaterial.IRON, 1.0f, -2.8f));
+    /**
+     * The forged pick, of any metal. Its mining level, speed and uses are worked out from its metal and set on each
+     * stack when it is hafted. The item's own properties are a vanilla iron pick's: a pick from a build before the
+     * live burn carries no rules of its own and keeps mining as it did.
+     */
+    public static final DeferredItem<Item> FORGED_PICK = ITEMS.registerItem("forged_pick", ForgedPickItem::new, p -> p.pickaxe(ToolMaterial.IRON, 1.0f, -2.8f));
+
+    static {
+        // The pick's first id named one metal. Worlds that hold it read it as the forged pick.
+        ITEMS.addAlias(Wrought.id("wrought_iron_pick"), Wrought.id("forged_pick"));
+    }
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ForgeBlockEntity>> FORGE_BE = BLOCK_ENTITIES.register("forge",
             () -> new BlockEntityType<>(ForgeBlockEntity::new, FORGE.get()));

@@ -112,11 +112,6 @@
     "kept": 50
   },
   "anvil": {
-    "kinds": {
-      "bloomery_iron": {"budget": [0, 2, 4, 6, 8], "cold_states": ["dark"], "sparks_c": 1400, "burn_c": 1450, "fine": {"pick_head": 400}},
-      "steely_iron": {"budget": [0, 1, 3, 5, 7], "cold_states": ["dark"], "sparks_c": 1350, "burn_c": 1400, "fine": {"pick_head": 500}},
-      "hard_steel": {"budget": [0, 0, 2, 4, 4], "cold_states": ["dark", "red"], "sparks_c": 1260, "burn_c": 1300, "fine": {"pick_head": 560}}
-    },
     "trait_eighths": {"phosphoric": 9, "cold_short": 7, "sulfurous": 6},
     "hot_short_states": ["red", "orange"],
     "hot_short_loss": 1

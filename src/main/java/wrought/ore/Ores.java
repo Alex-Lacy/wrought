@@ -39,6 +39,11 @@ public final class Ores {
         event.getDispatcher().register(Commands.literal("wrought")
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(OreChestCommand.build())
-                .then(wrought.smith.SmithyCommand.build()));
+                .then(wrought.smith.SmithyCommand.build())
+                .then(Commands.literal("hints").then(Commands.literal("reset").executes(c -> {
+                    wrought.bloomery.Hint.reset(c.getSource().getPlayerOrException());
+                    c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.translatable("commands.wrought.hints.reset"), false);
+                    return 1;
+                }))));
     }
 }

@@ -3,7 +3,6 @@ package wrought.bloomery.rule;
 import static wrought.bloomery.rule.OrePiece.grams;
 
 import wrought.hearth.Thermo;
-import wrought.smith.rule.MetalKind;
 import wrought.smith.rule.MetalTrait;
 import java.util.ArrayList;
 import java.util.Collections;

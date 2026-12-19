@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import wrought.bloomery.rule.BurnNumbers;
 import wrought.bloomery.rule.Numbers;
 import wrought.smith.rule.Blooms;
 import wrought.smith.rule.BlowEvent;
@@ -19,7 +20,6 @@ import wrought.smith.rule.Grade;
 import wrought.smith.rule.Grid;
 import wrought.smith.rule.HeadLines;
 import wrought.smith.rule.HeatState;
-import wrought.smith.rule.MetalKind;
 import wrought.smith.rule.MetalTrait;
 import wrought.smith.rule.Pattern;
 import wrought.smith.rule.Piece;
@@ -40,7 +40,7 @@ import org.junit.jupiter.api.Test;
 
 /** The blow rule against the reference (spec section 13, tests 1, 2, 7 and 8). */
 public class ForgeRuleTest {
-    static final WorkingTable IRON = WorkingTable.BLOOMERY_IRON;
+    static final WorkingTable IRON = WorkingTable.SOFT_IRON;
     static final ForgeRule.Dir N = new ForgeRule.Dir(0, -1);
 
     static List<Reference.Case> fixtures() throws IOException {
@@ -81,7 +81,7 @@ public class ForgeRuleTest {
         assertEquals(2, p.heats);
         assertEquals(92, p.g.metal());
         assertEquals(Finish.BRIGHT, Finish.of(p));
-        assertEquals(450, Worth.durability(p, IRON));
+        assertEquals(288, Worth.durability(p, IRON));
     }
 
     @Test
@@ -113,9 +113,10 @@ public class ForgeRuleTest {
     }
 
     static Piece randomPiece(Random rnd) {
-        Piece p = Piece.bloom();
-        int mode = rnd.nextInt(4);
-        if (mode != 0) {
+        int mode = rnd.nextInt(5);
+        // the biggest blooms the furnace makes: up to 126 units, more than the feel-check bloom's 98
+        Piece p = mode == 4 ? Blooms.of(99 + rnd.nextInt(28), rnd.nextInt(79)) : Piece.bloom();
+        if (mode != 0 && mode != 4) {
             // a billet: no slag, sometimes thinned and spread, sometimes with a ragged random shape
             for (int y = 0; y < Grid.H; y++)
                 for (int x = 0; x < Grid.W; x++) {
@@ -268,32 +269,33 @@ public class ForgeRuleTest {
     }
 
     /**
-     * Test 14: durability follows the tool and metal, the grade and the finish, rounded down at each step. A Fine head
-     * forged in 3 heats gives 450, and in 4 heats 400.
+     * Test 14: durability follows the metal, the grade and the finish, rounded down at each step. Soft iron of 0.05%
+     * carbon lasts 256 uses as a Fine pick: a head forged in 3 heats gives 288, and in 4 heats 256.
      */
     @Test
     void durabilityFollowsTheGradeAndTheFinish() {
         Piece p = met();
+        assertEquals(256, IRON.fine().get(Pattern.PICK_HEAD.name()));
         p.heats = 3;
-        assertEquals(450, Worth.durability(p, IRON));
+        assertEquals(288, Worth.durability(p, IRON));
         p.heats = 4;
         assertEquals(Finish.PLAIN, Finish.of(p));
-        assertEquals(400, Worth.durability(p, IRON));
+        assertEquals(256, Worth.durability(p, IRON));
         p.heats = 9;
         assertEquals(Finish.SCALED, Finish.of(p));
-        assertEquals(400, Worth.durability(p, IRON), "fire scale is a look only");
+        assertEquals(256, Worth.durability(p, IRON), "fire scale is a look only");
         p.grade = Grade.SOUND;
-        assertEquals(325, Worth.durability(p, IRON));
+        assertEquals(208, Worth.durability(p, IRON));
         p.heats = 2;
-        assertEquals(365, Worth.durability(p, IRON));
+        assertEquals(234, Worth.durability(p, IRON));
         p.grade = Grade.ROUGH;
-        assertEquals(281, Worth.durability(p, IRON));
+        assertEquals(180, Worth.durability(p, IRON));
         p.heats = 5;
-        assertEquals(250, Worth.durability(p, IRON));
+        assertEquals(160, Worth.durability(p, IRON));
         p.crack = true;
-        assertEquals(187, Worth.durability(p, IRON), "a cracked head is Rough times 3/4");
+        assertEquals(120, Worth.durability(p, IRON), "a cracked head is Rough times 3/4");
         p.heats = 2;
-        assertEquals(187, Worth.durability(p, IRON), "and a bright finish adds nothing to it");
+        assertEquals(120, Worth.durability(p, IRON), "and a bright finish adds nothing to it");
         assertEquals(3, Grade.values().length, "three grades");
         // The heat limits are the pattern's own, and a pair of tool and metal with no line in the table is worth nothing here.
         Pattern slow = new Pattern("slow", Pattern.PICK_HEAD.rows(), Pattern.PICK_HEAD.need(), 6, 12);
@@ -407,20 +409,21 @@ public class ForgeRuleTest {
         assertEquals(1, p.g.h(4, 2), "a thin square inside the outline stays");
     }
 
-    // ---- metal kinds (spec section 11; the reference is tools/first-iron/forge_metals.py) ---------------------------
+    // ---- metals of different carbon and traits (the reference is tools/first-iron/forge_metals.py) -----------------
 
     static JsonObject metals() throws IOException {
         return JsonParser.parseString(Files.readString(Path.of("src/test/resources/forge_metals_fixtures.json"))).getAsJsonObject();
     }
 
-    static WorkingTable table(String kind, String... traits) {
+    /** The working table of a metal with this much carbon (%) and these traits. */
+    static WorkingTable table(double carbon, String... traits) {
         List<MetalTrait> ts = new ArrayList<>();
         for (String t : traits) ts.add(MetalTrait.byKey(t));
-        return WorkingTable.of(MetalKind.byKey(kind), ts, Numbers.SHIPPED);
+        return WorkingTable.of(carbon, ts, Numbers.SHIPPED, BurnNumbers.SHIPPED);
     }
 
     @Test
-    void reproducesEveryMetalKindFixtureStep() throws IOException {
+    void reproducesEveryMetalFixtureStep() throws IOException {
         JsonObject root = metals();
         int cases = 0, steps = 0;
         Set<String> kinds = new HashSet<>();
@@ -428,7 +431,7 @@ public class ForgeRuleTest {
             JsonObject c = e.getAsJsonObject();
             List<String> traits = new ArrayList<>();
             c.getAsJsonArray("traits").forEach(t -> traits.add(t.getAsString()));
-            WorkingTable metal = table(c.get("kind").getAsString(), traits.toArray(String[]::new));
+            WorkingTable metal = table(c.get("carbon").getAsDouble(), traits.toArray(String[]::new));
             Reference.Case rc = Reference.parseCase(c);
             assertNull(Reference.replay(rc, metal));
             Piece p = Reference.piece(rc.steps().getLast().after());
@@ -456,7 +459,7 @@ public class ForgeRuleTest {
             String[] size = e.getKey().split("_");
             assertNull(Reference.mismatch(Blooms.of(Integer.parseInt(size[0]), Integer.parseInt(size[1])), e.getValue().getAsJsonObject()), e.getKey());
         }
-        for (int metal = 8; metal <= 105; metal++) {
+        for (int metal = 8; metal <= 126; metal++) {
             for (double share : new double[] {0.30, 0.46, 0.62, 0.78}) {
                 int slag = Math.min(3 * Blooms.cells(metal), (int) Math.rint(metal * share));
                 Piece p = Blooms.of(metal, slag);
@@ -469,38 +472,44 @@ public class ForgeRuleTest {
     }
 
     @Test
-    void aFineBrightPickLastsByItsMetalAndItsTraits() {
+    void aFineBrightPickLastsByItsMetalAndItsTraits() throws IOException {
         Piece p = Reference.piece(Reference.walkthrough().steps().getLast().after());
         p.grade = Grade.FINE;
         p.crack = false;
         p.heats = 2;
-        assertEquals(450, Worth.durability(p, table("bloomery_iron")));
-        assertEquals(562, Worth.durability(p, table("steely_iron")));
-        assertEquals(630, Worth.durability(p, table("hard_steel")));
-        assertEquals(506, Worth.durability(p, table("bloomery_iron", "phosphoric")));
-        assertEquals(393, Worth.durability(p, table("bloomery_iron", "cold_short")));
-        assertEquals(337, Worth.durability(p, table("bloomery_iron", "sulfurous")));
+        // The reference's own figures: the metal's Fine uses times 9/8, then each trait's eighths.
+        JsonObject want = metals().getAsJsonObject("fine_bright");
+        assertEquals(8, want.size());
+        for (var e : want.entrySet()) {
+            String[] key = e.getKey().split("/");
+            WorkingTable metal = key.length == 1 ? table(Double.parseDouble(key[0])) : table(Double.parseDouble(key[0]), key[1]);
+            assertEquals(e.getValue().getAsInt(), Worth.durability(p, metal), e.getKey());
+        }
+        // More carbon is worth more up to the best steel, and a soft iron pick is no vanilla iron pick's better by name alone.
+        assertEquals(288, Worth.durability(p, table(0.05)));
+        assertTrue(Worth.durability(p, table(0.19)) > Worth.durability(p, table(0.05)), "0.19% carbon outlasts 0.05%");
+        assertTrue(Worth.durability(p, table(0.77)) > Worth.durability(p, table(0.50)) && Worth.durability(p, table(0.77)) > Worth.durability(p, table(1.20)));
     }
 
     @Test
-    void hardSteelIsStruckAsDarkAtRedAndSulfurousMetalCrumblesBelowYellow() {
+    void theStiffestSteelIsStruckAsDarkAtRedAndSulfurousMetalCrumblesBelowYellow() {
         Piece p = Blooms.of(98, 0);
         assertFalse(p.isBloom());
         int metal = p.g.metal();
-        List<BlowEvent> ev = ForgeRule.blow(p.copy(), ForgeRule.Kind.FACE, 5, 4, ForgeRule.Dir.PX, HeatState.RED, false, false, table("hard_steel"));
-        assertEquals(BlowEvent.Kind.COLD, ev.get(0).kind(), "red counts as dark for hard steel");
-        ev = ForgeRule.blow(p.copy(), ForgeRule.Kind.FACE, 5, 4, ForgeRule.Dir.PX, HeatState.RED, false, false, table("bloomery_iron", "phosphoric"));
+        List<BlowEvent> ev = ForgeRule.blow(p.copy(), ForgeRule.Kind.FACE, 5, 4, ForgeRule.Dir.PX, HeatState.RED, false, false, table(1.20));
+        assertEquals(BlowEvent.Kind.COLD, ev.get(0).kind(), "red counts as dark for steel of 1.2% carbon");
+        ev = ForgeRule.blow(p.copy(), ForgeRule.Kind.FACE, 5, 4, ForgeRule.Dir.PX, HeatState.RED, false, false, table(0.05, "phosphoric"));
         assertEquals(BlowEvent.Kind.FACE, ev.getLast().kind(), "phosphoric iron moves at red");
         Piece cold = p.copy();
-        ev = ForgeRule.blow(cold, ForgeRule.Kind.FACE, 5, 4, ForgeRule.Dir.PX, HeatState.DARK, false, false, table("bloomery_iron", "phosphoric"));
+        ev = ForgeRule.blow(cold, ForgeRule.Kind.FACE, 5, 4, ForgeRule.Dir.PX, HeatState.DARK, false, false, table(0.05, "phosphoric"));
         assertTrue(cold.crack, "and its first cold blow cracks it");
         Piece hot = p.copy();
-        ev = ForgeRule.blow(hot, ForgeRule.Kind.FACE, 5, 4, ForgeRule.Dir.PX, HeatState.ORANGE, false, false, table("bloomery_iron", "sulfurous"));
+        ev = ForgeRule.blow(hot, ForgeRule.Kind.FACE, 5, 4, ForgeRule.Dir.PX, HeatState.ORANGE, false, false, table(0.05, "sulfurous"));
         assertEquals(BlowEvent.Kind.HOT_SHORT, ev.get(0).kind());
         assertEquals(metal - 1, hot.g.metal(), "a hot-short blow loses one unit and moves nothing");
         assertEquals(1, hot.blows);
-        ev = ForgeRule.blow(hot, ForgeRule.Kind.FACE, 5, 4, ForgeRule.Dir.PX, HeatState.YELLOW, false, false, table("bloomery_iron", "sulfurous"));
+        ev = ForgeRule.blow(hot, ForgeRule.Kind.FACE, 5, 4, ForgeRule.Dir.PX, HeatState.YELLOW, false, false, table(0.05, "sulfurous"));
         assertEquals(BlowEvent.Kind.FACE, ev.getLast().kind(), "at yellow it moves as iron does");
-        assertEquals(BlowEvent.Kind.MISS, ForgeRule.blow(hot, ForgeRule.Kind.FACE, 0, 0, ForgeRule.Dir.PX, HeatState.RED, false, false, table("bloomery_iron", "sulfurous")).get(0).kind());
+        assertEquals(BlowEvent.Kind.MISS, ForgeRule.blow(hot, ForgeRule.Kind.FACE, 0, 0, ForgeRule.Dir.PX, HeatState.RED, false, false, table(0.05, "sulfurous")).get(0).kind());
     }
 }

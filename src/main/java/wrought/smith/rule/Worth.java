@@ -2,13 +2,14 @@ package wrought.smith.rule;
 
 /**
  * What a finished head is worth: the data tables, and the two sums that read them. Nothing here or in the rule is
- * fixed to iron or to the pick. A new tool brings its {@link Pattern} and a new metal its {@link WorkingTable}, which
- * holds what a Fine tool of each pattern lasts in that metal. All first values, for Balance, as in the reference.
+ * fixed to iron or to the pick. A new tool brings its {@link Pattern}, and the metal its {@link WorkingTable}, which
+ * holds what a Fine tool of each pattern lasts in that metal, worked out from its hardness and toughness. Shares are
+ * first values, for Balance.
  */
 public final class Worth {
     private Worth() {}
 
-    /** Each grade's share of the Fine durability, in sixteenths, by {@link Grade#ordinal()}: 250, 325 and 400 for the bloomery-iron pick. */
+    /** Each grade's share of the Fine durability, in sixteenths, by {@link Grade#ordinal()}. */
     public static final int[] GRADE_SIXTEENTHS = {10, 13, 16};
     /** A bright finish multiplies durability by this many eighths. */
     public static final int BRIGHT_EIGHTHS = 9;
@@ -21,7 +22,7 @@ public final class Worth {
      * The durability of the tool made from this piece, by its stored grade, in whole numbers, rounded down at each
      * step: the metal's Fine figure for the tool, then the grade and a bright finish, then each of the metal's traits.
      * A cracked piece is Rough times the crack share, with no bright bonus. 0 if the piece has no grade or pattern, or
-     * the metal has no line for its tool.
+     * the metal has no figure for its tool.
      */
     public static int durability(Piece p, WorkingTable metal) {
         if (p == null || p.pattern == null || p.grade == null || metal == null) return 0;

@@ -4,7 +4,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -38,6 +37,16 @@ public class BellowsBlock extends Block {
     /** A block entity a bellows can blow: it is told when a bellows facing it starts, stops, arrives or goes. */
     public interface Blown {
         void bellowsChanged();
+
+        /** Whether it works the bellows itself, a stroke at a time ({@link #stroke}). A bellows facing it then does not stroke on its own. */
+        default boolean strokes() {
+            return false;
+        }
+
+        /** Ticks from one stroke to the next while a bellows facing it strokes on its own. */
+        default int breathTicks() {
+            return 2 * HALF_STROKE;
+        }
     }
 
     public BellowsBlock(Properties properties) {
@@ -124,19 +133,45 @@ public class BellowsBlock extends Block {
         tell(level, pos, state);
     }
 
+    /** One press: the look, the breath and the puff at the nozzle. The next tick of the block lets it up again. */
+    private void press(BlockState state, ServerLevel level, BlockPos pos) {
+        level.setBlock(pos, state.setValue(PRESSED, true), Block.UPDATE_ALL);
+        Direction f = state.getValue(FACING);
+        level.playSound(null, pos, wrought.bloomery.BloomeryContent.BELLOWS_BREATHE.get(), SoundSource.BLOCKS, 0.6f, 0.55f + level.getRandom().nextFloat() * 0.1f);
+        level.sendParticles(ParticleTypes.CLOUD, pos.getX() + 0.5 + 0.55 * f.getStepX(), pos.getY() + 0.25, pos.getZ() + 0.5 + 0.55 * f.getStepZ(),
+                1, 0.03, 0.03, 0.03, 0.02);
+    }
+
+    /** Every working bellows whose nozzle is on a horizontal side of {@code pos} other than {@code except} takes one stroke now. */
+    public static void stroke(ServerLevel level, BlockPos pos, @Nullable Direction except) {
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            if (d == except) continue;
+            BlockPos at = pos.relative(d);
+            BlockState s = level.getBlockState(at);
+            if (!(s.getBlock() instanceof BellowsBlock bellows) || s.getValue(FACING) != d.getOpposite() || !s.getValue(POWERED)) continue;
+            if (!s.getValue(PRESSED)) bellows.press(s, level, at);
+            // It comes up again half a stroke from now, whatever it was waiting for before.
+            level.getBlockTicks().clearArea(new net.minecraft.world.level.levelgen.structure.BoundingBox(at));
+            level.scheduleTick(at, bellows, HALF_STROKE);
+        }
+    }
+
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         boolean pressed = state.getValue(PRESSED);
+        // A furnace that is alight works the bellows itself, a stroke at each breath: here they only come up again, and wait.
+        Blown blown = level.getBlockEntity(pos.relative(state.getValue(FACING))) instanceof Blown b ? b : null;
+        boolean led = blown != null && blown.strokes();
+        // On its own a bellows strokes at the pace of what it blows: a furnace with no burn keeps its slow breath.
+        int breath = Math.max(2 * HALF_STROKE, blown != null ? blown.breathTicks() : 2 * HALF_STROKE);
         if (pressed) {
             level.setBlock(pos, state.setValue(PRESSED, false), Block.UPDATE_ALL);
+            if (!state.getValue(POWERED)) return;
+            // Led, it only watches for the furnace to let go of it. On its own, it waits out the rest of the breath.
+            level.scheduleTick(pos, this, led ? HALF_STROKE : breath - HALF_STROKE);
         } else if (state.getValue(POWERED)) {
-            level.setBlock(pos, state.setValue(PRESSED, true), Block.UPDATE_ALL);
-            Direction f = state.getValue(FACING);
-            level.playSound(null, pos, SoundEvents.HORSE_BREATHE, SoundSource.BLOCKS, 0.6f, 0.55f + random.nextFloat() * 0.1f);
-            level.sendParticles(ParticleTypes.CLOUD, pos.getX() + 0.5 + 0.55 * f.getStepX(), pos.getY() + 0.25, pos.getZ() + 0.5 + 0.55 * f.getStepZ(),
-                    1, 0.03, 0.03, 0.03, 0.02);
-        } else return;
-        if (pressed && !state.getValue(POWERED)) return;
-        level.scheduleTick(pos, this, HALF_STROKE);
+            if (!led) press(state, level, pos);
+            level.scheduleTick(pos, this, HALF_STROKE);
+        }
     }
 }

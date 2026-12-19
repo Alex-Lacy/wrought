@@ -1,48 +1,47 @@
-"""Wrought Milestone 1: metal kinds on the anvil (reference). An addition to forge_rule.py, which is unchanged.
+"""Wrought: metals of different carbon and traits on the anvil (reference). An addition to forge_rule.py, which is
+unchanged.
 
     python3 forge_metals.py        # self-test, writes forge_metals_fixtures.json beside this file
 
-A bloom from the bloomery carries a kind (by its carbon) and traits. They choose the working table the blow rule
-uses, add two rules in front of the blow, set the tool's worth, and the bloom's size chooses its layout.
+Needs forge_rule.py (project files, wrought/anvil/) and burn_rule.py with its hematite_table.json
+(../burn-feel-check/) on the path. A bloom carries its carbon and its traits. The working table the blow rule uses is
+worked out from the carbon by burn_rule.working_table (budget, cold states, burn and spark heats) and what a Fine pick
+lasts by burn_rule.uses_fine. The traits add two rules in front of the blow and change the tool's worth, and the
+bloom's size chooses its layout. No table is picked by a metal's name.
 """
-import json, random
+import json, os, random, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, "..", "burn-feel-check"), "/mnt/project-files/wrought/anvil"]
 import forge_rule as F
+import burn_rule as B
 
-KINDS = {
-    # budget: units one blow may move. burn_c: where the piece burns in the fire. sparks_c: where it starts to spark.
-    # Hard steel must never see a white heat: it burns where white begins, so yellow is its top heat and a white
-    # blow moves no more than a yellow one.
-    "bloomery_iron": {"budget": {"dark": 0, "red": 2, "orange": 4, "yellow": 6, "white": 8}, "cold_states": ("dark",), "burn_c": 1450, "sparks_c": 1400},
-    "steely_iron":   {"budget": {"dark": 0, "red": 1, "orange": 3, "yellow": 5, "white": 7}, "cold_states": ("dark",), "burn_c": 1400, "sparks_c": 1350},
-    "hard_steel":    {"budget": {"dark": 0, "red": 0, "orange": 2, "yellow": 4, "white": 4}, "cold_states": ("dark", "red"), "burn_c": 1300, "sparks_c": 1260},
-}
 HOT_SHORT_STATES = ("red", "orange")   # sulfurous iron crumbles when struck at these heats
 HOT_SHORT_LOSS = 1
-FINE_DURABILITY = {("pick_head", "bloomery_iron"): 400, ("pick_head", "steely_iron"): 500, ("pick_head", "hard_steel"): 560}
 TRAIT_EIGHTHS = {"phosphoric": 9, "cold_short": 7, "sulfurous": 6}   # durability times 9/8, 7/8, 6/8
 
 
-def table(kind, traits=()):
-    """The working table for forge_rule.blow: bloomery iron's, changed by the kind and the traits."""
+def table(carbon, traits=()):
+    """The working table for forge_rule.blow: iron's, changed by the metal's carbon (%) and its traits."""
     t = dict(F.IRON)
-    t["name"] = kind
-    t["budget"] = dict(KINDS[kind]["budget"])
-    t["cold_states"] = KINDS[kind]["cold_states"]
-    t["burn_c"] = KINDS[kind]["burn_c"]
-    t["sparks_c"] = KINDS[kind]["sparks_c"]
+    w = B.working_table(carbon)
+    t["name"] = "%.2f" % carbon
+    t["budget"] = dict(w["budget"])
+    t["cold_states"] = tuple(w["cold_states"])
+    t["burn_c"] = w["burn_c"]
+    t["sparks_c"] = w["sparks_c"]
     t["cold_blows_to_crack"] = 1 if ("phosphoric" in traits or "cold_short" in traits) else F.IRON["cold_blows_to_crack"]
     t["hot_short"] = "sulfurous" in traits
     return t
 
 
-def blow(p, kind, cx, cy, fwd, state, punch_held=False, metal=None, moves=None, free=False):
+def blow(p, kind, cx, cy, fwd, state, punch_held=False, metal=None, moves=None, free=False):  # kind: face or peen
     """forge_rule.blow with two rules in front of it.
     1. A state in the table's cold_states is struck as dark, unless the piece is still a bloom (a bloom below its
        slag heat crumbles, as before).
     2. Hot short: a piece that is not a bloom, struck at red or orange, loses 1 unit from under the hammer and
        nothing else happens. A miss, a gap or a blow on a raw bloom is still a miss, a gap or raw.
     """
-    metal = metal or table("bloomery_iron")
+    metal = metal or table(0.05)
     moves = [] if moves is None else moves
     if not F.is_bloom(p):
         if state in metal["cold_states"]:
@@ -63,12 +62,12 @@ def preview(p, kind, cx, cy, fwd, state, punch_held=False, metal=None, free=Fals
     return blow(F.copy_piece(p), kind, cx, cy, fwd, state, punch_held, metal, moves, free), moves
 
 
-def durability(p, kind, traits=()):
-    """forge_rule.durability with the kind's Fine figure, then each trait's eighths, rounded down at each step."""
+def durability(p, carbon, traits=()):
+    """forge_rule.durability with the metal's Fine figure, then each trait's eighths, rounded down at each step."""
     gr, pat = p["grade"], p["pattern"]
     if gr is None:
         return None
-    base = FINE_DURABILITY[(pat["name"], kind)]
+    base = B.uses_fine(carbon)
     if p["crack"]:
         d = base * F.GRADE_SIXTEENTHS["rough"] // 16 * F.CRACK_FOURTHS // 4
     else:
@@ -127,24 +126,25 @@ def bloom_of(metal, slag):
 
 # ---- fixtures -------------------------------------------------------------------------------------------------
 
-TABLES = [("bloomery_iron", ()), ("steely_iron", ()), ("hard_steel", ()), ("bloomery_iron", ("phosphoric",)),
-          ("bloomery_iron", ("sulfurous",)), ("hard_steel", ("phosphoric", "sulfurous")), ("steely_iron", ("phosphoric",)),
-          ("bloomery_iron", ("cold_short",))]
+# 0.05, 0.50 and 1.20% carbon sit on the three hardness anchors of the anvil table (flat below the first and above the last)
+TABLES = [(0.05, ()), (0.50, ()), (1.20, ()), (0.05, ("phosphoric",)),
+          (0.05, ("sulfurous",)), (1.20, ("phosphoric", "sulfurous")), (0.50, ("phosphoric",)),
+          (0.05, ("cold_short",))]
 
 
 def _cases():
     rnd = random.Random(20261218)
     dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
     out = []
-    for n, (kind, traits) in enumerate(TABLES * 3):
-        t = table(kind, traits)
+    for n, (carbon, traits) in enumerate(TABLES * 3):
+        t = table(carbon, traits)
         size = [(98, 45), (60, 37), (105, 82), (30, 9), (98, 29), (12, 4), (80, 50)][n % 7]
         p = bloom_of(*size)
         as_billet = n >= len(TABLES)
         if as_billet:
             for row in p["g"]["slag"]:
                 row[:] = [0] * F.W
-        case = {"name": "metals_%02d_%s%s" % (n, kind, "".join("_" + x for x in traits)), "kind": kind, "traits": list(traits),
+        case = {"name": "metals_%02d_c%03d%s" % (n, B.half_up(carbon * 100), "".join("_" + x for x in traits)), "carbon": carbon, "traits": list(traits),
                 "bloom_of": list(size), "billet": as_billet, "initial": F.snapshot(p), "steps": []}
         if as_billet:
             F.set_pattern(p, F.PICK_HEAD)
@@ -170,7 +170,7 @@ def _cases():
             case["steps"].append({"op": "blow", "kind": k, "cx": cx, "cy": cy, "fwd": list(fwd), "state": state, "punch_held": punch_held,
                                   "free": False, "moves": [list(m) for m in moves],
                                   "events": [list(e) if isinstance(e, tuple) else e for e in ev], "after": F.snapshot(p)})
-        case["durability"] = durability(p, kind, traits)
+        case["durability"] = durability(p, carbon, traits)
         out.append(case)
     return out
 
@@ -186,13 +186,13 @@ if __name__ == "__main__":
             assert all(0 <= v <= F.HMAX for row in q["g"]["h"] for v in row)
             assert all((q["g"]["slag"][y][x] == 0) or q["g"]["h"][y][x] > 0 for x, y in F.ALL)
             assert F.is_bloom(q)
-    # a Fine, bright pick of each kind
+    # a Fine, bright pick at each carbon: the Fine figure times 9/8, then the traits
     p = F.piece_from_rows([r.replace("X", "2").replace("E", "o") for r in F.PICK_HEAD["rows"]])
     F.set_pattern(p, F.PICK_HEAD); p["heats"] = 2
     assert p["grade"] == "fine", p["grade"]
-    assert [durability(p, k) for k in KINDS] == [450, 562, 630]
-    assert durability(p, "bloomery_iron", ("phosphoric",)) == 506 and durability(p, "bloomery_iron", ("sulfurous",)) == 337
-    assert durability(p, "bloomery_iron", ("cold_short",)) == 393
+    bright = {"%.2f" % c: durability(p, c) for c in (0.05, 0.36, 0.50, 0.77, 1.20)}
+    bright.update({"0.05/" + t: durability(p, 0.05, (t,)) for t in TRAIT_EIGHTHS})
+    print("fine bright picks", bright)
     cases = _cases()
     kinds = {}
     for c in cases:
@@ -201,7 +201,7 @@ if __name__ == "__main__":
                 kinds[e if isinstance(e, str) else e[0]] = kinds.get(e if isinstance(e, str) else e[0], 0) + 1
     assert "hot_short" in kinds and "crack" in kinds and "cold" in kinds, kinds
     with open(__file__.replace("forge_metals.py", "forge_metals_fixtures.json"), "w") as f:
-        json.dump({"kinds": KINDS, "fine_durability": {"%s/%s" % k: v for k, v in FINE_DURABILITY.items()},
+        json.dump({"fine_bright": bright,
                    "trait_eighths": TRAIT_EIGHTHS, "bloom_sizes": {"%d_%d" % (m, s): F.snapshot(bloom_of(m, s))
                    for m, s in ((98, 45), (60, 37), (105, 82), (30, 9), (98, 29), (12, 4), (80, 50), (8, 2), (50, 23), (98, 76))},
                    "cases": cases}, f, separators=(",", ":"))

@@ -50,6 +50,11 @@ public class TongsItem extends Item {
         if (Handling.holdsWater(level, pos)) return Handling.quench(level, pos, ctx.getClickLocation(), player, tongs, piece);
         BlockHitResult water = water(level, player);
         if (water != null) return Handling.quench(level, water.getBlockPos(), water.getLocation(), player, tongs, piece);
+        // A hot piece brought to a cauldron with no water in it: say what is wrong, not that it cannot lie there.
+        if (level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.CAULDRON) && Pieces.tooHot(piece, level.getGameTime())) {
+            Handling.say(player, "cauldron_dry");
+            return InteractionResult.CONSUME;
+        }
         if (Handling.rest(level, pos, ctx.getClickedFace(), player, piece)) {
             setHeld(tongs, ItemStack.EMPTY);
             return InteractionResult.SUCCESS;
