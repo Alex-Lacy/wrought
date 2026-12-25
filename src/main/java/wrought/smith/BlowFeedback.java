@@ -162,15 +162,15 @@ public final class BlowFeedback {
             sound(level, pos, wrought.bloomery.BloomeryContent.PUNCH_BITES.get(), 0.7f, 0.6f);
             sparks(level, at, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.COAL_BLOCK.defaultBlockState()), 2, 0.01, 0.0);
         } else if (punchCold) {
-            sound(level, pos, wrought.bloomery.BloomeryContent.HAMMER_STRIKES.get(), 0.6f, 0.6f);
+            sound(level, pos, wrought.bloomery.BloomeryContent.HAMMER_THUDS.get(), 0.6f, 0.6f);
             message = "blow.punch_cold";
         } else if (moved + slag == 0 && stiff) {
             // A stiff heat: the metal glows and will not move. The blow is dead, nothing is harmed, and the hammer thuds.
-            sound(level, pos, wrought.bloomery.BloomeryContent.HAMMER_STRIKES.get(), 0.8f, 0.45f);
+            sound(level, pos, wrought.bloomery.BloomeryContent.HAMMER_THUDS.get(), 0.8f, 0.45f);
             message = "blow.stiff";
         } else if (moved + slag == 0 && !slagSlid) {
             // A dead knock: hot metal, and nothing moved.
-            sound(level, pos, wrought.bloomery.BloomeryContent.HAMMER_STRIKES.get(), 0.6f, 0.6f);
+            sound(level, pos, wrought.bloomery.BloomeryContent.HAMMER_THUDS.get(), 0.6f, 0.6f);
             // It says so every time, and why (spec 19.2): the peen's line is also where to stand.
             if (deadBlow) message = peen ? "blow.nothing_moved.peen" : "blow.nothing_moved";
         } else {

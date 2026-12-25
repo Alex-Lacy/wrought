@@ -58,7 +58,7 @@ public final class BloomeryContent {
     public static final DeferredHolder<SoundEvent, SoundEvent> IRON_RINGS_DULL = sound("smith.iron_rings_dull");
     public static final DeferredHolder<SoundEvent, SoundEvent> IRON_RINGS_CLEAR = sound("smith.iron_rings_clear");
     public static final DeferredHolder<SoundEvent, SoundEvent> HAMMER_TAPS = sound("smith.hammer_taps");
-    public static final DeferredHolder<SoundEvent, SoundEvent> HAMMER_STRIKES = sound("smith.hammer_strikes");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HAMMER_THUDS = sound("smith.hammer_thuds");
     public static final DeferredHolder<SoundEvent, SoundEvent> SLAG_HISSES = sound("smith.slag_hisses");
     public static final DeferredHolder<SoundEvent, SoundEvent> PUNCH_BITES = sound("smith.punch_bites");
     public static final DeferredHolder<SoundEvent, SoundEvent> METAL_CRUMBLES = sound("smith.metal_crumbles");

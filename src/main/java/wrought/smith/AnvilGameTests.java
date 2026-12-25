@@ -978,7 +978,7 @@ public final class AnvilGameTests {
         check(helper, !Handling.holding(player), "a line said over a hint lets it go");
         // The anvil's sounds have their own captions.
         check(helper, Component.translatable("subtitles.wrought.smith.slag_thuds").getString().equals("Slag thuds") && Component.translatable("subtitles.wrought.smith.iron_rings").getString().equals("Iron rings")
-                && Component.translatable("subtitles.wrought.smith.hammer_strikes").getString().equals("Hammer strikes") && wrought.bloomery.BloomeryContent.SLAG_THUDS.get() != null, "the anvil's sounds are captioned in the mod's own words");
+                && Component.translatable("subtitles.wrought.smith.hammer_taps").getString().equals("Hammer strikes") && Component.translatable("subtitles.wrought.smith.hammer_thuds").getString().equals("Hammer thuds") && wrought.bloomery.BloomeryContent.SLAG_THUDS.get() != null, "the anvil's sounds are captioned in the mod's own words");
         helper.succeed();
     }
 }

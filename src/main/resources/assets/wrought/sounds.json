@@ -107,8 +107,8 @@
       }
     ]
   },
-  "smith.hammer_strikes": {
-    "subtitle": "subtitles.wrought.smith.hammer_strikes",
+  "smith.hammer_thuds": {
+    "subtitle": "subtitles.wrought.smith.hammer_thuds",
     "sounds": [
       {
         "name": "minecraft:block.netherite_block.hit",
