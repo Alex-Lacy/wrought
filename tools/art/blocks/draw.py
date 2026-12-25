@@ -12,7 +12,9 @@ def tile(name, colors, rows):
     assert len(rows) == 16 and all(len(row) == 16 for row in rows), name
     im = Image.new("RGB", (16, 16))
     im.putdata([palette[int(p, 16)] for row in rows for p in row])
-    im.save(OUT / (name + ".png"))
+    path = OUT / (name + ".png")
+    if not path.exists() or Image.open(path) != im:
+        im.save(path)
     return rows
 
 
@@ -20,43 +22,58 @@ def paint(name, colors, pixel):
     return tile(name, colors, [[str(pixel(x, y)) for x in range(16)] for y in range(16)])
 
 
-clay = "392324 60302a 80402e 984f36 a56244 b57550 bf815a cc9167 d9a477"
+# Scorched clay (0..4), dry buff (5..9), smoked and damp clay (a..c).
+clay = "332324 502e26 723d2b 8b5135 945f3e 886a4f 9e805f b19570 c5aa82 d3bb93 524238 695441 785e47"
+
+# The long drag at the foot of the shaft continues onto the hearth.
+shaft = tile("bloomery_shaft", clay, """
+aaabbbccbaaaabba
+bbbc5555cbbbbbbb
+5cc56666655cc555
+6666777766666666
+7788887776667777
+7889978887777767
+6667777776655566
+5556666655555665
+6666666777888776
+777a677889998887
+77a6777777766677
+66a5556666555666
+5555666666666655
+6666777777776666
+7778888887766667
+7889998777666777
+""")
 daub = tile("bloomery_daub", clay, """
-6666555566667776
-6655556677877666
-5566677776666555
-6667776666555556
-6776655545566677
-6665555566678776
-5555666777776665
-5666666666655555
-6665555666677666
-7766555556776677
-5555455667777666
-6655666666665556
-7777766555545667
-6666655555667776
-6555556667776666
-5666777766665555
+7788887766667777
+6666666555566666
+5555666666666555
+6666667777788876
+7677777888999887
+7776666667777777
+6655555666666666
+666777666665a556
+78888887776a6677
+88999777777ca678
+777766655555a667
+6665555666666666
+6666667778888776
+5566777777776655
+cc555666655555cc
+bbccc5555ccbbbcb
 """)
 
-# North UVs place the opening at columns 4..11, rows 5..12.
-tile("bloomery_arch", clay, daub[:1] + """
-6655556655877666
-5566754334566555
-6678543222345556
-6764321111123467
-6653210000002356
-5542100000001245
-5631000000000135
-6741000000000146
-6631000000000137
-5531000000000136
-6642000000000246
-7753100000001357
-6664321111123466
-6555543333445666
-""".split() + daub[-1:])
+# North UVs expose four columns either side of the opening (4..11).
+# Mirror the scorch about x=7.5, leaving the cheeks clear for fire marks.
+arch = daub[:2]
+for half in [
+    "55556655", "66665433", "76543211", "65421000",
+    "64310000", "53210000", "53210000", "53210000",
+    "53210000", "64310000", "65421000", "65543211",
+    "cc554433",
+]:
+    arch.append(half + half[::-1])
+tile("bloomery_arch", clay, arch + daub[-1:])
 
 tile("bloomery_inside", "191519 241b1c 302020 402725 512e26", """
 2111122210111222
@@ -115,14 +132,16 @@ def mouth(x, y, lit):
     r = hypot(x - 7.5, y - 7.5)
     if r < 5.2:
         p = int(coal.split()[y][x])
-        return (9, 10, 9, 1, 11)[p] if lit else (0, 0, 1, 1, 2)[p]
+        return (13, 14, 13, 1, 15)[p] if lit else (0, 0, 1, 1, 2)[p]
     if r < 6:
         return 1 if x + y < 15 else 2
     if r < 7:
         return 3 if x + y < 15 else 4
     if r < 7.8:
         return 7 if x + y < 15 else 5
-    return int(daub[y][x])
+    # Carry smoke from all four sides over the lip.
+    edge = min(x, y, 15 - x, 15 - y)
+    return int(shaft[edge][x if edge in (y, 15 - y) else y], 16)
 
 
 for lit in (False, True):
@@ -204,8 +223,25 @@ tile("bellows_hide", "301c1b 49261e 633224 81432b 995634 d19a61", """
 2221122222211222
 1100011111000111
 """)
-paint("bellows_iron", "18181e 303039 474751 686870 929095",
-      lambda x, y: ((4, 1, 3, 2), (2, 0, 1, 1), (3, 2, 2, 2), (1, 0, 0, 1))[y % 4][x % 4])
+# The nozzle end samples the first three columns of the first two rows.
+tile("bellows_iron", "151519 24242a 313137 414147 55555a", """
+4132222333333334
+2011112233333322
+2211112222222222
+2222222222211122
+3333222221111133
+3333322111112333
+2222221111222222
+2222111123333222
+1111112233333321
+1111122222222221
+2222222222222222
+3333332211111123
+3333221111111233
+2222111122222222
+2211112222222222
+1111122222211111
+""")
 
 stone = "414044 555457 68686a 777877 888985 9b9c95 b2b2a8 c7c5b7 d8d4c4"
 rock = tile("anvil_body", stone, """
