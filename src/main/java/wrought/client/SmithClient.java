@@ -470,9 +470,20 @@ public final class SmithClient {
         ItemStack stack = event.getItemStack();
         List<Component> add = new ArrayList<>();
         Minecraft mc = Minecraft.getInstance();
+        // Each tool says in one line what it is for (spec 18.3); the hammer, its two blows.
+        String tool = stack.is(SmithContent.TONGS.get()) ? "tongs" : stack.is(SmithContent.PUNCH.get()) ? "punch" : stack.is(SmithContent.PICK_HEAD_PATTERN.get()) ? "pick_head_pattern"
+                : stack.is(SmithContent.BAR_PATTERN.get()) ? "bar_pattern" : null;
+        if (tool != null) add.add(Component.translatable("tooltip.wrought.tool." + tool).withStyle(ChatFormatting.GRAY));
+        if (stack.getItem() instanceof wrought.smith.HammerItem) {
+            add.add(Component.translatable("tooltip.wrought.tool.hammer.face").withStyle(ChatFormatting.GRAY));
+            add.add(Component.translatable("tooltip.wrought.tool.hammer.peen").withStyle(ChatFormatting.GRAY));
+        }
         if (stack.is(SmithContent.TONGS.get())) {
             ItemStack held = TongsItem.held(stack);
-            if (held.isEmpty()) return;
+            if (held.isEmpty()) {
+                event.getToolTip().addAll(Math.min(1, event.getToolTip().size()), add);
+                return;
+            }
             add.add(Component.translatable("tooltip.wrought.tongs.holding", held.getHoverName()).withStyle(ChatFormatting.GRAY));
             // A loose pile in the tongs says what it would be when welded, as it does on the anvil.
             if (Stocks.isLoose(held)) pileLines(add, Stocks.pile(held));
@@ -501,7 +512,10 @@ public final class SmithClient {
                 return;
             }
             Piece piece = Pieces.isPiece(stack) || stack.is(SmithContent.FORGED_PICK.get()) ? Pieces.view(stack) : null;
-            if (piece == null) return;
+            if (piece == null) {
+                event.getToolTip().addAll(Math.min(1, event.getToolTip().size()), add);
+                return;
+            }
             MetalRecord metal = Pieces.metal(stack);
             Makeup m = metal.makeup();
             BurnNumbers k = OrePieces.burn();
@@ -514,6 +528,9 @@ public final class SmithClient {
             else if (Pieces.isWorkpiece(stack))
                 add.add(Component.translatable("tooltip.wrought.worth", MetalText.worth(m), MetalText.speed(WorthRule.speedTenths(m)))
                         .withStyle(ChatFormatting.GRAY));
+            // An unfinished head says how far it is from one, under its worth (spec 18.5): "26 of 32. Rough from 28."
+            if (Pieces.isWorkpiece(stack) && piece.pattern != null && piece.pattern != Pattern.BARS)
+                add.add(wrought.smith.BlowFeedback.countStanding(piece).copy().withStyle(ChatFormatting.GRAY));
             if (bloom) {
                 int units = piece.g.metal();
                 // "Enough for 4 bars.": under the pick's worth, from two bars.

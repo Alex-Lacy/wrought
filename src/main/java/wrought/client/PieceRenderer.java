@@ -37,7 +37,7 @@ import org.jspecify.annotations.Nullable;
  * cell's height, in the piece's heat colour and full-bright while it glows. Tops are shaded by height, thick metal
  * brightest, and the sides are a step darker than the top, so heights can be read from above and from the side. A
  * cell that holds slag stands taller by its slag, with a dark crusted top and pits, and sinks as the slag is driven
- * out; when its last slag leaves, it flashes. A crack is a dark line. Over a workpiece, for everyone: the pattern's marks, and a green line
+ * out; when its last slag leaves, it flashes. A crack is a dark line. Over a workpiece, for everyone: every cell of the pattern (wanted, filled or an eye to punch), and a green line
  * round it once it is met. For the smith holding the hammer only: the landing marks ({@link LandingMarks}). A finished
  * head is drawn bare. Placeholder look, flat colour.
  */
@@ -61,6 +61,8 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
     static final int DOT = 0xFFFFFF, DOT_BACK = 0x000000, RING = 0xE02020, MET = 0x30D040, MET_FLASH = 0xFFFFFF;
     /** The groove cut round a full bar square. Placeholder art. */
     static final int GROOVE = 0x161210;
+    /** A bar square's box that is neither the next one nor full. Placeholder art. */
+    static final int BOX = 0x9A9AA0;
     /** How long the outline flashes, white and broad, when its last square fills. */
     static final int FLASH_TICKS = 8;
     static final float SIDE = 0.72f;
@@ -260,7 +262,23 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         }
     }
 
-    /** The pattern laid on a workpiece: one dot where a cell still wants metal and a red ring on an unpunched eye. */
+    /** A cell that still wants metal: an open square, light on a dark ground so it reads on cold iron and on white heat alike. */
+    private static void wanted(Pen pen, int x, int y, float top, int light) {
+        pen.square(x, y, 0.2f, 0.18f, top, 0xFF000000 | DOT_BACK, light);
+        pen.square(x, y, 0.24f, 0.1f, top + EPS / 2, 0xFF000000 | DOT, light);
+    }
+
+    /** A cell that is filled: a solid green mark on a dark ground. */
+    private static void filled(Pen pen, int x, int y, float top, int light) {
+        pen.top(x + 0.26f, y + 0.26f, x + 0.74f, y + 0.74f, top, 0xFF000000 | DOT_BACK, light);
+        pen.top(x + 0.32f, y + 0.32f, x + 0.68f, y + 0.68f, top + EPS / 2, 0xFF000000 | MET, light);
+    }
+
+    /**
+     * The pattern laid on a workpiece (spec 18.1, placeholder art). Every cell of it is drawn, on the bare anvil and
+     * over the metal alike, in one of three looks: an open square where the cell still wants metal, a solid green mark
+     * where it is filled, and a red ring on an eye still to punch. Metal outside the pattern carries no mark.
+     */
     private static void pattern(Pen pen, State state, Piece piece, int light) {
         Pattern pattern = piece.pattern;
         Grid g = piece.g;
@@ -273,19 +291,27 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
                 char mark = pattern.mark(x, y);
                 if (mark == '.') continue;
                 float top = top(state, g, x, y) + 3 * EPS;
-                if (mark == 'E' && !g.eye(x, y)) {
-                    pen.square(x, y, 0.1f, 0.2f, top, 0xFF000000 | RING, light);
-                } else if (mark != 'E' && g.h(x, y) < Pattern.FULL) {
-                    pen.top(x + 0.28f, y + 0.28f, x + 0.72f, y + 0.72f, top, 0xFF000000 | DOT_BACK, light);
-                    pen.top(x + 0.38f, y + 0.38f, x + 0.62f, y + 0.62f, top + EPS / 2, 0xFF000000 | DOT, light);
-                }
+                if (mark == 'E') {
+                    if (!g.eye(x, y)) pen.square(x, y, 0.1f, 0.2f, top, 0xFF000000 | RING, light);
+                } else if (g.h(x, y) < Pattern.FULL) wanted(pen, x, y, top, light);
+                else filled(pen, x, y, top, light);
             }
         }
     }
 
+    /** A line of a box along one edge of a cell: dark, with a lighter line down its middle. */
+    private static void boxLine(Pen pen, float x0, float y0, float x1, float y1, float y, int rgb, int light) {
+        pen.top(x0, y0, x1, y1, y, 0xFF000000 | DOT_BACK, light);
+        boolean along = x1 - x0 > y1 - y0;
+        float w = (along ? y1 - y0 : x1 - x0) * 0.3f;
+        if (along) pen.top(x0, y0 + w, x1, y1 - w, y + EPS / 2, 0xFF000000 | rgb, light);
+        else pen.top(x0 + w, y0, x1 - w, y1, y + EPS / 2, 0xFF000000 | rgb, light);
+    }
+
     /**
-     * The bar pattern (placeholder art): each of the six squares boxed; the square the bar line calls "Next" boxed in
-     * white with a dot on each of its cells not yet 2 high; a full square boxed in green with a dark groove inside.
+     * The bar pattern (spec 18.1, placeholder art): its six squares as six boxes, always in view on the anvil and over
+     * the metal. Inside a box each cell is wanted or filled, as under a tool pattern. A box has three looks: plain
+     * (grey), the one the bar line counts as "Next" (white and broad), and full (the cut groove, dark inside green).
      */
     private static void bars(Pen pen, State state, Grid g, int light) {
         // The square the bar line counts as "Next": the one with the most lit cells that is not yet full.
@@ -296,32 +322,28 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
                 most = AnvilRule.squareLit(g, sq);
                 next = sq;
             }
+        int end = AnvilRule.BAR_SIDE - 1;
         for (int[] sq : AnvilRule.BAR_SQUARES) {
             boolean full = AnvilRule.squareFull(g, sq), isNext = sq == next;
-            // Every square is boxed, so a bar can be seen before it is made: white for the next one, green and
-            // grooved when full, dark otherwise.
-            int edge = 0xFF000000 | (full ? MET : isNext ? DOT : GROOVE);
-            float w = full || isNext ? 0.16f : 0.08f;
-            for (int y = sq[1]; y < sq[1] + AnvilRule.BAR_SIDE; y++) {
-                for (int x = sq[0]; x < sq[0] + AnvilRule.BAR_SIDE; x++) {
+            int edge = full ? MET : isNext ? DOT : BOX;
+            float w = full || isNext ? 0.2f : 0.12f;
+            for (int y = sq[1]; y <= sq[1] + end; y++) {
+                for (int x = sq[0]; x <= sq[0] + end; x++) {
                     float top = top(state, g, x, y) + 3 * EPS;
-                    // In the next square, a dot on every cell not yet 2 high: a cell lights (loses its dot) as it fills.
-                    if (isNext && g.h(x, y) < 2) {
-                        pen.top(x + 0.28f, y + 0.28f, x + 0.72f, y + 0.72f, top, 0xFF000000 | DOT_BACK, light);
-                        pen.top(x + 0.38f, y + 0.38f, x + 0.62f, y + 0.62f, top + EPS / 2, 0xFF000000 | DOT, light);
-                    }
+                    if (g.h(x, y) < Pattern.FULL) wanted(pen, x, y, top, light);
+                    else filled(pen, x, y, top, light);
                     float line = top + EPS;
-                    if (x == sq[0]) pen.top(x, y, x + w, y + 1, line, edge, light);
-                    if (x == sq[0] + AnvilRule.BAR_SIDE - 1) pen.top(x + 1 - w, y, x + 1, y + 1, line, edge, light);
-                    if (y == sq[1]) pen.top(x, y, x + 1, y + w, line, edge, light);
-                    if (y == sq[1] + AnvilRule.BAR_SIDE - 1) pen.top(x, y + 1 - w, x + 1, y + 1, line, edge, light);
+                    if (x == sq[0]) boxLine(pen, x, y, x + w, y + 1, line, edge, light);
+                    if (x == sq[0] + end) boxLine(pen, x + 1 - w, y, x + 1, y + 1, line, edge, light);
+                    if (y == sq[1]) boxLine(pen, x, y, x + 1, y + w, line, edge, light);
+                    if (y == sq[1] + end) boxLine(pen, x, y + 1 - w, x + 1, y + 1, line, edge, light);
                     if (full) {
                         // The cut groove, inside the green edge.
                         float i = w, j = w + 0.1f;
                         if (x == sq[0]) pen.top(x + i, y, x + j, y + 1, line, 0xFF000000 | GROOVE, state.light);
-                        if (x == sq[0] + AnvilRule.BAR_SIDE - 1) pen.top(x + 1 - j, y, x + 1 - i, y + 1, line, 0xFF000000 | GROOVE, state.light);
+                        if (x == sq[0] + end) pen.top(x + 1 - j, y, x + 1 - i, y + 1, line, 0xFF000000 | GROOVE, state.light);
                         if (y == sq[1]) pen.top(x, y + i, x + 1, y + j, line, 0xFF000000 | GROOVE, state.light);
-                        if (y == sq[1] + AnvilRule.BAR_SIDE - 1) pen.top(x, y + 1 - j, x + 1, y + 1 - i, line, 0xFF000000 | GROOVE, state.light);
+                        if (y == sq[1] + end) pen.top(x, y + 1 - j, x + 1, y + 1 - i, line, 0xFF000000 | GROOVE, state.light);
                     }
                 }
             }

@@ -49,6 +49,9 @@ import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 public final class Handling {
     private Handling() {}
 
+    /** Any line on the action bar is this many characters at most (spec 18.2). */
+    public static final int LINE_MAX = 80;
+
     /** A quenched piece comes out at this temperature (°C). */
     public static final double QUENCHED_C = 40;
 
@@ -60,6 +63,22 @@ public final class Handling {
         SAID_AT.put(player, player.level().getGameTime());
         ON_BAR.put(player, line);
         player.sendOverlayMessage(line);
+    }
+
+    /** How far a block's own line carries: one with no player behind it, such as a fire dying or a bellows switched by a signal. */
+    public static final double NEAR = 8;
+    /** Scripted players, who are in no level's list, to be told with those near. For tests. */
+    static final java.util.Set<Player> SCRIPTED = Collections.newSetFromMap(Collections.synchronizedMap(new WeakHashMap<>()));
+
+    /** Says a line to every player within {@link #NEAR} blocks of a block. */
+    public static void sayNear(Level level, BlockPos pos, String key, Object... args) {
+        if (level.isClientSide()) return;
+        List<Player> all = new ArrayList<>(level.players());
+        synchronized (SCRIPTED) {
+            for (Player p : SCRIPTED) if (p.level() == level && !all.contains(p)) all.add(p);
+        }
+        for (Player player : all)
+            if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= NEAR * NEAR) say(player, key, args);
     }
 
     /** The last line said to this player and not yet read by a test, or null. Compared by identity to tell whether something new was said. */
@@ -285,6 +304,7 @@ public final class Handling {
             if (cold != null && cold.pattern == Pattern.BARS && !cold.quenched && !Stocks.isLoose(piece)) {
                 markQuenched(piece);
                 TongsItem.setHeld(tongs, piece);
+                sayQuenched(player, piece);
                 level.playSound(null, water, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.25f, 2.0f);
                 return InteractionResult.SUCCESS;
             }
@@ -296,9 +316,12 @@ public final class Handling {
         markQuenched(piece);
         ItemStack cooled = Pieces.finish(piece);
         TongsItem.setHeld(tongs, cooled);
-        // The head is cool and still in the tongs: name a bright finish, or else say how to get it out. The client's
+        // The quench says what the piece now is (spec 18.5). A head's finish stays on its tooltip, and the client's
         // standing hint says how to take it for as long as the tongs hold it.
-        if (Pieces.isHead(cooled) && !Pieces.isHead(piece) && !sayFinish(player, cooled)) say(player, "quench.head");
+        if (Pieces.isHead(cooled) && !Pieces.isHead(piece)) {
+            Piece head = Pieces.view(cooled);
+            say(player, "quench.head", Component.translatable("smith.wrought.head." + head.pattern.name()), Component.translatable("smith.wrought.grade." + head.grade.id()));
+        } else sayQuenched(player, cooled);
         boolean loud = state.atLeast(HeatState.RED);
         level.playSound(null, water, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, loud ? 0.8f : 0.25f, loud ? 1.0f : 2.0f);
         if (level instanceof ServerLevel server)
@@ -306,6 +329,21 @@ public final class Handling {
         BlockState cauldron = level.getBlockState(water);
         if (state.atLeast(HeatState.ORANGE) && cauldron.is(Blocks.WATER_CAULDRON)) LayeredCauldronBlock.lowerFillLevel(cauldron, level, water);
         return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * What a quenched workpiece that is not a head now is (spec 18.5): under a tool pattern how far it is from one,
+     * "Not a pick head yet: 26 of 32. Rough from 28. Heat it and go on."; under the bar pattern what the break will
+     * give. A piece with no pattern, and a loose pile, get no line.
+     */
+    private static void sayQuenched(Player player, ItemStack piece) {
+        if (!Pieces.isWorkpiece(piece) || Stocks.isLoose(piece)) return;
+        Piece p = Pieces.view(piece);
+        if (p == null || p.pattern == null) return;
+        if (p.pattern == Pattern.BARS) {
+            int bars = AnvilRule.barLine(p.g)[0];
+            say(player, "quench.bars." + (bars == 0 ? "none" : bars == 1 ? "one" : "many"), bars);
+        } else say(player, "quench.not_yet", Component.translatable("smith.wrought.head.a." + p.pattern.name()), BlowFeedback.countStanding(p));
     }
 
     /** Marks a workpiece as quenched ({@link AnvilRule#quench}). A loose pile is only a cold pile again. */

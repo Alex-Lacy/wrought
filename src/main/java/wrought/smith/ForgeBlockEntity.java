@@ -43,7 +43,6 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder, Bellow
     public static final int FUEL_PER_CHARCOAL = 80;
     public static final int MAX_CHARCOAL = 16;
     /** Players this near are told when the fire burns out (blocks). */
-    public static final double TELL_RANGE = 8;
 
     /** Fuel left, in seconds of gentle burning. */
     private int fuel;
@@ -150,8 +149,22 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder, Bellow
     public boolean addCharcoal() {
         if (fuel + FUEL_PER_CHARCOAL > MAX_CHARCOAL * FUEL_PER_CHARCOAL) return false;
         fuel += FUEL_PER_CHARCOAL;
+        refreshFire();
         changed();
         return true;
+    }
+
+    /** The charcoal in the forge, a piece that is part burnt counting as one: "Charcoal: 5 of 8." */
+    public int charcoal() {
+        return (fuel + FUEL_PER_CHARCOAL - 1) / FUEL_PER_CHARCOAL;
+    }
+
+    /** A lit fire is low under a quarter of the charcoal the forge holds. */
+    public static final int LOW_FUEL = MAX_CHARCOAL * FUEL_PER_CHARCOAL / 4;
+
+    /** Says a line to every player near the forge: the fire has no one player behind it. */
+    private void tellNear(String key) {
+        if (level != null) Handling.sayNear(level, worldPosition, key);
     }
 
     /** Fills the fuel to {@code charcoal} pieces' worth, for the kit and tests. */
@@ -189,15 +202,19 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder, Bellow
     public void refreshFire() {
         if (level == null || level.isClientSide()) return;
         Fire now = !lit || fuel <= 0 ? Fire.OUT : blown() ? Fire.BLOWN : Fire.GENTLE;
+        boolean low = now != Fire.OUT && fuel < LOW_FUEL;
         BlockState state = getBlockState();
-        if (state.getValue(ForgeBlock.FIRE) == now) return;
+        boolean wasLow = state.getValue(ForgeBlock.LOW);
+        if (state.getValue(ForgeBlock.FIRE) == now && wasLow == low) return;
         long time = level.getGameTime();
-        if (!piece.isEmpty()) {
+        if (!piece.isEmpty() && state.getValue(ForgeBlock.FIRE) != now) {
             temp0 = pieceTemp(time);
             time0 = time;
             fire0 = now.tempC;
         }
-        level.setBlock(worldPosition, state.setValue(ForgeBlock.FIRE, now), Block.UPDATE_ALL);
+        level.setBlock(worldPosition, state.setValue(ForgeBlock.FIRE, now).setValue(ForgeBlock.LOW, low), Block.UPDATE_ALL);
+        // A fire that runs low shows it and says it once (spec 18.4): the bed has just dimmed.
+        if (low && !wasLow) tellNear("forge.low");
         changed();
     }
 
@@ -218,11 +235,8 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder, Bellow
             refreshFire();
             level.playSound(null, worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.4f, 1.2f);
             // A fire that dies is not left for the smith to notice by the colour of the bed.
-            Component burntOut = Component.translatable("smith.wrought.forge.burnt_out");
-            for (var player : level.players())
-                if (player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5) <= TELL_RANGE * TELL_RANGE)
-                    player.sendOverlayMessage(burntOut);
-        }
+            tellNear("forge.burnt_out");
+        } else refreshFire();
         setChanged();
     }
 

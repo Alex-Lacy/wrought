@@ -988,7 +988,7 @@ public final class SmithGameTests {
         TongsItem.setHeld(counter, ItemStack.EMPTY);
         use(helper, player, forgePos, new ItemStack(Items.CHARCOAL, 3));
         check(helper, forge.fuel() == ForgeBlockEntity.FUEL_PER_CHARCOAL && player.getMainHandItem().getCount() == 2, "one click adds one charcoal");
-        forge.setCharcoal(2);
+        forge.setCharcoal(6);
         use(helper, player, forgePos, new ItemStack(Items.FLINT_AND_STEEL));
         BlockPos abs = helper.absolutePos(forgePos);
         check(helper, forge.fire() == ForgeBlock.Fire.GENTLE && level.getBlockState(abs).getLightEmission(level, abs) == 10, "a lit forge burns gently with light 10");
@@ -1417,7 +1417,7 @@ public final class SmithGameTests {
             String said = Handling.lastSaid(player);
             check(helper, !said.startsWith("Little spare iron"), "low iron is told once, said again: \"" + said + "\"");
         });
-        // The finish is named when the piece becomes a head: thin scale is told, plain says how to take it.
+        // The quench names the head and its grade, whatever its finish.
         script.then(() -> {
             anvil.take(now(helper));
             for (int[] c : new int[][] {{1, 1}, {3, 1}, {4, 0}}) {
@@ -1430,8 +1430,8 @@ public final class SmithGameTests {
                 use(helper, player, cauldron, tongs);
                 check(helper, TongsItem.held(tongs).is(SmithContent.ROUGH_PICK_HEAD.get()), "quenched, it should be a head");
                 String said = Handling.lastSaid(player);
-                String scale = c[0] == 1 ? "Thin scale: forged in 1 heat. It will grind bright." : "Thin scale: forged in " + c[0] + " heats. It will grind bright.";
-                check(helper, said.equals(c[1] == 1 ? scale : "An unground pick head. Sneak and right-click to take it."), c[0] + " heats: said \"" + said + "\"");
+                // The quench says what the piece now is (spec 18.5); the finish's words are on the tooltip.
+                check(helper, said.equals("Rough pick head, Fine. Take it in your hand and grind it."), c[0] + " heats: said \"" + said + "\"");
                 helper.setBlock(cauldron, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
             }
         });

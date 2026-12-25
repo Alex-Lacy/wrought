@@ -191,10 +191,10 @@ public final class Striking {
         }
         Component saidBefore = Handling.said(player);
         BlowFeedback.play(level, pos, axis, player, before, p, cx, cy, heat, events, firstDeadBlow, slagSlid, stiff);
-        // Under the bar pattern every blow that counts ends with the bar line, unless the blow had words of its own:
-        // the two together run off the screen and the warning is the part that is lost. The look-at readout carries
-        // the bar line again as soon as the warning clears.
-        if (p.pattern == Pattern.BARS && !ForgeRule.uncounted(events) && p.g.metal() > 0 && Handling.said(player) == saidBefore) Handling.sayLine(player, BlowFeedback.barLine(p));
+        // Under a pattern every blow that counts ends with its line (the bar line, or a tool pattern's count line),
+        // unless the blow had words of its own: the two together run off the screen and the warning is the part that
+        // is lost (spec 18.2). The line shows on the next blow that has none.
+        if (p.pattern != null && !ForgeRule.uncounted(events) && p.g.metal() > 0 && Handling.said(player) == saidBefore) Handling.sayLine(player, BlowFeedback.patternLine(p));
         // The first blow on a bloom brings the one hint about slag.
         if (before.bloom() && !ForgeRule.uncounted(events)) SmithHint.SLAG.show(player);
         return new Outcome(Result.STRUCK, events);
@@ -242,6 +242,14 @@ public final class Striking {
         return new Outcome(Result.STRUCK, List.of(broke));
     }
 
+    /**
+     * Too little metal for the tool pattern, with how much and what to do (spec 18.3): "Not enough metal for this
+     * shape: 32 of 66." The need is the shape's Fine need. A bar or offcut is told to pile more on.
+     */
+    static void sayShort(Player player, Piece p, boolean stock) {
+        Handling.say(player, stock ? "blow.short.stock" : "blow.short", p.g.metal(), p.pattern.fineMetal(p.g));
+    }
+
     /** Whether the piece has a pattern it can no longer meet: too little metal is left. */
     static boolean runningShort(Piece p) {
         return p.pattern != null && p.g.metal() < p.pattern.minMetal();
@@ -279,10 +287,13 @@ public final class Striking {
             if (!SmithHint.BARS.show(player)) Handling.sayLine(player, BlowFeedback.barLine(p));
             return true;
         }
-        if (runningShort(p)) Handling.say(player, "blow.short");
+        Component saidBefore = Handling.said(player);
+        if (runningShort(p)) sayShort(player, p, Stocks.isLaid(stack));
         else if (p.g.metal() >= pattern.fineMetal(p.g) + TOO_MUCH_IRON) Handling.say(player, "pattern.too_much_iron");
         else if (Worth.lowIron(p)) Handling.say(player, "blow.low_iron");
         else if (level instanceof ServerLevel server) BlowFeedback.grade(server, pos, player, was, events, p, true);
+        // With nothing else to say, the pattern's count line, as after a blow.
+        if (Handling.said(player) == saidBefore) Handling.sayLine(player, BlowFeedback.countLine(p));
         return true;
     }
 

@@ -35,8 +35,9 @@ public final class Piling {
             be.put(Stocks.pileStack(pile), now);
         } else {
             List<Stock> was = Stocks.pile(on);
+            // Where a piece cannot take it, the anvil says why (spec 18.3).
             if (was == null) {
-                Handling.say(player, "anvil_full");
+                Handling.say(player, Pieces.temp(on, now) >= Heat.TOO_HOT_C ? "pile.hot" : "pile.worked");
                 return InteractionResult.CONSUME;
             }
             if (Pieces.temp(on, now) >= Heat.TOO_HOT_C) {

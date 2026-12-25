@@ -142,6 +142,32 @@ public final class SmithyCommand {
         forge.setCharcoal(ForgeBlockEntity.MAX_CHARCOAL);
     }
 
+    /**
+     * Whether the smithy may take this spot's place: air, anything replaceable such as grass, and any plant or other
+     * block with no body to it, such as a flower or a sapling. The command clears those itself.
+     */
+    static boolean clearable(ServerLevel level, BlockPos p) {
+        BlockState s = level.getBlockState(p);
+        if (s.canBeReplaced()) return true;
+        return s.getCollisionShape(level, p).isEmpty() && s.getFluidState().isEmpty() && !s.hasBlockEntity();
+    }
+
+    /**
+     * What stops the smithy being built, as a line for the player, or null if nothing does: the first block in the
+     * way, by name and place, or the first spot with no solid ground under it.
+     */
+    static Component obstacle(ServerLevel level, Map<BlockPos, BlockState> layout) {
+        for (var e : layout.entrySet()) {
+            BlockPos p = e.getKey();
+            if (!clearable(level, p))
+                return Component.translatable("commands.wrought.smithy.blocked", level.getBlockState(p).getBlock().getName(), p.getX(), p.getY(), p.getZ());
+            boolean hangs = e.getValue().is(Blocks.LEVER) || e.getValue().is(BloomeryContent.SHAFT.get());
+            if (!hangs && !level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP))
+                return Component.translatable("commands.wrought.smithy.no_ground", p.getX(), p.getY() - 1, p.getZ());
+        }
+        return null;
+    }
+
     /** Builds the smithy. Returns false, placing nothing, if a spot is taken or has no solid ground under it. */
     public static boolean place(ServerLevel level, BlockPos origin, Direction ahead) {
         return place(level, origin, ahead, kit());
@@ -150,14 +176,7 @@ public final class SmithyCommand {
     /** Builds the smithy with these items in its chest. */
     public static boolean place(ServerLevel level, BlockPos origin, Direction ahead, List<ItemStack> items) {
         Map<BlockPos, BlockState> layout = layout(origin, ahead);
-        for (var e : layout.entrySet()) {
-            BlockPos p = e.getKey();
-            if (e.getValue().is(Blocks.LEVER) || e.getValue().is(BloomeryContent.SHAFT.get())) {
-                if (!level.getBlockState(p).canBeReplaced()) return false;
-            } else if (!level.getBlockState(p).canBeReplaced() || !level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP)) {
-                return false;
-            }
-        }
+        if (obstacle(level, layout) != null) return false;
         // The lever goes on last, once the bellows it hangs on is there.
         layout.forEach((p, s) -> {
             if (!s.is(Blocks.LEVER)) level.setBlock(p, s, 3);
@@ -180,8 +199,10 @@ public final class SmithyCommand {
 
     private static int run(CommandContext<CommandSourceStack> c, List<ItemStack> items) throws CommandSyntaxException {
         ServerPlayer player = c.getSource().getPlayerOrException();
-        if (!place(c.getSource().getLevel(), player.blockPosition(), player.getDirection(), items)) {
-            c.getSource().sendFailure(Component.translatable("commands.wrought.smithy.no_room"));
+        // A refusal says what is in the way (spec 18.6).
+        Component obstacle = obstacle(c.getSource().getLevel(), layout(player.blockPosition(), player.getDirection()));
+        if (obstacle != null || !place(c.getSource().getLevel(), player.blockPosition(), player.getDirection(), items)) {
+            c.getSource().sendFailure(obstacle != null ? obstacle : Component.translatable("commands.wrought.smithy.no_room"));
             return 0;
         }
         player.setGameMode(GameType.SURVIVAL);

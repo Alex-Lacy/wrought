@@ -70,16 +70,16 @@ public final class MetalText {
     }
 
     /**
-     * What a pile says before it is heated: what it would be when welded, the worth of a fine pick from it, its
-     * behaviour lines, and for two pieces or more how hard it is to weld. "Steel. A fine pick from this: about 503
-     * uses. Mines like iron. Can be welded."
+     * A pile's one line for the action bar and the readout (spec 18.2): label, worth and, for two pieces or more, how
+     * hard it is to weld. "Steel pile, about 503 uses. Can be welded." Makeup and behaviour are on the tooltip.
      */
     public static MutableComponent pileLine(java.util.List<AnvilRule.Stock> pile) {
         Makeup m = AnvilRule.pileMakeup(pile);
-        MutableComponent out = Component.translatable("stock.wrought.line", capital(label(m)), stockWorth(m));
-        for (String key : behaviourKeys(m)) out.append(" ").append(Component.translatable(key));
-        if (pile.size() >= 2) out.append(" ").append(Component.translatable("smith.wrought.weld." + AnvilRule.weldLine(pile).id()));
-        return out;
+        if (pile.size() < 2) return Component.translatable("stock.wrought.bar_line.one", capital(label(m)), WorthRule.uses(m));
+        Component weld = Component.translatable("smith.wrought.weld." + AnvilRule.weldLine(pile).id());
+        MutableComponent out = Component.translatable("stock.wrought.bar_line.pile", capital(label(m)), WorthRule.uses(m), weld);
+        // One thing on the action bar, 80 characters at most (spec 18.2): a long label drops the uses.
+        return out.getString().length() <= Handling.LINE_MAX ? out : Component.translatable("stock.wrought.bar_line.pile.short", capital(label(m)), weld);
     }
 
     /** "Carbon 0.41%, phosphorus 0.06%": the makeup in numbers; carbon always, the rest from 0.01%. No full stop. */

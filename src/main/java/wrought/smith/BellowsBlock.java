@@ -1,5 +1,10 @@
 package wrought.smith;
 
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -124,7 +129,30 @@ public class BellowsBlock extends Block {
         if (powered == state.getValue(POWERED)) return;
         level.setBlock(pos, state.setValue(POWERED, powered), Block.UPDATE_CLIENTS);
         tell(level, pos, state);
+        // Each switch answers (spec 18.4). A signal has no player behind it, so everyone near is told.
+        Handling.sayNear(level, pos, powered ? "bellows.on" : "bellows.off");
         if (powered && !level.getBlockTicks().hasScheduledTick(pos, this)) level.scheduleTick(pos, this, 1);
+    }
+
+    /** Something to set against the bellows, a lever above all, is set there and not answered. */
+    @Override
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        return stack.getItem() instanceof net.minecraft.world.item.BlockItem ? InteractionResult.PASS : InteractionResult.TRY_WITH_EMPTY_HAND;
+    }
+
+    /**
+     * A click on the bellows themselves switches nothing, and says what does (spec 18.4): it is the first thing a new
+     * smith tries, and it must not be silent.
+     */
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (!level.isClientSide()) Handling.say(player, hasLever(level, pos) ? "bellows.lever" : "bellows.no_lever");
+        return InteractionResult.SUCCESS;
+    }
+
+    static boolean hasLever(BlockGetter level, BlockPos pos) {
+        for (Direction d : Direction.values()) if (level.getBlockState(pos.relative(d)).is(net.minecraft.world.level.block.Blocks.LEVER)) return true;
+        return false;
     }
 
     /** A bellows taken away stops blowing. */

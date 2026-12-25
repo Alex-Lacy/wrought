@@ -1,5 +1,6 @@
 package wrought.smith;
 
+import wrought.smith.rule.Pattern;
 import wrought.smith.rule.Piece;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -33,13 +34,43 @@ public class RoughHeadItem extends PieceItem {
         return level.getBlockState(pos).is(Blocks.GRINDSTONE);
     }
 
-    /** With a rough head in the main hand, a grindstone never opens its screen, whatever the other hand holds. */
+    /**
+     * A grindstone never opens its own screen for a player holding tongs or any piece of this mod (spec 18.5). A rough
+     * head in the main hand grinds; anything else is answered on the action bar. Sneaking is left alone: the screen
+     * does not open then, and the tongs put their piece away.
+     */
     static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getHand() == InteractionHand.OFF_HAND && event.getEntity().getMainHandItem().getItem() instanceof RoughHeadItem
-                && onGrindstone(event.getLevel(), event.getPos())) {
-            event.setCancellationResult(InteractionResult.FAIL);
-            event.setCanceled(true);
+        if (!onGrindstone(event.getLevel(), event.getPos())) return;
+        Player player = event.getEntity();
+        ItemStack main = player.getMainHandItem();
+        boolean off = event.getHand() == InteractionHand.OFF_HAND;
+        if (main.getItem() instanceof RoughHeadItem) {
+            if (off) cancel(event);
+            return;
         }
+        if (player.isSecondaryUseActive() || !(main.is(SmithContent.TONGS.get()) || Pieces.isPiece(main) || Stocks.isStock(main))) return;
+        cancel(event);
+        if (!off && !event.getLevel().isClientSide()) answer(player, main);
+    }
+
+    private static void cancel(PlayerInteractEvent.RightClickBlock event) {
+        event.setCancellationResult(InteractionResult.FAIL);
+        event.setCanceled(true);
+    }
+
+    /** Why the grindstone does nothing for what the player holds: "Not a head yet: 26 of 32. Forge it further.", "Quench it first.", or to tongs with a cold head "Take the cold head in your hand to grind it." Empty tongs and a finished head get no line. */
+    static void answer(Player player, ItemStack main) {
+        boolean tongs = main.is(SmithContent.TONGS.get());
+        ItemStack piece = tongs ? TongsItem.held(main) : main;
+        if (piece.isEmpty() || piece.is(SmithContent.PICK_HEAD.get())) return;
+        if (piece.getItem() instanceof RoughHeadItem) {
+            Handling.say(player, Pieces.tooHot(piece, player.level().getGameTime()) ? "grind.quench_first" : "grind.take_in_hand");
+            return;
+        }
+        Piece p = Pieces.isWorkpiece(piece) && !Stocks.isLoose(piece) ? Pieces.view(piece) : null;
+        if (p == null || p.pattern == null || p.pattern == Pattern.BARS) Handling.say(player, "grind.not_head");
+        else if (p.gradeNow() != null) Handling.say(player, "grind.quench_first");
+        else Handling.say(player, "grind.not_head.count", p.pattern.filled(p.g), p.pattern.cells());
     }
 
     @Override

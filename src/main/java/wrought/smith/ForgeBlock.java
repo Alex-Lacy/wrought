@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.level.redstone.Orientation;
@@ -67,6 +68,10 @@ public class ForgeBlock extends BaseEntityBlock {
     }
 
     public static final EnumProperty<Fire> FIRE = EnumProperty.create("fire", Fire.class);
+    /** A lit fire with under a quarter of its charcoal left: the bed dims (spec 18.4). The fire is as hot as before. */
+    public static final BooleanProperty LOW = BooleanProperty.create("low");
+    /** The light of a low fire. */
+    public static final int LOW_LIGHT = 6;
 
     // A brick basin: a base 10 pixels tall and a rim 2 pixels thick up to 14.
     private static final VoxelShape SHAPE = Shapes.or(Block.box(0, 0, 0, 16, 10, 16), Block.box(0, 10, 0, 16, 14, 2), Block.box(0, 10, 14, 16, 14, 16),
@@ -74,16 +79,16 @@ public class ForgeBlock extends BaseEntityBlock {
 
     public ForgeBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FIRE, Fire.OUT));
+        registerDefaultState(stateDefinition.any().setValue(FIRE, Fire.OUT).setValue(LOW, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FIRE);
+        builder.add(FIRE, LOW);
     }
 
     public static int light(BlockState state) {
-        return state.getValue(FIRE).light;
+        return state.getValue(LOW) ? Math.min(LOW_LIGHT, state.getValue(FIRE).light) : state.getValue(FIRE).light;
     }
 
     @Override
@@ -133,6 +138,8 @@ public class ForgeBlock extends BaseEntityBlock {
                 return InteractionResult.CONSUME;
             }
             stack.consume(1, player);
+            // Charcoal always answers when it is added (spec 18.4).
+            Handling.say(player, "forge.charcoal", be.charcoal(), ForgeBlockEntity.MAX_CHARCOAL);
             level.playSound(null, pos, SoundEvents.COMPOSTER_FILL, SoundSource.BLOCKS, 0.8f, 0.9f);
             return InteractionResult.SUCCESS;
         }
@@ -165,6 +172,8 @@ public class ForgeBlock extends BaseEntityBlock {
         Fire fire = state.getValue(FIRE);
         if (fire == Fire.OUT) return;
         int n = fire == Fire.BLOWN ? 3 : 1;
+        // A low fire throws half the flames.
+        if (state.getValue(LOW) && random.nextBoolean()) return;
         for (int i = 0; i < n; i++) {
             double x = pos.getX() + 0.25 + random.nextDouble() * 0.5, z = pos.getZ() + 0.25 + random.nextDouble() * 0.5;
             if (random.nextInt(3) == 0) level.addParticle(ParticleTypes.FLAME, x, pos.getY() + 0.72, z, 0, 0.01 * n, 0);

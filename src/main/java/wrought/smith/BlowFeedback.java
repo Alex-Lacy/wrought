@@ -134,7 +134,8 @@ public final class BlowFeedback {
             sparks(level, at, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.BLACKSTONE.defaultBlockState()),
                     4 + 4 * amount(events, BlowEvent.Kind.LOST), 0.08, 0.05);
             // A bloom crumbles when it is struck too cold; a billet crumbles from free sulfur, and is told to go hotter.
-            Handling.say(player, Striking.runningShort(after) && !before.runningShort() ? "blow.short" : before.bloom() ? "blow.crumble" : "blow.hot_short");
+            if (Striking.runningShort(after) && !before.runningShort()) Striking.sayShort(player, after, false);
+            else Handling.say(player, before.bloom() ? "blow.crumble" : "blow.hot_short");
             return;
         }
         if (has(events, BlowEvent.Kind.COLD)) {
@@ -204,7 +205,8 @@ public final class BlowFeedback {
         boolean nowLow = !nowShort && Worth.lowIron(after) && !before.lowIron();
         if (nowShort) message = "blow.short";
         else if (nowLow) message = "blow.low_iron";
-        if (message != null && !"blow.nothing_moved".equals(message)) Handling.say(player, message);
+        if (nowShort) Striking.sayShort(player, after, false);
+        else if (message != null && !"blow.nothing_moved".equals(message)) Handling.say(player, message);
         boolean graded = !nowShort && grade(level, pos, player, before, events, after, !nowLow);
         if (!graded && "blow.nothing_moved".equals(message)) Handling.say(player, message);
     }
@@ -218,6 +220,40 @@ public final class BlowFeedback {
         int[] line = AnvilRule.barLine(p.g);
         String key = "smith.wrought.bars.line" + (line[1] > 0 ? ".next" : "") + (line[0] > 0 ? ".over" : "");
         return Component.translatable(key, line[0], line[1], AnvilRule.BAR_SIDE * AnvilRule.BAR_SIDE, line[2]);
+    }
+
+    /** The name of a pattern's head for the start of a line: "Pick head". */
+    public static Component headName(Pattern pattern) {
+        return Component.translatable("smith.wrought.head.cap." + pattern.name());
+    }
+
+    /**
+     * Where a piece stands under a tool pattern, in numbers (spec 18.1): "26 of 32. Rough from 28." below the pattern,
+     * and from Rough on "30 of 32. Sound." A cracked piece that meets it stands at Rough. Two cases the count alone
+     * would get wrong: with squares enough and an eye still to punch it says so, and a bloom, which meets no pattern
+     * until its slag is out, gets the bare count.
+     */
+    public static Component countStanding(Piece p) {
+        Pattern pattern = p.pattern;
+        int filled = pattern.filled(p.g), cells = pattern.cells(), rough = pattern.need()[Grade.ROUGH.ordinal()];
+        Grade grade = p.gradeNow();
+        if (grade != null) {
+            Component name = Component.translatable("smith.wrought.grade." + (p.crack ? Grade.ROUGH : grade).id());
+            if (p.crack) name = Component.translatable("smith.wrought.standing.cracked", name);
+            return Component.translatable("smith.wrought.count.met", filled, cells, name);
+        }
+        if (filled < rough) return Component.translatable("smith.wrought.count.below", filled, cells, Component.translatable("smith.wrought.grade." + Grade.ROUGH.id()), rough);
+        return Component.translatable(p.isBloom() ? "smith.wrought.count.bare" : "smith.wrought.count.eye", filled, cells);
+    }
+
+    /** "Pick head: 26 of 32. Rough from 28.": the count line a tool pattern shows after a blow that said nothing else. */
+    public static Component countLine(Piece p) {
+        return Component.translatable("smith.wrought.count.line", headName(p.pattern), countStanding(p));
+    }
+
+    /** The line a pattern shows after a blow that said nothing else: the bar line or the count line. */
+    public static Component patternLine(Piece p) {
+        return p.pattern == Pattern.BARS ? barLine(p) : countLine(p);
     }
 
     /** Droplets for each squirt of a blow: from the cell the slag left, flying the way it was pushed; straight up for a spurt. */

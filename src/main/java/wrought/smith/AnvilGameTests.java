@@ -19,6 +19,10 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -64,6 +68,9 @@ public final class AnvilGameTests {
         OreGameTests.add(event, env, "anvil_each_piece_of_a_pile_burns_by_its_own_metal", 400, AnvilGameTests::pileBurns);
         OreGameTests.add(event, env, "anvil_hints_show_once", AnvilGameTests::hints);
         OreGameTests.add(event, env, "anvil_kit", AnvilGameTests::kit);
+        OreGameTests.add(event, env, "anvil_signs_count_lines_and_what_bars_are_for", AnvilGameTests::countLines);
+        OreGameTests.add(event, env, "anvil_signs_the_forge_answers", AnvilGameTests::forgeAnswers);
+        OreGameTests.add(event, env, "anvil_signs_the_way_out_of_the_anvil", AnvilGameTests::wayOut);
     }
 
     static final BlockPos ANVIL = new BlockPos(1, 1, 1), FORGE = new BlockPos(0, 1, 1), CAULDRON = new BlockPos(2, 1, 1);
@@ -366,7 +373,7 @@ public final class AnvilGameTests {
         check(helper, has(ev, BlowEvent.Kind.COLD) && !Stocks.isLaid(anvil.piece()), "a cold blow makes it a billet too, events " + Reference.json(ev));
         Handling.lastSaid(player);
         ItemStack refused = use(helper, player, ANVIL, Stocks.bar(SOFT, 1));
-        check(helper, refused.getCount() == 1 && Handling.lastSaid(player).equals("The anvil already holds a piece."), "a billet takes no piece on top");
+        check(helper, refused.getCount() == 1 && Handling.lastSaid(player).equals("Only cold bars and offcuts pile. This piece has been worked."), "a billet takes no piece on top, and says why");
         anvil.take(now(helper));
         use(helper, player, ANVIL, Stocks.bar(SOFT, 1));
         setTemp(helper, anvil, 1100);
@@ -405,7 +412,7 @@ public final class AnvilGameTests {
         ItemStack left = use(helper, player, ANVIL, Stocks.bar(SOFT, 2));
         check(helper, left.getCount() == 1 && Stocks.isLaid(anvil.piece()) && !Stocks.isLoose(anvil.piece()), "one bar leaves the hand and lies alone: not a pile");
         String told = Handling.lastSaid(player);
-        check(helper, told.equals("Soft iron. A fine pick from this: about " + WorthRule.uses(SOFT) + " uses. Mines like stone."), "one piece says its worth and no weld line, said \"" + told + "\"");
+        check(helper, told.equals("Soft iron, about " + WorthRule.uses(SOFT) + " uses."), "one piece says its worth and no weld line, said \"" + told + "\"");
         use(helper, player, ANVIL, left);
         check(helper, Stocks.isLoose(anvil.piece()) && SmithHint.PILE.seenBy(player), "the second piece makes it a pile and brings the hint");
         told = Handling.lastSaid(player);
@@ -445,7 +452,7 @@ public final class AnvilGameTests {
         setTemp(helper, anvil, 700);
         Handling.lastSaid(player);
         ItemStack hot = use(helper, player, ANVIL, Stocks.bar(SOFT, 1));
-        check(helper, hot.getCount() == 1 && Handling.lastSaid(player).equals("Too hot to pile. Only cold pieces go on a cold pile."), "a hot pile takes no piece");
+        check(helper, hot.getCount() == 1 && Handling.lastSaid(player).equals("Too hot to pile."), "a hot pile takes no piece");
         // The tongs carry the pile whole, in order.
         ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
         use(helper, player, ANVIL, tongs);
@@ -628,7 +635,13 @@ public final class AnvilGameTests {
                 "of the kit's metals only bog iron is worth under 100 uses: " + WorthRule.uses(bog) + ", " + WorthRule.uses(SOFT) + ", " + WorthRule.uses(SmithyCommand.HARD_STEEL));
         // First held, in the hand or in tongs there: clean iron brings nothing, the bog-iron bar brings the hint.
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, Stocks.bar(SOFT, 1));
+        check(helper, !SmithHint.STOCK.seenBy(player), "no bar has been held yet");
         SmithHint.held(player);
+        // A bar first held says what bars are for (spec 18.3), once.
+        check(helper, SmithHint.STOCK.seenBy(player) && Handling.lastHint(player).equals("Three bars make a pick head. Stack cold bars on the anvil, heat, and weld."),
+                "a bar first held brings the hint on bars, hinted \"" + Handling.lastHint(player) + "\"");
+        // One hint at a time: the brittle hint waits while this one is up. The test cannot wait, so it forgets the time.
+        player.getPersistentData().remove(SmithHint.STOCK_AT);
         ItemStack carrying = new ItemStack(SmithContent.TONGS.get());
         TongsItem.setHeld(carrying, SmithyCommand.anvilBloom());
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, carrying);
@@ -640,7 +653,10 @@ public final class AnvilGameTests {
         SmithHint.reset(player);
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, Stocks.bar(bog, 1));
         SmithHint.held(player);
-        check(helper, SmithHint.BRITTLE.seenBy(player), "a bog-iron bar in the hand brings the hint");
+        check(helper, SmithHint.STOCK.seenBy(player) && !SmithHint.BRITTLE.seenBy(player), "a bog-iron bar first held brings the hint on bars first, and the brittle hint waits");
+        player.getPersistentData().remove(SmithHint.STOCK_AT);
+        SmithHint.held(player);
+        check(helper, SmithHint.BRITTLE.seenBy(player), "a bog-iron bar in the hand brings the brittle hint next");
         check(helper, SmithHint.brittle(Stocks.bar(bog, 1)) && !SmithHint.brittle(Stocks.bar(SOFT, 1)) && !SmithHint.brittle(SmithyCommand.anvilBloom())
                 && SmithHint.brittle(Pieces.bloom(98, 22, MetalRecord.of(bog, MetalRecord.MIXED))), "a bloom or bar worth under 100 uses is too brittle alone");
         helper.succeed();
@@ -665,6 +681,210 @@ public final class AnvilGameTests {
         check(helper, ItemStack.isSameItemSameComponents(Stocks.bar(SOFT, 1), Stocks.bar(SOFT, 1)) && !ItemStack.isSameItemSameComponents(bars.get(0), bars.get(1)) && Stocks.bar(SOFT, 1).getMaxStackSize() == 16,
                 "bars of the same makeup stack to 16, others do not");
         check(helper, Stocks.offcut(58, SOFT).getMaxStackSize() == 1 && Stocks.isBar(Stocks.item(new Stock(32, SOFT))) && Stocks.isOffcut(Stocks.item(new Stock(33, SOFT))), "an offcut does not stack");
+        helper.succeed();
+    }
+
+    private static String said(Player player) {
+        return Handling.lastSaid(player);
+    }
+
+    /**
+     * Spec 18.1 to 18.3: a tool pattern's count line after a blow that said nothing else and when it is laid, too
+     * little metal told with its numbers, and no line over 80 characters.
+     */
+    static void countLines(GameTestHelper helper) {
+        floor(helper);
+        Player player = smith(helper, 1.5, 2, 1.5);
+        PieceBlockEntity anvil = anvil(helper, ANVIL);
+        ItemStack pick = new ItemStack(SmithContent.PICK_HEAD_PATTERN.get());
+        // A billet with metal enough: laying the pick pattern reads the count line, and so does a blow with no words of its own.
+        anvil.put(SmithGameTests.billetAt(helper, 1100), now(helper));
+        said(player);
+        use(helper, player, ANVIL, pick);
+        Piece p = Pieces.view(anvil.piece());
+        String want = "Pick head: " + p.pattern.filled(p.g) + " of 32. Rough from 28.";
+        String told = said(player);
+        check(helper, p.pattern.filled(p.g) < 28 && told.equals(want), "the pick pattern laid reads its count line \"" + want + "\", said \"" + told + "\"");
+        List<BlowEvent> ev = blowNow(helper, player, ForgeRule.Kind.FACE, 5, 3, ForgeRule.Dir.PY, false).events();
+        p = Pieces.view(anvil.piece());
+        told = said(player);
+        check(helper, told.equals("Pick head: " + p.pattern.filled(p.g) + " of 32. Rough from 28."), "a blow that says nothing else ends with the count line, said \"" + told + "\", events " + Reference.json(ev));
+        // A blow with words of its own shows them alone.
+        setTemp(helper, anvil, 20);
+        blowNow(helper, player, ForgeRule.Kind.FACE, 5, 3, ForgeRule.Dir.PY, false);
+        told = said(player);
+        check(helper, told.equals("Too cold. Strike it again and it will crack."), "a blow's own words show alone, said \"" + told + "\"");
+        anvil.take(now(helper));
+        // From Rough on the line names the grade; with squares enough and an eye to punch it says so.
+        Piece fine = Pieces.read(SmithGameTests.fineBilletAt(helper, 900));
+        check(helper, BlowFeedback.countLine(fine).getString().equals("Pick head: 32 of 32. Fine."), "a full outline reads Fine, got " + BlowFeedback.countLine(fine).getString());
+        fine.g.set(1, 3, 1, 0, false);
+        fine.g.set(2, 3, 1, 0, false);
+        check(helper, BlowFeedback.countLine(fine).getString().equals("Pick head: 30 of 32. Sound."), "30 of 32 reads Sound, got " + BlowFeedback.countLine(fine).getString());
+        fine.g.set(5, 4, 2, 0, false);
+        check(helper, BlowFeedback.countLine(fine).getString().equals("Pick head: 30 of 32. Punch the eye."), "an eye still to punch is said, got " + BlowFeedback.countLine(fine).getString());
+        // Too little metal: a bar is told to pile more on, a worked billet gets the numbers alone. The need is the Fine need, 66.
+        use(helper, player, ANVIL, Stocks.bar(SOFT, 1));
+        said(player);
+        use(helper, player, ANVIL, pick);
+        told = said(player);
+        check(helper, told.equals("Not enough metal for this shape: 32 of 66. Pile more bars on it and weld."), "a bar under the pick pattern says what to do, said \"" + told + "\"");
+        // A second cold bar still goes onto it and makes a pile.
+        use(helper, player, ANVIL, Stocks.bar(SOFT, 1));
+        check(helper, Stocks.isLoose(anvil.piece()), "a second cold bar goes onto a lone cold bar, pattern or not");
+        anvil.take(now(helper));
+        anvil.put(Stocks.billet(Stocks.pileStack(List.of(new Stock(50, SOFT)))), now(helper));
+        said(player);
+        use(helper, player, ANVIL, pick);
+        told = said(player);
+        check(helper, told.equals("Not enough metal for this shape: 50 of 66."), "a worked billet gets the numbers alone, said \"" + told + "\"");
+        // A hot worked piece refuses a bar with the reason that applies.
+        setTemp(helper, anvil, 900);
+        ItemStack kept = use(helper, player, ANVIL, Stocks.bar(SOFT, 1));
+        told = said(player);
+        check(helper, kept.getCount() == 1 && told.equals("Too hot to pile."), "a hot piece says it is too hot to pile, said \"" + told + "\"");
+        // The pile's line is 80 characters at most, whatever the metals: a long label drops the uses.
+        Makeup foul = new Makeup(1300, 1210, 400, 0, 0);
+        for (List<Stock> pile : List.of(List.of(new Stock(32, SOFT), new Stock(32, SmithyCommand.HARD_STEEL)), List.of(new Stock(32, foul), new Stock(32, foul)),
+                List.of(new Stock(32, SmithyCommand.BOG_IRON), new Stock(32, SmithyCommand.BOG_IRON)))) {
+            String line = MetalText.pileLine(pile).getString();
+            check(helper, line.length() <= Handling.LINE_MAX && line.contains(" pile"), "a pile's line is 80 characters at most: \"" + line + "\"");
+        }
+        String steel = MetalText.pileLine(List.of(new Stock(32, STEEL), new Stock(32, STEEL))).getString();
+        check(helper, steel.equals("Steel pile, about " + WorthRule.uses(STEEL) + " uses. Can be welded."), "the pile's line is label, worth and weld line, got \"" + steel + "\"");
+        helper.succeed();
+    }
+
+    /** Spec 18.4: the bellows answer a click and each switch, charcoal answers when it is added, and a low fire shows it and says it once. */
+    static void forgeAnswers(GameTestHelper helper) {
+        floor(helper);
+        Player player = smith(helper, 1.5, 2, 1.5);
+        // A scripted player is in no level's list: it is told with those near all the same.
+        Handling.SCRIPTED.add(player);
+        ForgeBlockEntity forge = SmithGameTests.forge(helper, FORGE);
+        BlockPos bellows = new BlockPos(0, 1, 0);
+        helper.setBlock(bellows, SmithContent.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, Direction.SOUTH));
+        said(player);
+        use(helper, player, bellows, ItemStack.EMPTY);
+        String told = said(player);
+        check(helper, told.equals("The bellows need a lever or a redstone signal."), "a click on bellows with no lever says what they need, said \"" + told + "\"");
+        helper.setBlock(bellows.above(), Blocks.LEVER.defaultBlockState().setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.FLOOR));
+        use(helper, player, bellows, new ItemStack(SmithContent.TONGS.get()));
+        told = said(player);
+        check(helper, told.equals("The bellows work by the lever beside them."), "a click on bellows with a lever points at it, said \"" + told + "\"");
+        check(helper, !helper.getBlockState(bellows).getValue(BellowsBlock.POWERED), "the click switches nothing");
+        helper.pullLever(bellows.above());
+        told = said(player);
+        check(helper, helper.getBlockState(bellows).getValue(BellowsBlock.POWERED) && told.equals("Bellows on."), "the switch answers, said \"" + told + "\"");
+        helper.pullLever(bellows.above());
+        told = said(player);
+        check(helper, !helper.getBlockState(bellows).getValue(BellowsBlock.POWERED) && told.equals("Bellows off."), "and answers again, said \"" + told + "\"");
+        // Charcoal always answers.
+        forge.setCharcoal(4);
+        ItemStack left = use(helper, player, FORGE, new ItemStack(Items.CHARCOAL, 2));
+        told = said(player);
+        check(helper, left.getCount() == 1 && told.equals("Charcoal: 5 of 16."), "charcoal added answers with the count, said \"" + told + "\"");
+        forge.setCharcoal(ForgeBlockEntity.MAX_CHARCOAL);
+        left = use(helper, player, FORGE, new ItemStack(Items.CHARCOAL, 2));
+        told = said(player);
+        check(helper, left.getCount() == 2 && told.equals("The forge is full of charcoal."), "a full forge says so, said \"" + told + "\"");
+        // A low fire: under a quarter of its charcoal the bed dims, and it is said once.
+        forge.setCharcoal(4);
+        use(helper, player, FORGE, new ItemStack(Items.FLINT_AND_STEEL));
+        said(player);
+        BlockPos abs = helper.absolutePos(FORGE);
+        check(helper, forge.lit() && !helper.getBlockState(FORGE).getValue(ForgeBlock.LOW) && helper.getLevel().getBlockState(abs).getLightEmission(helper.getLevel(), abs) == 10, "a quarter of its charcoal is not yet low");
+        forge.setCharcoal(3);
+        told = said(player);
+        check(helper, helper.getBlockState(FORGE).getValue(ForgeBlock.LOW) && forge.fire() == ForgeBlock.Fire.GENTLE && told.equals("The fire burns low. Add charcoal."),
+                "under a quarter the fire is low and says so, said \"" + told + "\"");
+        check(helper, helper.getLevel().getBlockState(abs).getLightEmission(helper.getLevel(), abs) == ForgeBlock.LOW_LIGHT, "a low fire is dimmer");
+        forge.setCharcoal(2);
+        check(helper, said(player).isEmpty(), "it is said once, not again as the fire sinks");
+        use(helper, player, FORGE, new ItemStack(Items.CHARCOAL));
+        use(helper, player, FORGE, new ItemStack(Items.CHARCOAL));
+        check(helper, !helper.getBlockState(FORGE).getValue(ForgeBlock.LOW) && said(player).equals("Charcoal: 4 of 16."), "charcoal brings the fire back up");
+        check(helper, Component.translatable("smith.wrought.forge.burnt_out").getString().equals("The fire is out."), "a fire that dies says it is out");
+        helper.succeed();
+    }
+
+    /** Spec 18.5 and 18.6: the quench says what the piece now is, the grindstone answers and keeps its screen shut, and the kit command clears plants and names what is in its way. */
+    static void wayOut(GameTestHelper helper) {
+        floor(helper);
+        Player player = smith(helper, 1.5, 2, 1.5);
+        fillCauldron(helper);
+        // The quench: an unfinished head says how far it is; bar stock says what the break will give.
+        ItemStack billet = SmithGameTests.billetAt(helper, 900);
+        Piece p = Pieces.read(billet);
+        ForgeRule.setPattern(p, Pattern.PICK_HEAD);
+        Pieces.write(billet, p);
+        int filled = p.pattern.filled(p.g);
+        ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
+        TongsItem.setHeld(tongs, billet);
+        said(player);
+        use(helper, player, CAULDRON, tongs);
+        String told = said(player);
+        check(helper, filled < 28 && told.equals("Not a pick head yet: " + filled + " of 32. Rough from 28. Heat it and go on."), "an unfinished head quenched says how far it is, said \"" + told + "\"");
+        // The same piece at the grindstone, in the tongs and in the hand.
+        RoughHeadItem.answer(player, tongs);
+        told = said(player);
+        check(helper, told.equals("Not a head yet: " + filled + " of 32. Forge it further."), "the grindstone says it is not a head yet, said \"" + told + "\"");
+        for (int[] c : new int[][] {{2, 2}, {1, 1}, {0, 0}}) {
+            fillCauldron(helper);
+            TongsItem.setHeld(tongs, barStock(helper, c[0], 900));
+            use(helper, player, CAULDRON, tongs);
+            told = said(player);
+            String want = c[0] == 0 ? "Quenched, and no square is full yet." : c[0] == 1 ? "Quenched. One blow breaks off 1 bar." : "Quenched. One blow breaks off 2 bars.";
+            check(helper, told.equals(want), "bar stock quenched with " + c[0] + " full squares says \"" + want + "\", said \"" + told + "\"");
+        }
+        // A head: hot in the tongs it must be quenched, cold in the tongs it must be taken in the hand.
+        TongsItem.setHeld(tongs, SmithGameTests.fineBilletAt(helper, 900));
+        RoughHeadItem.answer(player, tongs);
+        told = said(player);
+        check(helper, told.equals("Quench it first."), "a hot piece that meets its pattern is told to quench, said \"" + told + "\"");
+        fillCauldron(helper);
+        use(helper, player, CAULDRON, tongs);
+        said(player);
+        RoughHeadItem.answer(player, tongs);
+        told = said(player);
+        check(helper, TongsItem.held(tongs).is(SmithContent.ROUGH_PICK_HEAD.get()) && told.equals("Take the cold head in your hand to grind it."), "a cold head in the tongs is told to be taken in the hand, said \"" + told + "\"");
+        RoughHeadItem.answer(player, Stocks.bar(SOFT, 1));
+        told = said(player);
+        check(helper, told.equals("Not a head yet. Forge it further."), "a bar at the grindstone is not a head, said \"" + told + "\"");
+        // The grindstone's own screen never opens for tongs or a piece; a plain item is left alone, and so is a sneaking smith.
+        BlockPos stone = new BlockPos(1, 1, 0);
+        helper.setBlock(stone, Blocks.GRINDSTONE);
+        BlockPos abs = helper.absolutePos(stone);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(abs), Direction.UP, abs, false);
+        for (ItemStack held : List.of(tongs, new ItemStack(SmithContent.TONGS.get()), Stocks.bar(SOFT, 1), billet)) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, held);
+            for (InteractionHand hand : InteractionHand.values()) {
+                var event = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(player, hand, abs, hit);
+                RoughHeadItem.onRightClickBlock(event);
+                check(helper, event.isCanceled(), "the grindstone's screen stays shut for " + held.getHoverName().getString() + " in the " + hand);
+            }
+        }
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+        var plain = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(player, InteractionHand.MAIN_HAND, abs, hit);
+        RoughHeadItem.onRightClickBlock(plain);
+        check(helper, !plain.isCanceled(), "a sword still opens the grindstone");
+        // The kit command: grass and flowers are cleared, a block in the way is named, and so is missing ground.
+        BlockPos spot = new BlockPos(1, 1, 2);
+        var layout = java.util.Map.of(helper.absolutePos(spot), SmithContent.STONE_ANVIL.get().defaultBlockState());
+        helper.setBlock(spot, Blocks.SHORT_GRASS);
+        check(helper, SmithyCommand.obstacle(helper.getLevel(), layout) == null, "grass is not in the smithy's way");
+        helper.setBlock(spot, Blocks.DANDELION);
+        check(helper, SmithyCommand.obstacle(helper.getLevel(), layout) == null, "a flower is not in the smithy's way");
+        helper.setBlock(spot, Blocks.COBBLESTONE);
+        String why = SmithyCommand.obstacle(helper.getLevel(), layout).getString();
+        check(helper, why.startsWith("No room for the smithy: Cobblestone is in the way at "), "a block in the way is named, said \"" + why + "\"");
+        helper.setBlock(spot, Blocks.AIR);
+        helper.setBlock(spot.below(), Blocks.AIR);
+        why = SmithyCommand.obstacle(helper.getLevel(), layout).getString();
+        check(helper, why.startsWith("No room for the smithy: no solid ground at "), "missing ground is named, said \"" + why + "\"");
+        // The BARS page is in the book.
+        check(helper, wrought.bloomery.SmithsNotesItem.FIXED_PAGES == 13 && Component.translatable("book.wrought.smiths_notes.page13.title").getString().equals("BARS")
+                && Component.translatable("book.wrought.smiths_notes.page13.text").getString().endsWith("Three bars make a pick head."), "the notes have their page on bars");
         helper.succeed();
     }
 }
