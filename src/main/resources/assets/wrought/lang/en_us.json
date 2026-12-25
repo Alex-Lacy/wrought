@@ -199,7 +199,6 @@
   "smith.wrought.pile.sparks.many": "%s are sparking",
   "smith.wrought.pile.burning.one": "one is burning",
   "smith.wrought.pile.burning.many": "%s are burning",
-  "smith.wrought.two": "%s %s",
   "smith.wrought.weld.can": "Can be welded.",
   "smith.wrought.weld.hard": "Hard to weld: a narrow heat.",
   "smith.wrought.weld.burns": "Will not weld without burning a piece.",

@@ -12,6 +12,6 @@ public class StockItem extends Item {
 
     @Override
     public Component getName(ItemStack stack) {
-        return Component.translatable(getDescriptionId() + ".of", MetalText.capital(MetalText.label(Stocks.makeup(stack))));
+        return Component.translatable(getDescriptionId() + ".of", MetalText.label(Stocks.makeup(stack)));
     }
 }

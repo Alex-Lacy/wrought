@@ -399,7 +399,12 @@ public final class SmithClient {
         if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
             var be = mc.level.getBlockEntity(hit.getBlockPos());
             if (be instanceof PieceBlockEntity piece && piece.hasPiece()) return piece.piece();
-            if (be instanceof ForgeBlockEntity forge && forge.hasPiece()) return forge.piece();
+            // The forge keeps its piece's heat itself, so the piece is read with the heat the fire has given it by now.
+            if (be instanceof ForgeBlockEntity forge && forge.hasPiece()) {
+                ItemStack inFire = forge.piece().copy();
+                Pieces.setTemp(inFire, forge.pieceTemp(mc.level.getGameTime()), mc.level.getGameTime());
+                return inFire;
+            }
         }
         ItemStack main = mc.player.getMainHandItem();
         return main.is(SmithContent.TONGS.get()) ? TongsItem.held(main) : ItemStack.EMPTY;

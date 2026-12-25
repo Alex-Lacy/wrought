@@ -280,7 +280,7 @@ public final class AnvilGameTests {
         List<BlowEvent> ev = blowNow(helper, player, ForgeRule.Kind.FACE, 1, 1, ForgeRule.Dir.PY, false).events();
         check(helper, has(ev, BlowEvent.Kind.COLD) && !has(ev, BlowEvent.Kind.BREAK) && Pieces.view(anvil.piece()).cold == 1, "dark and not quenched, it takes a cold blow, events " + Reference.json(ev));
         String said = Handling.lastSaid(player);
-        check(helper, said.equals("Too cold. Strike it again and it will crack. Bars: 2 full. Next: 4 of 16. Over: 10."), "the bar line follows whatever else the blow said, said \"" + said + "\"");
+        check(helper, said.equals("Too cold. Strike it again and it will crack."), "a warning stands alone: with the bar line behind it, it runs off the screen; said \"" + said + "\"");
 
         // Quenched with no full square: still only a cold blow.
         anvil.take(now(helper));
@@ -323,7 +323,7 @@ public final class AnvilGameTests {
         check(helper, told.equals("It breaks along the grooves: 2 bars, and an offcut of 10."), "the break says what it gave, said \"" + told + "\"");
         check(helper, itemsOf(helper, SmithContent.BAR.get()) == 2, "two bars should lie on the anvil, found " + itemsOf(helper, SmithContent.BAR.get()));
         ItemStack bar = items(helper).stream().map(ItemEntity::getItem).filter(Stocks::isBar).findFirst().orElseThrow();
-        check(helper, Stocks.makeup(bar).equals(SOFT) && Stocks.read(bar).units() == AnvilRule.BAR_UNITS && bar.getHoverName().getString().equals("Bar of Soft iron"),
+        check(helper, Stocks.makeup(bar).equals(SOFT) && Stocks.read(bar).units() == AnvilRule.BAR_UNITS && bar.getHoverName().getString().equals("Bar of soft iron"),
                 "a bar is 32 units of the stock's metal and named for it, got " + bar.getHoverName().getString());
         // The offcut lies alone: a billet to the hammer, an offcut to the hand, with no crack and no quench.
         check(helper, Stocks.isLaid(anvil.piece()), "the offcut should lie on the anvil as one piece laid alone");
@@ -346,7 +346,8 @@ public final class AnvilGameTests {
         ItemStack back = use(helper, player, ANVIL, ItemStack.EMPTY);
         check(helper, Stocks.isBar(back) && Stocks.makeup(back).equals(SOFT) && !anvil.hasPiece(), "a hand takes it back as a bar, got " + back);
         use(helper, player, ANVIL, back);
-        use(helper, player, ANVIL, new ItemStack(SmithContent.BAR_PATTERN.get()));
+        use(helper, player, ANVIL, new ItemStack(SmithContent.PICK_HEAD_PATTERN.get()));
+        check(helper, Stocks.isLaid(anvil.piece()) && Pieces.view(anvil.piece()).pattern == Pattern.PICK_HEAD, "the pick pattern too leaves it the bar it was");
         use(helper, player, ANVIL, Stocks.bar(SOFT, 1));
         check(helper, Stocks.isLoose(anvil.piece()) && Pieces.view(anvil.piece()).pattern == null, "it still goes under a second piece as a pile, and the pile has no pattern");
         use(helper, player, ANVIL, ItemStack.EMPTY);
@@ -379,7 +380,9 @@ public final class AnvilGameTests {
         ForgeRule.setPattern(b, Pattern.BARS);
         AnvilRule.quench(b);
         Pieces.write(bloom, b);
+        Pieces.setTemp(bloom, 1350, now(helper));
         anvil.put(bloom, now(helper));
+        Handling.lastSaid(player);
         ev = blowNow(helper, player, ForgeRule.Kind.FACE, 5, 3, ForgeRule.Dir.PY, false).events();
         check(helper, !has(ev, BlowEvent.Kind.BREAK), "a bloom does not break, events " + Reference.json(ev));
         check(helper, Handling.lastSaid(player).contains("Bars: 0 full."), "a bloom under the bar pattern reads the bar line too");
@@ -655,7 +658,7 @@ public final class AnvilGameTests {
         check(helper, AnvilRule.barsPromised(bloom.g.metal()) == 4, "the bloom is enough for 4 bars");
         List<ItemStack> bars = kit.stream().filter(Stocks::isBar).toList();
         check(helper, bars.size() == 2 && bars.stream().allMatch(s -> s.getCount() == 1), "two single bars");
-        check(helper, bars.get(0).getHoverName().getString().equals("Bar of Phosphoric iron") && bars.get(1).getHoverName().getString().equals("Bar of Hard steel"),
+        check(helper, bars.get(0).getHoverName().getString().equals("Bar of phosphoric iron") && bars.get(1).getHoverName().getString().equals("Bar of hard steel"),
                 "a bog-iron bar and a hard-steel bar, got " + bars.get(0).getHoverName().getString() + " and " + bars.get(1).getHoverName().getString());
         check(helper, Stocks.makeup(bars.get(0)).p() == 1210 && Stocks.makeup(bars.get(1)).c() == 770, "bog iron holds 1.21% phosphorus and hard steel 0.77% carbon");
         // Bars of one makeup stack; bars of different makeup do not.

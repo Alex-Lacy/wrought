@@ -14,6 +14,7 @@ import wrought.smith.rule.Worth;
 import io.netty.buffer.ByteBuf;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -188,9 +189,12 @@ public final class Striking {
             firstDeadBlow = !data.getBooleanOr(TOLD_NOTHING_MOVED, false);
             data.putBoolean(TOLD_NOTHING_MOVED, true);
         }
+        Component saidBefore = Handling.said(player);
         BlowFeedback.play(level, pos, axis, player, before, p, cx, cy, heat, events, firstDeadBlow, slagSlid, stiff);
-        // Under the bar pattern every blow that counts ends with the bar line, after whatever else the blow said.
-        if (p.pattern == Pattern.BARS && !ForgeRule.uncounted(events) && p.g.metal() > 0) Handling.sayAlso(player, BlowFeedback.barLine(p));
+        // Under the bar pattern every blow that counts ends with the bar line, unless the blow had words of its own:
+        // the two together run off the screen and the warning is the part that is lost. The look-at readout carries
+        // the bar line again as soon as the warning clears.
+        if (p.pattern == Pattern.BARS && !ForgeRule.uncounted(events) && p.g.metal() > 0 && Handling.said(player) == saidBefore) Handling.sayLine(player, BlowFeedback.barLine(p));
         // The first blow on a bloom brings the one hint about slag.
         if (before.bloom() && !ForgeRule.uncounted(events)) SmithHint.SLAG.show(player);
         return new Outcome(Result.STRUCK, events);

@@ -62,6 +62,11 @@ public final class Handling {
         player.sendOverlayMessage(line);
     }
 
+    /** The last line said to this player and not yet read by a test, or null. Compared by identity to tell whether something new was said. */
+    static Component said(Player player) {
+        return SAID.get(player);
+    }
+
     /** The game time of the last line {@link #say} or {@link #sayLine} showed this player; far in the past if none. */
     public static long saidAt(Player player) {
         Long at = SAID_AT.get(player);
@@ -102,14 +107,6 @@ public final class Handling {
     public static String lastHint(Player player) {
         Component line = HINTED.get(player);
         return line == null ? "" : line.getString();
-    }
-
-    /** Shows a line after whatever was said to this player in this same tick, on the one bar: "It rings true. Bars: 1 full." */
-    public static void sayAlso(Player player, Component line) {
-        if (player.level().isClientSide()) return;
-        Component last = SAID.get(player);
-        Long at = SAID_AT.get(player);
-        sayLine(player, last != null && at != null && at == player.level().getGameTime() ? Component.translatable("smith.wrought.two", last, line) : line);
     }
 
     /** Shows a line that is already put together, such as a furnace's count of its charge. */

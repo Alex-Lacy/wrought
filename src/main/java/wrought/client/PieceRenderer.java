@@ -284,29 +284,45 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
     }
 
     /**
-     * The bar pattern (placeholder art): in each of the six squares that holds metal, a dot on every cell not yet 2
-     * high, so a cell lights (loses its dot) as it fills; and a dark groove along the border of a full square.
+     * The bar pattern (placeholder art): each of the six squares boxed; the square the bar line calls "Next" boxed in
+     * white with a dot on each of its cells not yet 2 high; a full square boxed in green with a dark groove inside.
      */
     private static void bars(Pen pen, State state, Grid g, int light) {
+        // The square the bar line counts as "Next": the one with the most lit cells that is not yet full.
+        int[] next = null;
+        int most = -1;
+        for (int[] sq : AnvilRule.BAR_SQUARES)
+            if (!AnvilRule.squareFull(g, sq) && AnvilRule.squareLit(g, sq) > most) {
+                most = AnvilRule.squareLit(g, sq);
+                next = sq;
+            }
         for (int[] sq : AnvilRule.BAR_SQUARES) {
-            boolean full = AnvilRule.squareFull(g, sq), any = false;
-            for (int y = sq[1]; y < sq[1] + AnvilRule.BAR_SIDE && !any; y++)
-                for (int x = sq[0]; x < sq[0] + AnvilRule.BAR_SIDE; x++) any |= g.h(x, y) > 0;
-            if (!any) continue;
+            boolean full = AnvilRule.squareFull(g, sq), isNext = sq == next;
+            // Every square is boxed, so a bar can be seen before it is made: white for the next one, green and
+            // grooved when full, dark otherwise.
+            int edge = 0xFF000000 | (full ? MET : isNext ? DOT : GROOVE);
+            float w = full || isNext ? 0.16f : 0.08f;
             for (int y = sq[1]; y < sq[1] + AnvilRule.BAR_SIDE; y++) {
                 for (int x = sq[0]; x < sq[0] + AnvilRule.BAR_SIDE; x++) {
                     float top = top(state, g, x, y) + 3 * EPS;
-                    if (!full) {
-                        if (g.h(x, y) >= 2) continue;
+                    // In the next square, a dot on every cell not yet 2 high: a cell lights (loses its dot) as it fills.
+                    if (isNext && g.h(x, y) < 2) {
                         pen.top(x + 0.28f, y + 0.28f, x + 0.72f, y + 0.72f, top, 0xFF000000 | DOT_BACK, light);
                         pen.top(x + 0.38f, y + 0.38f, x + 0.62f, y + 0.62f, top + EPS / 2, 0xFF000000 | DOT, light);
-                        continue;
                     }
-                    float w = 0.16f;
-                    if (x == sq[0]) pen.top(x, y, x + w, y + 1, top, 0xFF000000 | GROOVE, state.light);
-                    if (x == sq[0] + AnvilRule.BAR_SIDE - 1) pen.top(x + 1 - w, y, x + 1, y + 1, top, 0xFF000000 | GROOVE, state.light);
-                    if (y == sq[1]) pen.top(x, y, x + 1, y + w, top, 0xFF000000 | GROOVE, state.light);
-                    if (y == sq[1] + AnvilRule.BAR_SIDE - 1) pen.top(x, y + 1 - w, x + 1, y + 1, top, 0xFF000000 | GROOVE, state.light);
+                    float line = top + EPS;
+                    if (x == sq[0]) pen.top(x, y, x + w, y + 1, line, edge, light);
+                    if (x == sq[0] + AnvilRule.BAR_SIDE - 1) pen.top(x + 1 - w, y, x + 1, y + 1, line, edge, light);
+                    if (y == sq[1]) pen.top(x, y, x + 1, y + w, line, edge, light);
+                    if (y == sq[1] + AnvilRule.BAR_SIDE - 1) pen.top(x, y + 1 - w, x + 1, y + 1, line, edge, light);
+                    if (full) {
+                        // The cut groove, inside the green edge.
+                        float i = w, j = w + 0.1f;
+                        if (x == sq[0]) pen.top(x + i, y, x + j, y + 1, line, 0xFF000000 | GROOVE, state.light);
+                        if (x == sq[0] + AnvilRule.BAR_SIDE - 1) pen.top(x + 1 - j, y, x + 1 - i, y + 1, line, 0xFF000000 | GROOVE, state.light);
+                        if (y == sq[1]) pen.top(x, y + i, x + 1, y + j, line, 0xFF000000 | GROOVE, state.light);
+                        if (y == sq[1] + AnvilRule.BAR_SIDE - 1) pen.top(x, y + 1 - j, x + 1, y + 1 - i, line, 0xFF000000 | GROOVE, state.light);
+                    }
                 }
             }
         }
