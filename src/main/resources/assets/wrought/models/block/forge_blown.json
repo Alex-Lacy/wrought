@@ -1,9 +1,10 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "minecraft:block/bricks",
-    "brick": "minecraft:block/bricks",
-    "bed": "minecraft:block/lava_still"
+    "particle": "wrought:block/forge_brick",
+    "brick": "wrought:block/forge_brick",
+    "bed": "wrought:block/forge_blown",
+    "rim": "wrought:block/forge_rim"
   },
   "elements": [
     {
@@ -130,7 +131,7 @@
             16,
             2
           ],
-          "texture": "#brick"
+          "texture": "#rim"
         }
       }
     },
@@ -189,7 +190,7 @@
             16,
             16
           ],
-          "texture": "#brick"
+          "texture": "#rim"
         }
       }
     },
@@ -248,7 +249,7 @@
             2,
             14
           ],
-          "texture": "#brick"
+          "texture": "#rim"
         }
       }
     },
@@ -307,7 +308,7 @@
             16,
             14
           ],
-          "texture": "#brick"
+          "texture": "#rim"
         }
       }
     }
