@@ -57,6 +57,8 @@ public class TongsItem extends Item {
         }
         if (Handling.rest(level, pos, ctx.getClickedFace(), player, piece)) {
             setHeld(tongs, ItemStack.EMPTY);
+            // A hot piece set down on bare ground says so (spec 19.6): it is small there, and easy to lose.
+            if (Pieces.tooHot(piece, level.getGameTime())) Handling.say(player, "set_on_ground");
             return InteractionResult.SUCCESS;
         }
         Handling.say(player, "nowhere_to_set");

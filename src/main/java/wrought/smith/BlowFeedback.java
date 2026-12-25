@@ -98,19 +98,19 @@ public final class BlowFeedback {
 
     /** The light tap of a hammer on bare stone: a miss, a gap, or an anvil with no workpiece. */
     static void tap(ServerLevel level, BlockPos pos) {
-        sound(level, pos, SoundEvents.STONE_HIT, 0.35f, 1.7f);
+        sound(level, pos, wrought.bloomery.BloomeryContent.HAMMER_TAPS.get(), 0.35f, 1.7f);
     }
 
     private static void ring(ServerLevel level, BlockPos pos, float volume, float pitch) {
-        sound(level, pos, SoundEvents.ANVIL_PLACE, volume, pitch);
+        sound(level, pos, wrought.bloomery.BloomeryContent.IRON_RINGS.get(), volume, pitch);
     }
 
     private static void clearRing(ServerLevel level, BlockPos pos) {
-        sound(level, pos, SoundEvents.BELL_BLOCK, 0.6f, 1.5f);
+        sound(level, pos, wrought.bloomery.BloomeryContent.IRON_RINGS_CLEAR.get(), 0.6f, 1.5f);
     }
 
     static void play(ServerLevel level, BlockPos pos, Direction.Axis axis, Player player, Before before, Piece after, int cx, int cy, HeatState heat,
-            List<BlowEvent> events, boolean firstDeadBlow, boolean slagSlid, boolean stiff) {
+            List<BlowEvent> events, boolean deadBlow, boolean peen, boolean slagSlid, boolean stiff) {
         int tx = Math.max(0, Math.min(Geometry.GRID_W - 1, cx)), ty = Math.max(0, Math.min(Geometry.GRID_H - 1, cy));
         Vec3 at = Geometry.cell(pos, axis, Geometry.ANVIL_TOP, tx, ty, (Geometry.drawnHeight(after.g, tx, ty) + 1) * Geometry.UNIT);
         String message = null;
@@ -130,7 +130,7 @@ public final class BlowFeedback {
             return;
         }
         if (has(events, BlowEvent.Kind.CRUMBLE)) {
-            sound(level, pos, SoundEvents.GRAVEL_BREAK, 0.8f, 0.8f);
+            sound(level, pos, wrought.bloomery.BloomeryContent.METAL_CRUMBLES.get(), 0.8f, 0.8f);
             sparks(level, at, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.BLACKSTONE.defaultBlockState()),
                     4 + 4 * amount(events, BlowEvent.Kind.LOST), 0.08, 0.05);
             // A bloom crumbles when it is struck too cold; a billet crumbles from free sulfur, and is told to go hotter.
@@ -159,29 +159,30 @@ public final class BlowFeedback {
             sparks(level, at, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.COAL_BLOCK.defaultBlockState()), 6, 0.15, 0.05);
         }
         if (punch) {
-            sound(level, pos, SoundEvents.SMITHING_TABLE_USE, 0.7f, 0.6f);
+            sound(level, pos, wrought.bloomery.BloomeryContent.PUNCH_BITES.get(), 0.7f, 0.6f);
             sparks(level, at, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.COAL_BLOCK.defaultBlockState()), 2, 0.01, 0.0);
         } else if (punchCold) {
-            sound(level, pos, SoundEvents.NETHERITE_BLOCK_HIT, 0.6f, 0.6f);
+            sound(level, pos, wrought.bloomery.BloomeryContent.HAMMER_STRIKES.get(), 0.6f, 0.6f);
             message = "blow.punch_cold";
         } else if (moved + slag == 0 && stiff) {
             // A stiff heat: the metal glows and will not move. The blow is dead, nothing is harmed, and the hammer thuds.
-            sound(level, pos, SoundEvents.NETHERITE_BLOCK_HIT, 0.8f, 0.45f);
+            sound(level, pos, wrought.bloomery.BloomeryContent.HAMMER_STRIKES.get(), 0.8f, 0.45f);
             message = "blow.stiff";
         } else if (moved + slag == 0 && !slagSlid) {
             // A dead knock: hot metal, and nothing moved.
-            sound(level, pos, SoundEvents.NETHERITE_BLOCK_HIT, 0.6f, 0.6f);
-            if (firstDeadBlow) message = "blow.nothing_moved";
+            sound(level, pos, wrought.bloomery.BloomeryContent.HAMMER_STRIKES.get(), 0.6f, 0.6f);
+            // It says so every time, and why (spec 19.2): the peen's line is also where to stand.
+            if (deadBlow) message = peen ? "blow.nothing_moved.peen" : "blow.nothing_moved";
         } else {
             // A bloom thuds, with no ring; the thud gives way to a ring in three steps as the slag falls below 66%,
             // 33% and 10%. Under it, quietly, the hiss of the slag that left: louder the more this blow drove out.
             double share = before.bloom() ? after.slagShare() : 0;
             float ringVolume = share >= 0.66 ? 0f : share >= 0.33 ? 0.15f : share >= 0.10 ? 0.3f : 0.5f;
-            if (share >= 0.10) sound(level, pos, SoundEvents.DEEPSLATE_PLACE, share >= 0.66 ? 0.9f : share >= 0.33 ? 0.7f : 0.5f, 0.55f);
-            if (slag > 0) sound(level, pos, SoundEvents.LAVA_EXTINGUISH, 0.06f + 0.24f * Math.min(1f, slag / (float) LOUDEST_SLAG), 1.7f);
+            if (share >= 0.10) sound(level, pos, wrought.bloomery.BloomeryContent.SLAG_THUDS.get(), share >= 0.66 ? 0.9f : share >= 0.33 ? 0.7f : 0.5f, 0.55f);
+            if (slag > 0) sound(level, pos, wrought.bloomery.BloomeryContent.SLAG_HISSES.get(), 0.06f + 0.24f * Math.min(1f, slag / (float) LOUDEST_SLAG), 1.7f);
             if (ringVolume > 0) {
                 // Red rings flatter and shorter; an edge blow lower and heavier.
-                if (heat == HeatState.RED) sound(level, pos, SoundEvents.CHAIN_PLACE, ringVolume + 0.2f, 0.8f);
+                if (heat == HeatState.RED) sound(level, pos, wrought.bloomery.BloomeryContent.IRON_RINGS_DULL.get(), ringVolume + 0.2f, 0.8f);
                 else ring(level, pos, edge ? ringVolume + 0.1f : ringVolume, edge ? 0.75f : 1.25f);
             }
             // The slag that left squirts from the cell it left, the way it was pushed: sideways from the rim, never from the middle.
@@ -206,9 +207,9 @@ public final class BlowFeedback {
         if (nowShort) message = "blow.short";
         else if (nowLow) message = "blow.low_iron";
         if (nowShort) Striking.sayShort(player, after, false);
-        else if (message != null && !"blow.nothing_moved".equals(message)) Handling.say(player, message);
+        else if (message != null && !message.startsWith("blow.nothing_moved")) Handling.say(player, message);
         boolean graded = !nowShort && grade(level, pos, player, before, events, after, !nowLow);
-        if (!graded && "blow.nothing_moved".equals(message)) Handling.say(player, message);
+        if (!graded && message != null && message.startsWith("blow.nothing_moved")) Handling.say(player, message);
     }
 
     /**
@@ -217,9 +218,14 @@ public final class BlowFeedback {
      * square is full.
      */
     public static Component barLine(Piece p) {
+        return barLine(p, 0, 0);
+    }
+
+    /** The bar line with what the last blow changed: "Bars: 1 full (+1)." or "Next: 13 of 16 (+2)." */
+    static Component barLine(Piece p, int fullDelta, int nextDelta) {
         int[] line = AnvilRule.barLine(p.g);
         String key = "smith.wrought.bars.line" + (line[1] > 0 ? ".next" : "") + (line[0] > 0 ? ".over" : "");
-        return Component.translatable(key, line[0], line[1], AnvilRule.BAR_SIDE * AnvilRule.BAR_SIDE, line[2]);
+        return Component.translatable(key, line[0], line[1], AnvilRule.BAR_SIDE * AnvilRule.BAR_SIDE, line[2], change(fullDelta), change(nextDelta));
     }
 
     /** The name of a pattern's head for the start of a line: "Pick head". */
@@ -227,33 +233,77 @@ public final class BlowFeedback {
         return Component.translatable("smith.wrought.head.cap." + pattern.name());
     }
 
+    /** " (+1)", " (−2)", or nothing for no change: what a blow did to a count (spec 19.2). */
+    static String change(int delta) {
+        return delta == 0 ? "" : delta > 0 ? " (+" + delta + ")" : " (\u2212" + -delta + ")";
+    }
+
     /**
-     * Where a piece stands under a tool pattern, in numbers (spec 18.1): "26 of 32. Rough from 28." below the pattern,
-     * and from Rough on "30 of 32. Sound." A cracked piece that meets it stands at Rough. Two cases the count alone
-     * would get wrong: with squares enough and an eye still to punch it says so, and a bloom, which meets no pattern
-     * until its slag is out, gets the bare count.
+     * What a pattern counts on a piece, to tell what a blow changed: the cells filled under a tool pattern; the full
+     * squares and the cells lit in the next one under the bar pattern. Null with no pattern.
      */
+    static int[] tally(Piece p) {
+        if (p.pattern == null) return null;
+        if (p.pattern != Pattern.BARS) return new int[] {p.pattern.filled(p.g)};
+        int[] line = AnvilRule.barLine(p.g);
+        return new int[] {line[0], line[1]};
+    }
+
+    /** {@link #countStanding(Piece, int)} with no change to show: for the tooltip and the quench. */
     public static Component countStanding(Piece p) {
+        return countStanding(p, 0);
+    }
+
+    /**
+     * Where a piece stands under a tool pattern, in numbers (spec 18.1), with what the last blow changed (spec 19.2):
+     * "26 of 32 (+1). Rough from 28." below the pattern, and from Rough on "30 of 32. Sound." A cracked piece that
+     * meets it stands at Rough. Two cases the count alone would get wrong: with squares enough and an eye still to
+     * punch it says so, and a bloom, which meets no pattern until its slag is out, gets the bare count.
+     */
+    public static Component countStanding(Piece p, int delta) {
         Pattern pattern = p.pattern;
         int filled = pattern.filled(p.g), cells = pattern.cells(), rough = pattern.need()[Grade.ROUGH.ordinal()];
+        String d = change(delta);
         Grade grade = p.gradeNow();
         if (grade != null) {
             Component name = Component.translatable("smith.wrought.grade." + (p.crack ? Grade.ROUGH : grade).id());
             if (p.crack) name = Component.translatable("smith.wrought.standing.cracked", name);
-            return Component.translatable("smith.wrought.count.met", filled, cells, name);
+            return Component.translatable("smith.wrought.count.met", filled, cells, name, d);
         }
-        if (filled < rough) return Component.translatable("smith.wrought.count.below", filled, cells, Component.translatable("smith.wrought.grade." + Grade.ROUGH.id()), rough);
-        return Component.translatable(p.isBloom() ? "smith.wrought.count.bare" : "smith.wrought.count.eye", filled, cells);
+        if (p.isBloom()) return Component.translatable("smith.wrought.count.bare", filled, cells, d);
+        if (filled < rough) return Component.translatable("smith.wrought.count.below", filled, cells, Component.translatable("smith.wrought.grade." + Grade.ROUGH.id()), rough, d);
+        return Component.translatable("smith.wrought.count.eye", filled, cells, d);
     }
 
     /** "Pick head: 26 of 32. Rough from 28.": the count line a tool pattern shows after a blow that said nothing else. */
     public static Component countLine(Piece p) {
-        return Component.translatable("smith.wrought.count.line", headName(p.pattern), countStanding(p));
+        return countLine(p, 0);
     }
 
-    /** The line a pattern shows after a blow that said nothing else: the bar line or the count line. */
-    public static Component patternLine(Piece p) {
-        return p.pattern == Pattern.BARS ? barLine(p) : countLine(p);
+    static Component countLine(Piece p, int delta) {
+        return Component.translatable("smith.wrought.count.line", headName(p.pattern), countStanding(p, delta));
+    }
+
+    /** "Slag: 12 left, rings true at 3.": a bloom's slag, and the tenth of what it started with at which it is a billet (spec 19.3). */
+    public static Component slagLine(Piece p) {
+        return Component.translatable("smith.wrought.slag.line", p.g.slagTotal(), p.slag0 / 10);
+    }
+
+    /**
+     * The line after a blow that said nothing else (spec 18.1, 19.2, 19.3): under a pattern its count with what the
+     * blow changed, and on a bloom the slag left first. {@code was} is {@link #tally} before the blow, or null to show
+     * no change. Null for a billet with no pattern, which has nothing to count.
+     */
+    public static Component afterLine(Piece p, int[] was) {
+        int[] now = tally(p);
+        Component count = null;
+        if (p.pattern == Pattern.BARS) {
+            int full = was == null ? 0 : now[0] - was[0];
+            // A square filling moves "Next" to another square: only the full count's change is shown then.
+            count = barLine(p, full, was == null || full != 0 ? 0 : now[1] - was[1]);
+        } else if (p.pattern != null) count = countLine(p, was == null ? 0 : now[0] - was[0]);
+        if (!p.isBloom()) return count;
+        return count == null ? slagLine(p) : Component.translatable("smith.wrought.slag.with", slagLine(p), count);
     }
 
     /** Droplets for each squirt of a blow: from the cell the slag left, flying the way it was pushed; straight up for a spurt. */

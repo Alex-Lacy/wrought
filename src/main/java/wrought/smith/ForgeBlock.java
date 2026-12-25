@@ -140,7 +140,7 @@ public class ForgeBlock extends BaseEntityBlock {
             stack.consume(1, player);
             // Charcoal always answers when it is added (spec 18.4).
             Handling.say(player, "forge.charcoal", be.charcoal(), ForgeBlockEntity.MAX_CHARCOAL);
-            level.playSound(null, pos, SoundEvents.COMPOSTER_FILL, SoundSource.BLOCKS, 0.8f, 0.9f);
+            level.playSound(null, pos, wrought.bloomery.BloomeryContent.CHARCOAL_ADDED.get(), SoundSource.BLOCKS, 0.8f, 0.9f);
             return InteractionResult.SUCCESS;
         }
         if (stack.is(Items.FLINT_AND_STEEL) || stack.is(Items.TORCH) || stack.is(Items.SOUL_TORCH) || stack.is(Items.FIRE_CHARGE)) {

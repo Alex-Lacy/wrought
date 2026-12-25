@@ -424,6 +424,8 @@ public final class SmithClient {
             return temp < Heat.TOO_HOT_C ? MetalText.pileLine(pile) : Component.translatable("heat.wrought.with", heat, Piling.surfaceLine(pile, temp));
         }
         Piece p = Pieces.isWorkpiece(stack) ? Pieces.view(stack) : null;
+        // A bloom says how much slag is left (spec 19.3): "White heat. Slag: 12 left, rings true at 3."
+        if (p != null && p.isBloom()) return Component.translatable("heat.wrought.with", heat, BlowFeedback.slagLine(p));
         if (p == null || p.pattern == null) return heat;
         // Bar stock: its heat and the bar line. "Orange heat. Bars: 1 full. Next: 13 of 16. Over: 66."
         if (p.pattern == Pattern.BARS) return p.isBloom() ? heat : Component.translatable("heat.wrought.with", heat, BlowFeedback.barLine(p));

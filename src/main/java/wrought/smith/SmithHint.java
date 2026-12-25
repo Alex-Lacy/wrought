@@ -30,7 +30,7 @@ public enum SmithHint {
     static final String MEMORY = "wrought_smith_hints";
     /** When the hint on bars was shown, and how long a hint is left alone on the action bar before the next. */
     static final String STOCK_AT = "wrought_stock_hint_at";
-    static final int HINT_TICKS = 100;
+    static final int HINT_TICKS = Handling.HOLD_TICKS;
 
     private final String id;
 
@@ -61,6 +61,7 @@ public enum SmithHint {
         kept.putInt(MEMORY, kept.getIntOr(MEMORY, 0) | 1 << ordinal());
         player.getPersistentData().put(Player.PERSISTED_NBT_TAG, kept);
         Handling.hint(player, line());
+        Handling.hold(player);
         return true;
     }
 
@@ -87,6 +88,7 @@ public enum SmithHint {
     static void onPlayerTick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
         if (player.level().isClientSide() || player.tickCount % 10 != 0) return;
+        Handling.tickHeld(player);
         held(player);
     }
 

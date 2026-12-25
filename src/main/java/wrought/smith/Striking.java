@@ -54,7 +54,6 @@ public final class Striking {
     public static final int OFF = -100;
     /** Where a player's last strike is kept. The game tests clear it to strike again in the same tick. */
     static final String LAST_STRIKE = "wrought_last_strike";
-    private static final String TOLD_NOTHING_MOVED = "wrought_told_nothing_moved";
 
     /** What a strike message came to. */
     public enum Result {
@@ -170,6 +169,7 @@ public final class Striking {
         WorkingTable table = Pieces.table(stack);
         BlowFeedback.Before before = BlowFeedback.Before.of(p, ForgeRule.aim(p, cx, cy, forward, punchHeld, sneak));
         String[] slagWas = p.g.slagRows();
+        int[] tallyBefore = BlowFeedback.tally(p);
         List<BlowEvent> events = AnvilRule.blow(p, peen ? ForgeRule.Kind.PEEN : ForgeRule.Kind.FACE, cx, cy, forward, heat, punchHeld, sneak, table, null);
         for (BlowEvent e : events) if (e.kind() == BlowEvent.Kind.BREAK) return breakStock(level, pos, be, player, stack, e, now);
         boolean slagSlid = !java.util.Arrays.equals(slagWas, p.g.slagRows());
@@ -184,17 +184,16 @@ public final class Striking {
         }
         boolean firstDeadBlow = false;
         boolean stiff = table.stiff(heat) && !before.bloom();
-        if (BlowFeedback.movedNothing(events) && !slagSlid && !stiff) {
-            CompoundTag data = player.getPersistentData();
-            firstDeadBlow = !data.getBooleanOr(TOLD_NOTHING_MOVED, false);
-            data.putBoolean(TOLD_NOTHING_MOVED, true);
-        }
+        // A blow that moves nothing says so every time (spec 19.2).
+        if (BlowFeedback.movedNothing(events) && !slagSlid && !stiff) firstDeadBlow = true;
         Component saidBefore = Handling.said(player);
-        BlowFeedback.play(level, pos, axis, player, before, p, cx, cy, heat, events, firstDeadBlow, slagSlid, stiff);
+        BlowFeedback.play(level, pos, axis, player, before, p, cx, cy, heat, events, firstDeadBlow, peen, slagSlid, stiff);
         // Under a pattern every blow that counts ends with its line (the bar line, or a tool pattern's count line),
         // unless the blow had words of its own: the two together run off the screen and the warning is the part that
         // is lost (spec 18.2). The line shows on the next blow that has none.
-        if (p.pattern != null && !ForgeRule.uncounted(events) && p.g.metal() > 0 && Handling.said(player) == saidBefore) Handling.sayLine(player, BlowFeedback.patternLine(p));
+        // The line carries what the blow changed (spec 19.2), and on a bloom the slag left (spec 19.3).
+        Component after = !ForgeRule.uncounted(events) && p.g.metal() > 0 && Handling.said(player) == saidBefore ? BlowFeedback.afterLine(p, tallyBefore) : null;
+        if (after != null) Handling.sayLine(player, after);
         // The first blow on a bloom brings the one hint about slag.
         if (before.bloom() && !ForgeRule.uncounted(events)) SmithHint.SLAG.show(player);
         return new Outcome(Result.STRUCK, events);
@@ -289,11 +288,15 @@ public final class Striking {
         }
         Component saidBefore = Handling.said(player);
         if (runningShort(p)) sayShort(player, p, Stocks.isLaid(stack));
-        else if (p.g.metal() >= pattern.fineMetal(p.g) + TOO_MUCH_IRON) Handling.say(player, "pattern.too_much_iron");
+        else if (p.g.metal() >= pattern.fineMetal(p.g) + TOO_MUCH_IRON) {
+            // The line names the loss (spec 19.5): the metal over the Fine need, in bars, rounded down, at least 1.
+            int bars = Math.max(1, (p.g.metal() - pattern.fineMetal(p.g)) / AnvilRule.BAR_UNITS);
+            Handling.say(player, bars == 1 ? "pattern.too_much_iron.one" : "pattern.too_much_iron.many", bars);
+        }
         else if (Worth.lowIron(p)) Handling.say(player, "blow.low_iron");
         else if (level instanceof ServerLevel server) BlowFeedback.grade(server, pos, player, was, events, p, true);
         // With nothing else to say, the pattern's count line, as after a blow.
-        if (Handling.said(player) == saidBefore) Handling.sayLine(player, BlowFeedback.countLine(p));
+        if (Handling.said(player) == saidBefore) Handling.sayLine(player, BlowFeedback.afterLine(p, null));
         return true;
     }
 

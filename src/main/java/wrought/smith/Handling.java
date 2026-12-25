@@ -70,15 +70,48 @@ public final class Handling {
     /** Scripted players, who are in no level's list, to be told with those near. For tests. */
     static final java.util.Set<Player> SCRIPTED = Collections.newSetFromMap(Collections.synchronizedMap(new WeakHashMap<>()));
 
-    /** Says a line to every player within {@link #NEAR} blocks of a block. */
-    public static void sayNear(Level level, BlockPos pos, String key, Object... args) {
-        if (level.isClientSide()) return;
+    /** How long a hint, or a line that must not be missed, stays on the action bar (ticks). A plain line fades after about 3 seconds. */
+    public static final int HOLD_TICKS = 160;
+    private static final Map<Player, Object[]> HELD = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** Keeps what the action bar shows now up for {@link #HOLD_TICKS}, unless something else is shown meanwhile. */
+    public static void hold(Player player) {
+        Component line = ON_BAR.get(player);
+        if (line != null && !player.level().isClientSide()) HELD.put(player, new Object[] {line, player.level().getGameTime() + HOLD_TICKS});
+    }
+
+    /** Shows a held line again, so it does not fade; called a few times a second for each player. */
+    static void tickHeld(Player player) {
+        Object[] held = HELD.get(player);
+        if (held == null) return;
+        if (ON_BAR.get(player) != held[0] || player.level().getGameTime() >= (Long) held[1]) HELD.remove(player);
+        else player.sendOverlayMessage((Component) held[0]);
+    }
+
+    /** Whether a line is being held on this player's action bar. For tests. */
+    static boolean holding(Player player) {
+        return HELD.containsKey(player);
+    }
+
+    /** {@link #sayNear}, and the line stays up as long as a hint does. */
+    public static void sayNearHeld(Level level, BlockPos pos, String key) {
+        for (Player player : sayNear(level, pos, key)) hold(player);
+    }
+
+    /** Says a line to every player within {@link #NEAR} blocks of a block. Returns who was told. */
+    public static List<Player> sayNear(Level level, BlockPos pos, String key, Object... args) {
+        List<Player> told = new ArrayList<>();
+        if (level.isClientSide()) return told;
         List<Player> all = new ArrayList<>(level.players());
         synchronized (SCRIPTED) {
             for (Player p : SCRIPTED) if (p.level() == level && !all.contains(p)) all.add(p);
         }
         for (Player player : all)
-            if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= NEAR * NEAR) say(player, key, args);
+            if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= NEAR * NEAR) {
+                say(player, key, args);
+                told.add(player);
+            }
+        return told;
     }
 
     /** The last line said to this player and not yet read by a test, or null. Compared by identity to tell whether something new was said. */

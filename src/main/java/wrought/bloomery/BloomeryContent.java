@@ -52,6 +52,18 @@ public final class BloomeryContent {
     /** The soft tick of a piece on the anvil dropping a heat. Its own event, so its subtitle does not name a button. */
     public static final DeferredHolder<SoundEvent, SoundEvent> PIECE_COOLS = sound("smith.piece_cools");
 
+    // The anvil's own sounds (spec 19.3): each has its own caption, so a smith without sound reads the thud and the ring.
+    public static final DeferredHolder<SoundEvent, SoundEvent> SLAG_THUDS = sound("smith.slag_thuds");
+    public static final DeferredHolder<SoundEvent, SoundEvent> IRON_RINGS = sound("smith.iron_rings");
+    public static final DeferredHolder<SoundEvent, SoundEvent> IRON_RINGS_DULL = sound("smith.iron_rings_dull");
+    public static final DeferredHolder<SoundEvent, SoundEvent> IRON_RINGS_CLEAR = sound("smith.iron_rings_clear");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HAMMER_TAPS = sound("smith.hammer_taps");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HAMMER_STRIKES = sound("smith.hammer_strikes");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SLAG_HISSES = sound("smith.slag_hisses");
+    public static final DeferredHolder<SoundEvent, SoundEvent> PUNCH_BITES = sound("smith.punch_bites");
+    public static final DeferredHolder<SoundEvent, SoundEvent> METAL_CRUMBLES = sound("smith.metal_crumbles");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CHARCOAL_ADDED = sound("smith.charcoal_added");
+
     private static DeferredHolder<SoundEvent, SoundEvent> sound(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(Wrought.id(name)));
     }

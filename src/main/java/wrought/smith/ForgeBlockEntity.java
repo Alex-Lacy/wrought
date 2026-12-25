@@ -234,7 +234,8 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder, Bellow
             refreshFire();
             level.playSound(null, worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.4f, 1.2f);
             // A fire that dies is not left for the smith to notice by the colour of the bed.
-            tellNear("forge.burnt_out");
+            // It stays on screen as long as a hint does (spec 19.6).
+            Handling.sayNearHeld(level, worldPosition, "forge.burnt_out");
         } else refreshFire();
         setChanged();
     }

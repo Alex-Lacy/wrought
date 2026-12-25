@@ -1,30 +1,155 @@
 {
   "bloomery.bellows_breathe": {
     "subtitle": "subtitles.wrought.bloomery.bellows_breathe",
-    "sounds": [{"name": "minecraft:entity.horse.breathe", "type": "event"}]
+    "sounds": [
+      {
+        "name": "minecraft:entity.horse.breathe",
+        "type": "event"
+      }
+    ]
   },
   "bloomery.piece_lands": {
     "subtitle": "subtitles.wrought.bloomery.piece_lands",
-    "sounds": [{"name": "minecraft:block.gravel.place", "type": "event"}]
+    "sounds": [
+      {
+        "name": "minecraft:block.gravel.place",
+        "type": "event"
+      }
+    ]
   },
   "bloomery.furnace_knocks": {
     "subtitle": "subtitles.wrought.bloomery.furnace_knocks",
-    "sounds": [{"name": "minecraft:block.deepslate.hit", "type": "event"}]
+    "sounds": [
+      {
+        "name": "minecraft:block.deepslate.hit",
+        "type": "event"
+      }
+    ]
   },
   "bloomery.slag_runs": {
     "subtitle": "subtitles.wrought.bloomery.slag_runs",
-    "sounds": [{"name": "minecraft:block.lava.extinguish", "type": "event"}]
+    "sounds": [
+      {
+        "name": "minecraft:block.lava.extinguish",
+        "type": "event"
+      }
+    ]
   },
   "bloomery.iron_drips": {
     "subtitle": "subtitles.wrought.bloomery.iron_drips",
-    "sounds": [{"name": "minecraft:block.lava.pop", "type": "event"}]
+    "sounds": [
+      {
+        "name": "minecraft:block.lava.pop",
+        "type": "event"
+      }
+    ]
   },
   "bloomery.fire_sinks": {
     "subtitle": "subtitles.wrought.bloomery.fire_sinks",
-    "sounds": [{"name": "minecraft:block.fire.extinguish", "type": "event"}]
+    "sounds": [
+      {
+        "name": "minecraft:block.fire.extinguish",
+        "type": "event"
+      }
+    ]
   },
   "smith.piece_cools": {
     "subtitle": "subtitles.wrought.smith.piece_cools",
-    "sounds": [{"name": "minecraft:block.wooden_button.click_off", "type": "event"}]
+    "sounds": [
+      {
+        "name": "minecraft:block.wooden_button.click_off",
+        "type": "event"
+      }
+    ]
+  },
+  "smith.slag_thuds": {
+    "subtitle": "subtitles.wrought.smith.slag_thuds",
+    "sounds": [
+      {
+        "name": "minecraft:block.deepslate.place",
+        "type": "event"
+      }
+    ]
+  },
+  "smith.iron_rings": {
+    "subtitle": "subtitles.wrought.smith.iron_rings",
+    "sounds": [
+      {
+        "name": "minecraft:block.anvil.place",
+        "type": "event"
+      }
+    ]
+  },
+  "smith.iron_rings_dull": {
+    "subtitle": "subtitles.wrought.smith.iron_rings_dull",
+    "sounds": [
+      {
+        "name": "minecraft:block.chain.place",
+        "type": "event"
+      }
+    ]
+  },
+  "smith.iron_rings_clear": {
+    "subtitle": "subtitles.wrought.smith.iron_rings_clear",
+    "sounds": [
+      {
+        "name": "minecraft:block.bell.use",
+        "type": "event"
+      }
+    ]
+  },
+  "smith.hammer_taps": {
+    "subtitle": "subtitles.wrought.smith.hammer_taps",
+    "sounds": [
+      {
+        "name": "minecraft:block.stone.hit",
+        "type": "event"
+      }
+    ]
+  },
+  "smith.hammer_strikes": {
+    "subtitle": "subtitles.wrought.smith.hammer_strikes",
+    "sounds": [
+      {
+        "name": "minecraft:block.netherite_block.hit",
+        "type": "event"
+      }
+    ]
+  },
+  "smith.slag_hisses": {
+    "subtitle": "subtitles.wrought.smith.slag_hisses",
+    "sounds": [
+      {
+        "name": "minecraft:block.lava.extinguish",
+        "type": "event"
+      }
+    ]
+  },
+  "smith.punch_bites": {
+    "subtitle": "subtitles.wrought.smith.punch_bites",
+    "sounds": [
+      {
+        "name": "minecraft:block.smithing_table.use",
+        "type": "event"
+      }
+    ]
+  },
+  "smith.metal_crumbles": {
+    "subtitle": "subtitles.wrought.smith.metal_crumbles",
+    "sounds": [
+      {
+        "name": "minecraft:block.gravel.break",
+        "type": "event"
+      }
+    ]
+  },
+  "smith.charcoal_added": {
+    "subtitle": "subtitles.wrought.smith.charcoal_added",
+    "sounds": [
+      {
+        "name": "minecraft:block.composter.fill",
+        "type": "event"
+      }
+    ]
   }
 }

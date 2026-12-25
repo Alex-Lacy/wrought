@@ -262,10 +262,22 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         }
     }
 
-    /** A cell that still wants metal: an open square, light on a dark ground so it reads on cold iron and on white heat alike. */
-    private static void wanted(Pen pen, int x, int y, float top, int light) {
+    /** A cell with no metal: an open square, light on a dark ground so it reads on cold iron and on white heat alike. */
+    private static void empty(Pen pen, int x, int y, float top, int light) {
         pen.square(x, y, 0.2f, 0.18f, top, 0xFF000000 | DOT_BACK, light);
         pen.square(x, y, 0.24f, 0.1f, top + EPS / 2, 0xFF000000 | DOT, light);
+    }
+
+    /** A cell with metal 1 high, which wants one more layer: the open square, half filled with the green of a filled cell (spec 19.1). */
+    private static void thin(Pen pen, int x, int y, float top, int light) {
+        empty(pen, x, y, top, light);
+        pen.top(x + 0.34f, y + 0.5f, x + 0.66f, y + 0.66f, top + EPS / 2, 0xFF000000 | MET, light);
+    }
+
+    /** A cell not yet 2 high: empty or thin. */
+    private static void wanted(Pen pen, Grid g, int x, int y, float top, int light) {
+        if (g.h(x, y) <= 0) empty(pen, x, y, top, light);
+        else thin(pen, x, y, top, light);
     }
 
     /** A cell that is filled: a solid green mark on a dark ground. */
@@ -276,7 +288,7 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
 
     /**
      * The pattern laid on a workpiece (spec 18.1, placeholder art). Every cell of it is drawn, on the bare anvil and
-     * over the metal alike, in one of three looks: an open square where the cell still wants metal, a solid green mark
+     * over the metal alike, in one of four looks: an open square where the cell is empty, the same half filled where its metal is thin (1 high), a solid green mark
      * where it is filled, and a red ring on an eye still to punch. Metal outside the pattern carries no mark.
      */
     private static void pattern(Pen pen, State state, Piece piece, int light) {
@@ -293,7 +305,7 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
                 float top = top(state, g, x, y) + 3 * EPS;
                 if (mark == 'E') {
                     if (!g.eye(x, y)) pen.square(x, y, 0.1f, 0.2f, top, 0xFF000000 | RING, light);
-                } else if (g.h(x, y) < Pattern.FULL) wanted(pen, x, y, top, light);
+                } else if (g.h(x, y) < Pattern.FULL) wanted(pen, g, x, y, top, light);
                 else filled(pen, x, y, top, light);
             }
         }
@@ -330,7 +342,7 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
             for (int y = sq[1]; y <= sq[1] + end; y++) {
                 for (int x = sq[0]; x <= sq[0] + end; x++) {
                     float top = top(state, g, x, y) + 3 * EPS;
-                    if (g.h(x, y) < Pattern.FULL) wanted(pen, x, y, top, light);
+                    if (g.h(x, y) < Pattern.FULL) wanted(pen, g, x, y, top, light);
                     else filled(pen, x, y, top, light);
                     float line = top + EPS;
                     if (x == sq[0]) boxLine(pen, x, y, x + w, y + 1, line, edge, light);

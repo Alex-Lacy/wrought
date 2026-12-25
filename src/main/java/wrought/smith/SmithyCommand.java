@@ -45,9 +45,9 @@ public final class SmithyCommand {
 
     /** Adds {@code smithy} under {@code /wrought}. */
     public static LiteralArgumentBuilder<CommandSourceStack> build() {
-        return Commands.literal("smithy").executes(c -> run(c, kit())).then(Commands.literal("anvil").executes(c -> {
+        return Commands.literal("smithy").executes(c -> run(c, kit(), "commands.wrought.smithy.success")).then(Commands.literal("anvil").executes(c -> {
             SmithHint.reset(c.getSource().getPlayerOrException());
-            return run(c, anvilKit());
+            return run(c, anvilKit(), "commands.wrought.smithy.anvil.success");
         }));
     }
 
@@ -100,9 +100,19 @@ public final class SmithyCommand {
      * bar pattern, a ready-made bloom, one bog-iron bar and one hard-steel bar.
      */
     public static List<ItemStack> anvilKit() {
-        List<ItemStack> out = kit();
-        out.addAll(4, List.of(new ItemStack(SmithContent.BAR_PATTERN.get()), anvilBloom(), Stocks.bar(BOG_IRON, 1), Stocks.bar(HARD_STEEL, 1)));
-        return out;
+        // What the anvil loop needs and nothing of the bloomery (spec 19.6): nothing in the chest is a false lead.
+        return new ArrayList<>(List.of(
+                new ItemStack(SmithContent.TONGS.get()),
+                new ItemStack(SmithContent.STONE_HAMMER.get()),
+                new ItemStack(SmithContent.PUNCH.get()),
+                new ItemStack(SmithContent.PICK_HEAD_PATTERN.get()),
+                new ItemStack(SmithContent.BAR_PATTERN.get()), anvilBloom(), Stocks.bar(BOG_IRON, 1), Stocks.bar(HARD_STEEL, 1),
+                new ItemStack(Items.CHARCOAL, 16),
+                new ItemStack(Items.FLINT_AND_STEEL),
+                new ItemStack(Items.STICK, 8),
+                notes(),
+                // To fill the cauldron again: quenching a piece at orange or hotter costs it a level.
+                new ItemStack(Items.WATER_BUCKET)));
     }
 
     /** Where each block of the smithy goes, for a player at {@code origin} facing {@code ahead}. */
@@ -197,7 +207,7 @@ public final class SmithyCommand {
         return true;
     }
 
-    private static int run(CommandContext<CommandSourceStack> c, List<ItemStack> items) throws CommandSyntaxException {
+    private static int run(CommandContext<CommandSourceStack> c, List<ItemStack> items, String success) throws CommandSyntaxException {
         ServerPlayer player = c.getSource().getPlayerOrException();
         // A refusal says what is in the way (spec 18.6).
         Component obstacle = obstacle(c.getSource().getLevel(), layout(player.blockPosition(), player.getDirection()));
@@ -206,7 +216,7 @@ public final class SmithyCommand {
             return 0;
         }
         player.setGameMode(GameType.SURVIVAL);
-        c.getSource().sendSuccess(() -> Component.translatable("commands.wrought.smithy.success"), false);
+        c.getSource().sendSuccess(() -> Component.translatable(success), false);
         return 1;
     }
 }
