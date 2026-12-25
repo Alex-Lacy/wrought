@@ -100,6 +100,7 @@ public final class SmithClient {
         gameBus.addListener(SmithClient::onTickEnd);
         gameBus.addListener(SmithClient::onSystemMessage);
         gameBus.addListener(SmithClient::onTooltip);
+        gameBus.addListener(SmithClient::onTooltipWidth);
     }
 
     private static void particles(RegisterParticleProvidersEvent event) {
@@ -392,6 +393,20 @@ public final class SmithClient {
         ItemStack held = TongsItem.held(main);
         if (!Pieces.isHead(held)) return null;
         return Component.translatable(held.is(SmithContent.ROUGH_PICK_HEAD.get()) ? "heat.wrought.take.rough_pick_head" : "heat.wrought.take.pick_head");
+    }
+
+    /** The widest a tooltip of this mod's items is drawn, in screen pixels at the interface's scale: longer lines wrap. */
+    static final int TOOLTIP_WIDTH = 210;
+
+    /**
+     * Wraps the long lines of this mod's tooltips. Unwrapped, a record line is wider than half a small window, and the
+     * tooltip of an item in the right-hand columns ran off the screen's edge (handoff cold play, 25 Dec).
+     */
+    private static void onTooltipWidth(net.neoforged.neoforge.client.event.RenderTooltipEvent.GatherComponents event) {
+        ItemStack stack = event.getItemStack();
+        if (stack.isEmpty() || !wrought.Wrought.MODID.equals(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace())) return;
+        int max = event.getMaxWidth();
+        event.setMaxWidth(max > 0 ? Math.min(max, TOOLTIP_WIDTH) : TOOLTIP_WIDTH);
     }
 
     /** Whether the piece last read lies in a lit forge: its readout then names its surface, sparks or burning. */
