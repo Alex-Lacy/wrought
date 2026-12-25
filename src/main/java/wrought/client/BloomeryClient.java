@@ -46,6 +46,8 @@ public final class BloomeryClient {
         modBus.addListener(BloomeryClient::itemProperties);
         modBus.addListener(BloomeryClient::payloadHandlers);
         gameBus.addListener(BloomeryClient::onTooltip);
+        modBus.addListener((net.neoforged.neoforge.client.event.AddClientReloadListenersEvent event) -> event.addListener(Wrought.id("sign_frames"),
+                (net.minecraft.server.packs.resources.ResourceManagerReloadListener) resources -> SignFrames.clear()));
     }
 
     private static void renderers(EntityRenderersEvent.RegisterRenderers event) {

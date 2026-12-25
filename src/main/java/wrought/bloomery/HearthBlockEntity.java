@@ -965,7 +965,9 @@ public class HearthBlockEntity extends BlockEntity implements BellowsBlock.Blown
         // Three levels that cannot be mistaken for each other, in a still as well as in motion (a spark lives two or
         // three ticks): single sparks with gaps between them, a thin unbroken stream straight up, and a wide shower
         // that never stops and bursts every half second.
-        int n = sparks == 1 ? (now % 8 == 0 ? 1 : 0) : sparks == 2 ? 1 : now % 10 == 0 ? 18 : 3;
+        // The drawn sparks on the hearth's face carry the level; these few loose ones only add movement, so they are
+        // kept thin enough not to hide the drawing.
+        int n = sparks == 1 ? 0 : sparks == 2 ? (now % 4 == 0 ? 1 : 0) : now % 10 == 0 ? 6 : 0;
         double across = sparks >= 3 ? 0.9 : sparks == 2 ? 0.06 : 0.1, up = sparks >= 3 ? 0.55 : sparks == 2 ? 0.3 : 0.15;
         for (int i = 0; i < n; i++)
             level.addParticle(ParticleTypes.ELECTRIC_SPARK, x + (random.nextDouble() - 0.5) * 0.2, y, z + (random.nextDouble() - 0.5) * 0.2,

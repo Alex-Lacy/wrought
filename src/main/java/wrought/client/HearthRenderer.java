@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
@@ -29,8 +30,10 @@ import wrought.smith.rule.HeatState;
  * arch with its notch, and the slag line at the arch's foot with its two marks. All of it is drawn from what the client
  * was last told ({@link HearthBlockEntity.Look}); no block state changes while a fire burns.
  * <p>
- * <b>Placeholder looks, for Visual to replace.</b> Plain coloured boxes: an orange, blue, white-tipped or white flame
- * whose height follows the fire; a glowing lump that grows to fill the arch; a glowing pool that rises to the brim.
+ * <b>Drawn frames.</b> Each sign is drawn from its frames in {@code textures/sign/} ({@link SignFrames}): the flame's four
+ * looks on two crossed planes on the shaft top, the bloom's face on the lump with its shimmer over it, and sparks, drips,
+ * the slag's front, its stream and its overflow laid on the hearth's face. A sign whose frames are missing is drawn the
+ * plain way, as coloured boxes: an orange, blue, white-tipped or white flame, a glowing lump, a glowing pool.
  */
 public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, HearthRenderer.State> {
     /** The arch's opening, in pixels: 8 wide, 8 high and 10 deep, standing on a floor 3 up. */
@@ -53,7 +56,15 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
         float shimmer, stream, time;
         int markLight, bloomColour;
         double pickMark, bloomFull, poolFull, half, brim, show;
+        /** The frames to draw this time; null where a sign has none and is drawn the plain way. */
+        @Nullable RenderType flameFrame, bloomFrame, shimmerFrame, sparksFrame, dripsFrame, poolFrame, streamFrame, drownedFrame;
     }
+
+    /** The flame frames' names by look, and the height each look is drawn at in its 16 by 24 frame (pixels). */
+    static final String[] FLAME_NAMES = {null, "flame_starved", "flame_iron", "flame_steel", "flame_roaring"};
+    static final float[] FLAME_DRAWN = {0, 6, 10, 14, 20};
+    static final float FLAME_FRAME_HIGH = 24;
+    static final String[] SPARK_NAMES = {null, "sparks_few", "sparks_steady", "sparks_burst"};
 
     @Override
     public State createRenderState() {
@@ -114,6 +125,18 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
             state.flameHigh = Math.max(1f, high);
             state.flameHalf = roar ? 3.5f : state.flame == Burn.Flame.STARVED ? 2f : 2.5f;
         }
+        // The frames for this moment. Nothing moves while the bellows are off: the frame stands still.
+        float t = look.bellowsOff() ? 0f : state.time;
+        int f = state.flame.ordinal();
+        state.flameFrame = state.flameHigh > 0f && f > 0 && f < FLAME_NAMES.length ? SignFrames.at(FLAME_NAMES[f], t, f == 4 ? 1.5f : 2f) : null;
+        state.bloomFrame = look.units() >= 1 ? SignFrames.at("bloom", 0f, 1f) : null;
+        state.shimmerFrame = look.units() >= 1 && state.shimmer > 0.5f ? SignFrames.at("shimmer", t, 4f) : null;
+        int sparks = look.sparks();
+        state.sparksFrame = sparks > 0 && sparks < SPARK_NAMES.length ? SignFrames.at(SPARK_NAMES[sparks], t, 2f) : null;
+        state.dripsFrame = look.drips() ? SignFrames.at("drips", t, 2f) : null;
+        state.poolFrame = look.poolG() >= state.show ? SignFrames.at("slag_pool", t, 6f) : null;
+        state.streamFrame = state.stream > 0f ? SignFrames.at("slag_stream", state.time, 2f) : null;
+        state.drownedFrame = look.drowned() ? SignFrames.at("slag_drowned", state.time, 5f) : null;
     }
 
     /** Quads in the furnace's own space: the arch faces north, x and z across the block, y up from the hearth's base, in pixels. */
@@ -162,6 +185,49 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
                 vertex(x, y1, z0, argb, light, n, 0, 0);
                 vertex(x, y1, z1, argb, light, n, 0, 0);
             }
+        }
+
+        /** A corner of a picture, at its own brightness. */
+        void corner(float x, float y, float z, float u, float v) {
+            buffer.addVertex(pose, x * PX, y * PX, z * PX).setColor(0xFFFFFFFF).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT)
+                    .setNormal(pose, 0, 1, 0);
+        }
+
+        /** A picture on a plane of constant z, the right way round from the north: v0 is the picture's top edge shown, v1 its bottom. */
+        void picture(float x0, float y0, float x1, float y1, float z, float v0, float v1) {
+            corner(x1, y0, z, 0f, v1);
+            corner(x0, y0, z, 1f, v1);
+            corner(x0, y1, z, 1f, v0);
+            corner(x1, y1, z, 0f, v0);
+        }
+
+        /** A picture on a plane of constant x. */
+        void pictureSide(float x, float y0, float z0, float y1, float z1, float v0, float v1) {
+            corner(x, y0, z0, 0f, v1);
+            corner(x, y0, z1, 1f, v1);
+            corner(x, y1, z1, 1f, v0);
+            corner(x, y1, z0, 0f, v0);
+        }
+
+        /** A picture lying flat, seen from above. */
+        void pictureUp(float x0, float z0, float x1, float z1, float y) {
+            pictureUp(x0, z0, x1, z1, y, 0f);
+        }
+
+        /** A picture lying flat, seen from above, showing only what lies below {@code v0} of it. */
+        void pictureUp(float x0, float z0, float x1, float z1, float y, float v0) {
+            corner(x0, y, z0, 1f, 1f);
+            corner(x0, y, z1, 1f, v0);
+            corner(x1, y, z1, 0f, v0);
+            corner(x1, y, z0, 0f, 1f);
+        }
+
+        /** A picture on every face of a box that can be seen. */
+        void pictureBox(float x0, float y0, float z0, float x1, float y1, float z1) {
+            picture(x0, y0, x1, y1, z0, 0f, 1f);
+            pictureSide(x0, y0, z0, y1, z1, 0f, 1f);
+            pictureSide(x1, y0, z1, y1, z0, 0f, 1f);
+            pictureUp(x0, z0, x1, z1, y1);
         }
 
         /** A box seen from outside, without its underside. */
@@ -234,7 +300,59 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
         poseStack.rotate(Axis.YP.rotationDegrees(180f - state.facing.toYRot()));
         poseStack.translate(-0.5f, 0f, -0.5f);
         collector.submitCustomGeometry(poseStack, PieceRenderer.TYPE, (pose, buffer) -> draw(new Pen(pose, buffer), state));
+        pictures(state, poseStack, collector);
         poseStack.popPose();
+    }
+
+    /** The bloom's half-width and height in the arch, in pixels, for a bloom of so many units. */
+    private static float[] lump(State state) {
+        float grown = Math.min(1f, state.look.units() / (float) state.bloomFull);
+        return new float[] {(3f + 3f * grown) / 2f, Math.max(0.6f, ARCH_HIGH * grown) - 0.05f};
+    }
+
+    private static final float LUMP_X = 8f, LUMP_Z = 5.5f;
+
+    /** The signs that have drawn frames, each its own picture. */
+    private static void pictures(State state, PoseStack poseStack, SubmitNodeCollector collector) {
+        HearthBlockEntity.Look look = state.look;
+        if (state.bloomFrame != null) {
+            float[] l = lump(state);
+            float w = l[0], h = l[1];
+            collector.submitCustomGeometry(poseStack, state.bloomFrame,
+                    (pose, buffer) -> new Pen(pose, buffer).pictureBox(LUMP_X - w, ARCH_FLOOR, LUMP_Z - w, LUMP_X + w, ARCH_FLOOR + h, LUMP_Z + w));
+            if (state.shimmerFrame != null) {
+                float e = 0.06f;
+                collector.submitCustomGeometry(poseStack, state.shimmerFrame,
+                        (pose, buffer) -> new Pen(pose, buffer).pictureBox(LUMP_X - w - e, ARCH_FLOOR, LUMP_Z - w - e, LUMP_X + w + e, ARCH_FLOOR + h + e, LUMP_Z + w + e));
+            }
+        }
+        if (state.poolFrame != null) {
+            // The pool's front: more of the picture shows as the pool rises, its bright top row always on top.
+            float full = Math.min(1f, look.poolG() / (float) state.poolFull), h = SLAG_HIGH * full;
+            collector.submitCustomGeometry(poseStack, state.poolFrame, (pose, buffer) -> {
+                Pen pen = new Pen(pose, buffer);
+                pen.picture(ARCH_X0, ARCH_FLOOR, ARCH_X1, ARCH_FLOOR + h, 0.1f, 0f, full);
+                // The surface is the picture without its bright top row, so the rim stays a line and the pool stays darker than the bloom.
+                if (!look.drowned()) pen.pictureUp(ARCH_X0, 0.1f, ARCH_X1, ARCH_DEEP, ARCH_FLOOR + h, 0.25f);
+            });
+        }
+        // Laid on the hearth's face, a hair in front of it: drips fall, slag runs out along the floor, sparks fly up, in that order from the back.
+        float z = -0.03f;
+        for (RenderType frame : new RenderType[] {state.dripsFrame, state.drownedFrame, state.streamFrame, state.sparksFrame}) {
+            if (frame == null) continue;
+            float at = z;
+            collector.submitCustomGeometry(poseStack, frame, (pose, buffer) -> new Pen(pose, buffer).picture(0f, 0f, 16f, 16f, at, 0f, 1f));
+            z -= 0.01f;
+        }
+        if (state.flameFrame != null) {
+            // Two crossed planes on the shaft top. The frame is drawn at its look's full height and sinks with the fire.
+            float high = FLAME_FRAME_HIGH * state.flameHigh / FLAME_DRAWN[state.flame.ordinal()], base = 32f;
+            collector.submitCustomGeometry(poseStack, state.flameFrame, (pose, buffer) -> {
+                Pen pen = new Pen(pose, buffer);
+                pen.picture(0f, base, 16f, base + high, 8f, 0f, 1f);
+                pen.pictureSide(8f, base, 0f, base + high, 16f, 0f, 1f);
+            });
+        }
     }
 
     private static void draw(Pen pen, State state) {
@@ -255,9 +373,9 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
         for (int i = 0; i < look.cold(); i++) pen.box(5.5f + i * 3f, ARCH_FLOOR, 4f, 7.5f + i * 3f, ARCH_FLOOR + 2f, 6f, CHARCOAL, dim);
 
         // The bloom: a glowing lump that grows smoothly, up to the arch's crown when it is full.
-        if (look.units() >= 1) {
-            float grown = Math.min(1f, look.units() / (float) state.bloomFull);
-            float h = Math.max(0.6f, ARCH_HIGH * grown) - 0.05f, w = (3f + 3f * grown) / 2f, cx = 8f, cz = 5.5f;
+        if (look.units() >= 1 && state.bloomFrame == null) {
+            float[] l = lump(state);
+            float h = l[1], w = l[0], cx = LUMP_X, cz = LUMP_Z;
             int colour = mix(state.bloomColour, SHIMMER, state.shimmer * (0.35f + 0.35f * (float) Math.sin(state.time * 0.25)));
             pen.box(cx - w, ARCH_FLOOR, cz - w, cx + w, ARCH_FLOOR + h, cz + w, colour, bright);
             if (state.shimmer > 0.02f) {
@@ -275,17 +393,20 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
         if (look.poolG() >= state.show) {
             float h = SLAG_HIGH * Math.min(1f, look.poolG() / (float) state.poolFull);
             int colour = look.drowned() ? mix(SLAG_DROWNED, SLAG, 0.5f + 0.5f * (float) Math.sin(state.time * 0.4)) : SLAG;
-            float front = look.drowned() ? -1.2f : 0.1f;
-            pen.up(ARCH_X0, front, ARCH_X1, ARCH_DEEP, ARCH_FLOOR + h, colour, bright);
-            pen.north(ARCH_X0, look.drowned() ? 0f : ARCH_FLOOR, ARCH_X1, ARCH_FLOOR + h, front, PieceRenderer.shade(colour, 0.85f), bright);
-            if (look.drowned()) {
+            // Welling out is drawn here only when it has no picture of its own.
+            boolean welling = look.drowned() && state.drownedFrame == null;
+            float front = welling ? -1.2f : 0.1f;
+            // With a drawn front the surface is drawn from the same picture.
+            if (state.poolFrame == null || look.drowned()) pen.up(ARCH_X0, front, ARCH_X1, ARCH_DEEP, ARCH_FLOOR + h, colour, bright);
+            if (welling || state.poolFrame == null) pen.north(ARCH_X0, welling ? 0f : ARCH_FLOOR, ARCH_X1, ARCH_FLOOR + h, front, PieceRenderer.shade(colour, 0.85f), bright);
+            if (welling) {
                 pen.side(ARCH_X0, 0f, front, ARCH_FLOOR + h, 0.1f, true, PieceRenderer.shade(colour, 0.7f), bright);
                 pen.side(ARCH_X1, 0f, front, ARCH_FLOOR + h, 0.1f, false, PieceRenderer.shade(colour, 0.7f), bright);
             }
         }
 
         // The tap: for two seconds the slag runs out over the lip and down.
-        if (state.stream > 0f) {
+        if (state.stream > 0f && state.streamFrame == null) {
             float w = 0.6f + 1.4f * state.stream, cx = 8f;
             pen.up(cx - w, -3f, cx + w, 1f, ARCH_FLOOR + 0.3f, SLAG, bright);
             pen.north(cx - w, 0f, cx + w, ARCH_FLOOR + 0.3f, -3f, PieceRenderer.shade(SLAG, 0.85f), bright);
@@ -294,7 +415,7 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
         }
 
         // The flame on the shaft top. Four looks: low and orange, blue, blue with white tips, white and roaring.
-        if (state.flameHigh > 0f) {
+        if (state.flameHigh > 0f && state.flameFrame == null) {
             float base = 32f, top = base + state.flameHigh, r = state.flameHalf, cx = 8f, cz = 8f;
             switch (state.flame) {
                 case STARVED -> {

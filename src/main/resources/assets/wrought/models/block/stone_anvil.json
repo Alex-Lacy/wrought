@@ -1,10 +1,10 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "minecraft:block/smooth_stone",
-    "top": "minecraft:block/smooth_stone",
-    "edge": "minecraft:block/smooth_stone_slab_side",
-    "body": "minecraft:block/stone"
+    "particle": "wrought:block/anvil_body",
+    "top": "wrought:block/anvil_face",
+    "edge": "wrought:block/anvil_edge",
+    "body": "wrought:block/anvil_body"
   },
   "elements": [
     {
@@ -189,7 +189,7 @@
             15,
             13
           ],
-          "texture": "#top"
+          "texture": "#body"
         }
       }
     }
