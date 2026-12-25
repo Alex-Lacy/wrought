@@ -13,6 +13,7 @@ import wrought.smith.StoneAnvilBlock;
 import wrought.smith.rule.Grid;
 import wrought.smith.rule.Heat;
 import wrought.smith.rule.HeatState;
+import wrought.smith.rule.AnvilRule;
 import wrought.smith.rule.Pattern;
 import wrought.smith.rule.Piece;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -58,6 +59,8 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
     /** How long a cell flashes when its last slag leaves. */
     static final int CLEAN_FLASH_TICKS = 2;
     static final int DOT = 0xFFFFFF, DOT_BACK = 0x000000, RING = 0xE02020, MET = 0x30D040, MET_FLASH = 0xFFFFFF;
+    /** The groove cut round a full bar square. Placeholder art. */
+    static final int GROOVE = 0x161210;
     /** How long the outline flashes, white and broad, when its last square fills. */
     static final int FLASH_TICKS = 8;
     static final float SIDE = 0.72f;
@@ -261,6 +264,10 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
     private static void pattern(Pen pen, State state, Piece piece, int light) {
         Pattern pattern = piece.pattern;
         Grid g = piece.g;
+        if (pattern == Pattern.BARS) {
+            bars(pen, state, g, light);
+            return;
+        }
         for (int y = 0; y < Grid.H; y++) {
             for (int x = 0; x < Grid.W; x++) {
                 char mark = pattern.mark(x, y);
@@ -271,6 +278,35 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
                 } else if (mark != 'E' && g.h(x, y) < Pattern.FULL) {
                     pen.top(x + 0.28f, y + 0.28f, x + 0.72f, y + 0.72f, top, 0xFF000000 | DOT_BACK, light);
                     pen.top(x + 0.38f, y + 0.38f, x + 0.62f, y + 0.62f, top + EPS / 2, 0xFF000000 | DOT, light);
+                }
+            }
+        }
+    }
+
+    /**
+     * The bar pattern (placeholder art): in each of the six squares that holds metal, a dot on every cell not yet 2
+     * high, so a cell lights (loses its dot) as it fills; and a dark groove along the border of a full square.
+     */
+    private static void bars(Pen pen, State state, Grid g, int light) {
+        for (int[] sq : AnvilRule.BAR_SQUARES) {
+            boolean full = AnvilRule.squareFull(g, sq), any = false;
+            for (int y = sq[1]; y < sq[1] + AnvilRule.BAR_SIDE && !any; y++)
+                for (int x = sq[0]; x < sq[0] + AnvilRule.BAR_SIDE; x++) any |= g.h(x, y) > 0;
+            if (!any) continue;
+            for (int y = sq[1]; y < sq[1] + AnvilRule.BAR_SIDE; y++) {
+                for (int x = sq[0]; x < sq[0] + AnvilRule.BAR_SIDE; x++) {
+                    float top = top(state, g, x, y) + 3 * EPS;
+                    if (!full) {
+                        if (g.h(x, y) >= 2) continue;
+                        pen.top(x + 0.28f, y + 0.28f, x + 0.72f, y + 0.72f, top, 0xFF000000 | DOT_BACK, light);
+                        pen.top(x + 0.38f, y + 0.38f, x + 0.62f, y + 0.62f, top + EPS / 2, 0xFF000000 | DOT, light);
+                        continue;
+                    }
+                    float w = 0.16f;
+                    if (x == sq[0]) pen.top(x, y, x + w, y + 1, top, 0xFF000000 | GROOVE, state.light);
+                    if (x == sq[0] + AnvilRule.BAR_SIDE - 1) pen.top(x + 1 - w, y, x + 1, y + 1, top, 0xFF000000 | GROOVE, state.light);
+                    if (y == sq[1]) pen.top(x, y, x + 1, y + w, top, 0xFF000000 | GROOVE, state.light);
+                    if (y == sq[1] + AnvilRule.BAR_SIDE - 1) pen.top(x, y + 1 - w, x + 1, y + 1, top, 0xFF000000 | GROOVE, state.light);
                 }
             }
         }

@@ -18,7 +18,12 @@ import wrought.smith.PieceItem;
 import wrought.smith.MetalRecord;
 import wrought.smith.MetalText;
 import wrought.smith.Pieces;
-import wrought.smith.rule.MetalTrait;
+import wrought.smith.Piling;
+import wrought.smith.Stocks;
+import wrought.smith.rule.AnvilRule;
+import wrought.smith.rule.Makeup;
+import wrought.smith.rule.Pattern;
+import wrought.smith.rule.WorthRule;
 import wrought.smith.SmithContent;
 import wrought.smith.StoneAnvilBlock;
 import wrought.smith.Striking;
@@ -406,9 +411,17 @@ public final class SmithClient {
      * square empty." A piece that has had no heat yet has no count.
      */
     static Component readout(ItemStack stack, long now) {
-        Component heat = heatText(Pieces.temp(stack, now));
+        double temp = Pieces.temp(stack, now);
+        Component heat = heatText(temp);
+        if (Stocks.isLoose(stack)) {
+            // A loose pile: cold, what it would be when welded; hot, how many of its pieces glisten.
+            List<AnvilRule.Stock> pile = Stocks.pile(stack);
+            return temp < Heat.TOO_HOT_C ? MetalText.pileLine(pile) : Component.translatable("heat.wrought.with", heat, Piling.surfaceLine(pile, temp));
+        }
         Piece p = Pieces.isWorkpiece(stack) ? Pieces.view(stack) : null;
         if (p == null || p.pattern == null) return heat;
+        // Bar stock: its heat and the bar line. "Orange heat. Bars: 1 full. Next: 13 of 16. Over: 66."
+        if (p.pattern == Pattern.BARS) return p.isBloom() ? heat : Component.translatable("heat.wrought.with", heat, BlowFeedback.barLine(p));
         if (p.heats > 0) heat = Component.translatable("heat.wrought.counted", heat, p.heats);
         if (p.grade == null) return p.heats > 0 ? Component.translatable("heat.wrought.sentence", heat) : heat;
         return Component.translatable("heat.wrought.graded", heat, BlowFeedback.standing(p));
@@ -458,46 +471,73 @@ public final class SmithClient {
             add.add(Component.translatable("tooltip.wrought.tongs.holding", held.getHoverName()).withStyle(ChatFormatting.GRAY));
             if (mc.level != null) add.add(heatText(Pieces.temp(held, mc.level.getGameTime())).copy().withStyle(ChatFormatting.GOLD));
         } else {
+            if (Stocks.isStock(stack)) {
+                // A bar or an offcut: "Offcut: 58. A bar is 32.", the makeup, what a fine pick from it is worth, how it forges.
+                Makeup m = Stocks.makeup(stack);
+                if (Stocks.isOffcut(stack))
+                    add.add(Component.translatable("tooltip.wrought.offcut", Stocks.read(stack).units(), AnvilRule.BAR_UNITS).withStyle(ChatFormatting.GRAY));
+                add.add(Component.translatable("tooltip.wrought.sentence", MetalText.makeup(m)).withStyle(ChatFormatting.GRAY));
+                add.add(MetalText.stockWorth(m).withStyle(ChatFormatting.GRAY));
+                for (String key : MetalText.behaviourKeys(m)) add.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
+                List<Component> tip = event.getToolTip();
+                tip.addAll(Math.min(1, tip.size()), add);
+                return;
+            }
+            if (Stocks.isLoose(stack)) {
+                // A loose pile: what it would be when welded, and how hard the weld is.
+                List<AnvilRule.Stock> pile = Stocks.pile(stack);
+                Makeup m = AnvilRule.pileMakeup(pile);
+                add.add(Component.translatable("tooltip.wrought.pile", pile.size(), AnvilRule.pileUnits(pile)).withStyle(ChatFormatting.GRAY));
+                add.add(Component.translatable("stock.wrought.line", MetalText.capital(MetalText.label(m)), MetalText.stockWorth(m)).withStyle(ChatFormatting.GRAY));
+                add.add(Component.translatable("tooltip.wrought.sentence", MetalText.makeup(m)).withStyle(ChatFormatting.GRAY));
+                for (String key : MetalText.behaviourKeys(m)) add.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
+                add.add(Component.translatable("smith.wrought.weld." + AnvilRule.weldLine(pile).id()).withStyle(ChatFormatting.GRAY));
+                double temp = mc.level == null ? Heat.AIR_C : Pieces.temp(stack, mc.level.getGameTime());
+                if (temp >= Heat.TOO_HOT_C) add.add(heatText(temp).copy().withStyle(ChatFormatting.GOLD));
+                List<Component> tip = event.getToolTip();
+                tip.addAll(Math.min(1, tip.size()), add);
+                return;
+            }
             Piece piece = Pieces.isPiece(stack) || stack.is(SmithContent.FORGED_PICK.get()) ? Pieces.view(stack) : null;
             if (piece == null) return;
             MetalRecord metal = Pieces.metal(stack);
+            Makeup m = metal.makeup();
             BurnNumbers k = OrePieces.burn();
-            double carbon = metal.carbon();
-            MetalWorth.Level level = MetalWorth.miningLevel(carbon, k);
+            MetalWorth.Level level = WorthRule.level(m);
             boolean bloom = Pieces.isWorkpiece(stack) && piece.isBloom();
             // What it will make, before any effort is spent on it: "Mines like iron. A fine pick: about 433 uses, speed 6.2."
             // A bloom too small for a pick head is promised no pick: it shows only its mining level.
             if (bloom && piece.g.metal() < k.pickLeast)
                 add.add(Component.translatable("tooltip.wrought.mines_like", MetalText.level(level)).withStyle(ChatFormatting.GRAY));
             else if (Pieces.isWorkpiece(stack))
-                add.add(Component.translatable("tooltip.wrought.worth", MetalText.worth(metal.c()), MetalText.speed(MetalWorth.miningSpeedTenths(carbon, k)))
+                add.add(Component.translatable("tooltip.wrought.worth", MetalText.worth(m), MetalText.speed(WorthRule.speedTenths(m)))
                         .withStyle(ChatFormatting.GRAY));
             if (bloom) {
                 int units = piece.g.metal();
+                // "Enough for 4 bars.": under the pick's worth, from two bars.
+                int bars = AnvilRule.barsPromised(units);
+                if (bars >= 2) add.add(Component.translatable("tooltip.wrought.bloom.bars", bars).withStyle(ChatFormatting.GRAY));
                 add.add(Component.translatable(units >= k.pickMark ? "tooltip.wrought.bloom.enough" : units >= k.pickLeast ? "tooltip.wrought.bloom.barely"
                         : "tooltip.wrought.bloom.too_little").withStyle(ChatFormatting.GRAY));
                 if (Pieces.slaggy(stack)) add.add(Component.translatable("tooltip.wrought.bloom.slaggy").withStyle(ChatFormatting.GRAY));
-                if (MetalWorth.label(carbon, k) == MetalWorth.Label.BRITTLE_STEEL)
+                if (WorthRule.carbonLabel(m) == MetalWorth.Label.BRITTLE_STEEL)
                     add.add(Component.translatable("tooltip.wrought.bloom.brittle").withStyle(ChatFormatting.GRAY));
             }
-            if (!metal.traits().isEmpty()) add.add(MetalText.capital(MetalText.traits(metal)).withStyle(ChatFormatting.GRAY));
+            // How it forges: where it crumbles and where it is too stiff to move.
+            if (Pieces.isWorkpiece(stack)) for (String key : MetalText.behaviourKeys(m)) add.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
             List<Component> behindShift = new ArrayList<>();
             if (event.getFlags().hasShiftDown()) {
-                // "Carbon 0.36%. Hardness 173 HV: mines like diamond from 700. Iron 96. Slag 22."
-                int hv = BurnNumbers.halfUp(MetalWorth.hardness(carbon, k));
+                // "Carbon 0.36%, phosphorus 0.06%. Hardness 173 HV: mines like diamond from 700. Iron 96. Slag 22."
+                int hv = WorthRule.halfUp(WorthRule.hardness(m));
                 MutableComponent make;
-                if (level == MetalWorth.Level.DIAMOND) make = Component.translatable("tooltip.wrought.carbon_hardness", MetalText.carbon(metal.c()), hv);
+                if (level == MetalWorth.Level.DIAMOND) make = Component.translatable("tooltip.wrought.makeup_hardness", MetalText.makeup(m), hv);
                 else {
                     MetalWorth.Level next = MetalWorth.Level.values()[level.ordinal() + 1];
-                    make = Component.translatable("tooltip.wrought.carbon_hardness.next", MetalText.carbon(metal.c()), hv, MetalText.level(next),
-                            BurnNumbers.halfUp(MetalWorth.hardnessFor(next, k)));
+                    make = Component.translatable("tooltip.wrought.makeup_hardness.next", MetalText.makeup(m), hv, MetalText.level(next),
+                            WorthRule.halfUp(WorthRule.hardnessFor(next)));
                 }
                 if (bloom) make.append(" ").append(Component.translatable("tooltip.wrought.iron_slag", piece.g.metal(), piece.g.slagTotal()));
-                if (metal.has(MetalTrait.SULFUROUS)) make.append(" ").append(Component.translatable("tooltip.wrought.sulfide_through"));
                 behindShift.add(make.withStyle(ChatFormatting.DARK_GRAY));
-                if (Pieces.isWorkpiece(stack))
-                    behindShift.add(Component.translatable(Pieces.table(metal).cold(HeatState.RED) ? "tooltip.wrought.stiff_at_red" : "tooltip.wrought.works_from_red")
-                            .withStyle(ChatFormatting.DARK_GRAY));
             }
             Component heats = count("tooltip.wrought.heats", piece.heats), blows = count("tooltip.wrought.blows", piece.blows);
             if (Pieces.isWorkpiece(stack)) {

@@ -7,6 +7,7 @@ import wrought.smith.rule.Makeup;
 import wrought.smith.rule.WorthRule;
 import wrought.smith.rule.BlowEvent;
 import wrought.smith.rule.Finish;
+import wrought.smith.rule.ForgeBot;
 import wrought.smith.rule.ForgeRule;
 import wrought.smith.rule.Grade;
 import wrought.smith.rule.Grid;
@@ -298,10 +299,11 @@ public final class SmithGameTests {
     // ---- test 3: the walkthrough, through the real blocks ----
 
     /**
-     * A scripted smith forges the reference's walkthrough with the real blocks: charcoal and flint in the forge, the
-     * lever on the bellows, tongs between fire and anvil, the pattern, 25 blows over 2 heats, each one waited for until
-     * the piece shows that step's heat state, then the quench, the grindstone and the crafting grid. After every blow
-     * the piece on the anvil must equal the reference's. The head is Fine and the pick mines iron ore.
+     * A scripted smith forges the bot's recorded walkthrough ({@link ForgeBot#walkthrough}) with the real blocks:
+     * charcoal and flint in the forge, the lever on the bellows, tongs between fire and anvil, a white heat to hammer the
+     * slag out, the pattern, a second heat for the head, each blow waited for until the piece shows that step's heat
+     * state, then the quench, the grindstone and the crafting grid. After every blow the piece on the anvil must equal
+     * the rule's. The head is Fine and the pick mines iron ore.
      */
     static void walkthrough(GameTestHelper helper) {
         floor(helper);
@@ -318,7 +320,9 @@ public final class SmithGameTests {
         Player player = smith(helper, 1.5, 1, 1.5);
         ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
         ItemStack pattern = new ItemStack(SmithContent.PICK_HEAD_PATTERN.get());
-        Reference.Case reference = Reference.walkthrough();
+        List<ForgeBot.Step> steps = ForgeBot.walkthrough();
+        Piece want = steps.getLast().after();
+        int wantUses = AnvilRule.headUses(want, Makeup.SOFT_IRON);
         Script script = new Script(helper);
 
         script.then(() -> {
@@ -327,16 +331,11 @@ public final class SmithGameTests {
             check(helper, forge.fuel() == ForgeBlockEntity.MAX_CHARCOAL * ForgeBlockEntity.FUEL_PER_CHARCOAL, "16 charcoal should fill the forge, fuel " + forge.fuel());
             use(helper, player, forgePos, new ItemStack(Items.FLINT_AND_STEEL));
             check(helper, forge.fire() == ForgeBlock.Fire.GENTLE, "flint and steel should light the forge, fire " + forge.fire());
-            // The cold bloom goes on the anvil first and takes the pattern; a bare hand takes it back, still a bloom.
+            // The cold bloom goes on the anvil first; a bare hand takes it back and puts it in the fire.
             ItemStack left = use(helper, player, anvilPos, Pieces.newBloom());
             check(helper, left.isEmpty() && anvil.hasPiece(), "a bare hand should set a cold bloom on the anvil");
-            use(helper, player, anvilPos, pattern);
-            check(helper, Pieces.view(anvil.piece()).pattern == Pattern.PICK_HEAD, "the pattern should be on the piece");
-            check(helper, player.getMainHandItem().is(SmithContent.PICK_HEAD_PATTERN.get()), "the pattern item is not used up");
-            String laid = Reference.mismatch(Pieces.read(anvil.piece()), reference.steps().getFirst().after());
-            check(helper, laid == null, "step 0 (the pattern): " + laid);
             ItemStack bloom = use(helper, player, anvilPos, ItemStack.EMPTY);
-            check(helper, Pieces.isWorkpiece(bloom) && Pieces.view(bloom).pattern == Pattern.PICK_HEAD && !anvil.hasPiece(), "a bare hand takes the cold bloom back with its pattern, got " + bloom);
+            check(helper, Pieces.isWorkpiece(bloom) && !anvil.hasPiece(), "a bare hand takes the cold bloom back, got " + bloom);
             left = use(helper, player, forgePos, bloom);
             check(helper, left.isEmpty() && forge.hasPiece(), "a bare hand should put a cold bloom in the fire");
             helper.pullLever(bellowsPos.above());
@@ -344,11 +343,15 @@ public final class SmithGameTests {
         script.after(2, () -> check(helper, forge.fire() == ForgeBlock.Fire.BLOWN, "the lever on the bellows should blow the fire, fire " + forge.fire()));
 
         int n = 0;
-        for (Reference.Step step : reference.steps()) {
+        for (ForgeBot.Step step : steps) {
             int index = n++;
             switch (step.op()) {
-                case "set_pattern" -> { }
-                case "leave_fire" -> {
+                case PATTERN -> script.then(() -> {
+                    use(helper, player, anvilPos, pattern);
+                    check(helper, player.getMainHandItem().is(SmithContent.PICK_HEAD_PATTERN.get()), "the pattern item is not used up");
+                    check(helper, Pieces.read(anvil.piece()).equals(step.after()), "step " + index + " (the pattern): the piece is not the bot's");
+                });
+                case HEAT -> {
                     script.then(() -> {
                         if (!anvil.hasPiece()) return;
                         use(helper, player, anvilPos, tongs);
@@ -356,35 +359,35 @@ public final class SmithGameTests {
                         check(helper, forge.hasPiece() && !anvil.hasPiece() && TongsItem.held(tongs).isEmpty(), "step " + index + ": the tongs should carry the piece back to the fire");
                     });
                     // A smith lets it go a little past the colour change, so the heat lasts for the first blows.
-                    script.when(() -> forge.pieceTemp(now(helper)) >= step.state().fromC + 50, () -> {
+                    script.when(() -> forge.pieceTemp(now(helper)) >= HeatState.WHITE.fromC + 50, () -> {
                         use(helper, player, forgePos, tongs);
                         check(helper, !TongsItem.held(tongs).isEmpty() && Pieces.isWorkpiece(TongsItem.held(tongs)), "step " + index + ": the tongs should lift the piece out of the fire");
                         use(helper, player, anvilPos, tongs);
                         check(helper, anvil.hasPiece() && TongsItem.held(tongs).isEmpty(), "step " + index + ": the tongs should set the piece on the anvil");
-                        check(helper, Pieces.view(anvil.piece()).pattern == Pattern.PICK_HEAD, "step " + index + ": the outline laid earlier should still be on the piece");
-                        String m = Reference.mismatch(Pieces.read(anvil.piece()), step.after());
-                        check(helper, m == null, "step " + index + " (out of the fire): " + m);
+                        check(helper, Pieces.read(anvil.piece()).equals(step.after()), "step " + index + " (out of the fire): the piece is not the bot's");
                     });
                 }
-                case "blow" -> script.when(() -> {
+                case BLOW -> script.when(() -> {
                     HeatState state = Pieces.state(anvil.piece(), now(helper));
-                    check(helper, state.ordinal() >= step.state().ordinal(), "step " + index + ": the piece cooled to " + state + " before its " + step.state() + " blow");
-                    return state == step.state() && Striking.ready(player, now(helper));
+                    check(helper, state.ordinal() >= step.blow().state().ordinal(), "step " + index + ": the piece cooled to " + state + " before its " + step.blow().state() + " blow");
+                    return state == step.blow().state() && Striking.ready(player, now(helper));
                 }, () -> {
-                    Striking.Outcome out = strike(helper, player, anvilPos, step.cx(), step.cy(), step.kind() == ForgeRule.Kind.PEEN, step.fwd(), step.punchHeld(), step.free());
+                    ForgeBot.Blow b = step.blow();
+                    Striking.Outcome out = strike(helper, player, anvilPos, b.cx(), b.cy(), b.kind() == ForgeRule.Kind.PEEN, b.fwd(), step.punchHeld());
                     check(helper, out.result() == Striking.Result.STRUCK, "step " + index + ": the blow should land, got " + out.result());
-                    check(helper, Reference.json(out.events()).equals(step.events()), "step " + index + ": events " + Reference.json(out.events()) + " want " + step.events());
-                    String m = Reference.mismatch(Pieces.read(anvil.piece()), step.after());
-                    check(helper, m == null, "step " + index + ": " + m);
+                    check(helper, Reference.json(out.events()).equals(Reference.json(step.events())), "step " + index + ": events " + Reference.json(out.events()) + " want " + Reference.json(step.events()));
+                    Piece now = Pieces.read(anvil.piece());
+                    check(helper, now.equals(step.after()), "step " + index + ": heights " + String.join("/", now.g.rows()) + " slag " + String.join("/", now.g.slagRows())
+                            + " want " + String.join("/", step.after().g.rows()) + " slag " + String.join("/", step.after().g.slagRows()));
                 });
-                default -> throw new IllegalStateException(step.op());
+                default -> throw new IllegalStateException(step.op().toString());
             }
         }
 
         script.then(() -> {
             Piece made = Pieces.view(anvil.piece());
-            check(helper, made.grade == Grade.FINE && made.blows == 25 && made.heats == 2 && made.g.metal() == 92,
-                    "the walkthrough should end Fine with 25 blows, 2 heats and 92 units, got " + made.grade + ", " + made.blows + ", " + made.heats + ", " + made.g.metal());
+            check(helper, made.grade == Grade.FINE && made.blows == want.blows && made.heats == 2 && made.g.metal() == want.g.metal(),
+                    "the walkthrough should end Fine with " + want.blows + " blows, 2 heats and " + want.g.metal() + " units, got " + made.grade + ", " + made.blows + ", " + made.heats + ", " + made.g.metal());
             // Lifted hot in the tongs it is still a workpiece; the quench makes it a rough head.
             use(helper, player, anvilPos, tongs);
             check(helper, Pieces.isWorkpiece(TongsItem.held(tongs)), "lifted hot, it stays a workpiece");
@@ -421,10 +424,10 @@ public final class SmithGameTests {
                 for (int x = 0; x < Grid.W; x++) {
                     boolean thin = Pattern.PICK_HEAD.mark(x, y) == '.' && roughGrid.g.h(x, y) == 1;
                     if (thin) flash++;
-                    int want = thin ? 0 : roughGrid.g.h(x, y);
-                    check(helper, groundGrid.g.h(x, y) == want, "ground head cell " + x + "," + y + " should be " + want + ", got " + groundGrid.g.h(x, y));
+                    int left = thin ? 0 : roughGrid.g.h(x, y);
+                    check(helper, groundGrid.g.h(x, y) == left, "ground head cell " + x + "," + y + " should be " + left + ", got " + groundGrid.g.h(x, y));
                 }
-            check(helper, groundGrid.g.metal() == 92 - flash, "grinding should take off the " + flash + " thin squares only, left " + groundGrid.g.metal());
+            check(helper, groundGrid.g.metal() == want.g.metal() - flash, "grinding should take off the " + flash + " thin squares only, left " + groundGrid.g.metal());
 
             // Hafting: the head and two sticks, any arrangement.
             CraftingInput input = CraftingInput.of(2, 2, List.of(new ItemStack(Items.STICK), ground, ItemStack.EMPTY, new ItemStack(Items.STICK)));
@@ -433,12 +436,12 @@ public final class SmithGameTests {
             ItemStack pick = recipe.get().value().assemble(input);
             check(helper, pick.is(SmithContent.FORGED_PICK.get()), "hafting should give a forged pick, got " + pick);
             check(helper, Finish.of(Pieces.view(ground)) == Finish.BRIGHT, "a head forged in 2 heats has a bright finish");
-            check(helper, pick.getMaxDamage() == 288 && pick.getDamageValue() == 0, "a Fine soft iron pick with a bright finish should have 288 durability, got " + pick.getMaxDamage());
+            check(helper, pick.getMaxDamage() == wantUses && wantUses == 288 && pick.getDamageValue() == 0, "a Fine soft iron pick with a clean skin should have the 288 uses head_uses gives, got " + pick.getMaxDamage());
             Piece record = Pieces.view(pick);
-            check(helper, record != null && record.grade == Grade.FINE && record.heats == 2 && record.blows == 25 && !record.crack && record.g.equals(groundGrid.g),
+            check(helper, record != null && record.grade == Grade.FINE && record.heats == 2 && record.blows == want.blows && !record.crack && record.g.equals(groundGrid.g),
                     "the pick should keep the head's record");
             Workpiece kept = Pieces.record(pick);
-            check(helper, kept.kept() == 92 && kept.metal0() == 98, "the record should say 92 of 98 iron kept, got " + kept.kept() + " of " + kept.metal0());
+            check(helper, kept.kept() == want.g.metal() && kept.metal0() == 98, "the record should say " + want.g.metal() + " of 98 iron kept, got " + kept.kept() + " of " + kept.metal0());
 
             // The pick mines iron ore.
             BlockPos oreAbs = helper.absolutePos(orePos);
@@ -451,8 +454,8 @@ public final class SmithGameTests {
             pick.mineBlock(level, ore, oreAbs, player);
             check(helper, pick.getDamageValue() == 1, "mining a block should wear the pick by 1, got " + pick.getDamageValue());
             check(helper, pieces(helper) == 0, "the piece left the smithy as a pick: none should remain in it, found " + pieces(helper));
-            wrought.Wrought.LOGGER.info("[wrought] walkthrough forged through the real blocks in {} s of game time: Fine, 25 blows, 2 heats, {} fuel left",
-                    helper.getTick() / 20, forge.fuel());
+            wrought.Wrought.LOGGER.info("[wrought] walkthrough forged through the real blocks in {} s of game time: Fine, {} blows, 2 heats, {} units, {} fuel left",
+                    helper.getTick() / 20, want.blows, want.g.metal(), forge.fuel());
         });
         script.start();
     }
@@ -470,34 +473,34 @@ public final class SmithGameTests {
         PieceBlockEntity anvil = anvil(helper, anvilPos);
         Player[] smiths = {smith(helper, 0.5, 1, 1.5), smith(helper, 2.5, 1, 1.5)};
         anvil.put(Pieces.newBloom(), now(helper));
-        Reference.Case reference = Reference.walkthrough();
+        List<ForgeBot.Step> steps = ForgeBot.walkthrough();
+        Piece want = steps.getLast().after();
         Script script = new Script(helper);
         int blows = 0, n = 0;
-        for (Reference.Step step : reference.steps()) {
+        for (ForgeBot.Step step : steps) {
             int index = n++;
-            if (!step.isBlow()) {
+            if (step.op() != ForgeBot.Step.Op.BLOW) {
+                // The heats and the pattern are set by hand here: this test is about the two hammers.
                 script.then(() -> {
                     ItemStack stack = anvil.piece().copy();
-                    Piece p = Pieces.read(stack);
-                    Reference.apply(p, step, Pieces.table(stack));
-                    Pieces.write(stack, p);
+                    Pieces.write(stack, step.after());
                     anvil.update(stack);
                 });
                 continue;
             }
             Player smith = smiths[blows++ % 2];
+            ForgeBot.Blow b = step.blow();
             script.when(() -> Striking.ready(smith, now(helper)), () -> {
-                setTemp(helper, anvil, step.state() == HeatState.DARK ? 300 : step.state().fromC + 20);
-                Striking.Outcome out = strike(helper, smith, anvilPos, step.cx(), step.cy(), step.kind() == ForgeRule.Kind.PEEN, step.fwd(), step.punchHeld(), step.free());
+                setTemp(helper, anvil, b.state().fromC + 20);
+                Striking.Outcome out = strike(helper, smith, anvilPos, b.cx(), b.cy(), b.kind() == ForgeRule.Kind.PEEN, b.fwd(), step.punchHeld(), false);
                 check(helper, out.result() == Striking.Result.STRUCK, "step " + index + ": the blow should land, got " + out.result());
-                check(helper, Reference.json(out.events()).equals(step.events()), "step " + index + ": events " + Reference.json(out.events()) + " want " + step.events());
-                String m = Reference.mismatch(Pieces.read(anvil.piece()), step.after());
-                check(helper, m == null, "step " + index + ": " + m);
+                check(helper, Reference.json(out.events()).equals(Reference.json(step.events())), "step " + index + ": events " + Reference.json(out.events()) + " want " + Reference.json(step.events()));
+                check(helper, Pieces.read(anvil.piece()).equals(step.after()), "step " + index + ": the piece is not the bot's");
             });
         }
         script.then(() -> {
             Piece made = Pieces.view(anvil.piece());
-            check(helper, made.grade == Grade.FINE && made.blows == 25, "two smiths should reach the same Fine head in 25 blows");
+            check(helper, made.grade == Grade.FINE && made.blows == want.blows, "two smiths should reach the same Fine head in " + want.blows + " blows");
             check(helper, helper.getLevel().getBlockState(helper.absolutePos(anvilPos)).getValue(PieceHolderBlock.OCCUPIED), "the anvil should show it holds a piece");
         });
         script.start();
@@ -1120,7 +1123,9 @@ public final class SmithGameTests {
         BlockPos pos = new BlockPos(1, 1, 1), cauldron = new BlockPos(1, 1, 0);
         PieceBlockEntity anvil = anvil(helper, pos);
         helper.setBlock(cauldron, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
-        ItemStack bloom = bloomAt(helper, 1350);
+        // Below its slag heat. At a slag heat the reference rule (anvil_m1_rule.py, fixture random_03_bloom) lets the
+        // punch through, because it sets the slag aside before it looks for a bloom. Reported to Design; not tested here.
+        ItemStack bloom = bloomAt(helper, 900);
         Piece p = Pieces.read(bloom);
         ForgeRule.setPattern(p, Pattern.PICK_HEAD);
         Pieces.write(bloom, p);
@@ -1294,8 +1299,8 @@ public final class SmithGameTests {
             Piece was = Pieces.read(anvil.piece());
             Striking.Outcome noPunch = strike(helper, player, pos, fx + 1, fy, false, ForgeRule.Dir.PX, false, true);
             check(helper, !has(noPunch.events(), BlowEvent.Kind.PUNCH) && Pieces.read(anvil.piece()).g.eye(fx + 1, fy) == was.g.eye(fx + 1, fy), "no punch in the other hand, no hole");
-            // A bloom refuses it.
-            ItemStack bloom = bloomAt(helper, 1350);
+            // A bloom refuses it (below its slag heat: see rawBloom).
+            ItemStack bloom = bloomAt(helper, 900);
             anvil.update(bloom);
         });
         script.when(() -> Striking.ready(player, now(helper)), () -> {
@@ -1635,7 +1640,7 @@ public final class SmithGameTests {
         Piece dead = Pieces.read(anvil.piece());
         check(helper, !has(ev, BlowEvent.Kind.COLD) && dead.cold == 0 && dead.g.equals(g0), "steel of 1.2% carbon at red rings dead and is not a cold blow, events " + Reference.json(ev));
         String told = Handling.lastSaid(smiths[n++]);
-        check(helper, told.equals("It rings and does not move: too stiff at this heat."), "a dead blow says why, said \"" + told + "\"");
+        check(helper, told.equals("It thuds and does not move: too stiff at this heat."), "a dead blow says why, said \"" + told + "\"");
         anvil.put(billetOf(helper, 900, STIFF_STEEL), now(helper));
         ev = strike(helper, smiths[n++], pos, 5, 4, false, ForgeRule.Dir.PX, false).events();
         check(helper, has(ev, BlowEvent.Kind.FACE) && !has(ev, BlowEvent.Kind.COLD), "and it moves at orange, events " + Reference.json(ev));

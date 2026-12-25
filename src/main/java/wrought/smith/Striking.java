@@ -51,7 +51,9 @@ public final class Striking {
     public static final int SERVER_GAP_TICKS = 4;
     /** A cell that is neither on the grid nor on the margin round it: the click was on the anvil but not on its top. */
     public static final int OFF = -100;
-    private static final String LAST_STRIKE = "wrought_last_strike", TOLD_NOTHING_MOVED = "wrought_told_nothing_moved";
+    /** Where a player's last strike is kept. The game tests clear it to strike again in the same tick. */
+    static final String LAST_STRIKE = "wrought_last_strike";
+    private static final String TOLD_NOTHING_MOVED = "wrought_told_nothing_moved";
 
     /** What a strike message came to. */
     public enum Result {

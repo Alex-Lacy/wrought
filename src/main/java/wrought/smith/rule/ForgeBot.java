@@ -306,12 +306,35 @@ public final class ForgeBot {
         return n;
     }
 
-    private static RuleBench bloom(int units, int slag, Makeup m) {
-        return new RuleBench(Blooms.of(units, slag), m);
+    /** Where the bot's benches come from: the rule alone, or real blocks in a game test. */
+    public interface Benches {
+        /** A bench holding a bloom of this many units and this much slag (a bloom-shaped billet when the slag is 0). */
+        Bench bloom(int units, int slag, Makeup m);
+
+        /** A bench holding this pile, welded. */
+        Bench welded(List<AnvilRule.Stock> pile);
     }
+
+    /** The benches of the reference. */
+    public static final Benches RULE = new Benches() {
+        @Override
+        public Bench bloom(int units, int slag, Makeup m) {
+            return new RuleBench(Blooms.of(units, slag), m);
+        }
+
+        @Override
+        public Bench welded(List<AnvilRule.Stock> pile) {
+            return new RuleBench(AnvilRule.welded(pile), AnvilRule.pileMakeup(pile));
+        }
+    };
 
     /** Everything the reference's main prints, line for line. */
     public static List<String> report() {
+        return report(RULE);
+    }
+
+    /** The same report with the bot working at these benches. */
+    public static List<String> report(Benches at) {
         Makeup soft = Makeup.carbon(50), steel = Makeup.carbon(410);
         List<String> out = new ArrayList<>();
         out.add("SLAG: blows to a billet, greedy, at yellow / at white");
@@ -319,25 +342,92 @@ public final class ForgeBot {
                 {122, 28, "122 units, well tapped"}, {166, 38, "brim bloom, well tapped"}, {166, 76, "brim bloom, average"}, {192, 44, "192 units, well tapped"}};
         for (Object[] b : blooms)
             out.add(String.format(Locale.ROOT, "  %-26s slag %3d: %2d / %2d", b[2], b[1],
-                    slag(bloom((int) b[0], (int) b[1], soft), HeatState.YELLOW), slag(bloom((int) b[0], (int) b[1], soft), HeatState.WHITE)));
+                    slag(at.bloom((int) b[0], (int) b[1], soft), HeatState.YELLOW), slag(at.bloom((int) b[0], (int) b[1], soft), HeatState.WHITE)));
         Pattern[] heads = {Pattern.PICK_HEAD, Pattern.AXE_HEAD, Pattern.BLADE};
         out.add("HEADS from a 98-unit bloom-shaped billet of soft iron");
-        for (Pattern pat : heads) out.add(String.format(Locale.ROOT, "  %-10s %s", pat.name(), head(bloom(98, 0, soft), pat)));
+        for (Pattern pat : heads) out.add(String.format(Locale.ROOT, "  %-10s %s", pat.name(), head(at.bloom(98, 0, soft), pat)));
         out.add("HEADS from a welded pile of three 0.41% steel bars");
         for (Pattern pat : heads) {
             List<AnvilRule.Stock> pile = List.of(new AnvilRule.Stock(32, steel), new AnvilRule.Stock(32, steel), new AnvilRule.Stock(32, steel));
-            out.add(String.format(Locale.ROOT, "  %-10s %s", pat.name(), head(new RuleBench(AnvilRule.welded(pile), AnvilRule.pileMakeup(pile)), pat)));
+            out.add(String.format(Locale.ROOT, "  %-10s %s", pat.name(), head(at.welded(pile), pat)));
         }
         out.add("BARS all at once from a bloom-shaped billet");
         Object[][] once = {{98, 2, soft, "soft"}, {98, 3, soft, "soft"}, {122, 3, soft, "soft"}, {166, 4, steel, "steel"}, {166, 5, steel, "steel"},
                 {190, 4, steel, "steel"}, {190, 5, steel, "steel"}};
         for (Object[] o : once)
-            out.add(String.format(Locale.ROOT, "  %d bars from %3d units of %-5s %s", o[1], o[0], o[3], barsAtOnce(bloom((int) o[0], 0, (Makeup) o[2]), (int) o[1])));
+            out.add(String.format(Locale.ROOT, "  %d bars from %3d units of %-5s %s", o[1], o[0], o[3], barsAtOnce(at.bloom((int) o[0], 0, (Makeup) o[2]), (int) o[1])));
         out.add("BARS two at a time: fill two squares, quench, break, lay the offcut again");
         for (int units : new int[] {70, 98, 110, 122, 130, 150, 162, 166, 180, 190, 192}) {
-            out.add(String.format(Locale.ROOT, "  %3d units of %-5s %s", units, "soft", barsTwoAtATime(bloom(units, 0, soft), units)));
-            out.add(String.format(Locale.ROOT, "  %3d units of %-5s %s", units, "steel", barsTwoAtATime(bloom(units, 0, steel), units)));
+            out.add(String.format(Locale.ROOT, "  %3d units of %-5s %s", units, "soft", barsTwoAtATime(at.bloom(units, 0, soft), units)));
+            out.add(String.format(Locale.ROOT, "  %3d units of %-5s %s", units, "steel", barsTwoAtATime(at.bloom(units, 0, steel), units)));
         }
         return out;
+    }
+
+    /** One thing the bot did at a bench, and how the piece stood after it. */
+    public record Step(Op op, Pattern pattern, Blow blow, boolean punchHeld, List<BlowEvent> events, Piece after) {
+        public enum Op { PATTERN, HEAT, BLOW, QUENCH }
+    }
+
+    /** A bench of the rule that writes down every step, so that the same forging can be played again elsewhere. */
+    public static final class Recorder implements Bench {
+        private final RuleBench bench;
+        public final List<Step> steps = new ArrayList<>();
+
+        public Recorder(Piece p, Makeup makeup) {
+            bench = new RuleBench(p, makeup);
+        }
+
+        @Override
+        public Piece piece() {
+            return bench.piece();
+        }
+
+        @Override
+        public Makeup makeup() {
+            return bench.makeup();
+        }
+
+        @Override
+        public void pattern(Pattern pattern) {
+            bench.pattern(pattern);
+            steps.add(new Step(Step.Op.PATTERN, pattern, null, false, List.of(), bench.piece().copy()));
+        }
+
+        @Override
+        public void heat() {
+            bench.heat();
+            steps.add(new Step(Step.Op.HEAT, null, null, false, List.of(), bench.piece().copy()));
+        }
+
+        @Override
+        public List<BlowEvent> blow(ForgeRule.Kind kind, int cx, int cy, ForgeRule.Dir fwd, HeatState state, boolean punchHeld) {
+            List<BlowEvent> ev = bench.blow(kind, cx, cy, fwd, state, punchHeld);
+            steps.add(new Step(Step.Op.BLOW, null, new Blow(kind, cx, cy, fwd, state), punchHeld, List.copyOf(ev), bench.piece().copy()));
+            return ev;
+        }
+
+        @Override
+        public void quench() {
+            bench.quench();
+            steps.add(new Step(Step.Op.QUENCH, null, null, false, List.of(), bench.piece().copy()));
+        }
+
+        @Override
+        public void lay(int units) {
+            throw new UnsupportedOperationException("a recorded forging has no break");
+        }
+    }
+
+    /**
+     * One whole forging by the bot, written down: the feel-check bloom of soft iron is heated white, its slag hammered
+     * out, the pick pattern laid, and after a second white heat the head is forged and punched. Fine, in 2 heats.
+     */
+    public static List<Step> walkthrough() {
+        Recorder rec = new Recorder(Piece.bloom(), Makeup.SOFT_IRON);
+        rec.heat();
+        slag(rec, HeatState.WHITE);
+        head(rec, Pattern.PICK_HEAD);
+        return rec.steps;
     }
 }

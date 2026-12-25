@@ -8,6 +8,7 @@ import wrought.bloomery.BloomeryContent;
 import wrought.bloomery.HearthBlock;
 import wrought.ore.OrePieces;
 import wrought.ore.OreType;
+import wrought.smith.rule.Makeup;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,7 +45,10 @@ public final class SmithyCommand {
 
     /** Adds {@code smithy} under {@code /wrought}. */
     public static LiteralArgumentBuilder<CommandSourceStack> build() {
-        return Commands.literal("smithy").executes(SmithyCommand::run);
+        return Commands.literal("smithy").executes(c -> run(c, kit())).then(Commands.literal("anvil").executes(c -> {
+            SmithHint.reset(c.getSource().getPlayerOrException());
+            return run(c, anvilKit());
+        }));
     }
 
     /** The Smith's Notes. */
@@ -78,6 +82,26 @@ public final class SmithyCommand {
         out.add(OrePieces.stack(ResourceKey.create(OreType.REGISTRY, Wrought.id(KIT_ORE)), 0, KIT_ORE_COUNT));
         // To fill the cauldron again: quenching a piece at orange or hotter costs it a level.
         out.add(new ItemStack(Items.WATER_BUCKET));
+        return out;
+    }
+
+    /** The feel-check bloom of the new anvil loop: 150 units of soft iron, well tapped, with 34 of slag. */
+    public static final int ANVIL_BLOOM = 150, ANVIL_BLOOM_SLAG = 34;
+    /** The two foreign bars of the anvil kit: bog iron (1.21% phosphorus) and hard steel (0.77% carbon). */
+    public static final Makeup BOG_IRON = new Makeup(80, 1210, 0, 0, 0), HARD_STEEL = Makeup.carbon(770);
+
+    /** The anvil kit's bloom. */
+    public static ItemStack anvilBloom() {
+        return Pieces.bloom(ANVIL_BLOOM, ANVIL_BLOOM_SLAG, MetalRecord.of(Makeup.SOFT_IRON, "wrought:" + KIT_ORE));
+    }
+
+    /**
+     * The kit of {@code /wrought smithy anvil}, for the new anvil loop's feel-check: the smithy's kit, and with it the
+     * bar pattern, a ready-made bloom, one bog-iron bar and one hard-steel bar.
+     */
+    public static List<ItemStack> anvilKit() {
+        List<ItemStack> out = kit();
+        out.addAll(4, List.of(new ItemStack(SmithContent.BAR_PATTERN.get()), anvilBloom(), Stocks.bar(BOG_IRON, 1), Stocks.bar(HARD_STEEL, 1)));
         return out;
     }
 
@@ -120,6 +144,11 @@ public final class SmithyCommand {
 
     /** Builds the smithy. Returns false, placing nothing, if a spot is taken or has no solid ground under it. */
     public static boolean place(ServerLevel level, BlockPos origin, Direction ahead) {
+        return place(level, origin, ahead, kit());
+    }
+
+    /** Builds the smithy with these items in its chest. */
+    public static boolean place(ServerLevel level, BlockPos origin, Direction ahead, List<ItemStack> items) {
         Map<BlockPos, BlockState> layout = layout(origin, ahead);
         for (var e : layout.entrySet()) {
             BlockPos p = e.getKey();
@@ -142,7 +171,6 @@ public final class SmithyCommand {
             if (e.getValue().is(Blocks.CHEST)) {
                 Container box = ChestBlock.getContainer((ChestBlock) Blocks.CHEST, e.getValue(), level, p, true);
                 if (box == null) continue;
-                List<ItemStack> items = kit();
                 for (int i = 0; i < items.size() && i < box.getContainerSize(); i++) box.setItem(i, items.get(i));
                 box.setChanged();
             }
@@ -150,9 +178,9 @@ public final class SmithyCommand {
         return true;
     }
 
-    private static int run(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+    private static int run(CommandContext<CommandSourceStack> c, List<ItemStack> items) throws CommandSyntaxException {
         ServerPlayer player = c.getSource().getPlayerOrException();
-        if (!place(c.getSource().getLevel(), player.blockPosition(), player.getDirection())) {
+        if (!place(c.getSource().getLevel(), player.blockPosition(), player.getDirection(), items)) {
             c.getSource().sendFailure(Component.translatable("commands.wrought.smithy.no_room"));
             return 0;
         }

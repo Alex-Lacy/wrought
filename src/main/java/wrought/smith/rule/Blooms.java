@@ -6,7 +6,7 @@ import java.util.List;
 /**
  * A bloom of any size, laid out on the anvil grid. It uses the first cells of the feel-check bloom, tallest and most
  * central first, and shares the metal and the slag over them in that bloom's proportions. 98 metal and 45 slag give
- * the feel-check bloom exactly. The reference is {@code forge_metals.py} (bloom_of).
+ * the feel-check bloom exactly. The reference is {@code anvil_m1_rule.py} (bloom_of).
  */
 public final class Blooms {
     private Blooms() {}

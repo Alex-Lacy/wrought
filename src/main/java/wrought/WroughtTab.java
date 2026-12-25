@@ -34,6 +34,7 @@ public final class WroughtTab {
                 out.accept(SmithContent.STONE_HAMMER.get());
                 out.accept(SmithContent.PUNCH.get());
                 out.accept(SmithContent.PICK_HEAD_PATTERN.get());
+                out.accept(SmithContent.BAR_PATTERN.get());
                 out.accept(Pieces.newBloom());
             })
             .build());

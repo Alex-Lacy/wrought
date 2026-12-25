@@ -7,7 +7,7 @@ Spec: "Wrought: First iron spec (Milestone 1, stage 1)" https://claude.ai/artifa
 | `bloomery_rule.py` | The smelt (spec section 9), ore traits, the roast step, the game mapping, the why line. |
 | `bloomery_rule_fixtures.json` | 236 smelts: inputs, chemistry, game result, and the constants used (`numbers`). |
 | `forge_metals.py` | Spec section 11: working table per metal kind, the hot-short blow, durability, `bloom_of`. Needs `forge_rule.py` (in `../anvil/`) beside it. |
-| `forge_metals_fixtures.json` | 24 cases, 496 steps. |
+| `forge_metals_fixtures.json` | Retired with the metal kinds. The anvil's reference since First iron stage A is `anvil_m1_rule.py`, `worth_rule.py` and `forge_bot.py` (spec folder `first-iron-whole/reference/`); the mod's copies of their outputs are `src/test/resources/anvil_m1_fixtures.json` and `src/main/resources/wrought/forge_bot_out.txt`. |
 | `code-brief.md` | The hand-over to the Code thread. |
 | `test4.py` | The random-charge test (Python side of technical test 4). |
 | `test4_results.txt` | Its output. |

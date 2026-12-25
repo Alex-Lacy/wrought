@@ -365,7 +365,7 @@ public class AnvilRuleTest {
     /** The forging bot, repeated: every line the reference's main prints. The same bot forges through real blocks in the game tests. */
     @Test
     void theForgingBotPrintsTheReferencesOutput() throws IOException {
-        List<String> want = Files.readAllLines(Path.of("src/test/resources/forge_bot_out.txt"));
+        List<String> want = Files.readAllLines(Path.of("src/main/resources/wrought/forge_bot_out.txt"));
         List<String> got = ForgeBot.report();
         for (int i = 0; i < Math.min(want.size(), got.size()); i++) assertEquals(want.get(i), got.get(i), "line " + (i + 1));
         assertEquals(want.size(), got.size(), "lines");
