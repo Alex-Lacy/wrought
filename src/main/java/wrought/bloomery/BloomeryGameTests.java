@@ -1435,7 +1435,7 @@ public final class BloomeryGameTests {
         FakePlayer player = smith(helper, be);
         grown(helper, be, player, 96, 0.36, 2.5);
         ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
-        String hint = "The bloom is in your tongs. Right-click the anvil with them to set it down.";
+        String hint = "The bloom is in your tongs. Right-click the anvil to set it down.";
         check(helper, click(helper, player, HEARTH, tongs).startsWith("Steel, 0.36% carbon.") && !TongsItem.held(tongs).isEmpty(), "the bloom is lifted");
         helper.runAfterDelay(3, () -> {
             check(helper, !Handling.lastHint(player).equals(hint), "the hint waits for the line that says what was made");

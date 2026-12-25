@@ -1,13 +1,22 @@
 {
   "variants": {
-    "fire=out": {
+    "fire=out,low=false": {
       "model": "wrought:block/forge_out"
     },
-    "fire=gentle": {
+    "fire=out,low=true": {
+      "model": "wrought:block/forge_out"
+    },
+    "fire=gentle,low=false": {
       "model": "wrought:block/forge_gentle"
     },
-    "fire=blown": {
+    "fire=gentle,low=true": {
+      "model": "wrought:block/forge_low"
+    },
+    "fire=blown,low=false": {
       "model": "wrought:block/forge_blown"
+    },
+    "fire=blown,low=true": {
+      "model": "wrought:block/forge_low"
     }
   }
 }

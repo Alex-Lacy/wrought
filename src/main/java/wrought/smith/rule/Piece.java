@@ -17,6 +17,10 @@ public final class Piece {
     public int heats;
     public int blows;
     public Grade grade;
+    /** Cooled in water since it last left a fire. It arms the break of bar stock; leaving a fire takes it off. */
+    public boolean quenched;
+    /** How many pieces were welded into this one; 1 for a piece that came from one bloom, bar or offcut. */
+    public int pieces = 1;
 
     public Piece(Grid g, int slag0) {
         this.g = g;
@@ -69,13 +73,15 @@ public final class Piece {
         p.heats = heats;
         p.blows = blows;
         p.grade = grade;
+        p.quenched = quenched;
+        p.pieces = pieces;
         return p;
     }
 
     @Override
     public boolean equals(Object o) {
         return o instanceof Piece p && g.equals(p.g) && slag0 == p.slag0 && pattern == p.pattern && crack == p.crack && cold == p.cold
-                && scaleDue == p.scaleDue && heats == p.heats && blows == p.blows && grade == p.grade;
+                && scaleDue == p.scaleDue && heats == p.heats && blows == p.blows && grade == p.grade && quenched == p.quenched && pieces == p.pieces;
     }
 
     @Override

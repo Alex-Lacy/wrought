@@ -30,12 +30,15 @@ public class PieceItem extends Item {
     @Override
     public Component getName(ItemStack stack) {
         if (!Pieces.isWorkpiece(stack)) return super.getName(stack);
+        // A loose pile is named by its pieces; one piece laid alone is the billet it is.
+        java.util.List<wrought.smith.rule.AnvilRule.Stock> pile = Stocks.pile(stack);
+        if (pile != null && pile.size() >= 2) return Component.translatable("item.wrought.workpiece.pile", pile.size());
         // A bloom and a billet are named with their metal's label: "Bloom of steel".
         Component label = MetalText.label(Pieces.metal(stack));
         return switch (stage(stack)) {
             case 0 -> Component.translatable("item.wrought.workpiece.bloom", label);
             case 1 -> Component.translatable("item.wrought.workpiece.billet", label);
-            default -> Component.translatable("item.wrought.workpiece.unfinished_pick_head");
+            default -> Component.translatable(Pieces.view(stack).pattern == wrought.smith.rule.Pattern.BARS ? "item.wrought.workpiece.bar_stock" : "item.wrought.workpiece.unfinished_pick_head", label);
         };
     }
 

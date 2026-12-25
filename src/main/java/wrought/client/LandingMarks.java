@@ -32,8 +32,8 @@ import net.minecraft.util.LightCoordsUtil;
  * </ul>
  * Aimed at metal either button may follow, so the flatten and the draw marks show together, the draw's thin lines over
  * the flatten's broad chevrons. Every mark is drawn over a slightly larger dark copy of itself, so it reads on
- * white-hot metal and on dark iron alike. The sizes are set for a cell about 13 pixels wide, which is what a smith
- * standing at the anvil sees on a 720-pixel-high window. Colours and shapes are placeholders.
+ * white-hot metal and on dark iron alike. The sizes are about half as large again as the anvil build's, which a fresh
+ * player found only by zooming a screenshot (spec 19.2): they are meant to read from a smith standing at the anvil. Colours and shapes are placeholders.
  */
 final class LandingMarks {
     private LandingMarks() {}
@@ -41,7 +41,7 @@ final class LandingMarks {
     static final int FLATTEN = 0xFF37D7F0, DRAW = 0xFFFF5FB4, WHITE = 0xFFFFFFFF, EDGE = 0xFF101014;
     static final int OUTLINE = 0xFF0E6B78, LINE_OF_3 = 0xFF7A2A58, NOTHING = 0xFF8C8C8C, HOT_SHORT = 0xFFF08A1E;
     /** How far the dark copy under a mark reaches past it, in cells. */
-    private static final float GROW = 0.07f;
+    private static final float GROW = 0.1f;
     private static final float EPS = 0.002f;
 
     private record Ctx(PieceRenderer.Pen pen, float base, Grid g, Pattern pattern) {
@@ -62,7 +62,7 @@ final class LandingMarks {
             dashed(pen, aim.x0(), aim.y0(), aim.x1() + 1, aim.y1() + 1, high, aim.hotShort() ? HOT_SHORT : NOTHING);
             return;
         }
-        rect(pen, aim.x0(), aim.y0(), aim.x1() + 1, aim.y1() + 1, 0.1f, high, OUTLINE);
+        rect(pen, aim.x0(), aim.y0(), aim.x1() + 1, aim.y1() + 1, 0.16f, high, OUTLINE);
         boolean both = aim.second() != null;
         if (both) {
             ForgeRule.Dir r = aim.forward().right();
@@ -124,7 +124,7 @@ final class LandingMarks {
     /** The footprint of a blow that would move nothing: the same outline in grey dashes. */
     private static void dashed(PieceRenderer.Pen pen, float ax, float ay, float bx, float by, float h, int colour) {
         int light = LightCoordsUtil.FULL_BRIGHT;
-        float w = 0.1f, on = 0.3f, step = 0.5f;
+        float w = 0.18f, on = 0.32f, step = 0.5f;
         for (float x = ax + 0.1f; x < bx - 0.05f; x += step) {
             float e = Math.min(bx, x + on);
             pen.top(x, ay, e, ay + w, h, colour, light);
@@ -147,11 +147,11 @@ final class LandingMarks {
             int dx = Integer.signum(m.dx() - m.sx()), dy = Integer.signum(m.dy() - m.sy());
             if (dx != 0 && dy != 0) dy = 0;
             // A little way out from the middle of the giving square's edge.
-            float mx = m.sx() + 0.5f + 0.77f * dx, my = m.sy() + 0.5f + 0.77f * dy;
+            float mx = m.sx() + 0.5f + 0.85f * dx, my = m.sy() + 0.5f + 0.85f * dy;
             float h = c.top(m.sx(), m.sy());
             int n = e.getValue();
             for (int k = 0; k < n; k++) {
-                float along = (k - (n - 1) / 2f) * 0.3f;
+                float along = (k - (n - 1) / 2f) * 0.42f;
                 chevron(c.pen, mx + dx * along, my + dy * along, dx, dy, h, grow, argb);
             }
         }
@@ -159,7 +159,7 @@ final class LandingMarks {
 
     /** A broad chevron centred on (mx, my), pointing along (dx, dy), flat at height h. */
     private static void chevron(PieceRenderer.Pen pen, float mx, float my, int dx, int dy, float h, float grow, int argb) {
-        float b = 0.24f + grow, f = 0.24f + grow * 1.4f, w = 0.36f + grow, t = 0.26f + grow * 2.4f;
+        float b = 0.34f + grow, f = 0.34f + grow * 1.4f, w = 0.5f + grow, t = 0.36f + grow * 2.4f;
         float px = -dy, py = dx;
         float[] outer = pt(mx + dx * f, my + dy * f, h), inner = pt(mx + dx * (f - t), my + dy * (f - t), h);
         for (int side = -1; side <= 1; side += 2) {
@@ -175,19 +175,19 @@ final class LandingMarks {
     private static void lines(Ctx c, AimPreview.Blow blow, int argb, float grow, boolean dark) {
         for (Map.Entry<ForgeRule.Move, Integer> e : blow.units().entrySet()) {
             ForgeRule.Move m = e.getKey();
-            float half = (e.getValue() >= 2 ? 0.17f : 0.09f) + grow;
+            float half = (e.getValue() >= 2 ? 0.24f : 0.14f) + grow;
             float ax = m.sx() + 0.5f, ay = m.sy() + 0.5f, bx = m.dx() + 0.5f, by = m.dy() + 0.5f;
             float h = c.top(m.sx(), m.sy());
             float len = (float) Math.hypot(bx - ax, by - ay);
             if (len < 0.01f) continue;
             float ux = (bx - ax) / len, uy = (by - ay) / len, px = -uy * half, py = ux * half;
             c.pen.quad(pt(ax + px, ay + py, h), pt(bx + px, by + py, h), pt(bx - px, by - py, h), pt(ax - px, ay - py, h), argb);
-            float k = 0.15f + grow;
+            float k = 0.22f + grow;
             c.pen.top(ax - k, ay - k, ax + k, ay + k, h, argb, LightCoordsUtil.FULL_BRIGHT);
-            float q = 0.27f + grow;
+            float q = 0.38f + grow;
             boolean inside = c.pattern == null || c.pattern.mark(m.dx(), m.dy()) != '.';
             if (inside || dark) c.pen.top(bx - q, by - q, bx + q, by + q, h, argb, LightCoordsUtil.FULL_BRIGHT);
-            else rect(c.pen, bx - q, by - q, bx + q, by + q, 0.15f, h, argb);
+            else rect(c.pen, bx - q, by - q, bx + q, by + q, 0.2f, h, argb);
         }
     }
 }

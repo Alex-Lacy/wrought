@@ -304,15 +304,16 @@ public final class ForgeRule {
         return lost;
     }
 
-    /** Call when the piece is taken out of a fire. A heat is counted, and scale is owed, at Red or hotter. */
+    /** Call when the piece is taken out of a fire. A heat is counted, and scale is owed, at Red or hotter. The fire takes a quench off. */
     public static void leaveFire(Piece p, HeatState state) {
+        p.quenched = false;
         if (state.atLeast(HeatState.RED)) {
             p.heats++;
             p.scaleDue = true;
         }
     }
 
-    private static List<BlowEvent> regrade(Piece p, List<BlowEvent> ev) {
+    static List<BlowEvent> regrade(Piece p, List<BlowEvent> ev) {
         // A bloom has no grade, however well it fills the pattern: a head must be sound iron.
         Grade now = p.gradeNow();
         if (now != p.grade) {
@@ -349,24 +350,13 @@ public final class ForgeRule {
      */
     public static List<BlowEvent> blow(Piece p, Kind kind, int cx, int cy, Dir fwd, HeatState state, boolean punchHeld, boolean free, WorkingTable metal,
                                        List<Move> moves) {
+        return plain(p, kind, cx, cy, fwd, state, punchHeld, free, metal, moves);
+    }
+
+    /** The reference's own {@code forge_rule.blow}. {@link AnvilRule#blow} is the blow the game strikes; it calls this where the two agree. */
+    static List<BlowEvent> plain(Piece p, Kind kind, int cx, int cy, Dir fwd, HeatState state, boolean punchHeld, boolean free, WorkingTable metal,
+                                 List<Move> moves) {
         boolean wasBloom = p.isBloom();
-        if (!wasBloom) {
-            // Two rules stand in front of the blow for a piece that is no longer a bloom. A state the metal counts as
-            // cold is struck as dark. And hot-short metal struck below its working heat crumbles: the blow is counted,
-            // a unit is lost from under the hammer and nothing moves. A miss or a gap is still a miss or a gap.
-            if (metal.cold(state)) state = HeatState.DARK;
-            else if (metal.hotShortAt(state)) {
-                Aim aim = aim(p, cx, cy, fwd, punchHeld, free);
-                if (aim == Aim.MISS) return one(BlowEvent.Kind.MISS);
-                if (aim == Aim.GAP) return one(BlowEvent.Kind.GAP);
-                p.blows++;
-                p.cold = 0;
-                List<BlowEvent> ev = new ArrayList<>();
-                ev.add(BlowEvent.of(BlowEvent.Kind.HOT_SHORT));
-                ev.add(BlowEvent.of(BlowEvent.Kind.LOST, loseFromTallest(p.g, brushFace(p.g, cx, cy), metal.hotShortLoss(), 0)));
-                return regrade(p, ev);
-            }
-        }
         List<BlowEvent> ev = strike(p, kind, cx, cy, fwd, state, punchHeld, free, metal, moves == null ? new ArrayList<>() : moves);
         if (uncounted(ev)) return ev;
         if (wasBloom && !p.isBloom()) ev.add(BlowEvent.of(BlowEvent.Kind.BILLET));
@@ -388,7 +378,7 @@ public final class ForgeRule {
         return new Preview(ev, moves);
     }
 
-    private static List<BlowEvent> one(BlowEvent.Kind kind) {
+    static List<BlowEvent> one(BlowEvent.Kind kind) {
         List<BlowEvent> ev = new ArrayList<>(1);
         ev.add(BlowEvent.of(kind));
         return ev;
@@ -414,7 +404,7 @@ public final class ForgeRule {
         return Aim.METAL;
     }
 
-    private static List<BlowEvent> strike(Piece p, Kind kind, int cx, int cy, Dir fwd, HeatState state, boolean punchHeld, boolean free, WorkingTable metal,
+    static List<BlowEvent> strike(Piece p, Kind kind, int cx, int cy, Dir fwd, HeatState state, boolean punchHeld, boolean free, WorkingTable metal,
                                           List<Move> moves) {
         Grid g = p.g;
         List<BlowEvent> ev = new ArrayList<>();

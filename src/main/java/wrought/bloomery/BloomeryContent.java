@@ -52,6 +52,28 @@ public final class BloomeryContent {
     /** The soft tick of a piece on the anvil dropping a heat. Its own event, so its subtitle does not name a button. */
     public static final DeferredHolder<SoundEvent, SoundEvent> PIECE_COOLS = sound("smith.piece_cools");
 
+    // The anvil's own sounds (spec 19.3): each has its own caption, so a smith without sound reads the thud and the ring.
+    public static final DeferredHolder<SoundEvent, SoundEvent> SLAG_THUDS = sound("smith.slag_thuds");
+    public static final DeferredHolder<SoundEvent, SoundEvent> IRON_RINGS = sound("smith.iron_rings");
+    public static final DeferredHolder<SoundEvent, SoundEvent> IRON_RINGS_DULL = sound("smith.iron_rings_dull");
+    public static final DeferredHolder<SoundEvent, SoundEvent> IRON_RINGS_CLEAR = sound("smith.iron_rings_clear");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HAMMER_TAPS = sound("smith.hammer_taps");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HAMMER_THUDS = sound("smith.hammer_thuds");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SLAG_HISSES = sound("smith.slag_hisses");
+    public static final DeferredHolder<SoundEvent, SoundEvent> PUNCH_BITES = sound("smith.punch_bites");
+    public static final DeferredHolder<SoundEvent, SoundEvent> METAL_CRUMBLES = sound("smith.metal_crumbles");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CHARCOAL_ADDED = sound("smith.charcoal_added");
+
+    public static final DeferredHolder<SoundEvent, SoundEvent> METAL_CRACKS = sound("smith.metal_cracks");
+    public static final DeferredHolder<SoundEvent, SoundEvent> COLD_IRON_CLANKS = sound("smith.cold_iron_clanks");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SCALE_FLAKES = sound("smith.scale_flakes");
+    public static final DeferredHolder<SoundEvent, SoundEvent> WELD_TAKES = sound("smith.weld_takes");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BARS_BREAK_GLASSY = sound("smith.bars_break_glassy");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BARS_BREAK = sound("smith.bars_break");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HEAD_CHIMES = sound("smith.head_chimes");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HEAD_GRINDS = sound("smith.head_grinds");
+    public static final DeferredHolder<SoundEvent, SoundEvent> IRON_SPARKS = sound("smith.iron_sparks");
+
     private static DeferredHolder<SoundEvent, SoundEvent> sound(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(Wrought.id(name)));
     }

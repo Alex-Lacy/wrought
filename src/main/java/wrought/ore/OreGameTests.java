@@ -64,6 +64,7 @@ public final class OreGameTests {
         wrought.roast.RoastingGameTests.register(event, env);
         wrought.bloomery.BloomeryGameTests.register(event, env);
         wrought.smith.SmithGameTests.register(event, env);
+        wrought.smith.AnvilGameTests.register(event, env);
     }
 
     public static void add(RegisterGameTestsEvent event, Holder<TestEnvironmentDefinition<?>> env, String name, Consumer<GameTestHelper> body) {

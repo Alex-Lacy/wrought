@@ -1,6 +1,8 @@
 package wrought.smith;
 
+import wrought.smith.rule.AnvilRule;
 import wrought.smith.rule.Finish;
+import wrought.smith.rule.Pattern;
 import wrought.smith.rule.Heat;
 import wrought.smith.rule.HeatState;
 import wrought.smith.rule.Piece;
@@ -22,7 +24,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Unit;
 import net.neoforged.neoforge.network.PacketDistributor;
 import wrought.Wrought;
-import wrought.smith.rule.MetalTrait;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -48,6 +49,9 @@ import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 public final class Handling {
     private Handling() {}
 
+    /** Any line on the action bar is this many characters at most (spec 18.2). */
+    public static final int LINE_MAX = 68;
+
     /** A quenched piece comes out at this temperature (°C). */
     public static final double QUENCHED_C = 40;
 
@@ -59,6 +63,60 @@ public final class Handling {
         SAID_AT.put(player, player.level().getGameTime());
         ON_BAR.put(player, line);
         player.sendOverlayMessage(line);
+    }
+
+    /** How far a block's own line carries: one with no player behind it, such as a fire dying or a bellows switched by a signal. */
+    public static final double NEAR = 8;
+    /** Scripted players, who are in no level's list, to be told with those near. For tests. */
+    static final java.util.Set<Player> SCRIPTED = Collections.newSetFromMap(Collections.synchronizedMap(new WeakHashMap<>()));
+
+    /** How long a hint, or a line that must not be missed, stays on the action bar (ticks). A plain line fades after about 3 seconds. */
+    public static final int HOLD_TICKS = 160;
+    private static final Map<Player, Object[]> HELD = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** Keeps what the action bar shows now up for {@link #HOLD_TICKS}, unless something else is shown meanwhile. */
+    public static void hold(Player player) {
+        Component line = ON_BAR.get(player);
+        if (line != null && !player.level().isClientSide()) HELD.put(player, new Object[] {line, player.level().getGameTime() + HOLD_TICKS});
+    }
+
+    /** Shows a held line again, so it does not fade; called a few times a second for each player. */
+    static void tickHeld(Player player) {
+        Object[] held = HELD.get(player);
+        if (held == null) return;
+        if (ON_BAR.get(player) != held[0] || player.level().getGameTime() >= (Long) held[1]) HELD.remove(player);
+        else player.sendOverlayMessage((Component) held[0]);
+    }
+
+    /** Whether a line is being held on this player's action bar. For tests. */
+    static boolean holding(Player player) {
+        return HELD.containsKey(player);
+    }
+
+    /** {@link #sayNear}, and the line stays up as long as a hint does. */
+    public static void sayNearHeld(Level level, BlockPos pos, String key) {
+        for (Player player : sayNear(level, pos, key)) hold(player);
+    }
+
+    /** Says a line to every player within {@link #NEAR} blocks of a block. Returns who was told. */
+    public static List<Player> sayNear(Level level, BlockPos pos, String key, Object... args) {
+        List<Player> told = new ArrayList<>();
+        if (level.isClientSide()) return told;
+        List<Player> all = new ArrayList<>(level.players());
+        synchronized (SCRIPTED) {
+            for (Player p : SCRIPTED) if (p.level() == level && !all.contains(p)) all.add(p);
+        }
+        for (Player player : all)
+            if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= NEAR * NEAR) {
+                say(player, key, args);
+                told.add(player);
+            }
+        return told;
+    }
+
+    /** The last line said to this player and not yet read by a test, or null. Compared by identity to tell whether something new was said. */
+    static Component said(Player player) {
+        return SAID.get(player);
     }
 
     /** The game time of the last line {@link #say} or {@link #sayLine} showed this player; far in the past if none. */
@@ -113,15 +171,11 @@ public final class Handling {
     }
 
     /**
-     * The one line that tells a smith how this metal forges: its most pressing trait (cold-short before sulfurous
-     * before phosphoric), or that it is too stiff to move at red heat if its table says so. A metal that works from
-     * red and has no trait needs no line. One line only, so the heat readout is back after a few seconds.
+     * The lines that tell a smith how this metal forges, as keys: that it crumbles if struck at some heats, and that
+     * it is too stiff to move at some. Worked out from the makeup; most metal has neither.
      */
     public static List<String> metalLines(MetalRecord metal) {
-        for (MetalTrait t : new MetalTrait[] {MetalTrait.COLD_SHORT, MetalTrait.SULFUROUS, MetalTrait.PHOSPHORIC})
-            if (metal.traits().contains(t)) return List.of("smith.wrought.metal." + t.key());
-        if (Pieces.table(metal).cold(HeatState.RED)) return List.of("smith.wrought.metal.stiff_at_red");
-        return List.of();
+        return MetalText.behaviourKeys(metal.makeup());
     }
 
     /**
@@ -214,6 +268,9 @@ public final class Handling {
                 return InteractionResult.CONSUME;
             }
             ItemStack piece = holder.take(now);
+            // One piece laid alone stays the stock it was until its first heat or blow: the tongs carry it as it lies, and
+            // an empty hand takes the bar or offcut it still is.
+            if (!tongs && Stocks.isLaid(piece)) piece = Stocks.item(Stocks.pile(piece).get(0));
             if (tongs) TongsItem.setHeld(stack, piece);
             else player.setItemInHand(hand, finished(player, piece));
             level.playSound(null, pos, SoundEvents.LANTERN_PLACE, SoundSource.BLOCKS, 0.5f, 1.3f);
@@ -275,16 +332,31 @@ public final class Handling {
         long now = level.getGameTime();
         double temp = Pieces.temp(piece, now);
         if (temp < Heat.TOO_HOT_C) {
+            // Bar stock that has gone cold on the anvil can still be dipped: the water is what arms the break.
+            Piece cold = Pieces.isWorkpiece(piece) ? Pieces.view(piece) : null;
+            if (cold != null && cold.pattern == Pattern.BARS && !cold.quenched && !Stocks.isLoose(piece)) {
+                markQuenched(piece);
+                TongsItem.setHeld(tongs, piece);
+                sayQuenched(player, piece);
+                level.playSound(null, water, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.25f, 2.0f);
+                return InteractionResult.SUCCESS;
+            }
             say(player, "already_cool");
             return InteractionResult.CONSUME;
         }
         HeatState state = HeatState.of(temp);
         Pieces.setTemp(piece, QUENCHED_C, now);
+        markQuenched(piece);
         ItemStack cooled = Pieces.finish(piece);
         TongsItem.setHeld(tongs, cooled);
-        // The head is cool and still in the tongs: name a bright finish, or else say how to get it out. The client's
+        // The quench says what the piece now is (spec 18.5). A head's finish stays on its tooltip, and the client's
         // standing hint says how to take it for as long as the tongs hold it.
-        if (Pieces.isHead(cooled) && !Pieces.isHead(piece) && !sayFinish(player, cooled)) say(player, "quench.head");
+        if (Pieces.isHead(cooled) && !Pieces.isHead(piece)) {
+            Piece head = Pieces.view(cooled);
+            // "Pick head, Sound.": the head, then its one grade (spec 21.5).
+            say(player, "quench.head", BlowFeedback.headName(head.pattern),
+                    Component.translatable("smith.wrought.grade." + head.grade.id()));
+        } else sayQuenched(player, cooled);
         boolean loud = state.atLeast(HeatState.RED);
         level.playSound(null, water, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, loud ? 0.8f : 0.25f, loud ? 1.0f : 2.0f);
         if (level instanceof ServerLevel server)
@@ -292,6 +364,29 @@ public final class Handling {
         BlockState cauldron = level.getBlockState(water);
         if (state.atLeast(HeatState.ORANGE) && cauldron.is(Blocks.WATER_CAULDRON)) LayeredCauldronBlock.lowerFillLevel(cauldron, level, water);
         return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * What a quenched workpiece that is not a head now is (spec 18.5): under a tool pattern how far it is from one,
+     * "Not a pick head yet: 26 of 32. Rough from 28. Heat it and go on."; under the bar pattern what the break will
+     * give. A piece with no pattern, and a loose pile, get no line.
+     */
+    private static void sayQuenched(Player player, ItemStack piece) {
+        if (!Pieces.isWorkpiece(piece) || Stocks.isLoose(piece)) return;
+        Piece p = Pieces.view(piece);
+        if (p == null || p.pattern == null) return;
+        if (p.pattern == Pattern.BARS) {
+            int bars = AnvilRule.barLine(p.g)[0];
+            say(player, "quench.bars." + (bars == 0 ? "none" : bars == 1 ? "one" : "many"), bars);
+        } else say(player, "quench.not_yet", Component.translatable("smith.wrought.head.a." + p.pattern.name()), BlowFeedback.countStanding(p));
+    }
+
+    /** Marks a workpiece as quenched ({@link AnvilRule#quench}). A loose pile is only a cold pile again. */
+    private static void markQuenched(ItemStack piece) {
+        if (!Pieces.isWorkpiece(piece) || Stocks.isLoose(piece)) return;
+        Piece p = Pieces.read(piece);
+        AnvilRule.quench(p);
+        Pieces.write(piece, p);
     }
 
     /** Sneak-right-click with loaded tongs: a piece that is not too hot moves to the inventory, or drops at the feet if that is full. */

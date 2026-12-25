@@ -95,7 +95,9 @@ public class PieceBlockEntity extends BlockEntity implements PieceHolder {
         if (level != null && !piece.isEmpty()) {
             ItemStack out = piece;
             piece = ItemStack.EMPTY;
-            Block.popResource(level, pos, out);
+            // A pile is only stacked: its pieces drop one by one.
+            if (Stocks.pile(out) != null) for (ItemStack one : Stocks.items(out)) Block.popResource(level, pos, one);
+            else Block.popResource(level, pos, out);
         }
     }
 

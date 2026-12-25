@@ -1,15 +1,10 @@
 package wrought.smith.rule;
 
-import wrought.bloomery.rule.BurnNumbers;
-import wrought.bloomery.rule.Numbers;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
 import java.util.Map;
 
 /**
  * What each heat state allows for one metal. Every rule that depends on the metal reads this table, and the table is
- * worked out from the metal's makeup ({@link MetalWorth}); nothing asks what the metal is called. Arrays are indexed by
+ * worked out from the metal's makeup ({@link WorthRule}); nothing asks what the metal is called. Arrays are indexed by
  * {@link HeatState#ordinal()}.
  *
  * @param budget            units of metal one blow may move
@@ -22,40 +17,46 @@ import java.util.Map;
  * @param coldBlowsToCrack  dark blows in a row that crack it
  * @param sparksC           from this temperature it throws warning sparks in the fire
  * @param burnC             from this temperature it burns in the fire
- * @param cold              states at which a piece that is no longer a bloom is struck as if dark
- * @param hotShortAt        states at which a piece that is no longer a bloom crumbles under the hammer and nothing moves
- * @param hotShortLoss      units one such blow loses
- * @param fine              what a Fine tool with a plain finish lasts, by the pattern's name. The rule gives the pick's.
- * @param worthEighths      what the metal's traits do to that: each multiplies it by so many eighths, in this order
+ * @param cold              states at which a blow is a cold blow: dark only, for every metal
+ * @param hotShortAt        states at which a billet of this metal crumbles under the hammer and nothing moves (free sulfur)
+ * @param hotShortLoss      not read: what such a blow loses is {@link AnvilRule#crumbleUnits}
+ * @param fine              what a Fine pick with a plain skin lasts, by the pattern's name
+ * @param worthEighths      not read since the worth rule: empty
  */
 public record WorkingTable(int[] budget, int bloomBudget, boolean[] slagRuns, int[] crumble, HeatState punchFrom, int scale,
                            boolean[] healAt, int coldBlowsToCrack, double sparksC, double burnC, boolean[] cold, boolean[] hotShortAt,
                            int hotShortLoss, Map<String, Integer> fine, int[] worthEighths) {
-    /** Soft iron with no traits at 0.05% carbon. What a piece with no metal record is. */
-    public static final WorkingTable SOFT_IRON = of(0.05, List.of(), Numbers.SHIPPED, BurnNumbers.SHIPPED);
+    /** Soft iron at 0.05% carbon. What a piece with no metal record is. */
+    public static final WorkingTable SOFT_IRON = of(Makeup.SOFT_IRON);
 
     /**
-     * The table of a metal with this much carbon (%) and these traits. How far a blow moves it, where it burns and what
-     * a tool of it lasts come from its hardness and its melting line. A heat at which nothing moves counts as cold.
-     * Phosphoric and cold-short metal cracks at the first cold blow. Sulfurous metal is hot short.
+     * The table of a metal of this makeup (spec 5 and 5.1; the reference's {@code metal_from}). The budget comes from
+     * how near each heat is to the metal's melting and how hard it is cold. Only dark is cold. The states at which a
+     * billet with free sulfur crumbles are in {@code hotShortAt}; what it loses there is {@link AnvilRule#crumbleUnits}.
      */
-    public static WorkingTable of(double carbon, Collection<MetalTrait> traits, Numbers k, BurnNumbers b) {
-        int[] budget = MetalWorth.budget(carbon, b);
-        boolean[] cold = new boolean[HeatState.values().length], hotShortAt = new boolean[cold.length];
-        for (HeatState s : HeatState.values()) {
-            cold[s.ordinal()] = s == HeatState.DARK || budget[s.ordinal()] == 0;
-            hotShortAt[s.ordinal()] = traits.contains(MetalTrait.SULFUROUS) && k.hotShortStates.contains(s.id());
-        }
-        boolean brittle = traits.contains(MetalTrait.PHOSPHORIC) || traits.contains(MetalTrait.COLD_SHORT);
-        List<Integer> eighths = new ArrayList<>();
-        for (MetalTrait t : MetalTrait.values()) if (traits.contains(t) && k.traitEighths.containsKey(t.key())) eighths.add(k.traitEighths.get(t.key()));
-        return new WorkingTable(budget, 2,
+    public static WorkingTable of(Makeup m) {
+        boolean[] crumbles = new boolean[HeatState.values().length];
+        for (HeatState s : WorthRule.crumbleStates(m)) crumbles[s.ordinal()] = true;
+        return new WorkingTable(WorthRule.budget(m), 2,
                 new boolean[] {false, false, false, true, true},
                 new int[] {2, 2, 1, 0, 0},
                 HeatState.ORANGE, 2,
                 new boolean[] {false, false, false, false, true},
-                brittle ? 1 : 2, MetalWorth.sparksC(carbon, b), MetalWorth.burnC(carbon, b), cold, hotShortAt, k.hotShortLoss,
-                Map.of(Pattern.PICK_HEAD.name(), MetalWorth.usesFine(carbon, b)), eighths.stream().mapToInt(Integer::intValue).toArray());
+                2, WorthRule.sparksC(m), WorthRule.burnC(m), new boolean[] {true, false, false, false, false}, crumbles, 1,
+                Map.of(Pattern.PICK_HEAD.name(), WorthRule.uses(m)), new int[0]);
+    }
+
+    /** The same table with every budget held to the bloom's cap. */
+    WorkingTable capped() {
+        int[] b = budget.clone();
+        for (int i = 0; i < b.length; i++) b[i] = Math.min(b[i], bloomBudget);
+        return new WorkingTable(b, bloomBudget, slagRuns, crumble, punchFrom, scale, healAt, coldBlowsToCrack, sparksC, burnC, cold, hotShortAt,
+                hotShortLoss, fine, worthEighths);
+    }
+
+    /** Whether a blow at this state moves nothing though the piece glows: the metal is too stiff there. */
+    public boolean stiff(HeatState s) {
+        return s != HeatState.DARK && budget[s.ordinal()] == 0;
     }
 
     public boolean cold(HeatState s) {

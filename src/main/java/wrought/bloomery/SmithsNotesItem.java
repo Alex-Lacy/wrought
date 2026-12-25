@@ -1,5 +1,6 @@
 package wrought.bloomery;
 
+import net.minecraft.world.item.ItemStack;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -18,8 +19,8 @@ import wrought.Wrought;
  * reader's client to build the book and open the vanilla book screen.
  */
 public class SmithsNotesItem extends Item {
-    /** The pages: three on the furnace, then the nine on the anvil. */
-    public static final int FURNACE_PAGES = 3, FIXED_PAGES = 12;
+    /** The pages: three on the furnace, the nine on the anvil, and one on bars. */
+    public static final int FURNACE_PAGES = 3, FIXED_PAGES = 13;
 
     public SmithsNotesItem(Properties properties) {
         super(properties);
@@ -39,6 +40,13 @@ public class SmithsNotesItem extends Item {
     static void registerPayloads(RegisterPayloadHandlersEvent event) {
         // The client's handler is registered by the client.
         event.registrar("3").playToClient(OpenPayload.TYPE, OpenPayload.STREAM_CODEC);
+    }
+
+    /** Used facing a block, the notes still open, and the block does not: a chest in the way stays shut. */
+    @Override
+    public InteractionResult onItemUseFirst(ItemStack stack, net.minecraft.world.item.context.UseOnContext ctx) {
+        if (ctx.getPlayer() instanceof ServerPlayer reader) PacketDistributor.sendToPlayer(reader, new OpenPayload());
+        return InteractionResult.SUCCESS;
     }
 
     @Override

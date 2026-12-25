@@ -1,5 +1,6 @@
 package wrought.smith;
 
+import wrought.smith.rule.Pattern;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
@@ -56,10 +57,14 @@ public class StoneAnvilBlock extends PieceHolderBlock {
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof PieceBlockEntity be)) return InteractionResult.PASS;
         if (hand == InteractionHand.MAIN_HAND && stack.getItem() instanceof HammerItem) return InteractionResult.CONSUME;
-        if (hand == InteractionHand.MAIN_HAND && stack.is(SmithContent.PICK_HEAD_PATTERN.get())) {
+        if (hand == InteractionHand.MAIN_HAND && (stack.is(SmithContent.PICK_HEAD_PATTERN.get()) || stack.is(SmithContent.BAR_PATTERN.get()))) {
             if (level.isClientSide()) return InteractionResult.SUCCESS;
-            return Striking.layPattern(level, pos, be, player) ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
+            Pattern pattern = stack.is(SmithContent.BAR_PATTERN.get()) ? Pattern.BARS : Pattern.PICK_HEAD;
+            return Striking.layPattern(level, pos, be, player, pattern) ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
         }
+        // Cold bars and offcuts are stacked on the anvil, and an empty hand takes the top one back.
+        if (hand == InteractionHand.MAIN_HAND && Stocks.isStock(stack)) return Piling.put(be, stack, level, pos, player, hand);
+        if (hand == InteractionHand.MAIN_HAND && stack.isEmpty() && Piling.holdsStock(be)) return Piling.takeTop(be, level, pos, player, hand);
         return Handling.useHolder(be, stack, level, pos, player, hand);
     }
 }

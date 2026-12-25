@@ -18,7 +18,12 @@ import wrought.smith.PieceItem;
 import wrought.smith.MetalRecord;
 import wrought.smith.MetalText;
 import wrought.smith.Pieces;
-import wrought.smith.rule.MetalTrait;
+import wrought.smith.Piling;
+import wrought.smith.Stocks;
+import wrought.smith.rule.AnvilRule;
+import wrought.smith.rule.Makeup;
+import wrought.smith.rule.Pattern;
+import wrought.smith.rule.WorthRule;
 import wrought.smith.SmithContent;
 import wrought.smith.StoneAnvilBlock;
 import wrought.smith.Striking;
@@ -95,6 +100,7 @@ public final class SmithClient {
         gameBus.addListener(SmithClient::onTickEnd);
         gameBus.addListener(SmithClient::onSystemMessage);
         gameBus.addListener(SmithClient::onTooltip);
+        gameBus.addListener(SmithClient::onTooltipWidth);
     }
 
     private static void particles(RegisterParticleProvidersEvent event) {
@@ -389,12 +395,36 @@ public final class SmithClient {
         return Component.translatable(held.is(SmithContent.ROUGH_PICK_HEAD.get()) ? "heat.wrought.take.rough_pick_head" : "heat.wrought.take.pick_head");
     }
 
+    /** The widest a tooltip of this mod's items is drawn, in screen pixels at the interface's scale: longer lines wrap. */
+    static final int TOOLTIP_WIDTH = 210;
+
+    /**
+     * Wraps the long lines of this mod's tooltips. Unwrapped, a record line is wider than half a small window, and the
+     * tooltip of an item in the right-hand columns ran off the screen's edge (handoff cold play, 25 Dec).
+     */
+    private static void onTooltipWidth(net.neoforged.neoforge.client.event.RenderTooltipEvent.GatherComponents event) {
+        ItemStack stack = event.getItemStack();
+        if (stack.isEmpty() || !wrought.Wrought.MODID.equals(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace())) return;
+        int max = event.getMaxWidth();
+        event.setMaxWidth(max > 0 ? Math.min(max, TOOLTIP_WIDTH) : TOOLTIP_WIDTH);
+    }
+
+    /** Whether the piece last read lies in a lit forge: its readout then names its surface, sparks or burning. */
+    private static boolean readInFire;
+
     /** The piece the player is looking at or carrying in tongs; empty if there is none. */
     private static ItemStack readPiece(Minecraft mc) {
+        readInFire = false;
         if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
             var be = mc.level.getBlockEntity(hit.getBlockPos());
             if (be instanceof PieceBlockEntity piece && piece.hasPiece()) return piece.piece();
-            if (be instanceof ForgeBlockEntity forge && forge.hasPiece()) return forge.piece();
+            // The forge keeps its piece's heat itself, so the piece is read with the heat the fire has given it by now.
+            if (be instanceof ForgeBlockEntity forge && forge.hasPiece()) {
+                readInFire = forge.lit();
+                ItemStack inFire = forge.piece().copy();
+                Pieces.setTemp(inFire, forge.pieceTemp(mc.level.getGameTime()), mc.level.getGameTime());
+                return inFire;
+            }
         }
         ItemStack main = mc.player.getMainHandItem();
         return main.is(SmithContent.TONGS.get()) ? TongsItem.held(main) : ItemStack.EMPTY;
@@ -406,9 +436,22 @@ public final class SmithClient {
      * square empty." A piece that has had no heat yet has no count.
      */
     static Component readout(ItemStack stack, long now) {
-        Component heat = heatText(Pieces.temp(stack, now));
+        double temp = Pieces.temp(stack, now);
+        Component heat = heatText(temp);
+        // One piece in the fire names its surface after its heat (spec 20.5): a loss is never silent. A pile keeps its own line.
+        if (readInFire && Pieces.isWorkpiece(stack) && !Stocks.isLoose(stack) && temp >= ForgeBlockEntity.sparksC(stack))
+            return Component.translatable("heat.wrought.with", heat, Component.translatable(temp >= ForgeBlockEntity.burnC(stack) ? "smith.wrought.forge.surface.burning" : "smith.wrought.forge.surface.sparks"));
+        if (Stocks.isLoose(stack)) {
+            // A loose pile: cold, what it would be when welded; hot, how many of its pieces glisten.
+            List<AnvilRule.Stock> pile = Stocks.pile(stack);
+            return temp < Heat.TOO_HOT_C ? MetalText.pileLine(pile) : Component.translatable("heat.wrought.with", heat, Piling.surfaceLine(pile, temp));
+        }
         Piece p = Pieces.isWorkpiece(stack) ? Pieces.view(stack) : null;
+        // A bloom says how much slag is left (spec 19.3): "White heat. Slag: 12 left, rings true at 3."
+        if (p != null && p.isBloom()) return Component.translatable("heat.wrought.with", heat, BlowFeedback.slagLine(p));
         if (p == null || p.pattern == null) return heat;
+        // Bar stock: its heat and the bar line. "Orange heat. Bars: 1 full. Next: 13 of 16. Over: 66."
+        if (p.pattern == Pattern.BARS) return p.isBloom() ? heat : Component.translatable("heat.wrought.with", heat, BlowFeedback.barLine(p));
         if (p.heats > 0) heat = Component.translatable("heat.wrought.counted", heat, p.heats);
         if (p.grade == null) return p.heats > 0 ? Component.translatable("heat.wrought.sentence", heat) : heat;
         return Component.translatable("heat.wrought.graded", heat, BlowFeedback.standing(p));
@@ -452,56 +495,104 @@ public final class SmithClient {
         ItemStack stack = event.getItemStack();
         List<Component> add = new ArrayList<>();
         Minecraft mc = Minecraft.getInstance();
+        // Each tool says in one line what it is for (spec 18.3); the hammer, its two blows.
+        String tool = stack.is(SmithContent.TONGS.get()) ? "tongs" : stack.is(SmithContent.PUNCH.get()) ? "punch" : stack.is(SmithContent.PICK_HEAD_PATTERN.get()) ? "pick_head_pattern"
+                : stack.is(SmithContent.BAR_PATTERN.get()) ? "bar_pattern" : stack.is(SmithContent.ROUGH_PICK_HEAD.get()) ? "rough_pick_head" : null;
+        if (tool != null) add.add(Component.translatable("tooltip.wrought.tool." + tool).withStyle(ChatFormatting.GRAY));
+        // The handling that exists is told (spec 21.5): how the tongs lay a piece down and stow it.
+        if (stack.is(SmithContent.TONGS.get())) {
+            add.add(Component.translatable("tooltip.wrought.tool.tongs.lay").withStyle(ChatFormatting.GRAY));
+            add.add(Component.translatable("tooltip.wrought.tool.tongs.stow").withStyle(ChatFormatting.GRAY));
+        }
+        if (stack.getItem() instanceof wrought.smith.HammerItem) {
+            add.add(Component.translatable("tooltip.wrought.tool.hammer.face").withStyle(ChatFormatting.GRAY));
+            add.add(Component.translatable("tooltip.wrought.tool.hammer.peen").withStyle(ChatFormatting.GRAY));
+        }
         if (stack.is(SmithContent.TONGS.get())) {
             ItemStack held = TongsItem.held(stack);
-            if (held.isEmpty()) return;
+            if (held.isEmpty()) {
+                event.getToolTip().addAll(Math.min(1, event.getToolTip().size()), add);
+                return;
+            }
             add.add(Component.translatable("tooltip.wrought.tongs.holding", held.getHoverName()).withStyle(ChatFormatting.GRAY));
+            // A loose pile in the tongs says what it would be when welded, as it does on the anvil.
+            if (Stocks.isLoose(held)) pileLines(add, Stocks.pile(held));
             if (mc.level != null) add.add(heatText(Pieces.temp(held, mc.level.getGameTime())).copy().withStyle(ChatFormatting.GOLD));
         } else {
+            if (Stocks.isStock(stack)) {
+                // A bar or an offcut: "Offcut: 58. A bar is 32.", the makeup, what a fine pick from it is worth, how it forges.
+                Makeup m = Stocks.makeup(stack);
+                if (Stocks.isOffcut(stack))
+                    add.add(Component.translatable("tooltip.wrought.offcut", Stocks.read(stack).units(), AnvilRule.BAR_UNITS).withStyle(ChatFormatting.GRAY));
+                add.add(Component.translatable("tooltip.wrought.sentence", MetalText.makeup(m)).withStyle(ChatFormatting.GRAY));
+                add.add(MetalText.stockWorth(m).withStyle(ChatFormatting.GRAY));
+                for (String key : MetalText.behaviourKeys(m)) add.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
+                List<Component> tip = event.getToolTip();
+                tip.addAll(Math.min(1, tip.size()), add);
+                return;
+            }
+            if (Stocks.isLoose(stack)) {
+                // A loose pile: what it would be when welded, and how hard the weld is.
+                List<AnvilRule.Stock> pile = Stocks.pile(stack);
+                pileLines(add, pile);
+                double temp = mc.level == null ? Heat.AIR_C : Pieces.temp(stack, mc.level.getGameTime());
+                if (temp >= Heat.TOO_HOT_C) add.add(heatText(temp).copy().withStyle(ChatFormatting.GOLD));
+                List<Component> tip = event.getToolTip();
+                tip.addAll(Math.min(1, tip.size()), add);
+                return;
+            }
             Piece piece = Pieces.isPiece(stack) || stack.is(SmithContent.FORGED_PICK.get()) ? Pieces.view(stack) : null;
-            if (piece == null) return;
+            if (piece == null) {
+                event.getToolTip().addAll(Math.min(1, event.getToolTip().size()), add);
+                return;
+            }
             MetalRecord metal = Pieces.metal(stack);
+            Makeup m = metal.makeup();
             BurnNumbers k = OrePieces.burn();
-            double carbon = metal.carbon();
-            MetalWorth.Level level = MetalWorth.miningLevel(carbon, k);
+            MetalWorth.Level level = WorthRule.level(m);
             boolean bloom = Pieces.isWorkpiece(stack) && piece.isBloom();
             // What it will make, before any effort is spent on it: "Mines like iron. A fine pick: about 433 uses, speed 6.2."
             // A bloom too small for a pick head is promised no pick: it shows only its mining level.
             if (bloom && piece.g.metal() < k.pickLeast)
                 add.add(Component.translatable("tooltip.wrought.mines_like", MetalText.level(level)).withStyle(ChatFormatting.GRAY));
             else if (Pieces.isWorkpiece(stack))
-                add.add(Component.translatable("tooltip.wrought.worth", MetalText.worth(metal.c()), MetalText.speed(MetalWorth.miningSpeedTenths(carbon, k)))
+                add.add(Component.translatable("tooltip.wrought.worth", MetalText.worth(m), MetalText.speed(WorthRule.speedTenths(m)))
                         .withStyle(ChatFormatting.GRAY));
+            // An unfinished head says how far it is from one, under its worth (spec 18.5): "26 of 32. Rough from 28."
+            if (Pieces.isWorkpiece(stack) && piece.pattern != null && piece.pattern != Pattern.BARS)
+                add.add(wrought.smith.BlowFeedback.countStanding(piece).copy().withStyle(ChatFormatting.GRAY));
             if (bloom) {
                 int units = piece.g.metal();
+                // "Enough for 4 bars.": under the pick's worth, from two bars.
+                int bars = AnvilRule.barsPromised(units);
+                if (bars >= 2) add.add(Component.translatable("tooltip.wrought.bloom.bars", bars).withStyle(ChatFormatting.GRAY));
                 add.add(Component.translatable(units >= k.pickMark ? "tooltip.wrought.bloom.enough" : units >= k.pickLeast ? "tooltip.wrought.bloom.barely"
                         : "tooltip.wrought.bloom.too_little").withStyle(ChatFormatting.GRAY));
                 if (Pieces.slaggy(stack)) add.add(Component.translatable("tooltip.wrought.bloom.slaggy").withStyle(ChatFormatting.GRAY));
-                if (MetalWorth.label(carbon, k) == MetalWorth.Label.BRITTLE_STEEL)
+                if (WorthRule.carbonLabel(m) == MetalWorth.Label.BRITTLE_STEEL)
                     add.add(Component.translatable("tooltip.wrought.bloom.brittle").withStyle(ChatFormatting.GRAY));
             }
-            if (!metal.traits().isEmpty()) add.add(MetalText.capital(MetalText.traits(metal)).withStyle(ChatFormatting.GRAY));
+            // How it forges: where it crumbles and where it is too stiff to move.
+            for (String key : MetalText.behaviourKeys(m)) add.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
             List<Component> behindShift = new ArrayList<>();
             if (event.getFlags().hasShiftDown()) {
-                // "Carbon 0.36%. Hardness 173 HV: mines like diamond from 700. Iron 96. Slag 22."
-                int hv = BurnNumbers.halfUp(MetalWorth.hardness(carbon, k));
+                // "Carbon 0.36%, phosphorus 0.06%. Hardness 173 HV: mines like diamond from 700. Iron 96. Slag 22."
+                int hv = WorthRule.halfUp(WorthRule.hardness(m));
                 MutableComponent make;
-                if (level == MetalWorth.Level.DIAMOND) make = Component.translatable("tooltip.wrought.carbon_hardness", MetalText.carbon(metal.c()), hv);
+                if (level == MetalWorth.Level.DIAMOND) make = Component.translatable("tooltip.wrought.makeup_hardness", MetalText.makeup(m), hv);
                 else {
                     MetalWorth.Level next = MetalWorth.Level.values()[level.ordinal() + 1];
-                    make = Component.translatable("tooltip.wrought.carbon_hardness.next", MetalText.carbon(metal.c()), hv, MetalText.level(next),
-                            BurnNumbers.halfUp(MetalWorth.hardnessFor(next, k)));
+                    make = Component.translatable("tooltip.wrought.makeup_hardness.next", MetalText.makeup(m), hv, MetalText.level(next),
+                            WorthRule.halfUp(WorthRule.hardnessFor(next)));
                 }
                 if (bloom) make.append(" ").append(Component.translatable("tooltip.wrought.iron_slag", piece.g.metal(), piece.g.slagTotal()));
-                if (metal.has(MetalTrait.SULFUROUS)) make.append(" ").append(Component.translatable("tooltip.wrought.sulfide_through"));
                 behindShift.add(make.withStyle(ChatFormatting.DARK_GRAY));
-                if (Pieces.isWorkpiece(stack))
-                    behindShift.add(Component.translatable(Pieces.table(metal).cold(HeatState.RED) ? "tooltip.wrought.stiff_at_red" : "tooltip.wrought.works_from_red")
-                            .withStyle(ChatFormatting.DARK_GRAY));
             }
             Component heats = count("tooltip.wrought.heats", piece.heats), blows = count("tooltip.wrought.blows", piece.blows);
             if (Pieces.isWorkpiece(stack)) {
                 if (piece.blows > 0 || piece.heats > 0) add.add(Component.translatable("tooltip.wrought.so_far", heats, blows).withStyle(ChatFormatting.GRAY));
+                // The skin's slope shown as it goes (spec 7.1): "3 heats. Each heat costs the tool about 2%."
+                if (!Stocks.isLoose(stack)) add.add(wrought.smith.MetalText.heatCost(piece.heats).withStyle(ChatFormatting.GRAY));
             } else if (piece.grade != null) {
                 Workpiece record = Pieces.record(stack);
                 // "Fine forging, bright finish: ...". A plain finish adds no word.
@@ -524,6 +615,16 @@ public final class SmithClient {
         }
         List<Component> tip = event.getToolTip();
         tip.addAll(Math.min(1, tip.size()), add);
+    }
+
+    /** A loose pile's lines: its pieces, what it would be when welded and what a fine pick from that is worth, its makeup, how it forges, and its weld line. */
+    private static void pileLines(List<Component> add, List<AnvilRule.Stock> pile) {
+        Makeup m = AnvilRule.pileMakeup(pile);
+        add.add(Component.translatable("tooltip.wrought.pile", pile.size(), AnvilRule.pileUnits(pile)).withStyle(ChatFormatting.GRAY));
+        add.add(Component.translatable("stock.wrought.line", MetalText.capital(MetalText.label(m)), MetalText.stockWorth(m)).withStyle(ChatFormatting.GRAY));
+        add.add(Component.translatable("tooltip.wrought.sentence", MetalText.makeup(m)).withStyle(ChatFormatting.GRAY));
+        for (String key : MetalText.behaviourKeys(m)) add.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
+        add.add(Component.translatable("smith.wrought.weld." + AnvilRule.weldLine(pile).id()).withStyle(ChatFormatting.GRAY));
     }
 
     /** "1 heat", "3 heats". */

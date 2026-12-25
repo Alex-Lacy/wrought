@@ -8,6 +8,7 @@ import wrought.bloomery.BloomeryContent;
 import wrought.bloomery.HearthBlock;
 import wrought.ore.OrePieces;
 import wrought.ore.OreType;
+import wrought.smith.rule.Makeup;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,7 +45,10 @@ public final class SmithyCommand {
 
     /** Adds {@code smithy} under {@code /wrought}. */
     public static LiteralArgumentBuilder<CommandSourceStack> build() {
-        return Commands.literal("smithy").executes(SmithyCommand::run);
+        return Commands.literal("smithy").executes(c -> run(c, kit(), "commands.wrought.smithy.success")).then(Commands.literal("anvil").executes(c -> {
+            SmithHint.reset(c.getSource().getPlayerOrException());
+            return run(c, anvilKit(), "commands.wrought.smithy.anvil.success");
+        }));
     }
 
     /** The Smith's Notes. */
@@ -81,16 +85,52 @@ public final class SmithyCommand {
         return out;
     }
 
+    /** The feel-check bloom of the new anvil loop: 150 units of soft iron, well tapped, with 34 of slag. */
+    public static final int ANVIL_BLOOM = 150, ANVIL_BLOOM_SLAG = 34;
+    /** The two foreign bars of the anvil kit: bog iron (1.21% phosphorus) and hard steel (0.77% carbon). */
+    public static final Makeup BOG_IRON = new Makeup(80, 1210, 0, 0, 0), HARD_STEEL = Makeup.carbon(770);
+
+    /** The anvil kit's bloom. */
+    public static ItemStack anvilBloom() {
+        return Pieces.bloom(ANVIL_BLOOM, ANVIL_BLOOM_SLAG, MetalRecord.of(Makeup.SOFT_IRON, "wrought:" + KIT_ORE));
+    }
+
+    /**
+     * The kit of {@code /wrought smithy anvil}, for the new anvil loop's feel-check: the smithy's kit, and with it the
+     * bar pattern, a ready-made bloom, one bog-iron bar and one hard-steel bar.
+     */
+    public static List<ItemStack> anvilKit() {
+        // What the anvil loop needs and nothing of the bloomery (spec 19.6): nothing in the chest is a false lead.
+        return new ArrayList<>(List.of(
+                new ItemStack(SmithContent.TONGS.get()),
+                new ItemStack(SmithContent.STONE_HAMMER.get()),
+                new ItemStack(SmithContent.PUNCH.get()),
+                new ItemStack(SmithContent.PICK_HEAD_PATTERN.get()),
+                new ItemStack(SmithContent.BAR_PATTERN.get()), anvilBloom(), Stocks.bar(BOG_IRON, 1), Stocks.bar(HARD_STEEL, 1),
+                // Three soft-iron bars more (spec 20.3, 21.3): the weld can be reached even if no bar is cut.
+                Stocks.bar(Makeup.SOFT_IRON, 3),
+                // Enough to last a sitting with the bellows left on.
+                new ItemStack(Items.CHARCOAL, 64),
+                new ItemStack(Items.FLINT_AND_STEEL),
+                new ItemStack(Items.STICK, 8),
+                notes(),
+                // To fill the cauldron again: quenching a piece at orange or hotter costs it a level.
+                new ItemStack(Items.WATER_BUCKET)));
+    }
+
     /** Where each block of the smithy goes, for a player at {@code origin} facing {@code ahead}. */
     static Map<BlockPos, BlockState> layout(BlockPos origin, Direction ahead) {
         Direction right = ahead.getClockWise(), toPlayer = ahead.getOpposite();
         Map<BlockPos, BlockState> out = new LinkedHashMap<>();
         BlockPos row = origin.relative(ahead, 3);
         out.put(row.relative(right, -2), SmithContent.FORGE.get().defaultBlockState());
-        out.put(row.relative(right, -3), SmithContent.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, right));
-        out.put(row.relative(right, -3).relative(toPlayer), Blocks.LEVER.defaultBlockState()
+        // The bellows stand behind the forge with their lever on the side that faces the anvil (spec 20.3): the smith
+        // works them from the anvil, and all four sides of the anvil stay free to stand at.
+        BlockPos bellows = row.relative(right, -2).relative(ahead);
+        out.put(bellows, SmithContent.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, toPlayer));
+        out.put(bellows.relative(right), Blocks.LEVER.defaultBlockState()
                 .setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.WALL)
-                .setValue(FaceAttachedHorizontalDirectionalBlock.FACING, toPlayer));
+                .setValue(FaceAttachedHorizontalDirectionalBlock.FACING, right));
         out.put(row, SmithContent.STONE_ANVIL.get().defaultBlockState().setValue(PieceHolderBlock.AXIS, Geometry.axisFor(ahead)));
         out.put(row.relative(right, 2), Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
         BlockPos back = origin.relative(ahead, 5);
@@ -118,17 +158,41 @@ public final class SmithyCommand {
         forge.setCharcoal(ForgeBlockEntity.MAX_CHARCOAL);
     }
 
-    /** Builds the smithy. Returns false, placing nothing, if a spot is taken or has no solid ground under it. */
-    public static boolean place(ServerLevel level, BlockPos origin, Direction ahead) {
-        Map<BlockPos, BlockState> layout = layout(origin, ahead);
+    /**
+     * Whether the smithy may take this spot's place: air, anything replaceable such as grass, and any plant or other
+     * block with no body to it, such as a flower or a sapling. The command clears those itself.
+     */
+    static boolean clearable(ServerLevel level, BlockPos p) {
+        BlockState s = level.getBlockState(p);
+        if (s.canBeReplaced()) return true;
+        return s.getCollisionShape(level, p).isEmpty() && s.getFluidState().isEmpty() && !s.hasBlockEntity();
+    }
+
+    /**
+     * What stops the smithy being built, as a line for the player, or null if nothing does: the first block in the
+     * way, by name and place, or the first spot with no solid ground under it.
+     */
+    static Component obstacle(ServerLevel level, Map<BlockPos, BlockState> layout) {
         for (var e : layout.entrySet()) {
             BlockPos p = e.getKey();
-            if (e.getValue().is(Blocks.LEVER) || e.getValue().is(BloomeryContent.SHAFT.get())) {
-                if (!level.getBlockState(p).canBeReplaced()) return false;
-            } else if (!level.getBlockState(p).canBeReplaced() || !level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP)) {
-                return false;
-            }
+            if (!clearable(level, p))
+                return Component.translatable("commands.wrought.smithy.blocked", level.getBlockState(p).getBlock().getName(), p.getX(), p.getY(), p.getZ());
+            boolean hangs = e.getValue().is(Blocks.LEVER) || e.getValue().is(BloomeryContent.SHAFT.get());
+            if (!hangs && !level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP))
+                return Component.translatable("commands.wrought.smithy.no_ground", p.getX(), p.getY() - 1, p.getZ());
         }
+        return null;
+    }
+
+    /** Builds the smithy. Returns false, placing nothing, if a spot is taken or has no solid ground under it. */
+    public static boolean place(ServerLevel level, BlockPos origin, Direction ahead) {
+        return place(level, origin, ahead, kit());
+    }
+
+    /** Builds the smithy with these items in its chest. */
+    public static boolean place(ServerLevel level, BlockPos origin, Direction ahead, List<ItemStack> items) {
+        Map<BlockPos, BlockState> layout = layout(origin, ahead);
+        if (obstacle(level, layout) != null) return false;
         // The lever goes on last, once the bellows it hangs on is there.
         layout.forEach((p, s) -> {
             if (!s.is(Blocks.LEVER)) level.setBlock(p, s, 3);
@@ -142,7 +206,6 @@ public final class SmithyCommand {
             if (e.getValue().is(Blocks.CHEST)) {
                 Container box = ChestBlock.getContainer((ChestBlock) Blocks.CHEST, e.getValue(), level, p, true);
                 if (box == null) continue;
-                List<ItemStack> items = kit();
                 for (int i = 0; i < items.size() && i < box.getContainerSize(); i++) box.setItem(i, items.get(i));
                 box.setChanged();
             }
@@ -150,14 +213,16 @@ public final class SmithyCommand {
         return true;
     }
 
-    private static int run(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+    private static int run(CommandContext<CommandSourceStack> c, List<ItemStack> items, String success) throws CommandSyntaxException {
         ServerPlayer player = c.getSource().getPlayerOrException();
-        if (!place(c.getSource().getLevel(), player.blockPosition(), player.getDirection())) {
-            c.getSource().sendFailure(Component.translatable("commands.wrought.smithy.no_room"));
+        // A refusal says what is in the way (spec 18.6).
+        Component obstacle = obstacle(c.getSource().getLevel(), layout(player.blockPosition(), player.getDirection()));
+        if (obstacle != null || !place(c.getSource().getLevel(), player.blockPosition(), player.getDirection(), items)) {
+            c.getSource().sendFailure(obstacle != null ? obstacle : Component.translatable("commands.wrought.smithy.no_room"));
             return 0;
         }
         player.setGameMode(GameType.SURVIVAL);
-        c.getSource().sendSuccess(() -> Component.translatable("commands.wrought.smithy.success"), false);
+        c.getSource().sendSuccess(() -> Component.translatable(success), false);
         return 1;
     }
 }

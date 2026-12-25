@@ -1,5 +1,6 @@
 package wrought.smith;
 
+import wrought.smith.rule.Pattern;
 import wrought.smith.rule.Piece;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -33,13 +34,43 @@ public class RoughHeadItem extends PieceItem {
         return level.getBlockState(pos).is(Blocks.GRINDSTONE);
     }
 
-    /** With a rough head in the main hand, a grindstone never opens its screen, whatever the other hand holds. */
+    /**
+     * A grindstone never opens its own screen for a player holding tongs or any piece of this mod (spec 18.5). A rough
+     * head in the main hand grinds; anything else is answered on the action bar. Sneaking is left alone: the screen
+     * does not open then, and the tongs put their piece away.
+     */
     static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getHand() == InteractionHand.OFF_HAND && event.getEntity().getMainHandItem().getItem() instanceof RoughHeadItem
-                && onGrindstone(event.getLevel(), event.getPos())) {
-            event.setCancellationResult(InteractionResult.FAIL);
-            event.setCanceled(true);
+        if (!onGrindstone(event.getLevel(), event.getPos())) return;
+        Player player = event.getEntity();
+        ItemStack main = player.getMainHandItem();
+        boolean off = event.getHand() == InteractionHand.OFF_HAND;
+        if (main.getItem() instanceof RoughHeadItem) {
+            if (off) cancel(event);
+            return;
         }
+        if (player.isSecondaryUseActive() || !(main.is(SmithContent.TONGS.get()) || Pieces.isPiece(main) || Stocks.isStock(main))) return;
+        cancel(event);
+        if (!off && !event.getLevel().isClientSide()) answer(player, main);
+    }
+
+    private static void cancel(PlayerInteractEvent.RightClickBlock event) {
+        event.setCancellationResult(InteractionResult.FAIL);
+        event.setCanceled(true);
+    }
+
+    /** Why the grindstone does nothing for what the player holds: "Not a head yet: 26 of 32. Forge it further.", "Quench it first.", or to tongs with a cold head "Take the cold head in your hand to grind it." Empty tongs and a finished head get no line. */
+    static void answer(Player player, ItemStack main) {
+        boolean tongs = main.is(SmithContent.TONGS.get());
+        ItemStack piece = tongs ? TongsItem.held(main) : main;
+        if (piece.isEmpty() || piece.is(SmithContent.PICK_HEAD.get())) return;
+        if (piece.getItem() instanceof RoughHeadItem) {
+            Handling.say(player, Pieces.tooHot(piece, player.level().getGameTime()) ? "grind.quench_first" : "grind.take_in_hand");
+            return;
+        }
+        Piece p = Pieces.isWorkpiece(piece) && !Stocks.isLoose(piece) ? Pieces.view(piece) : null;
+        if (p == null || p.pattern == null || p.pattern == Pattern.BARS) Handling.say(player, "grind.not_head");
+        else if (p.gradeNow() != null) Handling.say(player, "grind.quench_first");
+        else Handling.say(player, "grind.not_head.count", p.pattern.filled(p.g), p.pattern.cells());
     }
 
     @Override
@@ -82,9 +113,16 @@ public class RoughHeadItem extends PieceItem {
             return;
         }
         int done = GRIND_TICKS - remaining;
-        if (done % 10 == 0) level.playSound(null, pos, SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, 0.6f, 1.2f);
+        if (done % 10 == 0) level.playSound(null, pos, wrought.bloomery.BloomeryContent.HEAD_GRINDS.get(), SoundSource.BLOCKS, 0.6f, 1.2f);
         if (done % 3 == 0)
             server.sendParticles(ParticleTypes.CRIT, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 3, 0.15, 0.05, 0.15, 0.1);
+    }
+
+    /** Let go too soon, the grindstone says what it wants: a single click grinds nothing. */
+    @Override
+    public boolean releaseUsing(ItemStack stack, Level level, LivingEntity entity, int timeLeft) {
+        if (!level.isClientSide() && timeLeft > 0 && entity instanceof Player player) Handling.say(player, "grind.hold");
+        return false;
     }
 
     @Override
@@ -96,6 +134,8 @@ public class RoughHeadItem extends PieceItem {
         if (p != null && p.pattern != null) {
             p.pattern.trim(p.g);
             Pieces.write(head, p);
+            // The grind says what comes next (spec 21.3).
+            if (entity instanceof Player player) Handling.say(player, "grind.done", BlowFeedback.headName(p.pattern));
         }
         return head;
     }

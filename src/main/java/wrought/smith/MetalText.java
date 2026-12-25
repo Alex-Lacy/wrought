@@ -6,7 +6,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import wrought.bloomery.rule.BurnNumbers;
 import wrought.ore.OrePieces;
+import wrought.smith.rule.AnvilRule;
+import wrought.smith.rule.HeatState;
+import wrought.smith.rule.Makeup;
 import wrought.smith.rule.MetalTrait;
+import wrought.smith.rule.WorthRule;
 import wrought.smith.rule.MetalWorth;
 
 /** How a metal is named and described in words: on a piece's name, its tooltip and the furnace's lines. */
@@ -18,7 +22,80 @@ public final class MetalText {
 
     /** The label of this metal's carbon range: "soft iron", "mild steel", "steel", "hard steel". A label only. */
     public static MutableComponent label(MetalRecord metal) {
-        return label(metal.c());
+        return label(metal.makeup());
+    }
+
+    /**
+     * The metal's name from its whole makeup: the carbon name, with "phosphoric" in front from 0.30% phosphorus and
+     * "sulfurous" whenever it has free sulfur. "Soft iron" then reads "iron": phosphoric iron, sulfurous steel.
+     */
+    public static MutableComponent label(Makeup m) {
+        boolean sulfurous = WorthRule.sulfurous(m), phosphoric = WorthRule.phosphoric(m);
+        MetalWorth.Label base = WorthRule.carbonLabel(m);
+        MutableComponent out = Component.translatable("metal.wrought.label." + ((sulfurous || phosphoric) && base == MetalWorth.Label.SOFT_IRON ? "iron" : base.key()));
+        if (phosphoric) out = Component.translatable("metal.wrought.label.phosphoric", out);
+        if (sulfurous) out = Component.translatable("metal.wrought.label.sulfurous", out);
+        return out;
+    }
+
+    /** "0.41": a share in percent from whole thousandths, to two places, rounded half up. */
+    public static String percent(int thousandths) {
+        return carbon((thousandths + 5) / 10);
+    }
+
+    /** "Mines like iron. A fine pick: about 433 uses": what this metal is worth, without a full stop. */
+    public static MutableComponent worth(Makeup m) {
+        return Component.translatable("metal.wrought.worth", level(WorthRule.level(m)), WorthRule.uses(m));
+    }
+
+    /** "A fine pick from this: about 464 uses. Mines like iron.": what a bar, an offcut or a pile is worth. */
+    public static MutableComponent stockWorth(Makeup m) {
+        return Component.translatable("stock.wrought.worth", WorthRule.uses(m), level(WorthRule.level(m)));
+    }
+
+    private static String heats(java.util.List<HeatState> states) {
+        return states.contains(HeatState.YELLOW) ? "yellow" : states.contains(HeatState.ORANGE) ? "orange" : states.contains(HeatState.RED) ? "red" : null;
+    }
+
+    /**
+     * The keys of a metal's behaviour lines, each with the heat that applies: "Crumbles if struck at red heat." (or
+     * below yellow, below white) and "Too stiff to move at red heat." (or below yellow). Empty for most metal.
+     */
+    public static java.util.List<String> behaviourKeys(Makeup m) {
+        java.util.List<String> out = new java.util.ArrayList<>(2);
+        String crumbles = heats(WorthRule.crumbleStates(m)), stiff = heats(WorthRule.stiffStates(m));
+        if (crumbles != null) out.add("behaviour.wrought.crumbles." + crumbles);
+        if (stiff != null) out.add("behaviour.wrought.stiff." + stiff);
+        return out;
+    }
+
+    /**
+     * A pile's one line for the action bar and the readout (spec 18.2): label, worth and, for two pieces or more, how
+     * hard it is to weld. "Steel pile, about 503 uses. Can be welded." Makeup and behaviour are on the tooltip.
+     */
+    public static MutableComponent pileLine(java.util.List<AnvilRule.Stock> pile) {
+        Makeup m = AnvilRule.pileMakeup(pile);
+        if (pile.size() < 2) return Component.translatable("stock.wrought.bar_line.one", capital(label(m)), WorthRule.uses(m));
+        Component weld = Component.translatable("smith.wrought.weld." + AnvilRule.weldLine(pile).id());
+        MutableComponent out = Component.translatable("stock.wrought.bar_line.pile", capital(label(m)), WorthRule.uses(m), weld);
+        // One thing on the action bar, 80 characters at most (spec 18.2): a long label drops the uses.
+        return out.getString().length() <= Handling.LINE_MAX ? out : Component.translatable("stock.wrought.bar_line.pile.short", capital(label(m)), weld);
+    }
+
+    /** "3 heats. Each heat costs the tool about 2%.": the skin's slope on a piece still being worked (spec 7.1). */
+    public static MutableComponent heatCost(int heats) {
+        Component n = heats == 1 ? Component.translatable("tooltip.wrought.heats.one") : Component.translatable("tooltip.wrought.heats.many", heats);
+        // From 8 heats on the slope is spent: "9 heats. More heats cost nothing more."
+        return Component.translatable(heats >= AnvilRule.SKIN_SLOPE_HEATS ? "tooltip.wrought.heat_cost.spent" : "tooltip.wrought.heat_cost", n);
+    }
+
+    /** "Carbon 0.41%, phosphorus 0.06%": the makeup in numbers; carbon always, the rest from 0.01%. No full stop. */
+    public static MutableComponent makeup(Makeup m) {
+        MutableComponent out = Component.translatable("makeup.wrought.c", percent(m.c()));
+        int[] v = {m.p(), m.s(), m.mn(), m.si()};
+        String[] el = {"p", "s", "mn", "si"};
+        for (int i = 0; i < v.length; i++) if (v[i] >= 5) out.append(", ").append(Component.translatable("makeup.wrought." + el[i], percent(v[i])));
+        return capital(out);
     }
 
     public static MutableComponent label(int carbonHundredths) {

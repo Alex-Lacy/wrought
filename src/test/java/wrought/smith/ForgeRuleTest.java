@@ -66,8 +66,9 @@ public class ForgeRuleTest {
                 s.events().forEach(e -> kinds.add(e.isJsonArray() ? e.getAsJsonArray().get(0).getAsString() : e.getAsString()));
         }
         assertEquals(638, steps, "fixture steps");
-        // The hot-short blow belongs to sulfurous metal: the metal kinds' fixtures reach it.
-        for (BlowEvent.Kind k : BlowEvent.Kind.values()) if (k != BlowEvent.Kind.HOT_SHORT) assertTrue(kinds.contains(k.id()), "no fixture reaches " + k.id());
+        // The squirt and the break belong to the Milestone 1 rule: its own fixtures reach them (AnvilRuleTest).
+        for (BlowEvent.Kind k : BlowEvent.Kind.values())
+            if (k != BlowEvent.Kind.SQUIRT && k != BlowEvent.Kind.BREAK) assertTrue(kinds.contains(k.id()), "no fixture reaches " + k.id());
     }
 
     /** Test 1: the whole walkthrough, 25 blows over 2 heats to a Fine head with 92 units left and a bright finish. */
@@ -407,109 +408,5 @@ public class ForgeRuleTest {
         assertEquals(2, p.g.h(1, 0), "full metal outside the outline stays");
         assertEquals(4, p.g.h(2, 0), "a lump outside the outline stays");
         assertEquals(1, p.g.h(4, 2), "a thin square inside the outline stays");
-    }
-
-    // ---- metals of different carbon and traits (the reference is tools/first-iron/forge_metals.py) -----------------
-
-    static JsonObject metals() throws IOException {
-        return JsonParser.parseString(Files.readString(Path.of("src/test/resources/forge_metals_fixtures.json"))).getAsJsonObject();
-    }
-
-    /** The working table of a metal with this much carbon (%) and these traits. */
-    static WorkingTable table(double carbon, String... traits) {
-        List<MetalTrait> ts = new ArrayList<>();
-        for (String t : traits) ts.add(MetalTrait.byKey(t));
-        return WorkingTable.of(carbon, ts, Numbers.SHIPPED, BurnNumbers.SHIPPED);
-    }
-
-    @Test
-    void reproducesEveryMetalFixtureStep() throws IOException {
-        JsonObject root = metals();
-        int cases = 0, steps = 0;
-        Set<String> kinds = new HashSet<>();
-        for (JsonElement e : root.getAsJsonArray("cases")) {
-            JsonObject c = e.getAsJsonObject();
-            List<String> traits = new ArrayList<>();
-            c.getAsJsonArray("traits").forEach(t -> traits.add(t.getAsString()));
-            WorkingTable metal = table(c.get("carbon").getAsDouble(), traits.toArray(String[]::new));
-            Reference.Case rc = Reference.parseCase(c);
-            assertNull(Reference.replay(rc, metal));
-            Piece p = Reference.piece(rc.steps().getLast().after());
-            int want = c.get("durability").isJsonNull() ? 0 : c.get("durability").getAsInt();
-            assertEquals(want, Worth.durability(p, metal), c.get("name").getAsString() + " durability");
-            if (!c.get("billet").getAsBoolean()) {
-                var size = c.getAsJsonArray("bloom_of");
-                assertNull(Reference.mismatch(Blooms.of(size.get(0).getAsInt(), size.get(1).getAsInt()), c.getAsJsonObject("initial")));
-            }
-            cases++;
-            steps += rc.steps().size();
-            for (Reference.Step st : rc.steps())
-                st.events().forEach(ev -> kinds.add(ev.isJsonArray() ? ev.getAsJsonArray().get(0).getAsString() : ev.getAsString()));
-        }
-        assertTrue(kinds.contains("hot_short") && kinds.contains("crack") && kinds.contains("cold"), "the metal fixtures reach the hot-short blow, a cold blow and a crack");
-        assertEquals(24, cases);
-        assertEquals(496, steps);
-    }
-
-    @Test
-    void aBloomOfAnySizeIsLaidOutOnTheFeelCheckBlooms() throws IOException {
-        Piece full = Blooms.of(98, 45);
-        assertEquals(Piece.bloom(), full, "98 and 45 give the feel-check bloom, cell for cell");
-        for (var e : metals().getAsJsonObject("bloom_sizes").entrySet()) {
-            String[] size = e.getKey().split("_");
-            assertNull(Reference.mismatch(Blooms.of(Integer.parseInt(size[0]), Integer.parseInt(size[1])), e.getValue().getAsJsonObject()), e.getKey());
-        }
-        for (int metal = 8; metal <= 126; metal++) {
-            for (double share : new double[] {0.30, 0.46, 0.62, 0.78}) {
-                int slag = Math.min(3 * Blooms.cells(metal), (int) Math.rint(metal * share));
-                Piece p = Blooms.of(metal, slag);
-                assertEquals(metal, p.g.metal(), "metal of " + metal + "/" + slag);
-                assertEquals(slag, p.g.slagTotal(), "slag of " + metal + "/" + slag);
-                assertTrue(p.g.tallest() <= Grid.HMAX);
-                assertTrue(p.isBloom(), "a bloom of " + metal + "/" + slag + " is a bloom");
-            }
-        }
-    }
-
-    @Test
-    void aFineBrightPickLastsByItsMetalAndItsTraits() throws IOException {
-        Piece p = Reference.piece(Reference.walkthrough().steps().getLast().after());
-        p.grade = Grade.FINE;
-        p.crack = false;
-        p.heats = 2;
-        // The reference's own figures: the metal's Fine uses times 9/8, then each trait's eighths.
-        JsonObject want = metals().getAsJsonObject("fine_bright");
-        assertEquals(8, want.size());
-        for (var e : want.entrySet()) {
-            String[] key = e.getKey().split("/");
-            WorkingTable metal = key.length == 1 ? table(Double.parseDouble(key[0])) : table(Double.parseDouble(key[0]), key[1]);
-            assertEquals(e.getValue().getAsInt(), Worth.durability(p, metal), e.getKey());
-        }
-        // More carbon is worth more up to the best steel, and a soft iron pick is no vanilla iron pick's better by name alone.
-        assertEquals(288, Worth.durability(p, table(0.05)));
-        assertTrue(Worth.durability(p, table(0.19)) > Worth.durability(p, table(0.05)), "0.19% carbon outlasts 0.05%");
-        assertTrue(Worth.durability(p, table(0.77)) > Worth.durability(p, table(0.50)) && Worth.durability(p, table(0.77)) > Worth.durability(p, table(1.20)));
-    }
-
-    @Test
-    void theStiffestSteelIsStruckAsDarkAtRedAndSulfurousMetalCrumblesBelowYellow() {
-        Piece p = Blooms.of(98, 0);
-        assertFalse(p.isBloom());
-        int metal = p.g.metal();
-        List<BlowEvent> ev = ForgeRule.blow(p.copy(), ForgeRule.Kind.FACE, 5, 4, ForgeRule.Dir.PX, HeatState.RED, false, false, table(1.20));
-        assertEquals(BlowEvent.Kind.COLD, ev.get(0).kind(), "red counts as dark for steel of 1.2% carbon");
-        ev = ForgeRule.blow(p.copy(), ForgeRule.Kind.FACE, 5, 4, ForgeRule.Dir.PX, HeatState.RED, false, false, table(0.05, "phosphoric"));
-        assertEquals(BlowEvent.Kind.FACE, ev.getLast().kind(), "phosphoric iron moves at red");
-        Piece cold = p.copy();
-        ev = ForgeRule.blow(cold, ForgeRule.Kind.FACE, 5, 4, ForgeRule.Dir.PX, HeatState.DARK, false, false, table(0.05, "phosphoric"));
-        assertTrue(cold.crack, "and its first cold blow cracks it");
-        Piece hot = p.copy();
-        ev = ForgeRule.blow(hot, ForgeRule.Kind.FACE, 5, 4, ForgeRule.Dir.PX, HeatState.ORANGE, false, false, table(0.05, "sulfurous"));
-        assertEquals(BlowEvent.Kind.HOT_SHORT, ev.get(0).kind());
-        assertEquals(metal - 1, hot.g.metal(), "a hot-short blow loses one unit and moves nothing");
-        assertEquals(1, hot.blows);
-        ev = ForgeRule.blow(hot, ForgeRule.Kind.FACE, 5, 4, ForgeRule.Dir.PX, HeatState.YELLOW, false, false, table(0.05, "sulfurous"));
-        assertEquals(BlowEvent.Kind.FACE, ev.getLast().kind(), "at yellow it moves as iron does");
-        assertEquals(BlowEvent.Kind.MISS, ForgeRule.blow(hot, ForgeRule.Kind.FACE, 0, 0, ForgeRule.Dir.PX, HeatState.RED, false, false, table(0.05, "sulfurous")).get(0).kind());
     }
 }
