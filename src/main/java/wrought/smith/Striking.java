@@ -289,15 +289,21 @@ public final class Striking {
         Component saidBefore = Handling.said(player);
         if (runningShort(p)) sayShort(player, p, Stocks.isLaid(stack));
         else if (p.g.metal() >= pattern.fineMetal(p.g) + TOO_MUCH_IRON) {
-            // The line names the loss (spec 19.5): the metal over the Fine need, in bars, rounded down, at least 1.
-            int bars = Math.max(1, (p.g.metal() - pattern.fineMetal(p.g)) / AnvilRule.BAR_UNITS);
-            Handling.say(player, bars == 1 ? "pattern.too_much_iron.one" : "pattern.too_much_iron.many", bars);
+            // The line names the loss (spec 20.2): what the bar road would leave over, the bars the piece promises less
+            // the bars the shape takes. With none over it claims no bar.
+            int bars = AnvilRule.barsPromised(p.g.metal()) - barsTaken(pattern);
+            Handling.say(player, bars <= 0 ? "pattern.too_much_iron.none" : bars == 1 ? "pattern.too_much_iron.one" : "pattern.too_much_iron.many", bars);
         }
         else if (Worth.lowIron(p)) Handling.say(player, "blow.low_iron");
         else if (level instanceof ServerLevel server) BlowFeedback.grade(server, pos, player, was, events, p, true);
         // With nothing else to say, the pattern's count line, as after a blow.
         if (Handling.said(player) == saidBefore) Handling.sayLine(player, BlowFeedback.afterLine(p, null));
         return true;
+    }
+
+    /** The bars a shape takes by the bar road: 3 for the pick and the axe, 2 for the blade. */
+    static int barsTaken(Pattern pattern) {
+        return pattern == Pattern.BLADE ? 2 : 3;
     }
 
     /** A tool pattern laid on a piece that holds this much more than its Fine head needs brings the warning, each time (spec 4.7). */

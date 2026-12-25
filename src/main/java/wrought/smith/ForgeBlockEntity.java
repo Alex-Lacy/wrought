@@ -286,12 +286,12 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder, Bellow
             for (int i = 0; i < 3; i++)
                 level.addParticle(ParticleTypes.ELECTRIC_SPARK, x + (random.nextDouble() - 0.5) * 0.3, y, z + (random.nextDouble() - 0.5) * 0.3,
                         (random.nextDouble() - 0.5) * 0.6, 0.3 + random.nextDouble() * 0.5, (random.nextDouble() - 0.5) * 0.6);
-            if (now % 4 == 0) level.playLocalSound(x, y, z, SoundEvents.CAMPFIRE_CRACKLE, SoundSource.BLOCKS, 1.0f, 1.6f, false);
+            if (now % 4 == 0) level.playLocalSound(x, y, z, wrought.bloomery.BloomeryContent.IRON_SPARKS.get(), SoundSource.BLOCKS, 1.0f, 1.6f, false);
         } else if (now % 10 == 0) {
             level.addParticle(ParticleTypes.ELECTRIC_SPARK, x + (random.nextDouble() - 0.5) * 0.2, y, z + (random.nextDouble() - 0.5) * 0.2,
                     (random.nextDouble() - 0.5) * 0.3, 0.4, (random.nextDouble() - 0.5) * 0.3);
             // The warning has to carry over a blown fire.
-            level.playLocalSound(x, y, z, SoundEvents.CAMPFIRE_CRACKLE, SoundSource.BLOCKS, 1.0f, 1.8f, false);
+            level.playLocalSound(x, y, z, wrought.bloomery.BloomeryContent.IRON_SPARKS.get(), SoundSource.BLOCKS, 1.0f, 1.8f, false);
         }
     }
 

@@ -72,6 +72,7 @@ public final class BloomeryContent {
     public static final DeferredHolder<SoundEvent, SoundEvent> BARS_BREAK = sound("smith.bars_break");
     public static final DeferredHolder<SoundEvent, SoundEvent> HEAD_CHIMES = sound("smith.head_chimes");
     public static final DeferredHolder<SoundEvent, SoundEvent> HEAD_GRINDS = sound("smith.head_grinds");
+    public static final DeferredHolder<SoundEvent, SoundEvent> IRON_SPARKS = sound("smith.iron_sparks");
 
     private static DeferredHolder<SoundEvent, SoundEvent> sound(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(Wrought.id(name)));

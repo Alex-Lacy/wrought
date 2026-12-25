@@ -107,7 +107,10 @@ public final class SmithyCommand {
                 new ItemStack(SmithContent.PUNCH.get()),
                 new ItemStack(SmithContent.PICK_HEAD_PATTERN.get()),
                 new ItemStack(SmithContent.BAR_PATTERN.get()), anvilBloom(), Stocks.bar(BOG_IRON, 1), Stocks.bar(HARD_STEEL, 1),
-                new ItemStack(Items.CHARCOAL, 16),
+                // Two soft-iron bars more (spec 20.3): the weld can be reached whatever was done with the bloom.
+                Stocks.bar(Makeup.SOFT_IRON, 2),
+                // Enough to last a sitting with the bellows left on.
+                new ItemStack(Items.CHARCOAL, 64),
                 new ItemStack(Items.FLINT_AND_STEEL),
                 new ItemStack(Items.STICK, 8),
                 notes(),
@@ -121,10 +124,13 @@ public final class SmithyCommand {
         Map<BlockPos, BlockState> out = new LinkedHashMap<>();
         BlockPos row = origin.relative(ahead, 3);
         out.put(row.relative(right, -2), SmithContent.FORGE.get().defaultBlockState());
-        out.put(row.relative(right, -3), SmithContent.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, right));
-        out.put(row.relative(right, -3).relative(toPlayer), Blocks.LEVER.defaultBlockState()
+        // The bellows stand behind the forge with their lever on the side that faces the anvil (spec 20.3): the smith
+        // works them from the anvil, and all four sides of the anvil stay free to stand at.
+        BlockPos bellows = row.relative(right, -2).relative(ahead);
+        out.put(bellows, SmithContent.BELLOWS.get().defaultBlockState().setValue(BellowsBlock.FACING, toPlayer));
+        out.put(bellows.relative(right), Blocks.LEVER.defaultBlockState()
                 .setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.WALL)
-                .setValue(FaceAttachedHorizontalDirectionalBlock.FACING, toPlayer));
+                .setValue(FaceAttachedHorizontalDirectionalBlock.FACING, right));
         out.put(row, SmithContent.STONE_ANVIL.get().defaultBlockState().setValue(PieceHolderBlock.AXIS, Geometry.axisFor(ahead)));
         out.put(row.relative(right, 2), Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
         BlockPos back = origin.relative(ahead, 5);

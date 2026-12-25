@@ -223,5 +223,14 @@
         "type": "event"
       }
     ]
+  },
+  "smith.iron_sparks": {
+    "subtitle": "subtitles.wrought.smith.iron_sparks",
+    "sounds": [
+      {
+        "name": "minecraft:block.campfire.crackle",
+        "type": "event"
+      }
+    ]
   }
 }

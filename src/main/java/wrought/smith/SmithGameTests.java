@@ -1560,6 +1560,12 @@ public final class SmithGameTests {
             for (Direction d : Direction.Plane.HORIZONTAL) check(helper, !layout.containsKey(anvilAt.relative(d)), "the anvil needs open ground on its " + d + " side");
             check(helper, anvilAt.distManhattan(forgeAt) == 2, "the anvil stands two blocks from the forge");
             check(helper, bellowsAt.relative(layout.get(bellowsAt).getValue(BellowsBlock.FACING)).equals(forgeAt), "the bellows faces the forge");
+            // The bellows' lever is on the side that faces the anvil (spec 20.3), and stands on none of the anvil's four sides.
+            Direction toAnvil = ahead.getClockWise();
+            BlockPos leverAt = bellowsAt.relative(toAnvil);
+            check(helper, layout.containsKey(leverAt) && layout.get(leverAt).is(Blocks.LEVER) && layout.get(leverAt).getValue(FaceAttachedHorizontalDirectionalBlock.FACING) == toAnvil
+                    && anvilAt.getX() * toAnvil.getStepX() + anvilAt.getZ() * toAnvil.getStepZ() > bellowsAt.getX() * toAnvil.getStepX() + bellowsAt.getZ() * toAnvil.getStepZ(),
+                    "the bellows' lever is on the side that faces the anvil");
             // The anvil's long side runs left to right as the player sees it.
             check(helper, layout.get(anvilAt).getValue(PieceHolderBlock.AXIS) != ahead.getAxis(), "the anvil's long side should run across the player's view");
             long stone = layout.values().stream().filter(s -> s.is(Blocks.STONE)).count(), ore = layout.values().stream().filter(s -> s.is(Blocks.IRON_ORE)).count();

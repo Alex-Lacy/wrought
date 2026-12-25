@@ -393,7 +393,10 @@ public final class AnvilGameTests {
         Handling.lastSaid(player);
         ev = blowNow(helper, player, ForgeRule.Kind.FACE, 5, 3, ForgeRule.Dir.PY, false).events();
         check(helper, !has(ev, BlowEvent.Kind.BREAK), "a bloom does not break, events " + Reference.json(ev));
-        check(helper, Handling.lastSaid(player).contains("Bars: 0 full."), "a bloom under the bar pattern reads the bar line too");
+        check(helper, Handling.lastSaid(player).startsWith("Slag: "), "a bloom's first blow says where its slag must get to");
+        blowNow(helper, player, ForgeRule.Kind.FACE, 5, 3, ForgeRule.Dir.PY, false);
+        String barsToo = Handling.lastSaid(player);
+        check(helper, barsToo.startsWith("Slag ") && barsToo.contains("Bars: 0 full") && barsToo.length() <= 50, "a bloom under the bar pattern reads the bar line too, said \"" + barsToo + "\"");
         helper.succeed();
     }
 
@@ -667,7 +670,7 @@ public final class AnvilGameTests {
     static void kit(GameTestHelper helper) {
         List<ItemStack> kit = SmithyCommand.anvilKit();
         // What the anvil loop needs and nothing of the bloomery (spec 19.6).
-        check(helper, kit.size() == 13 && kit.stream().noneMatch(s -> s.is(wrought.bloomery.BloomeryContent.HEARTH_ITEM.get()) || s.is(wrought.bloomery.BloomeryContent.SHAFT_ITEM.get())
+        check(helper, kit.size() == 14 && kit.stream().noneMatch(s -> s.is(wrought.bloomery.BloomeryContent.HEARTH_ITEM.get()) || s.is(wrought.bloomery.BloomeryContent.SHAFT_ITEM.get())
                 || s.is(Items.STONE_PICKAXE) || s.is(Items.TORCH)), "the anvil kit holds nothing of the bloomery: " + kit);
         check(helper, kit.stream().filter(s -> s.is(SmithContent.TONGS.get())).count() == 1 && kit.stream().anyMatch(s -> s.is(SmithContent.STONE_HAMMER.get())) && kit.stream().anyMatch(s -> s.is(SmithContent.PUNCH.get()))
                 && kit.stream().anyMatch(s -> s.is(Items.FLINT_AND_STEEL)) && kit.stream().anyMatch(s -> s.is(Items.WATER_BUCKET)) && kit.stream().anyMatch(s -> s.is(wrought.bloomery.BloomeryContent.SMITHS_NOTES.get())),
@@ -679,7 +682,9 @@ public final class AnvilGameTests {
         check(helper, bloom.isBloom() && bloom.g.metal() == 150 && bloom.g.slagTotal() == 34 && Pieces.metal(blooms.get(0)).makeup().equals(SOFT), "150 units of soft iron with 34 of slag, got " + bloom.g.metal() + " and " + bloom.g.slagTotal());
         check(helper, AnvilRule.barsPromised(bloom.g.metal()) == 4, "the bloom is enough for 4 bars");
         List<ItemStack> bars = kit.stream().filter(Stocks::isBar).toList();
-        check(helper, bars.size() == 2 && bars.stream().allMatch(s -> s.getCount() == 1), "two single bars");
+        // Four bars in all (spec 20.3): the bog-iron bar, the hard-steel bar, and two of soft iron, so the weld can always be reached.
+        check(helper, bars.size() == 3 && bars.get(0).getCount() == 1 && bars.get(1).getCount() == 1 && bars.get(2).getCount() == 2 && Stocks.makeup(bars.get(2)).equals(SOFT), "a bog-iron bar, a hard-steel bar and two soft-iron bars");
+        check(helper, kit.stream().filter(s -> s.is(Items.CHARCOAL)).mapToInt(ItemStack::getCount).sum() == 64, "64 charcoal");
         check(helper, bars.get(0).getHoverName().getString().equals("Bar of phosphoric iron") && bars.get(1).getHoverName().getString().equals("Bar of hard steel"),
                 "a bog-iron bar and a hard-steel bar, got " + bars.get(0).getHoverName().getString() + " and " + bars.get(1).getHoverName().getString());
         check(helper, Stocks.makeup(bars.get(0)).p() == 1210 && Stocks.makeup(bars.get(1)).c() == 770, "bog iron holds 1.21% phosphorus and hard steel 0.77% carbon");
@@ -927,13 +932,25 @@ public final class AnvilGameTests {
         said(player);
         use(helper, player, ANVIL, pick);
         String told = said(player);
-        check(helper, told.equals("More iron than this shape needs. Cut bars first, or 2 bars' worth is ground off."), "the too-much-iron line names the loss, said \"" + told + "\"");
-        // A blow on a bloom: the slag left leads the count.
+        check(helper, told.equals("More iron than this shape needs. Cut bars first, or 1 bar's worth is ground off."), "the too-much-iron line names what the bar road leaves over: 4 bars less the pick's 3, said \"" + told + "\"");
+        // The first blow on a bloom says where the slag must get to. Every blow after it: the slag, the count, the finish line.
         blowNow(helper, player, ForgeRule.Kind.FACE, 5, 3, ForgeRule.Dir.PY, false);
         Piece p = Pieces.view(anvil.piece());
         told = said(player);
-        check(helper, p.isBloom() && told.startsWith("Slag: " + p.g.slagTotal() + " left, rings true at 3. Pick head: " + p.pattern.filled(p.g) + " of 32") && told.length() <= Handling.LINE_MAX,
-                "a bloom's line leads with its slag, said \"" + told + "\"");
+        check(helper, p.isBloom() && told.equals("Slag: " + p.g.slagTotal() + " left, rings true at 3."), "a bloom's first blow says where its slag must get to, said \"" + told + "\"");
+        blowNow(helper, player, ForgeRule.Kind.FACE, 6, 4, ForgeRule.Dir.PY, false);
+        p = Pieces.view(anvil.piece());
+        told = said(player);
+        check(helper, p.isBloom() && told.startsWith("Slag " + p.g.slagTotal() + ". Pick head: " + p.pattern.filled(p.g) + " of 32") && told.endsWith(" Rough from 28.") && told.length() <= 50,
+                "after that a bloom's line is its slag, the count and the finish line in 50 characters, said \"" + told + "\"");
+        // A crumble says what it cost.
+        setTemp(helper, anvil, 1000);
+        int metalWas = p.g.metal();
+        blowNow(helper, player, ForgeRule.Kind.FACE, 6, 4, ForgeRule.Dir.PY, false);
+        told = said(player);
+        int lostNow = metalWas - Pieces.view(anvil.piece()).g.metal();
+        check(helper, lostNow > 0 && told.equals("Too cold: it crumbles, " + lostNow + " lost. Heat it to yellow."), "a crumble says what it cost, said \"" + told + "\"");
+        p = Pieces.view(anvil.piece());
         check(helper, BlowFeedback.slagLine(p).getString().equals("Slag: " + p.g.slagTotal() + " left, rings true at 3."), "34 of slag rings true at 3");
         // A bloom is not punched at any heat, and says why: never the crumble line.
         for (int temp : new int[] {1350, 1150, 1000, 800}) {
@@ -960,17 +977,34 @@ public final class AnvilGameTests {
         check(helper, bars.startsWith("Bars: 1 full (+1)."), "a square filled is shown on the bar line, got " + bars);
         bars = BlowFeedback.afterLine(stock, new int[] {1, line[1] - 2}).getString();
         check(helper, bars.contains("Next: " + line[1] + " of 16 (+2)."), "cells lit are shown on the bar line, got " + bars);
-        // A blow that moves nothing says so every time, with its cause: the face, and the peen.
-        anvil.put(SmithGameTests.fineBilletAt(helper, 1100), now(helper));
+        // A blow that moves nothing says so every time, with its cause. On a slab that is thick all over nothing has a
+        // lower square to go to: the face's line and the peen's.
+        Piece slab = new Piece(new wrought.smith.rule.Grid(), 0);
+        for (int y = 0; y < wrought.smith.rule.Grid.H; y++)
+            for (int x = 0; x < wrought.smith.rule.Grid.W; x++) slab.g.set(x, y, 3, 0, false);
+        ItemStack slabStack = new ItemStack(SmithContent.WORKPIECE_ITEM.get());
+        Pieces.write(slabStack, slab);
+        Pieces.setTemp(slabStack, 1100, now(helper));
+        anvil.put(slabStack, now(helper));
         said(player);
+        check(helper, BlowFeedback.hasThick(slab.g), "the slab is thick: it carries gold dots");
         for (int i = 0; i < 2; i++) {
             blowNow(helper, player, ForgeRule.Kind.FACE, 5, 3, ForgeRule.Dir.PY, false);
             told = said(player);
-            check(helper, told.equals("Nothing moved. Only thick metal spreads, and only onto lower squares."), "a dead face blow says so, time " + (i + 1) + ", said \"" + told + "\"");
+            check(helper, told.equals("Nothing moved. Only gold-dot metal moves."), "a dead face blow says so, time " + (i + 1) + ", said \"" + told + "\"");
         }
         blowNow(helper, player, ForgeRule.Kind.PEEN, 5, 3, ForgeRule.Dir.PY, false);
         told = said(player);
-        check(helper, told.equals("Nothing moved. The peen pushes away from you: walk round the anvil."), "a dead peen blow says where to stand, said \"" + told + "\"");
+        check(helper, told.equals("Nothing moved. Walk round: the peen pushes away."), "a dead peen blow says where to stand, said \"" + told + "\"");
+        anvil.take(now(helper));
+        // With no thick metal left the line is the way out: a head at finished thickness all over.
+        anvil.put(SmithGameTests.fineBilletAt(helper, 1100), now(helper));
+        check(helper, !BlowFeedback.hasThick(Pieces.view(anvil.piece()).g), "a piece 2 high all over has no thick metal");
+        for (ForgeRule.Kind kind : ForgeRule.Kind.values()) {
+            blowNow(helper, player, kind, 5, 3, ForgeRule.Dir.PY, false);
+            told = said(player);
+            check(helper, told.equals("No gold dots. Strike just off the edge to gather."), "with no gold dot left a dead blow says the way out, said \"" + told + "\"");
+        }
         anvil.take(now(helper));
         // Tongs that set a hot piece on bare ground say so; a cold one is set down quietly.
         ItemStack tongs = new ItemStack(SmithContent.TONGS.get());

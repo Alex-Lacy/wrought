@@ -63,6 +63,8 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
     static final int GROOVE = 0x161210;
     /** A bar square's box that is neither the next one nor full. Placeholder art. */
     static final int BOX = 0x9A9AA0;
+    /** The dot on thick metal. Placeholder art. */
+    static final int GOLD = 0xFFC400;
     /** How long the outline flashes, white and broad, when its last square fills. */
     static final int FLASH_TICKS = 8;
     static final float SIDE = 0.72f;
@@ -77,6 +79,8 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         @Nullable AimPreview aim;
         /** Whether the piece is still being worked. A finished head shows no pattern outline. */
         boolean workpiece;
+        /** A loose pile takes no blow but the weld, so it carries no gold dots. */
+        boolean loose;
         /** Whether the last square of the outline has just been filled: the outline flashes once. */
         boolean flash;
         /** How far slag darkens a cell's top at the piece's heat. */
@@ -114,6 +118,7 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         state.piece = stack.isEmpty() ? null : Pieces.view(stack);
         state.aim = null;
         state.workpiece = Pieces.isWorkpiece(stack);
+        state.loose = wrought.smith.Stocks.isLoose(stack);
         if (state.piece == null || level == null) return;
         state.axis = be.getBlockState().getValue(PieceHolderBlock.AXIS);
         state.base = be.getBlockState().getBlock() instanceof StoneAnvilBlock ? (float) Geometry.ANVIL_TOP : 0f;
@@ -240,7 +245,23 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         }
         if (piece.crack) crack(pen, state, g);
         if (piece.pattern != null && state.workpiece) pattern(pen, state, piece, bright);
+        if (state.workpiece && !state.loose) thick(pen, state, g, bright);
         if (state.aim != null) LandingMarks.stalks(pen, state.base, piece, state.aim);
+    }
+
+    /**
+     * The fifth and last cell look (spec 20.1, placeholder art): a gold dot, a third of the cell wide, on every cell 3
+     * high or more, inside the pattern and outside it. The gold dots are the metal a blow can move.
+     */
+    private static void thick(Pen pen, State state, Grid g, int light) {
+        float a = 1 / 3f, b = 2 / 3f, rim = 0.06f;
+        for (int y = 0; y < Grid.H; y++)
+            for (int x = 0; x < Grid.W; x++) {
+                if (g.h(x, y) < wrought.smith.BlowFeedback.THICK) continue;
+                float top = top(state, g, x, y) + 5 * EPS;
+                pen.top(x + a - rim, y + a - rim, x + b + rim, y + b + rim, top, 0xFF000000 | DOT_BACK, light);
+                pen.top(x + a, y + a, x + b, y + b, top + EPS / 2, 0xFF000000 | GOLD, light);
+            }
     }
 
     /** A jagged dark line across the piece, along its middle column of metal. */

@@ -53,6 +53,16 @@ public final class BlowFeedback {
         return false;
     }
 
+    /** A cell this high or higher is thick: the only metal the face or the peen moves. It carries the gold dot. */
+    public static final int THICK = 3;
+
+    /** Whether any cell of the piece is thick. A piece with none is frozen until a gather thickens it. */
+    public static boolean hasThick(wrought.smith.rule.Grid g) {
+        for (int y = 0; y < wrought.smith.rule.Grid.H; y++)
+            for (int x = 0; x < wrought.smith.rule.Grid.W; x++) if (g.h(x, y) >= THICK) return true;
+        return false;
+    }
+
     /** A blow on a hot piece that moved no metal and drove out no slag. */
     static boolean movedNothing(List<BlowEvent> events) {
         boolean shaping = has(events, BlowEvent.Kind.FACE) || has(events, BlowEvent.Kind.PEEN) || has(events, BlowEvent.Kind.UPSET);
@@ -135,7 +145,8 @@ public final class BlowFeedback {
                     4 + 4 * amount(events, BlowEvent.Kind.LOST), 0.08, 0.05);
             // A bloom crumbles when it is struck too cold; a billet crumbles from free sulfur, and is told to go hotter.
             if (Striking.runningShort(after) && !before.runningShort()) Striking.sayShort(player, after, false);
-            else Handling.say(player, before.bloom() ? "blow.crumble" : "blow.hot_short");
+            else if (before.bloom()) Handling.say(player, "blow.crumble", amount(events, BlowEvent.Kind.LOST));
+            else Handling.say(player, "blow.hot_short");
             return;
         }
         if (has(events, BlowEvent.Kind.COLD)) {
@@ -172,7 +183,8 @@ public final class BlowFeedback {
             // A dead knock: hot metal, and nothing moved.
             sound(level, pos, wrought.bloomery.BloomeryContent.HAMMER_THUDS.get(), 0.6f, 0.6f);
             // It says so every time, and why (spec 19.2): the peen's line is also where to stand.
-            if (deadBlow) message = peen ? "blow.nothing_moved.peen" : "blow.nothing_moved";
+            // With no thick metal left on the piece, the line is the way out (spec 20.1).
+            if (deadBlow) message = !hasThick(after.g) ? "blow.nothing_moved.flat" : peen ? "blow.nothing_moved.peen" : "blow.nothing_moved";
         } else {
             // A bloom thuds, with no ring; the thud gives way to a ring in three steps as the slag falls below 66%,
             // 33% and 10%. Under it, quietly, the hiss of the slag that left: louder the more this blow drove out.
@@ -223,8 +235,12 @@ public final class BlowFeedback {
 
     /** The bar line with what the last blow changed: "Bars: 1 full (+1)." or "Next: 13 of 16 (+2)." */
     static Component barLine(Piece p, int fullDelta, int nextDelta) {
+        return barLine(p, fullDelta, nextDelta, true);
+    }
+
+    static Component barLine(Piece p, int fullDelta, int nextDelta, boolean over) {
         int[] line = AnvilRule.barLine(p.g);
-        String key = "smith.wrought.bars.line" + (line[1] > 0 ? ".next" : "") + (line[0] > 0 ? ".over" : "");
+        String key = "smith.wrought.bars.line" + (line[1] > 0 ? ".next" : "") + (over && line[0] > 0 ? ".over" : "");
         return Component.translatable(key, line[0], line[1], AnvilRule.BAR_SIDE * AnvilRule.BAR_SIDE, line[2], change(fullDelta), change(nextDelta));
     }
 
@@ -270,8 +286,8 @@ public final class BlowFeedback {
             if (p.crack) name = Component.translatable("smith.wrought.standing.cracked", name);
             return Component.translatable("smith.wrought.count.met", filled, cells, name, d);
         }
-        if (p.isBloom()) return Component.translatable("smith.wrought.count.bare", filled, cells, d);
         if (filled < rough) return Component.translatable("smith.wrought.count.below", filled, cells, Component.translatable("smith.wrought.grade." + Grade.ROUGH.id()), rough, d);
+        if (p.isBloom()) return Component.translatable("smith.wrought.count.bare", filled, cells, d);
         return Component.translatable("smith.wrought.count.eye", filled, cells, d);
     }
 
@@ -303,7 +319,11 @@ public final class BlowFeedback {
             count = barLine(p, full, was == null || full != 0 ? 0 : now[1] - was[1]);
         } else if (p.pattern != null) count = countLine(p, was == null ? 0 : now[0] - was[0]);
         if (!p.isBloom()) return count;
-        return count == null ? slagLine(p) : Component.translatable("smith.wrought.slag.with", slagLine(p), count);
+        // A bloom (spec 20.2): its first blow says where the slag must get to; after that the slag in two words and
+        // the count with its finish line. Its bar line drops "Over" to fit: every line with a blow is 50 characters or fewer.
+        if (count == null || p.blows <= 1) return slagLine(p);
+        if (p.pattern == Pattern.BARS) count = barLine(p, was == null ? 0 : now[0] - was[0], was == null || now[0] != was[0] ? 0 : now[1] - was[1], false);
+        return Component.translatable("smith.wrought.slag.with", Component.translatable("smith.wrought.slag.short", p.g.slagTotal()), count);
     }
 
     /** Droplets for each squirt of a blow: from the cell the slag left, flying the way it was pushed; straight up for a spurt. */
