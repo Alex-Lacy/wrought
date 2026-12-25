@@ -272,6 +272,7 @@
   "tooltip.wrought.uses": "Lasts %s uses",
   "tooltip.wrought.so_far": "So far: %s, %s",
   "tooltip.wrought.heat_cost": "%s. Each heat costs the tool about 2%%.",
+  "tooltip.wrought.heat_cost.spent": "%s. More heats cost nothing more.",
   "tooltip.wrought.heats.one": "1 heat",
   "tooltip.wrought.heats.many": "%s heats",
   "tooltip.wrought.blows.one": "1 blow",

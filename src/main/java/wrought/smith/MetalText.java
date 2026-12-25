@@ -85,7 +85,8 @@ public final class MetalText {
     /** "3 heats. Each heat costs the tool about 2%.": the skin's slope on a piece still being worked (spec 7.1). */
     public static MutableComponent heatCost(int heats) {
         Component n = heats == 1 ? Component.translatable("tooltip.wrought.heats.one") : Component.translatable("tooltip.wrought.heats.many", heats);
-        return Component.translatable("tooltip.wrought.heat_cost", n);
+        // From 8 heats on the slope is spent: "9 heats. More heats cost nothing more."
+        return Component.translatable(heats >= AnvilRule.SKIN_SLOPE_HEATS ? "tooltip.wrought.heat_cost.spent" : "tooltip.wrought.heat_cost", n);
     }
 
     /** "Carbon 0.41%, phosphorus 0.06%": the makeup in numbers; carbon always, the rest from 0.01%. No full stop. */

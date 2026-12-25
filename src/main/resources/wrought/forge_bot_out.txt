@@ -7,9 +7,9 @@ SLAG: blows to a billet, greedy, at yellow / at white
   brim bloom, average        slag  76: 25 / 15
   192 units, well tapped     slag  44: 26 / 18
 HEADS from a 98-unit bloom-shaped billet of soft iron
-  pick_head  {'blows': 14, 'heats': 1, 'units_left': 94, 'filled': 32, 'grade': 'fine', 'uses': 288}
-  axe_head   {'blows': 29, 'heats': 1, 'units_left': 94, 'filled': 34, 'grade': 'fine', 'uses': 288}
-  blade      {'blows': 12, 'heats': 1, 'units_left': 96, 'filled': 30, 'grade': 'fine', 'uses': 288}
+  pick_head  {'blows': 14, 'heats': 1, 'units_left': 94, 'filled': 32, 'grade': 'fine', 'uses': 293}
+  axe_head   {'blows': 29, 'heats': 1, 'units_left': 94, 'filled': 34, 'grade': 'fine', 'uses': 293}
+  blade      {'blows': 12, 'heats': 1, 'units_left': 96, 'filled': 30, 'grade': 'fine', 'uses': 293}
 HEADS from a welded pile of three 0.41% steel bars
   pick_head  {'blows': 24, 'heats': 1, 'units_left': 92, 'filled': 32, 'grade': 'fine', 'uses': 522}
   axe_head   {'blows': 34, 'heats': 1, 'units_left': 92, 'filled': 34, 'grade': 'fine', 'uses': 522}
