@@ -223,7 +223,8 @@ public final class ForgeBot {
                         blows++;
                     }
         Piece p = bench.piece();
-        return new Head(blows, w.heats, p.g.metal(), pat.filled(p.g), pat.grade(p.g), AnvilRule.headUses(p, bench.makeup()));
+        // The reference's forge_bot.py still reports the step (head_uses), and its output is reproduced line for line.
+        return new Head(blows, w.heats, p.g.metal(), pat.filled(p.g), pat.grade(p.g), AnvilRule.headUsesStep(p, bench.makeup()));
     }
 
     /** All the bars from one billet, without breaking in between. */

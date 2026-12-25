@@ -36,7 +36,7 @@ public final class AnvilRule {
     public static final int[][] STACKS = {{4, 2}, {8, 2}};
     /** A window narrower than this (°C) reads "Hard to weld", and narrower than the second "Will not weld without burning a piece." */
     public static final int WELD_HARD_C = 60, WELD_BURNS_C = 25;
-    /** The skin as a slope: proposed, and it waits for AL ({@link #headUsesSlope}). */
+    /** The skin as a slope ({@link #headUsesSlope}): the rule since AL chose it on 25 Dec. */
     public static final int SKIN_SLOPE_TOP = 56, SKIN_SLOPE_PER = 48, SKIN_SLOPE_HEATS = 8;
     /** Units the pull's "Enough for N bars" keeps back, and the bars from which that line replaces the pick's uses. */
     public static final int PULL_MARGIN = 22, PULL_SHOWS_FROM = 4;
@@ -403,7 +403,7 @@ public final class AnvilRule {
         return Finish.of(p.heats, p.pattern) == Finish.BRIGHT ? d * Worth.BRIGHT_EIGHTHS / 8 : d;
     }
 
-    /** Proposed, not decided: the skin as a slope. One forty-eighth of the uses for each heat under 8, which pays 9/8 at 2 heats. */
+    /** The rule since AL chose it on 25 Dec: the skin as a slope. One forty-eighth of the uses for each heat under 8, which pays 9/8 at 2 heats. */
     public static int headUsesSlope(Piece p, Makeup makeup) {
         if (p.grade == null) return -1;
         int fine = WorthRule.uses(makeup);
@@ -412,10 +412,10 @@ public final class AnvilRule {
     }
 
     /**
-     * The uses of a finished head. This one function is the open question that is with AL (spec 0 and 7.1): the clean
-     * skin as a step, built here until AL answers, or as a slope ({@link #headUsesSlope}). The fixtures carry both.
+     * The uses of a finished head: the skin as a slope ({@link #headUsesSlope}), which AL chose on 25 Dec (spec 7.1).
+     * The step ({@link #headUsesStep}) is kept for the record. The fixtures carry both.
      */
     public static int headUses(Piece p, Makeup makeup) {
-        return headUsesStep(p, makeup);
+        return headUsesSlope(p, makeup);
     }
 }

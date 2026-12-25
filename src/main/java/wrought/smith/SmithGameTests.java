@@ -1085,9 +1085,9 @@ public final class SmithGameTests {
         setTemp(helper, anvil, 100);
         ItemStack head = use(helper, player, pos, ItemStack.EMPTY);
         check(helper, head.is(SmithContent.ROUGH_PICK_HEAD.get()) && Pieces.view(head).grade == Grade.FINE, "a bare hand takes it as a rough head, Fine, got " + head);
-        check(helper, Pieces.durability(head) == 288, "Fine soft iron with a bright finish is 288, got " + Pieces.durability(head));
-        // The finish follows the heats: 3 or fewer leave it bright and an eighth tougher; 9 or more scale it, for looks only.
-        for (int[] c : new int[][] {{3, 288}, {4, 256}, {8, 256}, {9, 256}}) {
+        check(helper, Pieces.durability(head) == 298, "Fine soft iron (256 uses) forged with no heat counted is 256 x 56 / 48 = 298, got " + Pieces.durability(head));
+        // The skin is a slope (AL, 25 Dec): a forty-eighth of the uses for each heat up to 8. The finish's names are looks only.
+        for (int[] c : new int[][] {{1, 293}, {2, 288}, {3, 282}, {4, 277}, {8, 256}, {9, 256}}) {
             ItemStack billet = fineBilletAt(helper, 100);
             Piece heated = Pieces.read(billet);
             heated.heats = c[0];
@@ -1203,7 +1203,7 @@ public final class SmithGameTests {
         Workpiece old = Workpiece.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, json).getOrThrow();
         check(helper, old.view().grade == Grade.SOUND, "an old Clean head should read as Sound, got " + old.view().grade);
         head.set(SmithContent.WORKPIECE.get(), old);
-        check(helper, Pieces.durability(head) == Worth.durability(old.view(), Pieces.table(head)) && Pieces.durability(head) > 0, "an old Clean head should keep a durability");
+        check(helper, Pieces.durability(head) == AnvilRule.headUses(old.view(), Pieces.metal(head).makeup()) && Pieces.durability(head) > 0, "an old Clean head should keep a durability");
         json.addProperty("grade", "nonsense");
         check(helper, Workpiece.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, json).getOrThrow().view().grade == null, "an unknown grade is no grade");
         helper.succeed();

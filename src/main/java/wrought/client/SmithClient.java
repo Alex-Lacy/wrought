@@ -561,6 +561,8 @@ public final class SmithClient {
             Component heats = count("tooltip.wrought.heats", piece.heats), blows = count("tooltip.wrought.blows", piece.blows);
             if (Pieces.isWorkpiece(stack)) {
                 if (piece.blows > 0 || piece.heats > 0) add.add(Component.translatable("tooltip.wrought.so_far", heats, blows).withStyle(ChatFormatting.GRAY));
+                // The skin's slope shown as it goes (spec 7.1): "3 heats. Each heat costs the tool about 2%."
+                if (!Stocks.isLoose(stack)) add.add(wrought.smith.MetalText.heatCost(piece.heats).withStyle(ChatFormatting.GRAY));
             } else if (piece.grade != null) {
                 Workpiece record = Pieces.record(stack);
                 // "Fine forging, bright finish: ...". A plain finish adds no word.

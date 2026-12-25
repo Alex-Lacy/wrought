@@ -882,6 +882,9 @@ public final class AnvilGameTests {
         helper.setBlock(spot.below(), Blocks.AIR);
         why = SmithyCommand.obstacle(helper.getLevel(), layout).getString();
         check(helper, why.startsWith("No room for the smithy: no solid ground at "), "missing ground is named, said \"" + why + "\"");
+        // The skin's slope is shown on the piece as it goes (spec 7.1).
+        check(helper, MetalText.heatCost(3).getString().equals("3 heats. Each heat costs the tool about 2%.") && MetalText.heatCost(1).getString().startsWith("1 heat."),
+                "the heats line reads as the spec writes it, got \"" + MetalText.heatCost(3).getString() + "\"");
         // The BARS page is in the book.
         check(helper, wrought.bloomery.SmithsNotesItem.FIXED_PAGES == 13 && Component.translatable("book.wrought.smiths_notes.page13.title").getString().equals("BARS")
                 && Component.translatable("book.wrought.smiths_notes.page13.text").getString().endsWith("Three bars make a pick head."), "the notes have their page on bars");

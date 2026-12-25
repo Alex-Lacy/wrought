@@ -271,6 +271,7 @@
   "tooltip.wrought.record.scaled": "%s forging, fire-scaled: %s, %s, %s of %s metal kept",
   "tooltip.wrought.uses": "Lasts %s uses",
   "tooltip.wrought.so_far": "So far: %s, %s",
+  "tooltip.wrought.heat_cost": "%s. Each heat costs the tool about 2%%.",
   "tooltip.wrought.heats.one": "1 heat",
   "tooltip.wrought.heats.many": "%s heats",
   "tooltip.wrought.blows.one": "1 blow",
