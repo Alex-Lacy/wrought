@@ -23,7 +23,40 @@ public record Pattern(String name, String[] rows, int[] need, int brightHeats, i
             "............"},
             new int[] {28, 30, 32}, 3, 9);
 
-    private static final Map<String, Pattern> BY_NAME = Map.of(PICK_HEAD.name, PICK_HEAD);
+    /** The axe head's outline (spec 6.4). Not final: it is settled before stage B, and no item lays it yet. */
+    public static final Pattern AXE_HEAD = new Pattern("axe_head", new String[] {
+            "............",
+            "............",
+            ".XXXX.......",
+            ".XXXXX.XXXX.",
+            ".XXXXXXXEEX.",
+            ".XXXXX.XXXX.",
+            ".XXXX.......",
+            "............"},
+            new int[] {30, 32, 34}, 3, 9);
+
+    /** The blade's outline (spec 6.4). No item lays it yet. */
+    public static final Pattern BLADE = new Pattern("blade", new String[] {
+            "............",
+            "............",
+            "............",
+            ".XXXXXXXXX..",
+            "XXXXXXXXXXXX",
+            ".XXXXXXXXX..",
+            "............",
+            "............"},
+            new int[] {26, 28, 30}, 3, 9);
+
+    /**
+     * The bar pattern: it marks the grid into six squares of 4 by 4 and no cell for the gap rule. It has no grade; its
+     * full squares are counted by {@link AnvilRule#barsFull}.
+     */
+    public static final Pattern BARS = new Pattern("bars", new String[] {
+            "............", "............", "............", "............",
+            "............", "............", "............", "............"},
+            new int[0], 3, 9);
+
+    private static final Map<String, Pattern> BY_NAME = Map.of(PICK_HEAD.name, PICK_HEAD, AXE_HEAD.name, AXE_HEAD, BLADE.name, BLADE, BARS.name, BARS);
 
     /** The pattern of that name, or null. */
     public static Pattern byName(String name) {
@@ -59,7 +92,7 @@ public record Pattern(String name, String[] rows, int[] need, int brightHeats, i
 
     /** The grade of this grid, or null if the pattern is not met. */
     public Grade grade(Grid g) {
-        if (!eyesDone(g)) return null;
+        if (need.length == 0 || !eyesDone(g)) return null;
         int n = filled(g);
         Grade best = null;
         for (Grade x : Grade.values()) if (n >= need[x.ordinal()]) best = x;
@@ -81,7 +114,7 @@ public record Pattern(String name, String[] rows, int[] need, int brightHeats, i
 
     /** A piece with less metal than this cannot meet the pattern. */
     public int minMetal() {
-        return need[0] * FULL;
+        return need.length == 0 ? 0 : need[0] * FULL;
     }
 
     /** The metal a Fine head of this pattern needs from this grid: every 'X' cell full, and 1 unit for each eye still to punch. */

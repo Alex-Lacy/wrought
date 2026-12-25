@@ -1,5 +1,6 @@
 package wrought.smith;
 
+import wrought.smith.rule.AnvilRule;
 import wrought.smith.rule.BlowEvent;
 import wrought.smith.rule.ForgeRule;
 import wrought.smith.rule.Grid;
@@ -30,7 +31,7 @@ public record AimPreview(ForgeRule.Aim aim, int cx, int cy, int x0, int y0, int 
 
     /**
      * One blow as it would fall. {@code moves} are its unit moves in the order they would happen: a square may both
-     * give and receive. {@code slag} is whether it would drive out any slag, which the marks do not show: the pits
+     * give and receive. {@code slag} is whether it would push any slag, which the marks do not show: the pits
      * already do. {@code punched} is whether a punch would go through. {@code units} is the same moves counted: how
      * many units each distinct move carries, in the order they first happen, worked out once for the marks.
      */
@@ -96,13 +97,14 @@ public record AimPreview(ForgeRule.Aim aim, int cx, int cy, int x0, int y0, int 
                              WorkingTable table) {
         Piece copy = p.copy();
         List<ForgeRule.Move> moves = new ArrayList<>();
-        List<BlowEvent> events = ForgeRule.blow(copy, kind, cx, cy, fwd, state, punchHeld, free, table, moves);
+        boolean wasBloom = p.isBloom();
+        List<BlowEvent> events = AnvilRule.blow(copy, kind, cx, cy, fwd, state, punchHeld, free, table, moves);
         boolean punched = false;
         for (BlowEvent e : events) if (e.kind() == BlowEvent.Kind.PUNCH) punched = true;
-        boolean slag = false;
-        for (BlowEvent e : events) if (e.kind() == BlowEvent.Kind.SLAG && e.amount() > 0) slag = true;
+        // Slag that only slides toward the edge is the blow doing something too.
+        boolean slag = !java.util.Arrays.equals(copy.g.slagRows(), p.g.slagRows());
         boolean hotShort = false;
-        for (BlowEvent e : events) if (e.kind() == BlowEvent.Kind.HOT_SHORT) hotShort = true;
+        for (BlowEvent e : events) if (e.kind() == BlowEvent.Kind.CRUMBLE && !wasBloom) hotShort = true;
         return new Blow(what, List.copyOf(moves), Blow.units(moves), slag, punched, hotShort);
     }
 }

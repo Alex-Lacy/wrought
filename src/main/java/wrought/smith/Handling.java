@@ -1,6 +1,8 @@
 package wrought.smith;
 
+import wrought.smith.rule.AnvilRule;
 import wrought.smith.rule.Finish;
+import wrought.smith.rule.Pattern;
 import wrought.smith.rule.Heat;
 import wrought.smith.rule.HeatState;
 import wrought.smith.rule.Piece;
@@ -22,7 +24,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Unit;
 import net.neoforged.neoforge.network.PacketDistributor;
 import wrought.Wrought;
-import wrought.smith.rule.MetalTrait;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -113,15 +114,11 @@ public final class Handling {
     }
 
     /**
-     * The one line that tells a smith how this metal forges: its most pressing trait (cold-short before sulfurous
-     * before phosphoric), or that it is too stiff to move at red heat if its table says so. A metal that works from
-     * red and has no trait needs no line. One line only, so the heat readout is back after a few seconds.
+     * The lines that tell a smith how this metal forges, as keys: that it crumbles if struck at some heats, and that
+     * it is too stiff to move at some. Worked out from the makeup; most metal has neither.
      */
     public static List<String> metalLines(MetalRecord metal) {
-        for (MetalTrait t : new MetalTrait[] {MetalTrait.COLD_SHORT, MetalTrait.SULFUROUS, MetalTrait.PHOSPHORIC})
-            if (metal.traits().contains(t)) return List.of("smith.wrought.metal." + t.key());
-        if (Pieces.table(metal).cold(HeatState.RED)) return List.of("smith.wrought.metal.stiff_at_red");
-        return List.of();
+        return MetalText.behaviourKeys(metal.makeup());
     }
 
     /**
@@ -214,6 +211,9 @@ public final class Handling {
                 return InteractionResult.CONSUME;
             }
             ItemStack piece = holder.take(now);
+            // One piece laid alone is a billet once the tongs have it. An empty hand takes the bar or offcut it still is.
+            if (tongs) piece = Stocks.billet(piece);
+            else if (Stocks.isLaid(piece)) piece = Stocks.item(Stocks.pile(piece).get(0));
             if (tongs) TongsItem.setHeld(stack, piece);
             else player.setItemInHand(hand, finished(player, piece));
             level.playSound(null, pos, SoundEvents.LANTERN_PLACE, SoundSource.BLOCKS, 0.5f, 1.3f);
@@ -275,11 +275,20 @@ public final class Handling {
         long now = level.getGameTime();
         double temp = Pieces.temp(piece, now);
         if (temp < Heat.TOO_HOT_C) {
+            // Bar stock that has gone cold on the anvil can still be dipped: the water is what arms the break.
+            Piece cold = Pieces.isWorkpiece(piece) ? Pieces.view(piece) : null;
+            if (cold != null && cold.pattern == Pattern.BARS && !cold.quenched && !Stocks.isLoose(piece)) {
+                markQuenched(piece);
+                TongsItem.setHeld(tongs, piece);
+                level.playSound(null, water, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.25f, 2.0f);
+                return InteractionResult.SUCCESS;
+            }
             say(player, "already_cool");
             return InteractionResult.CONSUME;
         }
         HeatState state = HeatState.of(temp);
         Pieces.setTemp(piece, QUENCHED_C, now);
+        markQuenched(piece);
         ItemStack cooled = Pieces.finish(piece);
         TongsItem.setHeld(tongs, cooled);
         // The head is cool and still in the tongs: name a bright finish, or else say how to get it out. The client's
@@ -292,6 +301,14 @@ public final class Handling {
         BlockState cauldron = level.getBlockState(water);
         if (state.atLeast(HeatState.ORANGE) && cauldron.is(Blocks.WATER_CAULDRON)) LayeredCauldronBlock.lowerFillLevel(cauldron, level, water);
         return InteractionResult.SUCCESS;
+    }
+
+    /** Marks a workpiece as quenched ({@link AnvilRule#quench}). A loose pile is only a cold pile again. */
+    private static void markQuenched(ItemStack piece) {
+        if (!Pieces.isWorkpiece(piece) || Stocks.isLoose(piece)) return;
+        Piece p = Pieces.read(piece);
+        AnvilRule.quench(p);
+        Pieces.write(piece, p);
     }
 
     /** Sneak-right-click with loaded tongs: a piece that is not too hot moves to the inventory, or drops at the feet if that is full. */

@@ -1,16 +1,14 @@
 package wrought.smith;
 
 import wrought.smith.Hot;
-import wrought.ore.OrePieces;
-import wrought.bloomery.rule.Numbers;
+import wrought.smith.rule.AnvilRule;
 import wrought.smith.rule.Blooms;
 import wrought.smith.rule.Grade;
 import wrought.smith.rule.Heat;
 import wrought.smith.rule.HeatState;
+import wrought.smith.rule.Makeup;
 import wrought.smith.rule.Piece;
 import wrought.smith.rule.WorkingTable;
-import wrought.smith.rule.Worth;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.world.item.ItemStack;
 
@@ -97,23 +95,22 @@ public final class Pieces {
         return s;
     }
 
-    private record TableKey(Numbers k, wrought.bloomery.rule.BurnNumbers burn, int c, java.util.List<wrought.smith.rule.MetalTrait> traits) {}
+    private static final Map<Makeup, WorkingTable> TABLES = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private static final Map<TableKey, WorkingTable> TABLES = new java.util.concurrent.ConcurrentHashMap<>();
-
-    /** What each heat state allows for this piece's metal: worked out from its carbon and traits, from the numbers now loaded. */
+    /** What each heat state allows for this piece's metal: worked out from its makeup. */
     public static WorkingTable table(ItemStack stack) {
         return table(metal(stack));
     }
 
     public static WorkingTable table(MetalRecord metal) {
-        Numbers k = OrePieces.numbers();
-        wrought.bloomery.rule.BurnNumbers burn = OrePieces.burn();
-        TableKey key = new TableKey(k, burn, metal.c(), metal.traits());
-        WorkingTable t = TABLES.get(key);
+        return table(metal.makeup());
+    }
+
+    public static WorkingTable table(Makeup makeup) {
+        WorkingTable t = TABLES.get(makeup);
         if (t == null) {
             if (TABLES.size() > 256) TABLES.clear();
-            TABLES.put(key, t = WorkingTable.of(metal.carbon(), metal.traits(), k, burn));
+            TABLES.put(makeup, t = WorkingTable.of(makeup));
         }
         return t;
     }
@@ -155,8 +152,12 @@ public final class Pieces {
         return head;
     }
 
-    /** The durability of the tool made from this head: by its tool and metal, its grade and its finish ({@link Worth}). 0 if it is no head. */
+    /**
+     * The uses of the tool made from this head: the worth of its makeup, then its grade, its skin and a crack
+     * ({@link AnvilRule#headUses}). 0 if it is no head.
+     */
     public static int durability(ItemStack head) {
-        return Worth.durability(view(head), table(head));
+        Piece p = view(head);
+        return p == null || p.pattern == null ? 0 : Math.max(0, AnvilRule.headUses(p, metal(head).makeup()));
     }
 }

@@ -1,0 +1,47 @@
+SLAG: blows to a billet, greedy, at yellow / at white
+  notch bloom, well tapped   slag  22:  9 /  7
+  notch bloom, average       slag  45: 16 /  8
+  notch bloom, slaggy        slag  70: 17 /  9
+  122 units, well tapped     slag  28: 13 /  9
+  brim bloom, well tapped    slag  38: 21 / 18
+  brim bloom, average        slag  76: 25 / 15
+  192 units, well tapped     slag  44: 26 / 18
+HEADS from a 98-unit bloom-shaped billet of soft iron
+  pick_head  {'blows': 14, 'heats': 1, 'units_left': 94, 'filled': 32, 'grade': 'fine', 'uses': 288}
+  axe_head   {'blows': 29, 'heats': 1, 'units_left': 94, 'filled': 34, 'grade': 'fine', 'uses': 288}
+  blade      {'blows': 12, 'heats': 1, 'units_left': 96, 'filled': 30, 'grade': 'fine', 'uses': 288}
+HEADS from a welded pile of three 0.41% steel bars
+  pick_head  {'blows': 24, 'heats': 1, 'units_left': 92, 'filled': 32, 'grade': 'fine', 'uses': 522}
+  axe_head   {'blows': 34, 'heats': 1, 'units_left': 92, 'filled': 34, 'grade': 'fine', 'uses': 522}
+  blade      {'blows': 21, 'heats': 1, 'units_left': 94, 'filled': 30, 'grade': 'fine', 'uses': 522}
+BARS all at once from a bloom-shaped billet
+  2 bars from  98 units of soft  {'blows': 10, 'heats': 1, 'bars': 2, 'iron_over': 32}
+  3 bars from  98 units of soft  {'blows': 36, 'heats': 6, 'bars': 1, 'iron_over': 58}
+  3 bars from 122 units of soft  {'blows': 47, 'heats': 6, 'bars': 2, 'iron_over': 46}
+  4 bars from 166 units of steel {'blows': 63, 'heats': 2, 'bars': 4, 'iron_over': 34}
+  5 bars from 166 units of steel {'blows': 50, 'heats': 6, 'bars': 2, 'iron_over': 90}
+  4 bars from 190 units of steel {'blows': 32, 'heats': 1, 'bars': 4, 'iron_over': 60}
+  5 bars from 190 units of steel {'blows': 60, 'heats': 6, 'bars': 3, 'iron_over': 82}
+BARS two at a time: fill two squares, quench, break, lay the offcut again
+   70 units of soft  {'bars': 1, 'offcut': 36, 'blows': 6, 'heats': 1, 'breaks': 1, 'pull_line_says': 1}
+   70 units of steel {'bars': 1, 'offcut': 36, 'blows': 6, 'heats': 1, 'breaks': 1, 'pull_line_says': 1}
+   98 units of soft  {'bars': 2, 'offcut': 32, 'blows': 11, 'heats': 1, 'breaks': 1, 'pull_line_says': 2}
+   98 units of steel {'bars': 2, 'offcut': 32, 'blows': 11, 'heats': 1, 'breaks': 1, 'pull_line_says': 2}
+  110 units of soft  {'bars': 3, 'offcut': 10, 'blows': 21, 'heats': 2, 'breaks': 2, 'pull_line_says': 2}
+  110 units of steel {'bars': 3, 'offcut': 10, 'blows': 21, 'heats': 2, 'breaks': 2, 'pull_line_says': 2}
+  122 units of soft  {'bars': 3, 'offcut': 22, 'blows': 16, 'heats': 2, 'breaks': 2, 'pull_line_says': 3}
+  122 units of steel {'bars': 3, 'offcut': 22, 'blows': 16, 'heats': 2, 'breaks': 2, 'pull_line_says': 3}
+  130 units of soft  {'bars': 3, 'offcut': 30, 'blows': 15, 'heats': 2, 'breaks': 2, 'pull_line_says': 3}
+  130 units of steel {'bars': 3, 'offcut': 30, 'blows': 15, 'heats': 2, 'breaks': 2, 'pull_line_says': 3}
+  150 units of soft  {'bars': 4, 'offcut': 16, 'blows': 23, 'heats': 3, 'breaks': 3, 'pull_line_says': 4}
+  150 units of steel {'bars': 4, 'offcut': 16, 'blows': 23, 'heats': 3, 'breaks': 3, 'pull_line_says': 4}
+  162 units of soft  {'bars': 4, 'offcut': 30, 'blows': 20, 'heats': 2, 'breaks': 2, 'pull_line_says': 4}
+  162 units of steel {'bars': 4, 'offcut': 30, 'blows': 20, 'heats': 2, 'breaks': 2, 'pull_line_says': 4}
+  166 units of soft  {'bars': 4, 'offcut': 34, 'blows': 20, 'heats': 2, 'breaks': 2, 'pull_line_says': 4}
+  166 units of steel {'bars': 4, 'offcut': 34, 'blows': 20, 'heats': 2, 'breaks': 2, 'pull_line_says': 4}
+  180 units of soft  {'bars': 5, 'offcut': 14, 'blows': 32, 'heats': 3, 'breaks': 3, 'pull_line_says': 4}
+  180 units of steel {'bars': 5, 'offcut': 14, 'blows': 32, 'heats': 3, 'breaks': 3, 'pull_line_says': 4}
+  190 units of soft  {'bars': 5, 'offcut': 26, 'blows': 21, 'heats': 2, 'breaks': 3, 'pull_line_says': 5}
+  190 units of steel {'bars': 5, 'offcut': 26, 'blows': 21, 'heats': 2, 'breaks': 3, 'pull_line_says': 5}
+  192 units of soft  {'bars': 5, 'offcut': 28, 'blows': 21, 'heats': 2, 'breaks': 3, 'pull_line_says': 5}
+  192 units of steel {'bars': 5, 'offcut': 28, 'blows': 21, 'heats': 2, 'breaks': 3, 'pull_line_says': 5}

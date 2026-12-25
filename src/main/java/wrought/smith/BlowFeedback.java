@@ -1,5 +1,10 @@
 package wrought.smith;
 
+import wrought.smith.rule.AnvilRule;
+import wrought.smith.rule.Makeup;
+import wrought.smith.rule.MetalWorth;
+import wrought.smith.rule.Pattern;
+import wrought.smith.rule.WorthRule;
 import wrought.smith.rule.BlowEvent;
 import wrought.smith.rule.ForgeRule;
 import wrought.smith.rule.Grade;
@@ -105,7 +110,7 @@ public final class BlowFeedback {
     }
 
     static void play(ServerLevel level, BlockPos pos, Direction.Axis axis, Player player, Before before, Piece after, int cx, int cy, HeatState heat,
-            List<BlowEvent> events, boolean firstDeadBlow) {
+            List<BlowEvent> events, boolean firstDeadBlow, boolean slagSlid, boolean stiff) {
         int tx = Math.max(0, Math.min(Geometry.GRID_W - 1, cx)), ty = Math.max(0, Math.min(Geometry.GRID_H - 1, cy));
         Vec3 at = Geometry.cell(pos, axis, Geometry.ANVIL_TOP, tx, ty, (Geometry.drawnHeight(after.g, tx, ty) + 1) * Geometry.UNIT);
         String message = null;
@@ -128,15 +133,8 @@ public final class BlowFeedback {
             sound(level, pos, SoundEvents.GRAVEL_BREAK, 0.8f, 0.8f);
             sparks(level, at, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.BLACKSTONE.defaultBlockState()),
                     4 + 4 * amount(events, BlowEvent.Kind.LOST), 0.08, 0.05);
-            Handling.say(player, Striking.runningShort(after) && !before.runningShort() ? "blow.short" : "blow.crumble");
-            return;
-        }
-        if (has(events, BlowEvent.Kind.HOT_SHORT)) {
-            // Sulfurous metal struck below yellow: it crumbles under the hammer as a bloom does, and says why.
-            sound(level, pos, SoundEvents.GRAVEL_BREAK, 0.8f, 0.8f);
-            sparks(level, at, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.BLACKSTONE.defaultBlockState()),
-                    4 + 4 * amount(events, BlowEvent.Kind.HOT_SHORT), 0.08, 0.05);
-            Handling.say(player, Striking.runningShort(after) && !before.runningShort() ? "blow.short" : "blow.hot_short");
+            // A bloom crumbles when it is struck too cold; a billet crumbles from free sulfur, and is told to go hotter.
+            Handling.say(player, Striking.runningShort(after) && !before.runningShort() ? "blow.short" : before.bloom() ? "blow.crumble" : "blow.hot_short");
             return;
         }
         if (has(events, BlowEvent.Kind.COLD)) {
@@ -165,7 +163,11 @@ public final class BlowFeedback {
         } else if (punchCold) {
             sound(level, pos, SoundEvents.NETHERITE_BLOCK_HIT, 0.6f, 0.6f);
             message = "blow.punch_cold";
-        } else if (moved + slag == 0) {
+        } else if (moved + slag == 0 && stiff) {
+            // A stiff heat: the metal glows and will not move. The blow is dead, nothing is harmed, and the hammer thuds.
+            sound(level, pos, SoundEvents.NETHERITE_BLOCK_HIT, 0.8f, 0.45f);
+            message = "blow.stiff";
+        } else if (moved + slag == 0 && !slagSlid) {
             // A dead knock: hot metal, and nothing moved.
             sound(level, pos, SoundEvents.NETHERITE_BLOCK_HIT, 0.6f, 0.6f);
             if (firstDeadBlow) message = "blow.nothing_moved";
@@ -181,7 +183,8 @@ public final class BlowFeedback {
                 if (heat == HeatState.RED) sound(level, pos, SoundEvents.CHAIN_PLACE, ringVolume + 0.2f, 0.8f);
                 else ring(level, pos, edge ? ringVolume + 0.1f : ringVolume, edge ? 0.75f : 1.25f);
             }
-            droplets(level, axis, at, tx, ty, Math.min(MAX_DROPLETS, DROPLETS_PER_SLAG * slag));
+            // The slag that left squirts from the cell it left, the way it was pushed: sideways from the rim, never from the middle.
+            for (BlowEvent e : events) if (e.kind() == BlowEvent.Kind.SQUIRT) squirts(level, pos, axis, after, e.squirts());
             // Two small sparks for metal that moved, unless slag left: the droplets are the show then.
             if (moved > 0 && slag == 0) sparks(level, at, ParticleTypes.CRIT, 2, 0.05, 0.15);
         }
@@ -204,6 +207,55 @@ public final class BlowFeedback {
         if (message != null && !"blow.nothing_moved".equals(message)) Handling.say(player, message);
         boolean graded = !nowShort && grade(level, pos, player, before, events, after, !nowLow);
         if (!graded && "blow.nothing_moved".equals(message)) Handling.say(player, message);
+        // Under the bar pattern every blow ends with the line, unless something more pressing was said.
+        if (after.pattern == Pattern.BARS && !after.isBloom() && (message == null || "blow.billet".equals(message))) Handling.sayLine(player, barLine(after));
+    }
+
+    /**
+     * "Bars: 1 full. Next: 13 of 16. Over: 66.": the full squares, the cells lit in the best square not yet full, and
+     * what the break would leave as the offcut. Next is left out when no other square has a lit cell, and Over until a
+     * square is full.
+     */
+    public static Component barLine(Piece p) {
+        int[] line = AnvilRule.barLine(p.g);
+        String key = "smith.wrought.bars.line" + (line[1] > 0 ? ".next" : "") + (line[0] > 0 ? ".over" : "");
+        return Component.translatable(key, line[0], line[1], AnvilRule.BAR_SIDE * AnvilRule.BAR_SIDE, line[2]);
+    }
+
+    /** Droplets for each squirt of a blow: from the cell the slag left, flying the way it was pushed; straight up for a spurt. */
+    private static void squirts(ServerLevel level, BlockPos pos, Direction.Axis axis, Piece after, List<int[]> squirts) {
+        var random = level.getRandom();
+        int left = MAX_DROPLETS;
+        for (int[] q : squirts) {
+            Vec3 at = Geometry.cell(pos, axis, Geometry.ANVIL_TOP, q[0], q[1], (Geometry.drawnHeight(after.g, q[0], q[1]) + 1) * Geometry.UNIT);
+            double wx = Geometry.localX(axis, q[2], q[3]) - Geometry.localX(axis, 0, 0), wz = Geometry.localZ(axis, q[2], q[3]) - Geometry.localZ(axis, 0, 0);
+            boolean up = q[2] == 0 && q[3] == 0;
+            double heading = Math.atan2(wz, wx);
+            int count = Math.min(left, DROPLETS_PER_SLAG * q[4]);
+            left -= count;
+            for (int i = 0; i < count; i++) {
+                double turn = up ? random.nextDouble() * Math.PI * 2 : heading + (random.nextDouble() - 0.5) * Math.toRadians(50);
+                double out = up ? 0.01 + random.nextDouble() * 0.02 : 0.04 + random.nextDouble() * 0.05, rise = up ? 0.16 + random.nextDouble() * 0.08 : 0.06 + random.nextDouble() * 0.06;
+                level.sendParticles(SmithContent.SLAG_DROPLET.get(), at.x + (random.nextDouble() - 0.5) * Geometry.PIXEL,
+                        at.y, at.z + (random.nextDouble() - 0.5) * Geometry.PIXEL, 0, Math.cos(turn) * out, rise, Math.sin(turn) * out, 1.0);
+            }
+        }
+    }
+
+    /** The weld: a burst of sparks and a heavy ring. */
+    static void welded(ServerLevel level, BlockPos pos, Direction.Axis axis) {
+        Vec3 at = Geometry.cell(pos, axis, Geometry.ANVIL_TOP, Geometry.GRID_W / 2, Geometry.GRID_H / 2, 8 * Geometry.UNIT);
+        sparks(level, at, ParticleTypes.ELECTRIC_SPARK, 24, 0.25, 0.5);
+        sparks(level, at, ParticleTypes.LAVA, 4, 0.1, 0.0);
+        sound(level, pos, SoundEvents.ANVIL_LAND, 0.7f, 0.6f);
+    }
+
+    /** The break: dull for iron, glassy for steel. */
+    static void broke(ServerLevel level, BlockPos pos, Makeup makeup) {
+        boolean steel = WorthRule.carbonLabel(makeup).ordinal() >= MetalWorth.Label.STEEL.ordinal();
+        if (steel) sound(level, pos, SoundEvents.GLASS_BREAK, 0.7f, 1.5f);
+        else sound(level, pos, SoundEvents.ITEM_BREAK.value(), 0.8f, 0.5f);
+        sound(level, pos, SoundEvents.CHAIN_BREAK, 0.6f, steel ? 1.3f : 0.7f);
     }
 
     /** How many squares of its outline the piece has still to fill. */

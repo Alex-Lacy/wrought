@@ -1,6 +1,11 @@
 package wrought.smith;
 
 import wrought.Wrought;
+import wrought.smith.rule.AnvilRule;
+import wrought.smith.rule.Makeup;
+import com.mojang.serialization.Codec;
+import java.util.List;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
@@ -73,11 +78,27 @@ public final class SmithContent {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Unit>> TOLD = COMPONENTS.register("told",
             () -> new DataComponentType.Builder<Unit>().persistent(Unit.CODEC).networkSynchronized(StreamCodec.unit(Unit.INSTANCE)).build());
 
+    /** What a bar or an offcut is made of. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Makeup>> MAKEUP = COMPONENTS.register("makeup",
+            () -> new DataComponentType.Builder<Makeup>().persistent(MetalRecord.MAKEUP_CODEC).networkSynchronized(ByteBufCodecs.fromCodec(MetalRecord.MAKEUP_CODEC)).build());
+    /** How much metal an offcut holds. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> UNITS = COMPONENTS.register("units",
+            () -> new DataComponentType.Builder<Integer>().persistent(Codec.intRange(1, AnvilRule.OFFCUT_MAX)).networkSynchronized(ByteBufCodecs.VAR_INT).build());
+    /** The pieces of a pile, in the order they went on: on a workpiece that is cold stock stacked on the anvil ({@link Stocks}). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<AnvilRule.Stock>>> PILE = COMPONENTS.register("pile",
+            () -> new DataComponentType.Builder<List<AnvilRule.Stock>>().persistent(Stocks.STOCK_CODEC.listOf(1, AnvilRule.PILE_PIECES_MAX))
+                    .networkSynchronized(ByteBufCodecs.fromCodec(Stocks.STOCK_CODEC.listOf(1, AnvilRule.PILE_PIECES_MAX))).build());
     /** Hold a hot piece with these. */
     public static final DeferredItem<Item> TONGS = ITEMS.registerItem("tongs", TongsItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<Item> STONE_HAMMER = ITEMS.registerItem("stone_hammer", HammerItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<Item> PUNCH = ITEMS.registerSimpleItem("punch", p -> p.stacksTo(1));
     public static final DeferredItem<Item> PICK_HEAD_PATTERN = ITEMS.registerSimpleItem("pick_head_pattern", p -> p.stacksTo(1));
+    /** Marks the grid into six squares of 4 by 4: fill a square, quench, and one blow breaks the bars off. */
+    public static final DeferredItem<Item> BAR_PATTERN = ITEMS.registerSimpleItem("bar_pattern", p -> p.stacksTo(1));
+    /** 32 units of one makeup. It remembers no ores and no heats. */
+    public static final DeferredItem<Item> BAR = ITEMS.registerItem("bar", StockItem::new, p -> p.stacksTo(16));
+    /** What a break leaves beside the bars: 1 to 160 units of one makeup. */
+    public static final DeferredItem<Item> OFFCUT = ITEMS.registerItem("offcut", StockItem::new, p -> p.stacksTo(1));
     /** A bloom, a billet or an unfinished head: one item, named and drawn by its state. */
     public static final DeferredItem<PieceItem> WORKPIECE_ITEM = ITEMS.registerItem("workpiece", PieceItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<PieceItem> ROUGH_PICK_HEAD = ITEMS.registerItem("rough_pick_head", RoughHeadItem::new, p -> p.stacksTo(1));
@@ -114,5 +135,6 @@ public final class SmithContent {
         gameBus.addListener(Handling::onPickup);
         gameBus.addListener(Handling::onBreak);
         gameBus.addListener(RoughHeadItem::onRightClickBlock);
+        gameBus.addListener(SmithHint::onPlayerTick);
     }
 }

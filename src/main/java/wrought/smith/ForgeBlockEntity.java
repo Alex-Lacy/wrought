@@ -1,7 +1,10 @@
 package wrought.smith;
 
 import wrought.smith.ForgeBlock.Fire;
+import wrought.smith.rule.AnvilRule;
 import wrought.smith.rule.BlowEvent;
+import wrought.smith.rule.WorthRule;
+import java.util.ArrayList;
 import wrought.smith.rule.ForgeRule;
 import wrought.smith.rule.Heat;
 import wrought.smith.rule.HeatState;
@@ -130,7 +133,8 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder, Bellow
         double temp = pieceTemp(now);
         piece = ItemStack.EMPTY;
         Piece p = Pieces.read(out);
-        if (p != null && lit) {
+        // A loose pile takes no scale and counts no heats until it is welded.
+        if (p != null && lit && !Stocks.isLoose(out)) {
             ForgeRule.leaveFire(p, HeatState.of(temp));
             Pieces.write(out, p);
         }
@@ -202,8 +206,7 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder, Bellow
         fuel = Math.max(0, fuel - fire.fuelUse);
         boolean burning = false;
         if (!piece.isEmpty()) {
-            WorkingTable table = Pieces.table(piece);
-            burning = pieceTemp(level.getGameTime()) >= table.burnC();
+            burning = pieceTemp(level.getGameTime()) >= burnC(piece);
             if (burning && wasBurning) burn(level);
         }
         wasBurning = burning;
@@ -224,12 +227,23 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder, Bellow
     private void burn(ServerLevel level) {
         Piece p = Pieces.read(piece);
         if (p == null) return;
-        List<BlowEvent> ev = ForgeRule.burn(p);
+        List<AnvilRule.Stock> pile = Stocks.pile(piece);
+        List<BlowEvent> ev;
+        if (pile != null) {
+            // Each piece of a pile burns by its own makeup: a unit a second from every piece at or above its burn heat.
+            pile = new ArrayList<>(pile);
+            int lost = AnvilRule.burnSecond(pile, pieceTemp(level.getGameTime()));
+            ev = lost > 0 ? List.of(BlowEvent.of(BlowEvent.Kind.BURN, lost)) : List.of();
+            if (!pile.isEmpty()) {
+                Stocks.writePile(piece, pile);
+                p = Pieces.read(piece);
+            } else p = new Piece(new wrought.smith.rule.Grid(), 0);
+        } else ev = ForgeRule.burn(p);
         if (p.g.metal() <= 0) {
             piece = ItemStack.EMPTY;
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK, worldPosition.getX() + 0.5, worldPosition.getY() + 0.8, worldPosition.getZ() + 0.5, 16, 0.15, 0.1, 0.15, 0.3);
             level.playSound(null, worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.6f, 1.6f);
-        } else {
+        } else if (pile == null) {
             Pieces.write(piece, p);
         }
         if (!ev.isEmpty()) changed();
@@ -240,11 +254,16 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder, Bellow
         if (level == null || piece.isEmpty() || fire0 <= 0) return;
         long now = level.getGameTime();
         double temp = pieceTemp(now);
-        WorkingTable table = Pieces.table(piece);
-        if (temp < table.sparksC()) return;
         var random = level.getRandom();
         double x = worldPosition.getX() + 0.5, y = worldPosition.getY() + 0.8, z = worldPosition.getZ() + 0.5;
-        if (temp >= table.burnC()) {
+        // The glisten, one level under the sparks: a stand-in until the drawn sign is made. One glint each half
+        // second for every piece that is at its own welding heat.
+        int glistening = glistening(piece, temp);
+        if (glistening > 0 && now % 10 == 0)
+            for (int i = 0; i < glistening; i++)
+                level.addParticle(ParticleTypes.WAX_OFF, x + (random.nextDouble() - 0.5) * 0.3, y - 0.05, z + (random.nextDouble() - 0.5) * 0.3, 0, 0.02, 0);
+        if (temp < sparksC(piece)) return;
+        if (temp >= burnC(piece)) {
             for (int i = 0; i < 3; i++)
                 level.addParticle(ParticleTypes.ELECTRIC_SPARK, x + (random.nextDouble() - 0.5) * 0.3, y, z + (random.nextDouble() - 0.5) * 0.3,
                         (random.nextDouble() - 0.5) * 0.6, 0.3 + random.nextDouble() * 0.5, (random.nextDouble() - 0.5) * 0.6);
@@ -255,6 +274,30 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder, Bellow
             // The warning has to carry over a blown fire.
             level.playLocalSound(x, y, z, SoundEvents.CAMPFIRE_CRACKLE, SoundSource.BLOCKS, 1.0f, 1.8f, false);
         }
+    }
+
+    /** The heat at which the piece, or the first piece of a pile, burns. */
+    static double burnC(ItemStack piece) {
+        List<AnvilRule.Stock> pile = Stocks.pile(piece);
+        return pile != null ? AnvilRule.weldWindow(pile)[1] : Pieces.table(piece).burnC();
+    }
+
+    /** The heat from which the piece, or the first piece of a pile, throws warning sparks. */
+    static double sparksC(ItemStack piece) {
+        return burnC(piece) - WorthRule.SPARKS_UNDER;
+    }
+
+    /** How many pieces glisten at this heat: each by its own makeup. A bloom does not glisten. */
+    static int glistening(ItemStack piece, double tempC) {
+        List<AnvilRule.Stock> pile = Stocks.pile(piece);
+        if (pile == null) {
+            Piece p = Pieces.view(piece);
+            if (p == null || p.isBloom() || !Pieces.isWorkpiece(piece)) return 0;
+            return AnvilRule.surface(Pieces.metal(piece).makeup(), tempC) != AnvilRule.Surface.DRY ? 1 : 0;
+        }
+        int n = 0;
+        for (AnvilRule.Stock q : pile) if (AnvilRule.surface(q.makeup(), tempC) != AnvilRule.Surface.DRY) n++;
+        return n;
     }
 
     /** The action bar status: the fire's state and how long the fuel lasts at this rate. */

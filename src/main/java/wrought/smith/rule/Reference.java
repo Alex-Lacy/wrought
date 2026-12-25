@@ -89,6 +89,8 @@ public final class Reference {
         p.heats = snap.get("heats").getAsInt();
         p.blows = snap.get("blows").getAsInt();
         p.grade = snap.get("grade").isJsonNull() ? null : Grade.byId(snap.get("grade").getAsString());
+        if (snap.has("quenched")) p.quenched = snap.get("quenched").getAsBoolean();
+        if (snap.has("pieces")) p.pieces = snap.get("pieces").getAsInt();
         return p;
     }
 
@@ -107,6 +109,22 @@ public final class Reference {
                 a.add("grade");
                 if (e.grade() == null) a.add(com.google.gson.JsonNull.INSTANCE);
                 else a.add(e.grade().id());
+                out.add(a);
+            } else if (e.kind() == BlowEvent.Kind.SQUIRT) {
+                JsonArray a = new JsonArray(), list = new JsonArray();
+                a.add("squirt");
+                for (int[] q : e.squirts()) {
+                    JsonArray one = new JsonArray();
+                    for (int v : q) one.add(v);
+                    list.add(one);
+                }
+                a.add(list);
+                out.add(a);
+            } else if (e.kind() == BlowEvent.Kind.BREAK) {
+                JsonArray a = new JsonArray();
+                a.add("break");
+                a.add(e.amount());
+                a.add(e.offcut());
                 out.add(a);
             } else if (e.kind().counted) {
                 JsonArray a = new JsonArray();
@@ -159,6 +177,8 @@ public final class Reference {
         if (p.blows != want.blows) return "blows " + p.blows + " want " + want.blows;
         if (p.grade != want.grade) return "grade " + p.grade + " want " + want.grade;
         if (p.isBloom() != snap.get("bloom").getAsBoolean()) return "bloom " + p.isBloom();
+        if (p.quenched != want.quenched) return "quenched " + p.quenched;
+        if (p.pieces != want.pieces) return "pieces " + p.pieces + " want " + want.pieces;
         return null;
     }
 

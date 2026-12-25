@@ -1,7 +1,11 @@
 package wrought.smith;
 
 import wrought.Wrought;
+import wrought.smith.rule.AnvilRule;
 import wrought.smith.rule.BlowEvent;
+import wrought.smith.rule.Makeup;
+import wrought.smith.rule.WorkingTable;
+import net.minecraft.world.entity.item.ItemEntity;
 import wrought.smith.rule.ForgeRule;
 import wrought.smith.rule.HeatState;
 import wrought.smith.rule.Pattern;
@@ -152,13 +156,20 @@ public final class Striking {
         }
         // The margin is one cell round the grid; anything further is a miss wherever it was.
         if (cx < -1 || cx > Geometry.GRID_W || cy < -1 || cy > Geometry.GRID_H) cx = cy = OFF;
+        // A loose pile takes no blow but the weld.
+        if (Stocks.isLoose(stack)) return weld(level, pos, axis, be, player, stack, cx, now);
+        // One piece laid alone is a billet: the first blow that counts makes it one.
+        stack = Stocks.billet(stack);
         Piece p = Pieces.read(stack);
         HeatState heat = Pieces.state(stack, now);
         boolean punchHeld = player.getOffhandItem().is(SmithContent.PUNCH.get());
         ForgeRule.Dir forward = ForgeRule.Dir.byIndex(fwd);
+        WorkingTable table = Pieces.table(stack);
         BlowFeedback.Before before = BlowFeedback.Before.of(p, ForgeRule.aim(p, cx, cy, forward, punchHeld, sneak));
-        List<BlowEvent> events = ForgeRule.blow(p, peen ? ForgeRule.Kind.PEEN : ForgeRule.Kind.FACE, cx, cy, forward, heat, punchHeld, sneak,
-                Pieces.table(stack));
+        String[] slagWas = p.g.slagRows();
+        List<BlowEvent> events = AnvilRule.blow(p, peen ? ForgeRule.Kind.PEEN : ForgeRule.Kind.FACE, cx, cy, forward, heat, punchHeld, sneak, table, null);
+        for (BlowEvent e : events) if (e.kind() == BlowEvent.Kind.BREAK) return breakStock(level, pos, be, player, stack, e, now);
+        boolean slagSlid = !java.util.Arrays.equals(slagWas, p.g.slagRows());
         if (!ForgeRule.uncounted(events)) {
             if (p.g.metal() <= 0) {
                 be.take(now);
@@ -169,13 +180,58 @@ public final class Striking {
             }
         }
         boolean firstDeadBlow = false;
-        if (BlowFeedback.movedNothing(events)) {
+        boolean stiff = table.stiff(heat) && !before.bloom();
+        if (BlowFeedback.movedNothing(events) && !slagSlid && !stiff) {
             CompoundTag data = player.getPersistentData();
             firstDeadBlow = !data.getBooleanOr(TOLD_NOTHING_MOVED, false);
             data.putBoolean(TOLD_NOTHING_MOVED, true);
         }
-        BlowFeedback.play(level, pos, axis, player, before, p, cx, cy, heat, events, firstDeadBlow);
+        BlowFeedback.play(level, pos, axis, player, before, p, cx, cy, heat, events, firstDeadBlow, slagSlid, stiff);
+        // The first blow on a bloom brings the one hint about slag.
+        if (before.bloom() && !ForgeRule.uncounted(events)) SmithHint.SLAG.show(player);
         return new Outcome(Result.STRUCK, events);
+    }
+
+    /**
+     * The first blow on a loose pile. At or above the weld heat of the piece that welds hottest, which is when every
+     * piece glistens, it is one billet of the averaged makeup with its heats at 1. It is never too hot to weld: past
+     * a piece's burn heat the fire has already taken its toll. Any cooler blow does nothing but say so: nothing is
+     * lost, it is not a cold blow, and the pile stays loose.
+     */
+    private static Outcome weld(ServerLevel level, BlockPos pos, Direction.Axis axis, PieceBlockEntity be, Player player, ItemStack stack, int cx, long now) {
+        if (cx == OFF) {
+            BlowFeedback.tap(level, pos);
+            return new Outcome(Result.STRUCK, List.of(BlowEvent.of(BlowEvent.Kind.MISS)));
+        }
+        List<AnvilRule.Stock> pile = Stocks.pile(stack);
+        if (!AnvilRule.welds(pile, Pieces.temp(stack, now))) {
+            level.playSound(null, pos, SoundEvents.NETHERITE_BLOCK_HIT, SoundSource.BLOCKS, 0.6f, 0.6f);
+            Handling.say(player, "weld.too_cold");
+            return new Outcome(Result.STRUCK, List.of());
+        }
+        be.update(Stocks.welded(stack));
+        BlowFeedback.welded(level, pos, axis);
+        Handling.say(player, "weld.done");
+        return new Outcome(Result.STRUCK, List.of());
+    }
+
+    /**
+     * The blow that breaks quenched bar stock: one bar for each full square, lying on the anvil to be picked up, and
+     * one offcut holding all the rest, which lies on the anvil as a piece laid alone. No metal is lost and no crack is
+     * carried over.
+     */
+    private static Outcome breakStock(ServerLevel level, BlockPos pos, PieceBlockEntity be, Player player, ItemStack stack, BlowEvent broke, long now) {
+        Makeup makeup = Pieces.metal(stack).makeup();
+        int bars = broke.amount(), offcut = broke.offcut();
+        if (offcut > 0) be.update(Stocks.pileStack(List.of(new AnvilRule.Stock(offcut, makeup))));
+        else be.take(now);
+        ItemEntity lying = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, Stocks.bar(makeup, bars), 0, 0.12, 0);
+        lying.setDefaultPickUpDelay();
+        level.addFreshEntity(lying);
+        BlowFeedback.broke(level, pos, makeup);
+        String key = "bars.broke." + (bars == 1 ? "one" : "many") + (offcut > 0 ? "" : ".clean");
+        Handling.say(player, key, bars, offcut, AnvilRule.BAR_UNITS);
+        return new Outcome(Result.STRUCK, List.of(broke));
     }
 
     /** Whether the piece has a pattern it can no longer meet: too little metal is left. */
@@ -184,17 +240,22 @@ public final class Striking {
     }
 
     /**
-     * Right-click with the pattern on a bloom or billet lying on the anvil: the workpiece takes the pattern and keeps
-     * it. The pattern item is not used up.
+     * Right-click with a pattern on a bloom or billet lying on the anvil: the workpiece takes the pattern and keeps
+     * it. The pattern item is not used up. A loose pile takes none until it is welded, and one piece laid alone becomes
+     * the billet it is.
      */
-    public static boolean layPattern(Level level, BlockPos pos, PieceBlockEntity be, Player player) {
+    public static boolean layPattern(Level level, BlockPos pos, PieceBlockEntity be, Player player, Pattern pattern) {
         ItemStack stack = be.piece();
         if (!Pieces.isWorkpiece(stack)) {
             Handling.say(player, stack.isEmpty() ? "pattern.no_piece" : "pattern.finished");
             return false;
         }
+        if (Stocks.isLoose(stack)) {
+            Handling.say(player, "pattern.loose_pile");
+            return false;
+        }
+        stack = Stocks.billet(stack);
         Piece p = Pieces.read(stack);
-        Pattern pattern = Pattern.PICK_HEAD;
         if (p.pattern == pattern) {
             Handling.say(player, "pattern.already");
             return false;
@@ -205,9 +266,18 @@ public final class Striking {
         Pieces.write(next, p);
         be.update(next);
         level.playSound(null, pos, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.6f, 1.4f);
+        if (pattern == Pattern.BARS) {
+            // The hint the first time; after that the line the smith will read after every blow.
+            if (!SmithHint.BARS.show(player)) Handling.sayLine(player, BlowFeedback.barLine(p));
+            return true;
+        }
         if (runningShort(p)) Handling.say(player, "blow.short");
+        else if (p.g.metal() >= pattern.fineMetal(p.g) + TOO_MUCH_IRON) Handling.say(player, "pattern.too_much_iron");
         else if (Worth.lowIron(p)) Handling.say(player, "blow.low_iron");
         else if (level instanceof ServerLevel server) BlowFeedback.grade(server, pos, player, was, events, p, true);
         return true;
     }
+
+    /** A tool pattern laid on a piece that holds this much more than its Fine head needs brings the warning, each time (spec 4.7). */
+    public static final int TOO_MUCH_IRON = 70;
 }

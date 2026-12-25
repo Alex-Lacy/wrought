@@ -10,7 +10,7 @@ import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.level.block.Block;
 import wrought.bloomery.rule.BurnNumbers;
 import wrought.ore.OrePieces;
-import wrought.smith.rule.MetalWorth;
+import wrought.smith.rule.WorthRule;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
@@ -69,16 +69,15 @@ public class HaftRecipe extends CustomRecipe {
         return pick;
     }
 
-    /** What a pick of this metal can mine and how fast: by its hardness, from the numbers now loaded. */
+    /** What a pick of this metal can mine and how fast: by its hardness, from its whole makeup. */
     public static Tool tool(MetalRecord metal) {
-        BurnNumbers k = OrePieces.burn();
-        TagKey<Block> cannot = switch (MetalWorth.miningLevel(metal.carbon(), k)) {
+        TagKey<Block> cannot = switch (WorthRule.level(metal.makeup())) {
             case WOOD -> BlockTags.INCORRECT_FOR_WOODEN_TOOL;
             case STONE -> BlockTags.INCORRECT_FOR_STONE_TOOL;
             case IRON -> BlockTags.INCORRECT_FOR_IRON_TOOL;
             case DIAMOND -> BlockTags.INCORRECT_FOR_DIAMOND_TOOL;
         };
-        float speed = MetalWorth.miningSpeedTenths(metal.carbon(), k) / 10f;
+        float speed = WorthRule.speedTenths(metal.makeup()) / 10f;
         return new Tool(List.of(Tool.Rule.deniesDrops(BuiltInRegistries.BLOCK.getOrThrow(cannot)),
                 Tool.Rule.minesAndDrops(BuiltInRegistries.BLOCK.getOrThrow(BlockTags.MINEABLE_WITH_PICKAXE), speed)), 1.0f, 1, true);
     }

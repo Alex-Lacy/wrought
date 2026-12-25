@@ -15,7 +15,8 @@ import net.minecraft.network.codec.StreamCodec;
 
 /**
  * The item component {@code wrought:workpiece}: a version number, the grid, and the record (starting slag, pattern,
- * crack, cold-blow count, scale owed, heats, blows, grade, the metal it began with and kept, and the metal record
+ * crack, cold-blow count, scale owed, heats, blows, grade, whether it was quenched since its last fire, how many
+ * pieces were welded into it, the metal it began with and kept, and the metal record
  * of the smelt that made it: see {@link MetalRecord}). The grid is three per-cell layers packed into 72 bytes
  * (height 3 bits, slag 2 bits, eye 1 bit); a later version may add layers. A finished head and the pick carry the
  * same component with no cold-blow count and no scale owed. Immutable: {@link #piece()} hands out a working copy.
@@ -107,7 +108,7 @@ public final class Workpiece {
 
     /** The component as it is written. */
     private record Raw(int version, ByteBuffer grid, int slag0, Optional<String> pattern, boolean crack, int cold, boolean scaleDue, int heats,
-                       int blows, Optional<String> grade, int metal0, int kept, Optional<MetalRecord> metal, boolean slaggy) {
+                       int blows, Optional<String> grade, int metal0, int kept, Optional<MetalRecord> metal, boolean slaggy, boolean quenched, int pieces) {
         static final Codec<Raw> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.INT.optionalFieldOf("version", VERSION).forGetter(Raw::version),
                 Codec.BYTE_BUFFER.fieldOf("grid").forGetter(Raw::grid),
@@ -122,13 +123,15 @@ public final class Workpiece {
                 Codec.INT.optionalFieldOf("metal0", 0).forGetter(Raw::metal0),
                 Codec.INT.optionalFieldOf("kept", 0).forGetter(Raw::kept),
                 MetalRecord.CODEC.optionalFieldOf("metal").forGetter(Raw::metal),
-                Codec.BOOL.optionalFieldOf("slaggy", false).forGetter(Raw::slaggy)
+                Codec.BOOL.optionalFieldOf("slaggy", false).forGetter(Raw::slaggy),
+                Codec.BOOL.optionalFieldOf("quenched", false).forGetter(Raw::quenched),
+                Codec.INT.optionalFieldOf("pieces", 1).forGetter(Raw::pieces)
         ).apply(i, Raw::new));
 
         static Raw of(Workpiece w) {
             Piece p = w.piece;
             return new Raw(VERSION, ByteBuffer.wrap(p.g.pack()), p.slag0, Optional.ofNullable(p.pattern).map(Pattern::name), p.crack, p.cold,
-                    p.scaleDue, p.heats, p.blows, Optional.ofNullable(p.grade).map(Grade::id), w.metal0, w.kept, Optional.ofNullable(w.metal), w.slaggy);
+                    p.scaleDue, p.heats, p.blows, Optional.ofNullable(p.grade).map(Grade::id), w.metal0, w.kept, Optional.ofNullable(w.metal), w.slaggy, p.quenched, p.pieces);
         }
 
         DataResult<Workpiece> decode() {
@@ -144,6 +147,8 @@ public final class Workpiece {
             p.blows = Math.max(0, blows);
             // The first build's middle grade was called Clean: a head from it is Sound.
             p.grade = Grade.byId(grade.map(id -> id.equals("clean") ? Grade.SOUND.id() : id).orElse(null));
+            p.quenched = quenched;
+            p.pieces = Math.max(1, pieces);
             return DataResult.success(new Workpiece(p, Math.max(0, metal0), Math.max(0, kept), metal.orElse(null), slaggy));
         }
     }
