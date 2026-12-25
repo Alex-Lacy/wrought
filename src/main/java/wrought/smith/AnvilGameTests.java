@@ -605,9 +605,8 @@ public final class AnvilGameTests {
         check(helper, SmithHint.SLAG.line().getString().equals("Strike the slag at white or yellow heat. At orange a bloom crumbles.")
                 && SmithHint.BARS.line().getString().equals("Fill a square until its border is green. Quench, then strike once.")
                 && SmithHint.PILE.line().getString().equals("Heat the pile until every piece glistens, then strike at once.")
-                && SmithHint.BRITTLE.line().getString().equals("Too brittle alone. Smelt it again with clean ore, or pile it with clean bars."), "the hints read as the spec writes them");
-        // The brittle hint is 76 characters: Design has not reworded it yet (asked 25 Dec).
-        for (SmithHint hint : SmithHint.values()) check(helper, hint == SmithHint.BRITTLE || hint.line().getString().length() <= Handling.LINE_MAX, "a hint is 68 characters at most: " + hint);
+                && SmithHint.BRITTLE.line().getString().equals("Brittle alone. Pile it with clean bars, or smelt it with clean ore."), "the hints read as the spec writes them");
+        for (SmithHint hint : SmithHint.values()) check(helper, hint.line().getString().length() <= Handling.LINE_MAX, "a hint is 68 characters at most: " + hint);
         // The first blow on a bloom.
         ItemStack bloom = SmithyCommand.anvilBloom();
         Pieces.setTemp(bloom, 1350, now(helper));
