@@ -497,8 +497,13 @@ public final class SmithClient {
         Minecraft mc = Minecraft.getInstance();
         // Each tool says in one line what it is for (spec 18.3); the hammer, its two blows.
         String tool = stack.is(SmithContent.TONGS.get()) ? "tongs" : stack.is(SmithContent.PUNCH.get()) ? "punch" : stack.is(SmithContent.PICK_HEAD_PATTERN.get()) ? "pick_head_pattern"
-                : stack.is(SmithContent.BAR_PATTERN.get()) ? "bar_pattern" : null;
+                : stack.is(SmithContent.BAR_PATTERN.get()) ? "bar_pattern" : stack.is(SmithContent.ROUGH_PICK_HEAD.get()) ? "rough_pick_head" : null;
         if (tool != null) add.add(Component.translatable("tooltip.wrought.tool." + tool).withStyle(ChatFormatting.GRAY));
+        // The handling that exists is told (spec 21.5): how the tongs lay a piece down and stow it.
+        if (stack.is(SmithContent.TONGS.get())) {
+            add.add(Component.translatable("tooltip.wrought.tool.tongs.lay").withStyle(ChatFormatting.GRAY));
+            add.add(Component.translatable("tooltip.wrought.tool.tongs.stow").withStyle(ChatFormatting.GRAY));
+        }
         if (stack.getItem() instanceof wrought.smith.HammerItem) {
             add.add(Component.translatable("tooltip.wrought.tool.hammer.face").withStyle(ChatFormatting.GRAY));
             add.add(Component.translatable("tooltip.wrought.tool.hammer.peen").withStyle(ChatFormatting.GRAY));

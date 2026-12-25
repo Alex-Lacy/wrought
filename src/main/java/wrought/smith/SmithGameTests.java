@@ -1434,7 +1434,7 @@ public final class SmithGameTests {
                 check(helper, TongsItem.held(tongs).is(SmithContent.ROUGH_PICK_HEAD.get()), "quenched, it should be a head");
                 String said = Handling.lastSaid(player);
                 // The quench says what the piece now is (spec 18.5); the finish's words are on the tooltip.
-                check(helper, said.equals("Rough pick head, Fine. Take it in your hand and grind it."), c[0] + " heats: said \"" + said + "\"");
+                check(helper, said.equals("Rough pick head, Fine. Sneak and right-click to stow it."), c[0] + " heats: said \"" + said + "\"");
                 helper.setBlock(cauldron, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
             }
         });
