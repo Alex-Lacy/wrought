@@ -1123,9 +1123,7 @@ public final class SmithGameTests {
         BlockPos pos = new BlockPos(1, 1, 1), cauldron = new BlockPos(1, 1, 0);
         PieceBlockEntity anvil = anvil(helper, pos);
         helper.setBlock(cauldron, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
-        // Below its slag heat. At a slag heat the reference rule (anvil_m1_rule.py, fixture random_03_bloom) lets the
-        // punch through, because it sets the slag aside before it looks for a bloom. Reported to Design; not tested here.
-        ItemStack bloom = bloomAt(helper, 900);
+        ItemStack bloom = bloomAt(helper, 1350);
         Piece p = Pieces.read(bloom);
         ForgeRule.setPattern(p, Pattern.PICK_HEAD);
         Pieces.write(bloom, p);
@@ -1299,8 +1297,8 @@ public final class SmithGameTests {
             Piece was = Pieces.read(anvil.piece());
             Striking.Outcome noPunch = strike(helper, player, pos, fx + 1, fy, false, ForgeRule.Dir.PX, false, true);
             check(helper, !has(noPunch.events(), BlowEvent.Kind.PUNCH) && Pieces.read(anvil.piece()).g.eye(fx + 1, fy) == was.g.eye(fx + 1, fy), "no punch in the other hand, no hole");
-            // A bloom refuses it (below its slag heat: see rawBloom).
-            ItemStack bloom = bloomAt(helper, 900);
+            // A bloom refuses it.
+            ItemStack bloom = bloomAt(helper, 1350);
             anvil.update(bloom);
         });
         script.when(() -> Striking.ready(player, now(helper)), () -> {

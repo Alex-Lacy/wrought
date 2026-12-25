@@ -43,7 +43,7 @@ public class AnvilRuleTest {
         try (Reader r = Files.newBufferedReader(Path.of("src/test/resources/anvil_m1_fixtures.json"))) {
             fx = JsonParser.parseReader(r).getAsJsonObject();
         }
-        assertEquals(3, fx.get("version").getAsInt(), "the fixtures' version");
+        assertEquals("3.1", fx.get("version").getAsString(), "the fixtures' version");
     }
 
     static Makeup makeup(JsonObject m) {
@@ -212,19 +212,16 @@ public class AnvilRuleTest {
             }
             d = Reference.mismatch(p, s.getAsJsonObject("after"));
             if (d != null) return at + d;
-            // The fixture maker takes this one case out of the fire between its first two steps without writing the step
-            // down (anvil_m1_fixtures.py, scripted_cases: a bare leave_fire after the weld). Told to Design.
-            if (i == 0 && name.equals("weld_four_then_two_bars")) ForgeRule.leaveFire(p, HeatState.WHITE);
         }
         return null;
     }
 
-    /** The 17 scripted cases and the 48 random ones: events, squirts, moves, the bar line, the head's uses both ways, and the piece after every step. */
+    /** The 18 scripted cases and the 48 random ones: events, squirts, moves, the bar line, the head's uses both ways, and the piece after every step. */
     @Test
     void reproducesEveryBlowOfTheFixtures() {
         Set<String> kinds = new HashSet<>();
         JsonArray scripted = fx.getAsJsonArray("scripted"), random = fx.getAsJsonArray("blows");
-        assertEquals(17, scripted.size(), "scripted cases");
+        assertEquals(18, scripted.size(), "scripted cases");
         assertEquals(48, random.size(), "random cases");
         int steps = 0;
         for (JsonArray cases : List.of(scripted, random))

@@ -215,6 +215,8 @@ public final class AnvilRule {
         // slag set aside, and the squeeze is applied to the grid as it stood before the metal moved.
         boolean slagHeat = metal.slagRuns(state);
         if (!slagHeat || g.slagTotal() == 0) return ForgeRule.plain(p, kind, cx, cy, fwd, state, punchHeld, free, metal, moves);
+        // The forge rule's step 0, which the set-aside slag would hide from it: a bloom cannot be punched, at any heat.
+        if (wasBloom && ForgeRule.aim(p, cx, cy, fwd, punchHeld, free) == ForgeRule.Aim.PUNCH) return ForgeRule.one(BlowEvent.Kind.RAW);
         int[] slagBefore = g.slag.clone(), hBefore = g.h.clone();
         boolean edge = !onGrid || g.h[cy * W + cx] == 0;
         boolean peenLine = kind == ForgeRule.Kind.PEEN && !edge;
