@@ -187,12 +187,14 @@ public final class Striking {
         // A blow that moves nothing says so every time (spec 19.2).
         if (BlowFeedback.movedNothing(events) && !slagSlid && !stiff) firstDeadBlow = true;
         Component saidBefore = Handling.said(player);
-        BlowFeedback.play(level, pos, axis, player, before, p, cx, cy, heat, events, firstDeadBlow, peen, slagSlid, stiff);
+        boolean coldSlag = !table.slagRuns(heat) && cx >= 0 && cx < Geometry.GRID_W && cy >= 0 && cy < Geometry.GRID_H && p.g.slag(cx, cy) > 0;
+        BlowFeedback.play(level, pos, axis, player, before, p, cx, cy, heat, events, firstDeadBlow, peen, slagSlid, stiff, coldSlag);
         // Under a pattern every blow that counts ends with its line (the bar line, or a tool pattern's count line),
         // unless the blow had words of its own: the two together run off the screen and the warning is the part that
         // is lost (spec 18.2). The line shows on the next blow that has none.
         // The line carries what the blow changed (spec 19.2), and on a bloom the slag left (spec 19.3).
-        Component after = !ForgeRule.uncounted(events) && p.g.metal() > 0 && Handling.said(player) == saidBefore ? BlowFeedback.afterLine(p, tallyBefore) : null;
+        Component after = !ForgeRule.uncounted(events) && p.g.metal() > 0 && Handling.said(player) == saidBefore ? BlowFeedback.afterLine(p, tallyBefore,
+                new BlowFeedback.SlagBlow(BlowFeedback.amount(events, BlowEvent.Kind.SLAG), slagSlid, table.slagRuns(heat))) : null;
         if (after != null) Handling.sayLine(player, after);
         // The first blow on a bloom brings the one hint about slag.
         if (before.bloom() && !ForgeRule.uncounted(events)) SmithHint.SLAG.show(player);

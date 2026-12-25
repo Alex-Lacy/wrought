@@ -42,7 +42,7 @@ public final class BlowFeedback {
         }
     }
 
-    private static int amount(List<BlowEvent> events, BlowEvent.Kind kind) {
+    static int amount(List<BlowEvent> events, BlowEvent.Kind kind) {
         int n = 0;
         for (BlowEvent e : events) if (e.kind() == kind) n += e.amount();
         return n;
@@ -120,7 +120,7 @@ public final class BlowFeedback {
     }
 
     static void play(ServerLevel level, BlockPos pos, Direction.Axis axis, Player player, Before before, Piece after, int cx, int cy, HeatState heat,
-            List<BlowEvent> events, boolean deadBlow, boolean peen, boolean slagSlid, boolean stiff) {
+            List<BlowEvent> events, boolean deadBlow, boolean peen, boolean slagSlid, boolean stiff, boolean coldSlag) {
         int tx = Math.max(0, Math.min(Geometry.GRID_W - 1, cx)), ty = Math.max(0, Math.min(Geometry.GRID_H - 1, cy));
         Vec3 at = Geometry.cell(pos, axis, Geometry.ANVIL_TOP, tx, ty, (Geometry.drawnHeight(after.g, tx, ty) + 1) * Geometry.UNIT);
         String message = null;
@@ -184,7 +184,10 @@ public final class BlowFeedback {
             sound(level, pos, wrought.bloomery.BloomeryContent.HAMMER_THUDS.get(), 0.6f, 0.6f);
             // It says so every time, and why (spec 19.2): the peen's line is also where to stand.
             // With no thick metal left on the piece, the line is the way out (spec 20.1).
-            if (deadBlow) message = !hasThick(after.g) ? "blow.nothing_moved.flat" : peen ? "blow.nothing_moved.peen" : "blow.nothing_moved";
+            // On a cell that holds slag, below the heat at which slag runs, that is the reason (spec 21.2): the cell
+            // stands tall with its slag and looks like the thickest metal on the piece.
+            if (deadBlow && coldSlag) message = "blow.nothing_moved.slag";
+            else if (deadBlow) message = !hasThick(after.g) ? "blow.nothing_moved.flat" : peen ? "blow.nothing_moved.peen" : "blow.nothing_moved";
         } else {
             // A bloom thuds, with no ring; the thud gives way to a ring in three steps as the slag falls below 66%,
             // 33% and 10%. Under it, quietly, the hiss of the slag that left: louder the more this blow drove out.
@@ -311,6 +314,29 @@ public final class BlowFeedback {
      * no change. Null for a billet with no pattern, which has nothing to count.
      */
     public static Component afterLine(Piece p, int[] was) {
+        return afterLine(p, was, null);
+    }
+
+    /**
+     * What a blow did to a bloom's slag (spec 21.2): the units that left at the edge, whether any slid outward, and
+     * whether the heat let slag run at all.
+     */
+    public record SlagBlow(int out, boolean slid, boolean runs) {}
+
+    /**
+     * A bloom's slag line after a blow (spec 21.2). Some left: "Slag: 26 left (−2), rings true at 3." Pushed and none
+     * left: "Slag: 28 left, pushed outward. Rings true at 3." None under the hammer at a heat where slag runs: "No
+     * slag under that blow. Strike the dark slag." With no blow to speak of, the plain line.
+     */
+    static Component slagLine(Piece p, SlagBlow blow) {
+        if (blow == null || !blow.runs()) return slagLine(p);
+        if (blow.out() > 0) return Component.translatable("smith.wrought.slag.line.left", p.g.slagTotal(), p.slag0 / 10, change(-blow.out()));
+        if (blow.slid()) return Component.translatable("smith.wrought.slag.line.pushed", p.g.slagTotal(), p.slag0 / 10);
+        return Component.translatable("smith.wrought.slag.none_under");
+    }
+
+    /** {@link #afterLine(Piece, int[])} with what the blow did to the slag, which a bloom's line carries (spec 21.2). */
+    public static Component afterLine(Piece p, int[] was, SlagBlow slag) {
         int[] now = tally(p);
         Component count = null;
         if (p.pattern == Pattern.BARS) {
@@ -321,9 +347,9 @@ public final class BlowFeedback {
         if (!p.isBloom()) return count;
         // A bloom (spec 20.2): its first blow says where the slag must get to; after that the slag in two words and
         // the count with its finish line. Its bar line drops "Over" to fit: every line with a blow is 50 characters or fewer.
-        if (count == null || p.blows <= 1) return slagLine(p);
+        if (count == null || p.blows <= 1) return slagLine(p, slag);
         if (p.pattern == Pattern.BARS) count = barLine(p, was == null ? 0 : now[0] - was[0], was == null || now[0] != was[0] ? 0 : now[1] - was[1], false);
-        return Component.translatable("smith.wrought.slag.with", Component.translatable("smith.wrought.slag.short", p.g.slagTotal()), count);
+        return Component.translatable("smith.wrought.slag.with", Component.translatable("smith.wrought.slag.short", p.g.slagTotal(), change(slag == null ? 0 : -slag.out())), count);
     }
 
     /** Droplets for each squirt of a blow: from the cell the slag left, flying the way it was pushed; straight up for a spurt. */

@@ -159,7 +159,13 @@ public class ForgeBlock extends BaseEntityBlock {
             else stack.consume(1, player);
             return InteractionResult.SUCCESS;
         }
+        boolean held = be.hasPiece();
         InteractionResult moved = Handling.useHolder(be, stack, level, pos, player, hand);
+        // The fire speaks when a piece is put into it (spec 21.3): out or low, it says so and what to do.
+        if (!level.isClientSide() && !held && be.hasPiece()) {
+            if (!be.lit()) Handling.say(player, be.charcoal() > 0 ? "forge.put.unlit" : "forge.put.out");
+            else if (be.fuel() < ForgeBlockEntity.LOW_FUEL) Handling.say(player, "forge.low");
+        }
         if (moved != InteractionResult.PASS) return moved;
         if (!stack.isEmpty()) return InteractionResult.PASS;
         if (!level.isClientSide()) player.sendOverlayMessage(be.status());

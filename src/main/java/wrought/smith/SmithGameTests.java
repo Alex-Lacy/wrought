@@ -415,7 +415,10 @@ public final class SmithGameTests {
             check(helper, first.consumesAction() && player.isUsingItem(), "a rough head should start grinding on a grindstone");
             for (int i = 0; i < RoughHeadItem.GRIND_TICKS; i++) head.onUseTick(level, player, RoughHeadItem.GRIND_TICKS - i);
             check(helper, player.isUsingItem(), "grinding should go on while the smith looks at the grindstone");
+            Handling.lastSaid(player);
             ItemStack ground = head.finishUsingItem(level, player);
+            String next = Handling.lastSaid(player);
+            check(helper, next.equals("Pick head. Craft it over two sticks."), "the grind says what comes next, said \"" + next + "\"");
             check(helper, ground.is(SmithContent.PICK_HEAD.get()), "30 ticks on the grindstone should give a pick head, got " + ground);
             // Grinding takes the thin flash outside the outline off the kept grid and leaves the rest as forged.
             Piece roughGrid = Pieces.view(head), groundGrid = Pieces.view(ground);

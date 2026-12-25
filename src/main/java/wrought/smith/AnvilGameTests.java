@@ -602,7 +602,7 @@ public final class AnvilGameTests {
         Player player = smith(helper, 1.5, 2, 1.5);
         PieceBlockEntity anvil = anvil(helper, ANVIL);
         for (SmithHint hint : SmithHint.values()) check(helper, !hint.seenBy(player), "a new player has seen no hint: " + hint);
-        check(helper, SmithHint.SLAG.line().getString().equals("Work from the middle outward. The slag runs out at the edge.")
+        check(helper, SmithHint.SLAG.line().getString().equals("Strike the dark slag. Each blow pushes it outward to the edge.")
                 && SmithHint.BARS.line().getString().equals("Fill a square or two. Quench it: one blow breaks off the bars. Work the rest.")
                 && SmithHint.PILE.line().getString().equals("Heat the pile until every piece glistens. Strike while it still glistens.")
                 && SmithHint.BRITTLE.line().getString().equals("Too brittle alone. Smelt it again with clean ore, or pile it with clean bars."), "the hints read as the spec writes them");
@@ -686,8 +686,8 @@ public final class AnvilGameTests {
         check(helper, bloom.isBloom() && bloom.g.metal() == 150 && bloom.g.slagTotal() == 34 && Pieces.metal(blooms.get(0)).makeup().equals(SOFT), "150 units of soft iron with 34 of slag, got " + bloom.g.metal() + " and " + bloom.g.slagTotal());
         check(helper, AnvilRule.barsPromised(bloom.g.metal()) == 4, "the bloom is enough for 4 bars");
         List<ItemStack> bars = kit.stream().filter(Stocks::isBar).toList();
-        // Four bars in all (spec 20.3): the bog-iron bar, the hard-steel bar, and two of soft iron, so the weld can always be reached.
-        check(helper, bars.size() == 3 && bars.get(0).getCount() == 1 && bars.get(1).getCount() == 1 && bars.get(2).getCount() == 2 && Stocks.makeup(bars.get(2)).equals(SOFT), "a bog-iron bar, a hard-steel bar and two soft-iron bars");
+        // Five bars in all (spec 20.3, 21.3): the bog-iron bar, the hard-steel bar, and three of soft iron, so the weld can always be reached.
+        check(helper, bars.size() == 3 && bars.get(0).getCount() == 1 && bars.get(1).getCount() == 1 && bars.get(2).getCount() == 3 && Stocks.makeup(bars.get(2)).equals(SOFT), "a bog-iron bar, a hard-steel bar and three soft-iron bars");
         check(helper, kit.stream().filter(s -> s.is(Items.CHARCOAL)).mapToInt(ItemStack::getCount).sum() == 64, "64 charcoal");
         check(helper, bars.get(0).getHoverName().getString().equals("Bar of phosphoric iron") && bars.get(1).getHoverName().getString().equals("Bar of hard steel"),
                 "a bog-iron bar and a hard-steel bar, got " + bars.get(0).getHoverName().getString() + " and " + bars.get(1).getHoverName().getString());
@@ -938,15 +938,25 @@ public final class AnvilGameTests {
         String told = said(player);
         check(helper, told.equals("More iron than this shape needs. Cut bars first, or 1 bar's worth is ground off."), "the too-much-iron line names what the bar road leaves over: 4 bars less the pick's 3, said \"" + told + "\"");
         // The first blow on a bloom says where the slag must get to. Every blow after it: the slag, the count, the finish line.
+        int slagWas = Pieces.view(anvil.piece()).g.slagTotal();
         blowNow(helper, player, ForgeRule.Kind.FACE, 5, 3, ForgeRule.Dir.PY, false);
         Piece p = Pieces.view(anvil.piece());
         told = said(player);
-        check(helper, p.isBloom() && told.equals("Slag: " + p.g.slagTotal() + " left, rings true at 3."), "a bloom's first blow says where its slag must get to, said \"" + told + "\"");
+        // It says what the blow did to the slag (spec 21.2): some left, some was pushed, or none lay under the hammer.
+        int left = p.g.slagTotal(), out = slagWas - left;
+        check(helper, p.isBloom() && (out > 0 ? told.equals("Slag: " + left + " left (\u2212" + out + "), rings true at 3.")
+                        : told.equals("Slag: " + left + " left, pushed outward. Rings true at 3.") || told.equals("No slag under that blow. Strike the dark slag.")),
+                "a bloom's first blow says what it did to the slag, said \"" + told + "\"");
         blowNow(helper, player, ForgeRule.Kind.FACE, 6, 4, ForgeRule.Dir.PY, false);
         p = Pieces.view(anvil.piece());
         told = said(player);
-        check(helper, p.isBloom() && told.startsWith("Slag " + p.g.slagTotal() + ". Pick head: " + p.pattern.filled(p.g) + " of 32") && told.endsWith(" Rough from 28.") && told.length() <= 50,
-                "after that a bloom's line is its slag, the count and the finish line in 50 characters, said \"" + told + "\"");
+        out = left - p.g.slagTotal();
+        check(helper, p.isBloom() && told.startsWith("Slag " + p.g.slagTotal() + (out > 0 ? " (\u2212" + out + ")" : "") + ". Pick head: " + p.pattern.filled(p.g) + " of 32") && told.endsWith(" Rough from 28.") && told.length() <= 54,
+                "after that a bloom's line is its slag with its change, the count and the finish line, said \"" + told + "\"");
+        check(helper, BlowFeedback.slagLine(p, new BlowFeedback.SlagBlow(2, true, true)).getString().equals("Slag: " + p.g.slagTotal() + " left (\u22122), rings true at 3."), "slag that left is counted");
+        check(helper, BlowFeedback.slagLine(p, new BlowFeedback.SlagBlow(0, true, true)).getString().equals("Slag: " + p.g.slagTotal() + " left, pushed outward. Rings true at 3."), "slag that was pushed says so");
+        check(helper, BlowFeedback.slagLine(p, new BlowFeedback.SlagBlow(0, false, true)).getString().equals("No slag under that blow. Strike the dark slag."), "a blow on no slag says so");
+        check(helper, SmithHint.SLAG.line().getString().equals("Strike the dark slag. Each blow pushes it outward to the edge."), "the slag hint says where to strike");
         // A crumble says what it cost.
         setTemp(helper, anvil, 1000);
         int metalWas = p.g.metal();
@@ -1010,6 +1020,38 @@ public final class AnvilGameTests {
             check(helper, told.equals("No gold dots. Strike just off the edge to gather."), "with no gold dot left a dead blow says the way out, said \"" + told + "\"");
         }
         anvil.take(now(helper));
+        // Thin metal under slag, below the heat at which slag runs (spec 21.2): the dead blow gives the reason.
+        ItemStack slaggy = SmithGameTests.billetAt(helper, 1000);
+        Piece thin = Pieces.read(slaggy);
+        for (int y = 0; y < wrought.smith.rule.Grid.H; y++)
+            for (int x = 0; x < wrought.smith.rule.Grid.W; x++) if (thin.g.h(x, y) > 0) thin.g.set(x, y, 1, x == 5 && y == 3 ? 1 : 0, false);
+        thin.slag0 = 34;
+        check(helper, thin.g.slag(5, 3) == 1 && !thin.isBloom(), "the test's billet holds one slag on thin metal");
+        Pieces.write(slaggy, thin);
+        Pieces.setTemp(slaggy, 1000, now(helper));
+        anvil.put(slaggy, now(helper));
+        said(player);
+        blowNow(helper, player, ForgeRule.Kind.FACE, 5, 3, ForgeRule.Dir.PY, false);
+        told = said(player);
+        check(helper, told.equals("Nothing moved. Slag runs at yellow heat or hotter."), "a dead blow on cold slag says why, said \"" + told + "\"");
+        anvil.take(now(helper));
+        // The fire speaks when a piece is put into it (spec 21.3): out, not lit, or low.
+        ForgeBlockEntity fire = SmithGameTests.forge(helper, FORGE);
+        ItemStack carry = new ItemStack(SmithContent.TONGS.get());
+        for (int step = 0; step < 3; step++) {
+            fire.setCharcoal(step == 0 ? 0 : step == 1 ? ForgeBlockEntity.MAX_CHARCOAL : 2);
+            if (step == 2) check(helper, fire.light(), "the test's forge lights");
+            TongsItem.setHeld(carry, SmithGameTests.billetAt(helper, 20));
+            said(player);
+            use(helper, player, FORGE, carry);
+            told = said(player);
+            String want = step == 0 ? "The fire is out. Add charcoal and light it." : step == 1 ? "The fire is not lit. Light it." : "The fire burns low. Add charcoal.";
+            check(helper, fire.hasPiece() && told.equals(want), "a piece put into the fire is told \"" + want + "\", said \"" + told + "\"");
+            use(helper, player, FORGE, carry);
+            check(helper, !fire.hasPiece(), "the tongs take it back");
+        }
+        TongsItem.setHeld(carry, ItemStack.EMPTY);
+        helper.setBlock(FORGE, Blocks.AIR);
         // Tongs that set a hot piece on bare ground say so; a cold one is set down quietly.
         ItemStack tongs = new ItemStack(SmithContent.TONGS.get());
         TongsItem.setHeld(tongs, SmithGameTests.billetAt(helper, 900));

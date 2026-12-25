@@ -107,8 +107,8 @@ public final class SmithyCommand {
                 new ItemStack(SmithContent.PUNCH.get()),
                 new ItemStack(SmithContent.PICK_HEAD_PATTERN.get()),
                 new ItemStack(SmithContent.BAR_PATTERN.get()), anvilBloom(), Stocks.bar(BOG_IRON, 1), Stocks.bar(HARD_STEEL, 1),
-                // Two soft-iron bars more (spec 20.3): the weld can be reached whatever was done with the bloom.
-                Stocks.bar(Makeup.SOFT_IRON, 2),
+                // Three soft-iron bars more (spec 20.3, 21.3): the weld can be reached even if no bar is cut.
+                Stocks.bar(Makeup.SOFT_IRON, 3),
                 // Enough to last a sitting with the bellows left on.
                 new ItemStack(Items.CHARCOAL, 64),
                 new ItemStack(Items.FLINT_AND_STEEL),

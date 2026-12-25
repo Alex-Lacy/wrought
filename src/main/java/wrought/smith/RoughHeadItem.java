@@ -134,6 +134,8 @@ public class RoughHeadItem extends PieceItem {
         if (p != null && p.pattern != null) {
             p.pattern.trim(p.g);
             Pieces.write(head, p);
+            // The grind says what comes next (spec 21.3).
+            if (entity instanceof Player player) Handling.say(player, "grind.done", BlowFeedback.headName(p.pattern));
         }
         return head;
     }
