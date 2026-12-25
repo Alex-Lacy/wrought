@@ -34,13 +34,16 @@ for i, name in enumerate(["bloomery_mouth", "bloomery_mouth_lit", "anvil_face"])
 for i, name in enumerate(["bloomery_daub", "bloomery_arch"]):
     x = 20 + i * 128
     pen.text((x, 692), ["Side", "Front"][i])
-    show("bloomery_daub", x, 712, scale=7)
+    show("bloomery_shaft", x, 712, scale=7)
     show(name, x, 824, scale=7)
 
 for i, state in enumerate(["out", "gentle", "blown"]):
-    x = 326 + i * 184
+    x = 284 + i * 136
     pen.text((x, 692), "Forge / " + state)
     for grey in (False, True):
         show("forge_" + state, x, 712 + 112 * grey, scale=7, grey=grey)
+
+pen.text((680, 692), "Bloomery Shaft")
+show("bloomery_shaft", 680, 712, 3, 4)
 
 sheet.save(here / "sheet.png")

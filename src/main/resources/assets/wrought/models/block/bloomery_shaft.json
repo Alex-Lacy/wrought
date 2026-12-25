@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/cube_bottom_top",
   "textures": {
-    "side": "wrought:block/bloomery_daub",
+    "side": "wrought:block/bloomery_shaft",
     "bottom": "wrought:block/bloomery_daub",
     "top": "wrought:block/bloomery_mouth"
   }
