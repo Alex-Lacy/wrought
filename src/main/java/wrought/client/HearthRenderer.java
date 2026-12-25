@@ -44,7 +44,6 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
     static final float[] FLAME_HIGH = {2, 6, 10, 14, 20};
     static final int FLAME_ORANGE = 0xFFFF8A1E, FLAME_EMBER = 0xFFC8421A, FLAME_BLUE = 0xFF3D7BFF, FLAME_DEEP_BLUE = 0xFF2450C8, FLAME_WHITE = 0xFFF6FAFF;
     static final int SLAG = 0xFFFF6A00, SLAG_DROWNED = 0xFFD82A08, MARK_NOTCH = 0xFFE8E0D0, MARK_HALF = 0xFFC86A1E, MARK_BRIM = 0xFFD02810, CHARCOAL = 0xFF2B2622;
-    static final int POOL_TOP = 0xFFFFD25A;
     static final int SHIMMER = 0xFFFFFFFF, NOTCH_WIRE = 0xFF141210;
 
     public static class State extends BlockEntityRenderState {
@@ -212,9 +211,14 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
 
         /** A picture lying flat, seen from above. */
         void pictureUp(float x0, float z0, float x1, float z1, float y) {
+            pictureUp(x0, z0, x1, z1, y, 0f);
+        }
+
+        /** A picture lying flat, seen from above, showing only what lies below {@code v0} of it. */
+        void pictureUp(float x0, float z0, float x1, float z1, float y, float v0) {
             corner(x0, y, z0, 1f, 1f);
-            corner(x0, y, z1, 1f, 0f);
-            corner(x1, y, z1, 0f, 0f);
+            corner(x0, y, z1, 1f, v0);
+            corner(x1, y, z1, 0f, v0);
             corner(x1, y, z0, 0f, 1f);
         }
 
@@ -325,7 +329,12 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
         if (state.poolFrame != null) {
             // The pool's front: more of the picture shows as the pool rises, its bright top row always on top.
             float full = Math.min(1f, look.poolG() / (float) state.poolFull), h = SLAG_HIGH * full;
-            collector.submitCustomGeometry(poseStack, state.poolFrame, (pose, buffer) -> new Pen(pose, buffer).picture(ARCH_X0, ARCH_FLOOR, ARCH_X1, ARCH_FLOOR + h, 0.1f, 0f, full));
+            collector.submitCustomGeometry(poseStack, state.poolFrame, (pose, buffer) -> {
+                Pen pen = new Pen(pose, buffer);
+                pen.picture(ARCH_X0, ARCH_FLOOR, ARCH_X1, ARCH_FLOOR + h, 0.1f, 0f, full);
+                // The surface is the picture without its bright top row, so the rim stays a line and the pool stays darker than the bloom.
+                if (!look.drowned()) pen.pictureUp(ARCH_X0, 0.1f, ARCH_X1, ARCH_DEEP, ARCH_FLOOR + h, 0.25f);
+            });
         }
         // Laid on the hearth's face, a hair in front of it: drips fall, slag runs out along the floor, sparks fly up, in that order from the back.
         float z = -0.03f;
@@ -387,8 +396,8 @@ public class HearthRenderer implements BlockEntityRenderer<HearthBlockEntity, He
             // Welling out is drawn here only when it has no picture of its own.
             boolean welling = look.drowned() && state.drownedFrame == null;
             float front = welling ? -1.2f : 0.1f;
-            // With a drawn front the surface takes the colour of the picture's bright top row, so the two read as one pool.
-            pen.up(ARCH_X0, front, ARCH_X1, ARCH_DEEP, ARCH_FLOOR + h, state.poolFrame != null && !look.drowned() ? POOL_TOP : colour, bright);
+            // With a drawn front the surface is drawn from the same picture.
+            if (state.poolFrame == null || look.drowned()) pen.up(ARCH_X0, front, ARCH_X1, ARCH_DEEP, ARCH_FLOOR + h, colour, bright);
             if (welling || state.poolFrame == null) pen.north(ARCH_X0, welling ? 0f : ARCH_FLOOR, ARCH_X1, ARCH_FLOOR + h, front, PieceRenderer.shade(colour, 0.85f), bright);
             if (welling) {
                 pen.side(ARCH_X0, 0f, front, ARCH_FLOOR + h, 0.1f, true, PieceRenderer.shade(colour, 0.7f), bright);
