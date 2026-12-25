@@ -394,13 +394,18 @@ public final class SmithClient {
         return Component.translatable(held.is(SmithContent.ROUGH_PICK_HEAD.get()) ? "heat.wrought.take.rough_pick_head" : "heat.wrought.take.pick_head");
     }
 
+    /** Whether the piece last read lies in a lit forge: its readout then names its surface, sparks or burning. */
+    private static boolean readInFire;
+
     /** The piece the player is looking at or carrying in tongs; empty if there is none. */
     private static ItemStack readPiece(Minecraft mc) {
+        readInFire = false;
         if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
             var be = mc.level.getBlockEntity(hit.getBlockPos());
             if (be instanceof PieceBlockEntity piece && piece.hasPiece()) return piece.piece();
             // The forge keeps its piece's heat itself, so the piece is read with the heat the fire has given it by now.
             if (be instanceof ForgeBlockEntity forge && forge.hasPiece()) {
+                readInFire = forge.lit();
                 ItemStack inFire = forge.piece().copy();
                 Pieces.setTemp(inFire, forge.pieceTemp(mc.level.getGameTime()), mc.level.getGameTime());
                 return inFire;
@@ -418,6 +423,9 @@ public final class SmithClient {
     static Component readout(ItemStack stack, long now) {
         double temp = Pieces.temp(stack, now);
         Component heat = heatText(temp);
+        // One piece in the fire names its surface after its heat (spec 20.5): a loss is never silent. A pile keeps its own line.
+        if (readInFire && Pieces.isWorkpiece(stack) && !Stocks.isLoose(stack) && temp >= ForgeBlockEntity.sparksC(stack))
+            return Component.translatable("heat.wrought.with", heat, Component.translatable(temp >= ForgeBlockEntity.burnC(stack) ? "smith.wrought.forge.surface.burning" : "smith.wrought.forge.surface.sparks"));
         if (Stocks.isLoose(stack)) {
             // A loose pile: cold, what it would be when welded; hot, how many of its pieces glisten.
             List<AnvilRule.Stock> pile = Stocks.pile(stack);

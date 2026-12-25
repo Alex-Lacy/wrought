@@ -54,6 +54,8 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder, Bellow
     private int sinceSecond;
     /** Whether the piece was above its burn point when the forge last acted. */
     private boolean wasBurning;
+    /** Whether those near have been told that this piece burns, in this heat. */
+    private boolean toldBurning;
 
     public ForgeBlockEntity(BlockPos pos, BlockState state) {
         super(SmithContent.FORGE_BE.get(), pos, state);
@@ -118,6 +120,7 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder, Bellow
         stack.remove(SmithContent.HOT.get());
         piece = stack;
         wasBurning = false;
+        toldBurning = false;
         changed();
     }
 
@@ -226,7 +229,14 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder, Bellow
         boolean burning = false;
         if (!piece.isEmpty()) {
             burning = pieceTemp(level.getGameTime()) >= burnC(piece);
-            if (burning && wasBurning) burn(level);
+            if (burning && wasBurning) {
+                burn(level);
+                // A loss is never silent (spec 20.5): those near are told once in the heat that it burns.
+                if (!toldBurning) {
+                    toldBurning = true;
+                    Handling.sayNear(level, worldPosition, "forge.burning");
+                }
+            }
         }
         wasBurning = burning;
         if (fuel <= 0) {
@@ -296,13 +306,13 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder, Bellow
     }
 
     /** The heat at which the piece, or the first piece of a pile, burns. */
-    static double burnC(ItemStack piece) {
+    public static double burnC(ItemStack piece) {
         List<AnvilRule.Stock> pile = Stocks.pile(piece);
         return pile != null ? AnvilRule.weldWindow(pile)[1] : Pieces.table(piece).burnC();
     }
 
     /** The heat from which the piece, or the first piece of a pile, throws warning sparks. */
-    static double sparksC(ItemStack piece) {
+    public static double sparksC(ItemStack piece) {
         return burnC(piece) - WorthRule.SPARKS_UNDER;
     }
 

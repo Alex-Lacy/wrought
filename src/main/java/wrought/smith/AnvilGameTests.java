@@ -574,10 +574,14 @@ public final class AnvilGameTests {
             Pieces.setTemp(stack, burnHard - 30, now(helper));
             forge.put(stack, now(helper));
         });
+        Handling.SCRIPTED.add(player);
         script.when(() -> {
             List<Stock> left = Stocks.pile(forge.piece());
             return left != null && left.size() == 2 && left.get(1).units() <= 29;
         }, () -> {
+            // Those near were told once that it burns (spec 20.5): by now it has burnt for three seconds.
+            String burning = Handling.lastSaid(player);
+            check(helper, burning.equals("The iron is burning in the fire: 1 lost a second."), "a pile that starts to burn says so, said \"" + burning + "\"");
             List<Stock> left = Stocks.pile(forge.piece());
             double temp = forge.pieceTemp(now(helper));
             check(helper, temp >= burnHard && temp < burnSoft, "the fire is between the two burn heats: " + temp);
