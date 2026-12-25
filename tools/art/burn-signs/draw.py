@@ -24,12 +24,12 @@ def canvas(size=(16, 16)):
 # Profiles from the crown down. Animate the leading edge more than the root.
 PROFILES = {
     "starved": """
-        .....o
-        ..o..oo...o
-        .oo.ooyo..oo
-        .oyooyyoooyo
-        ooyyyyoyooyoo
-        rrooorroooorr
+        ....ror
+        .roorooyoror
+        rooroyyorroor
+        royooyyoooyor
+        rrrrrrrrrrrrr
+        rrrrrrrrrrrrr
     """,
     "iron": """
         ....d
@@ -116,10 +116,10 @@ def bloom():
     im = canvas((8, 8))
     stamp(im, 0, 0, """
         ..yy.o..
-        .yywyyo.
+        .yyyyyo.
         oyrroyyy
         yyoyyory
-        .yywyyo.
+        .yyyyyo.
         ooyyroyy
         .yoryyoo
         ..oo.o..
@@ -129,10 +129,12 @@ def bloom():
 
 def shimmer(t):
     im = canvas((8, 8))
-    for y in range(8):
+    # Wrap the trailing edge as the next sweep enters at the foot.
+    for offset, key in enumerate("wwo"):
         for x in range(8):
-            if (x+y//2-t) % 8 in (0, 1, 5) and LUMP.getpixel((x,y)) in (INK["y"], INK["o"]):
-                im.putpixel((x,y), INK["w"])
+            y = (3 - t + offset - x//3) % 8
+            if LUMP.getpixel((x, y))[3]:
+                im.putpixel((x, y), INK[key])
     return im
 
 
@@ -141,7 +143,7 @@ def sparks(level, t):
     # Launch x, launch y, phase, horizontal travel per two frames.
     paths = [(6, 10, 1, -1), (11, 10, 6, 0), (8, 9, 3, 0)]
     if level == "few":
-        paths = paths[:1]
+        paths = [(6, 5, 1, -1)]
     if level == "burst":
         paths = [(4, 10, 2, -1), (4, 10, 6, -1), (6, 9, 4, 0),
                  (6, 10, 0, 0), (9, 9, 1, 0), (9, 8, 5, 0),
@@ -155,7 +157,9 @@ def sparks(level, t):
         if age in (0, 7) and level != "few":
             stamp(im, x, y, "y")
         else:
-            stamp(im, x-1, y-1, ".w. www .y." if age % 3 else ".y. www .y.")
+            top = "w" if age % 3 else "y"
+            base = ".y." if level == "burst" else "ryr"
+            stamp(im, x-1, y-1, f".{top}. www {base}")
     return im
 
 
@@ -171,9 +175,9 @@ def drips(t):
 
 def pool(t):
     im = canvas((8, 4))
-    for y, row in enumerate(("ywwyyywy", "oyyooyoo", "oooroooo", "rrrorrro")):
+    for y, row in enumerate(("yyyyyyyy", "oroooroo", "rooorooo", "rrorrror")):
         for x in range(8):
-            im.putpixel((x,y), INK[row[(x-2*t) % 8]])
+            im.putpixel((x,y), INK[row[(x-t) % 8]])
     return im
 
 
@@ -205,33 +209,38 @@ for fn, n in ((shimmer,8), (drips,8), (pool,4), (stream,6), (drowned,4)):
 
 
 def proof():
-    sheet = Image.new("RGB", (128, 144), "#272931")
+    sheet = Image.new("RGB", (144, 144), "#272931")
     for i, bg in enumerate(("#7BA4FF", "#0A0C18", "#808080", "#FFFFFF")):
         row = Image.new("RGB", (64, 27), bg)
         for j, k in enumerate(PROFILES):
             x = j*16
             ImageDraw.Draw(row).rectangle((x,24,x+15,26), "#686872")
             row.paste(ANIMATIONS["flame_"+k][0], (x,0), ANIMATIONS["flame_"+k][0])
-        sheet.paste(row, (0,i*28))
-        sheet.paste(ImageOps.grayscale(row), (64,i*28))
-    row = Image.new("RGB", (128,16))
+        sheet.paste(row, (8,i*28))
+        sheet.paste(ImageOps.grayscale(row), (72,i*28))
+    row = Image.new("RGB", (144,16))
     for j, name in enumerate(("sparks_few","sparks_steady","sparks_burst","drips",
-                              "slag_pool","slag_stream","slag_drowned","shimmer")):
+                              "slag_pool","slag_stream","slag_drowned","shimmer","combined")):
         face = Image.new("RGB", (16,16), "#9EA4B0")
         face.paste("#8C929E", (0,13,16,16))
         face.paste("#14100E", (4,5,12,13))
-        layer = ANIMATIONS[name][0]
-        if name in ("slag_pool","shimmer"):
+        if name in ("slag_pool", "shimmer", "combined"):
             face.paste(LUMP, (4,5), LUMP)
-            if name == "slag_pool":
-                layer = layer.crop((0,0,8,2))
-            face.paste(layer, (4,13-layer.height), layer)
+            if name != "slag_pool":
+                band = ANIMATIONS["shimmer"][0]
+                face.paste(band, (4,5), band)
+            if name != "shimmer":
+                face.paste(ANIMATIONS["slag_pool"][0].crop((0,0,8,2)), (4,11))
+            if name == "combined":
+                star = ANIMATIONS["sparks_few"][0]
+                face.paste(star, (0,0), star)
         else:
+            layer = ANIMATIONS[name][0]
             face.paste(layer, (0,0), layer)
         row.paste(face, (16*j,0))
     sheet.paste(row, (0,112))
     sheet.paste(ImageOps.grayscale(row), (0,128))
-    return sheet.resize((2048,2304), Image.Resampling.NEAREST)
+    return sheet.resize((2304,2304), Image.Resampling.NEAREST)
 
 
 if __name__ == "__main__":
