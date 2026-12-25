@@ -113,9 +113,16 @@ public class RoughHeadItem extends PieceItem {
             return;
         }
         int done = GRIND_TICKS - remaining;
-        if (done % 10 == 0) level.playSound(null, pos, SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, 0.6f, 1.2f);
+        if (done % 10 == 0) level.playSound(null, pos, wrought.bloomery.BloomeryContent.HEAD_GRINDS.get(), SoundSource.BLOCKS, 0.6f, 1.2f);
         if (done % 3 == 0)
             server.sendParticles(ParticleTypes.CRIT, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 3, 0.15, 0.05, 0.15, 0.1);
+    }
+
+    /** Let go too soon, the grindstone says what it wants: a single click grinds nothing. */
+    @Override
+    public boolean releaseUsing(ItemStack stack, Level level, LivingEntity entity, int timeLeft) {
+        if (!level.isClientSide() && timeLeft > 0 && entity instanceof Player player) Handling.say(player, "grind.hold");
+        return false;
     }
 
     @Override

@@ -831,6 +831,18 @@ public final class AnvilGameTests {
         use(helper, player, CAULDRON, tongs);
         String told = said(player);
         check(helper, filled < 28 && told.equals("Not a pick head yet: " + filled + " of 32. Rough from 28. Heat it and go on."), "an unfinished head quenched says how far it is, said \"" + told + "\"");
+        // A head graded Rough says the word once.
+        ItemStack roughBillet = SmithGameTests.fineBilletAt(helper, 900);
+        Piece rough = Pieces.read(roughBillet);
+        for (int x = 1; x <= 4; x++) rough.g.set(x, 3, 1, 0, false);
+        Pieces.write(roughBillet, rough);
+        ItemStack roughTongs = new ItemStack(SmithContent.TONGS.get());
+        TongsItem.setHeld(roughTongs, roughBillet);
+        fillCauldron(helper);
+        use(helper, player, CAULDRON, roughTongs);
+        told = said(player);
+        check(helper, told.equals("Rough pick head. Take it in your hand and grind it."), "a Rough head is named once, said \"" + told + "\"");
+        fillCauldron(helper);
         // The same piece at the grindstone, in the tongs and in the hand.
         RoughHeadItem.answer(player, tongs);
         told = said(player);
@@ -976,6 +988,20 @@ public final class AnvilGameTests {
         Handling.say(player, "weld.done");
         Handling.tickHeld(player);
         check(helper, !Handling.holding(player), "a line said over a hint lets it go");
+        // Every sound of the mod borrows a vanilla sound that exists, and has a caption in the mod's own words.
+        try (InputStream in = AnvilGameTests.class.getResourceAsStream("/assets/wrought/sounds.json")) {
+            com.google.gson.JsonObject sounds = com.google.gson.JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+            for (var e : sounds.entrySet()) {
+                com.google.gson.JsonObject def = e.getValue().getAsJsonObject();
+                String from = def.getAsJsonArray("sounds").get(0).getAsJsonObject().get("name").getAsString();
+                check(helper, net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.containsKey(net.minecraft.resources.Identifier.parse(from)), e.getKey() + " borrows a sound that does not exist: " + from);
+                check(helper, net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.containsKey(wrought.Wrought.id(e.getKey())), e.getKey() + " is not a registered sound");
+                String key = def.get("subtitle").getAsString();
+                check(helper, !Component.translatable(key).getString().equals(key), e.getKey() + " has no caption");
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
         // The anvil's sounds have their own captions.
         check(helper, Component.translatable("subtitles.wrought.smith.slag_thuds").getString().equals("Slag thuds") && Component.translatable("subtitles.wrought.smith.iron_rings").getString().equals("Iron rings")
                 && Component.translatable("subtitles.wrought.smith.hammer_taps").getString().equals("Hammer strikes") && Component.translatable("subtitles.wrought.smith.hammer_thuds").getString().equals("Hammer thuds") && wrought.bloomery.BloomeryContent.SLAG_THUDS.get() != null, "the anvil's sounds are captioned in the mod's own words");

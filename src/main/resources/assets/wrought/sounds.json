@@ -151,5 +151,77 @@
         "type": "event"
       }
     ]
+  },
+  "smith.metal_cracks": {
+    "subtitle": "subtitles.wrought.smith.metal_cracks",
+    "sounds": [
+      {
+        "name": "minecraft:entity.item.break",
+        "type": "event"
+      }
+    ]
+  },
+  "smith.cold_iron_clanks": {
+    "subtitle": "subtitles.wrought.smith.cold_iron_clanks",
+    "sounds": [
+      {
+        "name": "minecraft:item.shield.block",
+        "type": "event"
+      }
+    ]
+  },
+  "smith.scale_flakes": {
+    "subtitle": "subtitles.wrought.smith.scale_flakes",
+    "sounds": [
+      {
+        "name": "minecraft:item.axe.scrape",
+        "type": "event"
+      }
+    ]
+  },
+  "smith.weld_takes": {
+    "subtitle": "subtitles.wrought.smith.weld_takes",
+    "sounds": [
+      {
+        "name": "minecraft:block.anvil.land",
+        "type": "event"
+      }
+    ]
+  },
+  "smith.bars_break_glassy": {
+    "subtitle": "subtitles.wrought.smith.bars_break_glassy",
+    "sounds": [
+      {
+        "name": "minecraft:block.glass.break",
+        "type": "event"
+      }
+    ]
+  },
+  "smith.bars_break": {
+    "subtitle": "subtitles.wrought.smith.bars_break",
+    "sounds": [
+      {
+        "name": "minecraft:block.chain.break",
+        "type": "event"
+      }
+    ]
+  },
+  "smith.head_chimes": {
+    "subtitle": "subtitles.wrought.smith.head_chimes",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.chime",
+        "type": "event"
+      }
+    ]
+  },
+  "smith.head_grinds": {
+    "subtitle": "subtitles.wrought.smith.head_grinds",
+    "sounds": [
+      {
+        "name": "minecraft:block.grindstone.use",
+        "type": "event"
+      }
+    ]
   }
 }

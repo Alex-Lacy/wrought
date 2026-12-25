@@ -140,10 +140,10 @@ public final class BlowFeedback {
         }
         if (has(events, BlowEvent.Kind.COLD)) {
             if (has(events, BlowEvent.Kind.CRACK)) {
-                sound(level, pos, SoundEvents.ITEM_BREAK.value(), 0.9f, 0.7f);
+                sound(level, pos, wrought.bloomery.BloomeryContent.METAL_CRACKS.get(), 0.9f, 0.7f);
                 Handling.say(player, "blow.crack");
             } else {
-                sound(level, pos, SoundEvents.SHIELD_BLOCK.value(), 0.6f, 0.55f);
+                sound(level, pos, wrought.bloomery.BloomeryContent.COLD_IRON_CLANKS.get(), 0.6f, 0.55f);
                 Handling.say(player, before.crack() ? "blow.cold_cracked" : "blow.cold");
             }
             return;
@@ -155,7 +155,7 @@ public final class BlowFeedback {
         boolean edge = has(events, BlowEvent.Kind.UPSET);
 
         if (has(events, BlowEvent.Kind.SCALE)) {
-            sound(level, pos, SoundEvents.AXE_SCRAPE.value(), 0.5f, 1.3f);
+            sound(level, pos, wrought.bloomery.BloomeryContent.SCALE_FLAKES.get(), 0.5f, 1.3f);
             sparks(level, at, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.COAL_BLOCK.defaultBlockState()), 6, 0.15, 0.05);
         }
         if (punch) {
@@ -331,15 +331,15 @@ public final class BlowFeedback {
         Vec3 at = Geometry.cell(pos, axis, Geometry.ANVIL_TOP, Geometry.GRID_W / 2, Geometry.GRID_H / 2, 8 * Geometry.UNIT);
         sparks(level, at, ParticleTypes.ELECTRIC_SPARK, 24, 0.25, 0.5);
         sparks(level, at, ParticleTypes.LAVA, 4, 0.1, 0.0);
-        sound(level, pos, SoundEvents.ANVIL_LAND, 0.7f, 0.6f);
+        sound(level, pos, wrought.bloomery.BloomeryContent.WELD_TAKES.get(), 0.7f, 0.6f);
     }
 
     /** The break: dull for iron, glassy for steel. */
     static void broke(ServerLevel level, BlockPos pos, Makeup makeup) {
         boolean steel = WorthRule.carbonLabel(makeup).ordinal() >= MetalWorth.Label.STEEL.ordinal();
-        if (steel) sound(level, pos, SoundEvents.GLASS_BREAK, 0.7f, 1.5f);
-        else sound(level, pos, SoundEvents.ITEM_BREAK.value(), 0.8f, 0.5f);
-        sound(level, pos, SoundEvents.CHAIN_BREAK, 0.6f, steel ? 1.3f : 0.7f);
+        if (steel) sound(level, pos, wrought.bloomery.BloomeryContent.BARS_BREAK_GLASSY.get(), 0.7f, 1.5f);
+        else sound(level, pos, wrought.bloomery.BloomeryContent.METAL_CRACKS.get(), 0.8f, 0.5f);
+        sound(level, pos, wrought.bloomery.BloomeryContent.BARS_BREAK.get(), 0.6f, steel ? 1.3f : 0.7f);
     }
 
     /** How many squares of its outline the piece has still to fill. */
@@ -389,11 +389,11 @@ public final class BlowFeedback {
         }
         boolean rose = was == null || now.ordinal() > was.ordinal();
         if (after.crack) {
-            if (rose) sound(level, pos, SoundEvents.NOTE_BLOCK_CHIME.value(), 0.9f, chimePitch(Grade.ROUGH));
+            if (rose) sound(level, pos, wrought.bloomery.BloomeryContent.HEAD_CHIMES.get(), 0.9f, chimePitch(Grade.ROUGH));
             if (speak) Handling.say(player, "blow.head.cracked");
             return speak;
         }
-        if (rose || mended) sound(level, pos, SoundEvents.NOTE_BLOCK_CHIME.value(), 0.9f, chimePitch(now));
+        if (rose || mended) sound(level, pos, wrought.bloomery.BloomeryContent.HEAD_CHIMES.get(), 0.9f, chimePitch(now));
         if (!speak) return false;
         if (rose || mended) Handling.say(player, HeadLines.rise(now, empty), empty, Component.translatable("smith.wrought.tool." + after.pattern.name()));
         else Handling.say(player, HeadLines.fall(empty), Component.translatable("smith.wrought.grade." + now.id()), empty);
