@@ -1348,8 +1348,8 @@ public final class SmithGameTests {
                 {{2, 4}, {9, 3}, {9, 5}},
                 {{2, 4}}};
         String[] want = {
-                "Rough head: 4 squares empty. Fill them for a tougher pick, or quench it.",
-                "Sound head: 2 squares empty. Fill them for a Fine head, or quench it.",
+                "Rough head, 4 empty. Fill them for a tougher pick, or quench it.",
+                "Sound head, 2 empty. Fill them for a Fine head, or quench it.",
                 "Fine head: every square filled. Quench it."};
         Script script = new Script(helper);
         for (int i = 0; i < want.length; i++) {
@@ -1391,7 +1391,7 @@ public final class SmithGameTests {
             strike(helper, player, pos, 3, 4, false, ForgeRule.Dir.PX, false);
             String said = Handling.lastSaid(player);
             check(helper, Pieces.view(anvil.piece()).grade == Grade.SOUND && Pieces.view(anvil.piece()).crack, "the piece should be Sound by shape and still cracked");
-            check(helper, said.equals("Rough head: it is cracked. Weld it shut at white heat, or quench it."), "a cracked head should be told so, said \"" + said + "\"");
+            check(helper, said.equals("Rough head, cracked. Weld it shut at white heat, or quench it."), "a cracked head should be told so, said \"" + said + "\"");
         });
         // A white blow welds the crack shut and names the true grade at once.
         script.when(() -> Striking.ready(player, now(helper)), () -> {
@@ -1399,7 +1399,7 @@ public final class SmithGameTests {
             Striking.Outcome out = strike(helper, player, pos, 9, 4, false, ForgeRule.Dir.PX, false);
             String said = Handling.lastSaid(player);
             check(helper, has(out.events(), BlowEvent.Kind.HEAL) && !Pieces.view(anvil.piece()).crack, "a white blow should weld the crack, got " + Reference.json(out.events()));
-            check(helper, said.equals("Sound head: 2 squares empty. Fill them for a Fine head, or quench it."), "mending should name the true grade, said \"" + said + "\"");
+            check(helper, said.equals("Sound head, 2 empty. Fill them for a Fine head, or quench it."), "mending should name the true grade, said \"" + said + "\"");
         });
         // Low iron, once: the first blow of a heat burns 2 units as scale and leaves 70, within 6 of the 64 a Fine head needs.
         script.when(() -> Striking.ready(player, now(helper)), () -> {

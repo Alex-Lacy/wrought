@@ -185,7 +185,10 @@ public final class Striking {
         boolean firstDeadBlow = false;
         boolean stiff = table.stiff(heat) && !before.bloom();
         // A blow that moves nothing says so every time (spec 19.2).
-        if (BlowFeedback.movedNothing(events) && !slagSlid && !stiff) firstDeadBlow = true;
+        // A bloom's line is about slag while slag is left (spec 22.1): with no pattern, at a slag heat, a blow that moved
+        // nothing leaves the word to the slag line, which says no slag lay under it.
+        boolean slagTalk = before.bloom() && p.pattern == null && table.slagRuns(heat) && p.g.slagTotal() > 0;
+        if (BlowFeedback.movedNothing(events) && !slagSlid && !stiff && !slagTalk) firstDeadBlow = true;
         Component saidBefore = Handling.said(player);
         boolean coldSlag = !table.slagRuns(heat) && cx >= 0 && cx < Geometry.GRID_W && cy >= 0 && cy < Geometry.GRID_H && p.g.slag(cx, cy) > 0;
         BlowFeedback.play(level, pos, axis, player, before, p, cx, cy, heat, events, firstDeadBlow, peen, slagSlid, stiff, coldSlag);

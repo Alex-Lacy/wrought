@@ -50,7 +50,7 @@ public final class Handling {
     private Handling() {}
 
     /** Any line on the action bar is this many characters at most (spec 18.2). */
-    public static final int LINE_MAX = 80;
+    public static final int LINE_MAX = 68;
 
     /** A quenched piece comes out at this temperature (°C). */
     public static final double QUENCHED_C = 40;
