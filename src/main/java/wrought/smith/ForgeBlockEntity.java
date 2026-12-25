@@ -42,7 +42,6 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder, Bellow
     /** Seconds of gentle burning one charcoal gives. */
     public static final int FUEL_PER_CHARCOAL = 80;
     public static final int MAX_CHARCOAL = 16;
-    /** Players this near are told when the fire burns out (blocks). */
 
     /** Fuel left, in seconds of gentle burning. */
     private int fuel;
