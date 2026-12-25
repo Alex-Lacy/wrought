@@ -41,7 +41,9 @@ SORTED = [
 
 
 # Materials of the smithy's sprites: outline, shade, body, light.
-GREEN_WOOD = ((0x30, 0x30, 0x19), (0x66, 0x64, 0x2E), (0xA4, 0xA2, 0x4E), (0xE1, 0xD8, 0x79))
+GREEN_WOOD = ((0x29, 0x22, 0x16), (0x59, 0x49, 0x30), (0x8F, 0x80, 0x4F), (0xC2, 0xB5, 0x80))
+HAFT = ((0x2C, 0x1D, 0x0D), (0x54, 0x36, 0x18), (0x81, 0x56, 0x29), (0xAF, 0x81, 0x4A))
+FORGED_IRON = ((0x20, 0x1F, 0x24), (0x50, 0x4E, 0x55), (0x8C, 0x8D, 0x94), (0xC7, 0xC7, 0xC5))
 STONE = ((0x29, 0x27, 0x2A), (0x56, 0x53, 0x58), (0x93, 0x90, 0x94), (0xD1, 0xCE, 0xC3))
 WOOD = ((0x3C, 0x22, 0x0E), (0x78, 0x43, 0x1A), (0xB8, 0x79, 0x36), (0xF1, 0xBE, 0x69))
 DARK_IRON = ((0x19, 0x18, 0x1D), (0x42, 0x3E, 0x45), (0x77, 0x73, 0x7A), (0xB7, 0xB1, 0xAE))
@@ -130,20 +132,20 @@ PRODUCTS = {
     # Tongs: green wood, two arms crossing at a peg, jaws top right, handles bottom left.
     # Tapping rod: plain iron, a long bar with a sharpened tip, top right.
     "tongs": (GREEN_WOOD, [
-        "........###.....",
-        ".......#ll#.....",
-        "......#lb#......",
-        "......#b#.....##",
-        "......#b#....#l#",
-        "......#bs####bs#",
-        ".....##lb#bbs##.",
+        "......####......",
+        ".....#llb#....##",
+        ".....#lb#....#b#",
+        ".....#bs#....#b#",
+        ".....#bs#...#bs#",
+        "......#b##llbbs#",
+        ".....#b#ll#bs#..",
         "...##lb#lb###...",
-        ".##llbs#bs#.....",
-        "#lbs##.#bs#.....",
-        "#b##..#lb#......",
-        "##....#bs#......",
+        ".##llbs####.....",
+        "#llbs###bs#.....",
+        "#bs##.#lb#......",
+        ".##...#bs#......",
         ".....#lb#.......",
-        ".....#bs#.......",
+        "....#lbs#.......",
         "....#bs#........",
         ".....##.........",
     ]),
@@ -174,40 +176,40 @@ PRODUCTS = {
 # rough bar (billet), the head's outline in dark iron (unfinished head). Rough head: dark and scaled. Head: bright, with a
 # ground edge. Pick: the head on a stick.
 SMITHY = {
-    "stone_hammer": (STONE, WOOD, [
-        "......WWW.......",
-        "..###WWwWW##....",
-        ".#lllWvuwWlb##..",
-        "#lbblbWvwWllbb#.",
-        "#lbbbsWwvWbbbbb#",
-        "#bbbbsWvwWbss##.",
-        "#bssbWvwuvW##...",
-        ".####WWuuWW.....",
-        "......WuuW......",
-        "......WvwW......",
-        "......WvwW......",
-        "......WwwW......",
-        "......WvwW......",
-        "......WwuW......",
-        "......WwuW......",
-        ".......WW.......",
+    "stone_hammer": (STONE, HAFT, [
+        ".......###......",
+        "......#lll#.....",
+        ".....#llbbs#W...",
+        "....#lbbbs#uW...",
+        "...#lbbbsbvW....",
+        "...#bbbsbvbb#...",
+        "....#ss#vbbbs#..",
+        ".....##W#bbsbs#.",
+        ".....WwuW#bsss#.",
+        "....WvwW..#ss#..",
+        "...WvwW....##...",
+        "..WvwW..........",
+        ".WvwW...........",
+        "WvwW............",
+        "WwW.............",
+        ".W..............",
     ]),
     "punch": (STONE, WOOD, [
         "................",
-        ".........####...",
-        "........#llll#..",
-        ".......#lbbbbs#.",
-        ".......#bbsss##.",
-        "......#lbss##...",
+        "....########....",
+        "....#lllllb#....",
+        "....#lbbbbs#....",
+        "....#bbbsss#....",
+        "....#lbbsbs#....",
         ".....#lbbs#.....",
         ".....#lbbs#.....",
-        "....#lbbs#......",
-        "....#lbs#.......",
-        "...#lbs#........",
-        "...#bs#.........",
-        "..#bs#..........",
-        "..#s#...........",
-        "..##............",
+        ".....#lbbs#.....",
+        "......#lbs#.....",
+        "......#bs#......",
+        "......#bs#......",
+        "......#bs#......",
+        ".......##.......",
+        "................",
         "................",
     ]),
     "pick_head_pattern": (WOOD, WOOD, [
@@ -318,18 +320,18 @@ SMITHY = {
         "................",
         "................",
     ]),
-    "wrought_iron_pick": (BRIGHT_IRON, WOOD, [
+    "wrought_iron_pick": (FORGED_IRON, WOOD, [
         "..........WW....",
         ".....#####WvW...",
-        "...##ellll#uW...",
+        "...##llbbb#uW...",
         "..#elbbbsll##...",
-        "..######blbl#...",
-        ".......W#bbsb#..",
-        "......WvuW#bls#.",
-        ".....WvwW..#bb#.",
-        "....WvwW...#bs#.",
-        "...WvwW....#lb#.",
-        "..WvwW.....#eb#.",
+        ".#ebsssbblbl#...",
+        "..#####b#bbsb#..",
+        "......Wvu#bbls#.",
+        ".....WvwW.#bbs#.",
+        "....WvwW..#bbs#.",
+        "...WvwW....#bs#.",
+        "..WvwW.....#lb#.",
         ".WvwW......#e#..",
         "WvwW.......##...",
         "WwuW............",
@@ -339,7 +341,7 @@ SMITHY = {
 }
 
 # A piece gripped in the tongs' jaws: 'O' its outline, 'h' its heat colour. Laid over the empty tongs.
-HELD_LUMP = [(0, 11, "OOO"), (1, 11, "OhhO"), (2, 10, "OhhhO"), (3, 9, "OhhhO"), (4, 9, "OOOO")]
+HELD_LUMP = [(0, 10, "OOO"), (1, 10, "hhhO"), (2, 9, "Ohhh"), (3, 9, "Ohhh"), (4, 9, "OOO")]
 
 
 def png(path, rows, palette, extra=None):
