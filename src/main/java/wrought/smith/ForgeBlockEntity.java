@@ -135,7 +135,10 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder, Bellow
         Piece p = Pieces.read(out);
         // A loose pile takes no scale and counts no heats until it is welded.
         if (p != null && lit && !Stocks.isLoose(out)) {
+            int heats = p.heats;
             ForgeRule.leaveFire(p, HeatState.of(temp));
+            // Its first heat makes a bar or offcut laid alone a billet for good.
+            if (p.heats > heats) out = Stocks.billet(out);
             Pieces.write(out, p);
         }
         Pieces.setTemp(out, temp, now);
@@ -227,7 +230,9 @@ public class ForgeBlockEntity extends BlockEntity implements PieceHolder, Bellow
     private void burn(ServerLevel level) {
         Piece p = Pieces.read(piece);
         if (p == null) return;
-        List<AnvilRule.Stock> pile = Stocks.pile(piece);
+        // One piece laid alone burns as the billet it is; only a loose pile burns piece by piece.
+        List<AnvilRule.Stock> pile = Stocks.isLoose(piece) ? Stocks.pile(piece) : null;
+        if (pile == null) piece = Stocks.billet(piece);
         List<BlowEvent> ev;
         if (pile != null) {
             // Each piece of a pile burns by its own makeup: a unit a second from every piece at or above its burn heat.

@@ -258,7 +258,7 @@ public final class Striking {
             Handling.say(player, "pattern.loose_pile");
             return false;
         }
-        stack = Stocks.billet(stack);
+        // A piece laid alone keeps being the bar or offcut it was under a pattern: only a heat or a blow makes it a billet.
         Piece p = Pieces.read(stack);
         if (p.pattern == pattern) {
             Handling.say(player, "pattern.already");

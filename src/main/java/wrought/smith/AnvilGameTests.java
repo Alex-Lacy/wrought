@@ -331,10 +331,43 @@ public final class AnvilGameTests {
         check(helper, offcut.equals(AnvilRule.lay(new Stock(10, SOFT))) && !offcut.crack && !offcut.quenched, "the offcut is a fresh billet: no crack and no quench carried over");
         ItemStack taken = use(helper, player, ANVIL, ItemStack.EMPTY);
         check(helper, Stocks.isOffcut(taken) && Stocks.read(taken).units() == 10 && !anvil.hasPiece(), "an empty hand takes the offcut as an offcut of 10, got " + taken);
-        // A bar laid alone is a billet: the hammer works it with no weld.
+        // A bar laid alone stays a bar until its first heat or blow: under a pattern, in the tongs, through a fire below
+        // red and after a blow that misses, a hand still takes it back as a bar and it still goes on a pile.
         clearItems(helper);
         use(helper, player, ANVIL, Stocks.bar(SOFT, 1));
         check(helper, Stocks.isLaid(anvil.piece()), "a bar laid alone lies on the anvil");
+        use(helper, player, ANVIL, new ItemStack(SmithContent.BAR_PATTERN.get()));
+        check(helper, Pieces.view(anvil.piece()).pattern == Pattern.BARS && Stocks.isLaid(anvil.piece()), "a pattern laid on it leaves it the bar it was");
+        use(helper, player, ANVIL, tongs);
+        check(helper, Stocks.isLaid(TongsItem.held(tongs)), "the tongs carry it as it lies");
+        use(helper, player, ANVIL, tongs);
+        blowNow(helper, player, ForgeRule.Kind.FACE, 11, 7, ForgeRule.Dir.PY, false);
+        check(helper, Stocks.isLaid(anvil.piece()), "a blow that misses it changes nothing");
+        ItemStack back = use(helper, player, ANVIL, ItemStack.EMPTY);
+        check(helper, Stocks.isBar(back) && Stocks.makeup(back).equals(SOFT) && !anvil.hasPiece(), "a hand takes it back as a bar, got " + back);
+        use(helper, player, ANVIL, back);
+        use(helper, player, ANVIL, new ItemStack(SmithContent.BAR_PATTERN.get()));
+        use(helper, player, ANVIL, Stocks.bar(SOFT, 1));
+        check(helper, Stocks.isLoose(anvil.piece()) && Pieces.view(anvil.piece()).pattern == null, "it still goes under a second piece as a pile, and the pile has no pattern");
+        use(helper, player, ANVIL, ItemStack.EMPTY);
+        // Its first heat makes it a billet for good.
+        use(helper, player, ANVIL, tongs);
+        ItemStack lifted = TongsItem.held(tongs);
+        Pieces.setTemp(lifted, 900, now(helper));
+        TongsItem.setHeld(tongs, lifted);
+        use(helper, player, FORGE, tongs);
+        use(helper, player, FORGE, tongs);
+        check(helper, !Stocks.isLaid(TongsItem.held(tongs)) && Stocks.pile(TongsItem.held(tongs)) == null && Pieces.view(TongsItem.held(tongs)).heats == 1, "leaving the fire at red makes it a billet, with its first heat");
+        TongsItem.setHeld(tongs, ItemStack.EMPTY);
+        // And so does its first blow, a cold one included.
+        use(helper, player, ANVIL, Stocks.bar(SOFT, 1));
+        ev = blowNow(helper, player, ForgeRule.Kind.FACE, 5, 3, ForgeRule.Dir.PY, false).events();
+        check(helper, has(ev, BlowEvent.Kind.COLD) && !Stocks.isLaid(anvil.piece()), "a cold blow makes it a billet too, events " + Reference.json(ev));
+        Handling.lastSaid(player);
+        ItemStack refused = use(helper, player, ANVIL, Stocks.bar(SOFT, 1));
+        check(helper, refused.getCount() == 1 && Handling.lastSaid(player).equals("The anvil already holds a piece."), "a billet takes no piece on top");
+        anvil.take(now(helper));
+        use(helper, player, ANVIL, Stocks.bar(SOFT, 1));
         setTemp(helper, anvil, 1100);
         ev = blowNow(helper, player, ForgeRule.Kind.FACE, 5, 3, ForgeRule.Dir.PY, false).events();
         check(helper, has(ev, BlowEvent.Kind.FACE) && !Stocks.isLaid(anvil.piece()) && Pieces.read(anvil.piece()).g.metal() == AnvilRule.BAR_UNITS,

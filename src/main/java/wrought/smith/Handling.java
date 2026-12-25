@@ -219,9 +219,9 @@ public final class Handling {
                 return InteractionResult.CONSUME;
             }
             ItemStack piece = holder.take(now);
-            // One piece laid alone is a billet once the tongs have it. An empty hand takes the bar or offcut it still is.
-            if (tongs) piece = Stocks.billet(piece);
-            else if (Stocks.isLaid(piece)) piece = Stocks.item(Stocks.pile(piece).get(0));
+            // One piece laid alone stays the stock it was until its first heat or blow: the tongs carry it as it lies, and
+            // an empty hand takes the bar or offcut it still is.
+            if (!tongs && Stocks.isLaid(piece)) piece = Stocks.item(Stocks.pile(piece).get(0));
             if (tongs) TongsItem.setHeld(stack, piece);
             else player.setItemInHand(hand, finished(player, piece));
             level.playSound(null, pos, SoundEvents.LANTERN_PLACE, SoundSource.BLOCKS, 0.5f, 1.3f);
