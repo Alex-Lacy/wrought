@@ -55,8 +55,9 @@ public final class Piling {
         }
         if (!player.getAbilities().instabuild) stack.shrink(1);
         level.playSound(null, pos, SoundEvents.LANTERN_PLACE, SoundSource.BLOCKS, 0.5f, 0.8f + 0.05f * pile.size());
-        // The hint for the second piece is shown once; every other time the pile speaks for itself.
-        if (pile.size() != 2 || !SmithHint.PILE.show(player)) Handling.sayLine(player, MetalText.pileLine(pile));
+        // Each piece that goes on brings the pile's line. The second also brings the hint, once; it waits for the line.
+        Handling.sayLine(player, MetalText.pileLine(pile));
+        if (pile.size() == 2) SmithHint.PILE.show(player);
         return InteractionResult.SUCCESS;
     }
 
@@ -99,8 +100,8 @@ public final class Piling {
         }
         String key = glisten == 0 ? "dry" : glisten < pile.size() ? "some" : "all";
         Component line = Component.translatable("smith.wrought.pile.glisten." + key, glisten, pile.size());
-        if (burning > 0) return Component.translatable("smith.wrought.pile.and", line, Component.translatable("smith.wrought.pile.burning"));
-        if (sparks > 0) return Component.translatable("smith.wrought.pile.and", line, Component.translatable("smith.wrought.pile.sparks"));
+        if (burning > 0) return Component.translatable("smith.wrought.pile.and", line, Component.translatable("smith.wrought.pile.burning." + (burning == 1 ? "one" : "many"), burning));
+        if (sparks > 0) return Component.translatable("smith.wrought.pile.and", line, Component.translatable("smith.wrought.pile.sparks." + (sparks == 1 ? "one" : "many"), sparks));
         return line;
     }
 }

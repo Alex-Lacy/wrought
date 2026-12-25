@@ -81,7 +81,13 @@ public enum SmithHint {
     /** The brittle hint: looked for twice a second in the hand, and in tongs in the hand. */
     static void onPlayerTick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
-        if (player.level().isClientSide() || player.tickCount % 10 != 0 || BRITTLE.seenBy(player)) return;
+        if (player.level().isClientSide() || player.tickCount % 10 != 0) return;
+        held(player);
+    }
+
+    /** Shows the brittle hint if the player holds, in the main hand or in tongs there, a bloom or bar too brittle alone. */
+    static void held(Player player) {
+        if (BRITTLE.seenBy(player)) return;
         ItemStack main = player.getMainHandItem();
         if (main.is(SmithContent.TONGS.get())) main = TongsItem.held(main);
         if (brittle(main)) BRITTLE.show(player);

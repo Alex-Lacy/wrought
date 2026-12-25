@@ -207,8 +207,6 @@ public final class BlowFeedback {
         if (message != null && !"blow.nothing_moved".equals(message)) Handling.say(player, message);
         boolean graded = !nowShort && grade(level, pos, player, before, events, after, !nowLow);
         if (!graded && "blow.nothing_moved".equals(message)) Handling.say(player, message);
-        // Under the bar pattern every blow ends with the line, unless something more pressing was said.
-        if (after.pattern == Pattern.BARS && !after.isBloom() && (message == null || "blow.billet".equals(message))) Handling.sayLine(player, barLine(after));
     }
 
     /**

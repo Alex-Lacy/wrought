@@ -469,6 +469,8 @@ public final class SmithClient {
             ItemStack held = TongsItem.held(stack);
             if (held.isEmpty()) return;
             add.add(Component.translatable("tooltip.wrought.tongs.holding", held.getHoverName()).withStyle(ChatFormatting.GRAY));
+            // A loose pile in the tongs says what it would be when welded, as it does on the anvil.
+            if (Stocks.isLoose(held)) pileLines(add, Stocks.pile(held));
             if (mc.level != null) add.add(heatText(Pieces.temp(held, mc.level.getGameTime())).copy().withStyle(ChatFormatting.GOLD));
         } else {
             if (Stocks.isStock(stack)) {
@@ -486,12 +488,7 @@ public final class SmithClient {
             if (Stocks.isLoose(stack)) {
                 // A loose pile: what it would be when welded, and how hard the weld is.
                 List<AnvilRule.Stock> pile = Stocks.pile(stack);
-                Makeup m = AnvilRule.pileMakeup(pile);
-                add.add(Component.translatable("tooltip.wrought.pile", pile.size(), AnvilRule.pileUnits(pile)).withStyle(ChatFormatting.GRAY));
-                add.add(Component.translatable("stock.wrought.line", MetalText.capital(MetalText.label(m)), MetalText.stockWorth(m)).withStyle(ChatFormatting.GRAY));
-                add.add(Component.translatable("tooltip.wrought.sentence", MetalText.makeup(m)).withStyle(ChatFormatting.GRAY));
-                for (String key : MetalText.behaviourKeys(m)) add.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
-                add.add(Component.translatable("smith.wrought.weld." + AnvilRule.weldLine(pile).id()).withStyle(ChatFormatting.GRAY));
+                pileLines(add, pile);
                 double temp = mc.level == null ? Heat.AIR_C : Pieces.temp(stack, mc.level.getGameTime());
                 if (temp >= Heat.TOO_HOT_C) add.add(heatText(temp).copy().withStyle(ChatFormatting.GOLD));
                 List<Component> tip = event.getToolTip();
@@ -524,7 +521,7 @@ public final class SmithClient {
                     add.add(Component.translatable("tooltip.wrought.bloom.brittle").withStyle(ChatFormatting.GRAY));
             }
             // How it forges: where it crumbles and where it is too stiff to move.
-            if (Pieces.isWorkpiece(stack)) for (String key : MetalText.behaviourKeys(m)) add.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
+            for (String key : MetalText.behaviourKeys(m)) add.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
             List<Component> behindShift = new ArrayList<>();
             if (event.getFlags().hasShiftDown()) {
                 // "Carbon 0.36%, phosphorus 0.06%. Hardness 173 HV: mines like diamond from 700. Iron 96. Slag 22."
@@ -564,6 +561,16 @@ public final class SmithClient {
         }
         List<Component> tip = event.getToolTip();
         tip.addAll(Math.min(1, tip.size()), add);
+    }
+
+    /** A loose pile's lines: its pieces, what it would be when welded and what a fine pick from that is worth, its makeup, how it forges, and its weld line. */
+    private static void pileLines(List<Component> add, List<AnvilRule.Stock> pile) {
+        Makeup m = AnvilRule.pileMakeup(pile);
+        add.add(Component.translatable("tooltip.wrought.pile", pile.size(), AnvilRule.pileUnits(pile)).withStyle(ChatFormatting.GRAY));
+        add.add(Component.translatable("stock.wrought.line", MetalText.capital(MetalText.label(m)), MetalText.stockWorth(m)).withStyle(ChatFormatting.GRAY));
+        add.add(Component.translatable("tooltip.wrought.sentence", MetalText.makeup(m)).withStyle(ChatFormatting.GRAY));
+        for (String key : MetalText.behaviourKeys(m)) add.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
+        add.add(Component.translatable("smith.wrought.weld." + AnvilRule.weldLine(pile).id()).withStyle(ChatFormatting.GRAY));
     }
 
     /** "1 heat", "3 heats". */

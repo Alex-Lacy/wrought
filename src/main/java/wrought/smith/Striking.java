@@ -189,6 +189,8 @@ public final class Striking {
             data.putBoolean(TOLD_NOTHING_MOVED, true);
         }
         BlowFeedback.play(level, pos, axis, player, before, p, cx, cy, heat, events, firstDeadBlow, slagSlid, stiff);
+        // Under the bar pattern every blow that counts ends with the bar line, after whatever else the blow said.
+        if (p.pattern == Pattern.BARS && !ForgeRule.uncounted(events) && p.g.metal() > 0) Handling.sayAlso(player, BlowFeedback.barLine(p));
         // The first blow on a bloom brings the one hint about slag.
         if (before.bloom() && !ForgeRule.uncounted(events)) SmithHint.SLAG.show(player);
         return new Outcome(Result.STRUCK, events);

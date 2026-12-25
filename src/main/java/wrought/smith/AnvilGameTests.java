@@ -279,6 +279,8 @@ public final class AnvilGameTests {
         check(helper, metal == 2 * AnvilRule.BAR_UNITS + 10, "the test's bar stock holds two bars and 10 over, got " + metal);
         List<BlowEvent> ev = blowNow(helper, player, ForgeRule.Kind.FACE, 1, 1, ForgeRule.Dir.PY, false).events();
         check(helper, has(ev, BlowEvent.Kind.COLD) && !has(ev, BlowEvent.Kind.BREAK) && Pieces.view(anvil.piece()).cold == 1, "dark and not quenched, it takes a cold blow, events " + Reference.json(ev));
+        String said = Handling.lastSaid(player);
+        check(helper, said.equals("Too cold. Strike it again and it will crack. Bars: 2 full. Next: 4 of 16. Over: 10."), "the bar line follows whatever else the blow said, said \"" + said + "\"");
 
         // Quenched with no full square: still only a cold blow.
         anvil.take(now(helper));
@@ -347,6 +349,7 @@ public final class AnvilGameTests {
         anvil.put(bloom, now(helper));
         ev = blowNow(helper, player, ForgeRule.Kind.FACE, 5, 3, ForgeRule.Dir.PY, false).events();
         check(helper, !has(ev, BlowEvent.Kind.BREAK), "a bloom does not break, events " + Reference.json(ev));
+        check(helper, Handling.lastSaid(player).contains("Bars: 0 full."), "a bloom under the bar pattern reads the bar line too");
         helper.succeed();
     }
 
@@ -369,6 +372,8 @@ public final class AnvilGameTests {
         check(helper, told.equals("Soft iron. A fine pick from this: about " + WorthRule.uses(SOFT) + " uses. Mines like stone."), "one piece says its worth and no weld line, said \"" + told + "\"");
         use(helper, player, ANVIL, left);
         check(helper, Stocks.isLoose(anvil.piece()) && SmithHint.PILE.seenBy(player), "the second piece makes it a pile and brings the hint");
+        told = Handling.lastSaid(player);
+        check(helper, told.equals(MetalText.pileLine(Stocks.pile(anvil.piece())).getString()) && told.endsWith(" Can be welded."), "the second piece brings the pile's line too, said \"" + told + "\"");
         check(helper, anvil.piece().getHoverName().getString().equals("Pile of 2 pieces"), "a pile is named for its pieces, got " + anvil.piece().getHoverName().getString());
         Handling.lastSaid(player);
         use(helper, player, ANVIL, Stocks.bar(hard, 1));
@@ -585,6 +590,21 @@ public final class AnvilGameTests {
         Makeup bog = SmithyCommand.BOG_IRON;
         check(helper, WorthRule.uses(bog) < 100 && WorthRule.uses(SOFT) >= 100 && WorthRule.uses(SmithyCommand.HARD_STEEL) >= 100,
                 "of the kit's metals only bog iron is worth under 100 uses: " + WorthRule.uses(bog) + ", " + WorthRule.uses(SOFT) + ", " + WorthRule.uses(SmithyCommand.HARD_STEEL));
+        // First held, in the hand or in tongs there: clean iron brings nothing, the bog-iron bar brings the hint.
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, Stocks.bar(SOFT, 1));
+        SmithHint.held(player);
+        ItemStack carrying = new ItemStack(SmithContent.TONGS.get());
+        TongsItem.setHeld(carrying, SmithyCommand.anvilBloom());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, carrying);
+        SmithHint.held(player);
+        check(helper, !SmithHint.BRITTLE.seenBy(player), "clean iron in the hand or in the tongs brings no brittle hint");
+        TongsItem.setHeld(carrying, Pieces.bloom(98, 22, MetalRecord.of(bog, MetalRecord.MIXED)));
+        SmithHint.held(player);
+        check(helper, SmithHint.BRITTLE.seenBy(player) && Handling.lastHint(player).equals(SmithHint.BRITTLE.line().getString()), "a brittle bloom in the tongs brings the hint, hinted \"" + Handling.lastHint(player) + "\"");
+        SmithHint.reset(player);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, Stocks.bar(bog, 1));
+        SmithHint.held(player);
+        check(helper, SmithHint.BRITTLE.seenBy(player), "a bog-iron bar in the hand brings the hint");
         check(helper, SmithHint.brittle(Stocks.bar(bog, 1)) && !SmithHint.brittle(Stocks.bar(SOFT, 1)) && !SmithHint.brittle(SmithyCommand.anvilBloom())
                 && SmithHint.brittle(Pieces.bloom(98, 22, MetalRecord.of(bog, MetalRecord.MIXED))), "a bloom or bar worth under 100 uses is too brittle alone");
         helper.succeed();

@@ -104,6 +104,14 @@ public final class Handling {
         return line == null ? "" : line.getString();
     }
 
+    /** Shows a line after whatever was said to this player in this same tick, on the one bar: "It rings true. Bars: 1 full." */
+    public static void sayAlso(Player player, Component line) {
+        if (player.level().isClientSide()) return;
+        Component last = SAID.get(player);
+        Long at = SAID_AT.get(player);
+        sayLine(player, last != null && at != null && at == player.level().getGameTime() ? Component.translatable("smith.wrought.two", last, line) : line);
+    }
+
     /** Shows a line that is already put together, such as a furnace's count of its charge. */
     public static void sayLine(Player player, Component line) {
         if (player.level().isClientSide()) return;
