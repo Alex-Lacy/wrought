@@ -353,8 +353,8 @@ public final class Handling {
         // standing hint says how to take it for as long as the tongs hold it.
         if (Pieces.isHead(cooled) && !Pieces.isHead(piece)) {
             Piece head = Pieces.view(cooled);
-            // "Rough pick head, Sound." A head graded Rough says the word once.
-            say(player, head.grade == wrought.smith.rule.Grade.ROUGH ? "quench.head.rough" : "quench.head", Component.translatable("smith.wrought.head." + head.pattern.name()),
+            // "Pick head, Sound.": the head, then its one grade (spec 21.5).
+            say(player, "quench.head", BlowFeedback.headName(head.pattern),
                     Component.translatable("smith.wrought.grade." + head.grade.id()));
         } else sayQuenched(player, cooled);
         boolean loud = state.atLeast(HeatState.RED);

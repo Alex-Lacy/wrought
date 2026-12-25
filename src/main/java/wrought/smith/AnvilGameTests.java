@@ -850,7 +850,7 @@ public final class AnvilGameTests {
         fillCauldron(helper);
         use(helper, player, CAULDRON, roughTongs);
         told = said(player);
-        check(helper, told.equals("Rough pick head. Sneak and right-click to stow it."), "a Rough head is named once, said \"" + told + "\"");
+        check(helper, told.equals("Pick head, Rough. Sneak and right-click to stow it."), "a Rough head is named once, said \"" + told + "\"");
         fillCauldron(helper);
         // The same piece at the grindstone, in the tongs and in the hand.
         RoughHeadItem.answer(player, tongs);
